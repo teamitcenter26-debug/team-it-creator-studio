@@ -50,10 +50,10 @@ export default function HomePage() {
             <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ Motion styles for stock video</li><li>✓ Guided, beginner-friendly steps</li><li>✓ Preview before you commit</li></ul>
             <Link href="/video-studio" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Video Studio →</Link>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-bg p-6" role="img" aria-label="Preview placeholder for the AI Motion Video Studio interface">
-            <p className="rounded-md bg-yellow-50 px-3 py-2 text-xs font-medium text-yellow-800">Demo preview — not a working tool</p>
+          <div className="rounded-xl border border-slate-200 bg-bg p-6" role="img" aria-label="Preview of the AI Motion Video Studio tool">
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — make a motion video from your image</p>
             <div className="mt-4 flex h-48 items-center justify-center rounded-lg bg-navy text-5xl text-white" aria-hidden="true">▶</div>
-            <p className="mt-3 text-sm text-slate-600">Motion preview placeholder — the real video tool arrives in a later phase.</p>
+            <p className="mt-3 text-sm text-slate-600">Upload an image, pick a motion style, preview it and export a real video file — in your browser.</p>
           </div>
         </div>
       </section>
