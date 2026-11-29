@@ -16,7 +16,7 @@ export default function VideoStudioPage() {
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <div>
             <h2 className="text-2xl font-bold text-navy">How it works</h2>
-            <ol className="mt-4 list-decimal space-y-3 pl-6 text-slate-600"><li><strong>Start:</strong> drag in an image, paste one, or try a random image.</li><li><strong>Choose motion:</strong> pick an animation template — slow zoom, pan, or a combo — or save your own preset. Your own Gemini keys (shared with the Metadata page) can suggest the best motion for your image.</li><li><strong>Preview:</strong> watch it live in 16:9, 9:16 or 1:1 before anything is final.</li><li><strong>Export:</strong> set duration, resolution, frame rate and quality, pick a poster frame, then Start Render to get a real WebM video file.</li></ol>
+            <ol className="mt-4 list-decimal space-y-3 pl-6 text-slate-600"><li><strong>Start:</strong> drag in an image, paste one, or try a random image.</li><li><strong>Choose motion:</strong> pick an animation template — slow zoom, pan, or a combo — or save your own preset. Your own Gemini keys (shared with the Metadata page) can suggest the best motion for your image.</li><li><strong>Preview:</strong> watch it live in 16:9, 9:16 or 1:1 before anything is final.</li><li><strong>Export:</strong> set duration, resolution, frame rate and quality, then Start Render — the video downloads directly when rendering finishes.</li></ol>
             <h2 className="mt-8 text-2xl font-bold text-navy">Made for stock video</h2>
             <p className="mt-3 text-slate-600">Short, clean, loop-friendly motion that fits stock video libraries. You review every result before you use it.</p>
           </div>

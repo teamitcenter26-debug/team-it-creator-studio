@@ -45,7 +45,7 @@ function exportDims(ratio: Ratio, res: Resolution): { w: number; h: number; labe
       : { w: 2160, h: 2160, label: "2160 × 2160" };
 }
 
-const DURATIONS = [3, 5, 10, 15, 30];
+const DURATIONS = [5, 10, 15, 30];
 const PREVIEW_LOOP_S = 3; // the live preview motion repeats every 3 seconds
 const PRESETS_KEY = "itcs_video_presets";
 
@@ -126,14 +126,12 @@ export default function MotionStudio() {
   const [fps, setFps] = useState<30 | 60>(30);
   const [resolution, setResolution] = useState<Resolution>("720p");
   const [qualityMbps, setQualityMbps] = useState(8);
-  const [posterTime, setPosterTime] = useState(1);
   const [ratio, setRatio] = useState<Ratio>("16:9");
   const [previewZoom, setPreviewZoom] = useState(100);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [recording, setRecording] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
-  const [posterUrl, setPosterUrl] = useState("");
   const [error, setError] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState("");
@@ -143,6 +141,32 @@ export default function MotionStudio() {
   const [presets, setPresets] = useState<SavedPreset[]>([]);
   const [presetName, setPresetName] = useState("");
   const [presetMsg, setPresetMsg] = useState("");
+
+  // Export format: WebM always works. MP4 is offered only when this
+  // browser can actually record it (checked at runtime). MOV can never
+  // be produced by a browser, so it stays off.
+  const [format, setFormat] = useState<"webm" | "mp4">("webm");
+  const [mp4Mime, setMp4Mime] = useState("");
+  const mp4Supported = mp4Mime !== "";
+
+  useEffect(() => {
+    if (typeof MediaRecorder === "undefined") return;
+    const candidates = [
+      'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+      'video/mp4;codecs="avc1.42E01E"',
+      "video/mp4",
+    ];
+    for (const m of candidates) {
+      try {
+        if (MediaRecorder.isTypeSupported(m)) {
+          setMp4Mime(m);
+          break;
+        }
+      } catch {
+        // Ignore — MP4 simply stays off in this browser.
+      }
+    }
+  }, []);
 
   const previewDims = RATIO_DIMS[ratio];
   const dims = exportDims(ratio, resolution);
@@ -186,9 +210,6 @@ export default function MotionStudio() {
   useEffect(() => {
     drawPreview(0);
   }, [drawPreview, hasImage, ratio]);
-  useEffect(() => {
-    if (posterTime > duration) setPosterTime(duration);
-  }, [duration, posterTime]);
 
   useEffect(() => {
     try {
@@ -221,7 +242,6 @@ export default function MotionStudio() {
         setImageDataUrl(src);
         setSourceSize({ w: img.width, h: img.height });
         setDownloadUrl("");
-        setPosterUrl("");
         setError("");
         setProgress(0);
         setSuggestion("");
@@ -386,13 +406,16 @@ export default function MotionStudio() {
       setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
       return;
     }
-    const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
-      try {
-        return MediaRecorder.isTypeSupported(m);
-      } catch {
-        return false;
-      }
-    }) || "";
+    const mime =
+      format === "mp4"
+        ? mp4Mime
+        : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
+            try {
+              return MediaRecorder.isTypeSupported(m);
+            } catch {
+              return false;
+            }
+          }) || "";
     let stream: MediaStream;
     try {
       stream = off.captureStream(fps);
@@ -415,16 +438,18 @@ export default function MotionStudio() {
       if (e.data.size) chunks.push(e.data);
     };
     recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: "video/webm" });
+      const blob = new Blob(chunks, { type: format === "mp4" ? "video/mp4" : "video/webm" });
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-      setDownloadUrl(URL.createObjectURL(blob));
-      // Poster frame: draw the frame at the chosen time and save it as a JPG.
-      drawMotionFrame(octx, img, out.w, out.h, style, Math.min(posterTime / duration, 1));
-      setPosterUrl(off.toDataURL("image/jpeg", 0.9));
+      const url = URL.createObjectURL(blob);
+      setDownloadUrl(url);
       setRecording(false);
+      // The video downloads directly as soon as rendering finishes.
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm";
+      a.click();
     };
     setDownloadUrl("");
-    setPosterUrl("");
     setError("");
     setRecording(true);
     setProgress(0);
@@ -771,7 +796,7 @@ export default function MotionStudio() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-white">Export to Video</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                WebM • {dims.label} • {fps} FPS • {duration}s
+                {format === "mp4" ? "MP4" : "WebM"} • {dims.label} • {fps} FPS • {duration}s
               </span>
             </div>
 
@@ -787,19 +812,16 @@ export default function MotionStudio() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  3s is a short clip for preview/social — stock submissions need min 5s.
-                </p>
                 <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
                   Custom:
                   <input
                     type="number"
-                    min={3}
+                    min={5}
                     max={60}
                     value={duration}
                     onChange={(e) => {
                       const v = parseInt(e.target.value, 10);
-                      if (!Number.isNaN(v)) setDuration(Math.min(60, Math.max(3, v)));
+                      if (!Number.isNaN(v)) setDuration(Math.min(60, Math.max(5, v)));
                     }}
                     aria-label="Custom duration in seconds"
                     className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
@@ -810,30 +832,20 @@ export default function MotionStudio() {
 
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resolution</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(["720p", "1080p", "4k"] as Resolution[]).map((r) => {
-                    const disabled = r === "4k" && !can4k;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        disabled={disabled}
-                        title={
-                          disabled
-                            ? "4K needs a source image of at least 1920 × 1080 — yours is smaller, so it stays off."
-                            : undefined
-                        }
-                        onClick={() => setResolution(r)}
-                        aria-pressed={resolution === r}
-                        className={`${bigBtn(resolution === r)} disabled:cursor-not-allowed disabled:opacity-40`}
-                      >
-                        {r === "4k" ? "4K UHD" : r}
-                      </button>
-                    );
-                  })}
-                </div>
+                <select
+                  value={resolution}
+                  onChange={(e) => setResolution(e.target.value as Resolution)}
+                  aria-label="Export resolution"
+                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+                >
+                  <option value="720p">720p ({exportDims(ratio, "720p").label})</option>
+                  <option value="1080p">1080p ({exportDims(ratio, "1080p").label})</option>
+                  <option value="4k" disabled={!can4k}>
+                    4K UHD ({exportDims(ratio, "4k").label})
+                  </option>
+                </select>
                 <p className="mt-1 text-xs text-slate-500">
-                  {resolution === "4k" ? dims.label : `Output: ${dims.label}`}
+                  Output: {dims.label}
                   {!can4k && hasImage && sourceSize
                     ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
                     : ""}
@@ -854,28 +866,35 @@ export default function MotionStudio() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Format</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" aria-pressed={true} className={bigBtn(true)}>
-                    WebM (VP9)
-                  </button>
                   <button
                     type="button"
                     disabled
-                    title="A browser cannot record MP4 — it can only record WebM, so MP4 stays off."
-                    className="cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-500 opacity-50"
-                  >
-                    MP4 (H.264)
-                  </button>
-                  <button
-                    type="button"
-                    disabled
-                    title="A browser cannot record MOV — it can only record WebM, so MOV stays off."
+                    title="A browser cannot produce MOV — it can only record WebM (and MP4 on some browsers), so MOV stays off."
                     className="cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-500 opacity-50"
                   >
                     MOV (QT)
                   </button>
+                  <button
+                    type="button"
+                    disabled={!mp4Supported}
+                    title={
+                      mp4Supported
+                        ? undefined
+                        : "This browser cannot record MP4 — it can only record WebM, so MP4 stays off here."
+                    }
+                    onClick={() => setFormat("mp4")}
+                    aria-pressed={format === "mp4"}
+                    className={`${bigBtn(format === "mp4")} disabled:cursor-not-allowed disabled:opacity-40`}
+                  >
+                    MP4 (H.264)
+                  </button>
+                  <button type="button" onClick={() => setFormat("webm")} aria-pressed={format === "webm"} className={bigBtn(format === "webm")}>
+                    WebM (VP9)
+                  </button>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  A browser can only record WebM video — MP4 and MOV cannot be produced in the browser.
+                  WebM records in any browser. MP4 is offered only when this browser can record it; MOV cannot be produced in a
+                  browser.
                 </p>
               </div>
             </div>
@@ -897,33 +916,6 @@ export default function MotionStudio() {
               <p className="text-xs text-slate-500">Higher bitrate = sharper video, bigger file.</p>
             </div>
 
-            <div className="mt-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Video thumbnail / poster frame</p>
-                <span className="text-xs text-slate-300">{posterTime.toFixed(2)}s</span>
-                <button
-                  type="button"
-                  onClick={() => setPosterTime(1)}
-                  className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
-                >
-                  Reset (1s)
-                </button>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={duration}
-                step={0.1}
-                value={Math.min(posterTime, duration)}
-                onChange={(e) => setPosterTime(Number(e.target.value))}
-                aria-label="Poster frame time in seconds"
-                className="mt-2 w-full accent-cyan"
-              />
-              <p className="text-xs text-slate-500">
-                The poster JPG is captured from this exact frame when the video renders, and downloads with the video.
-              </p>
-            </div>
-
             {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
 
             <button
@@ -936,30 +928,21 @@ export default function MotionStudio() {
             </button>
             <p className="mt-2 text-xs text-slate-500">Keep this tab visible while rendering. The video is recorded live from the preview.</p>
 
-            {(downloadUrl || posterUrl) && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {downloadUrl && (
-                  <a
-                    href={downloadUrl}
-                    download="team-it-motion-video.webm"
-                    className="rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-900 hover:opacity-90"
-                  >
-                    Download your video (.webm) ↓
-                  </a>
-                )}
-                {posterUrl && (
-                  <a
-                    href={posterUrl}
-                    download="team-it-motion-video-poster.jpg"
-                    className="rounded-lg border border-slate-600 bg-slate-800 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-slate-700"
-                  >
-                    Download poster frame (.jpg) ↓
-                  </a>
-                )}
+            {downloadUrl && (
+              <div className="mt-4">
+                <p className="text-xs text-slate-400">Your video downloaded. If the download did not start, use this link:</p>
+                <a
+                  href={downloadUrl}
+                  download={format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
+                  className="mt-2 inline-block rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-900 hover:opacity-90"
+                >
+                  Download your video ({format === "mp4" ? ".mp4" : ".webm"}) ↓
+                </a>
               </div>
             )}
             <p className="mt-3 text-xs text-slate-500">
-              Exported video is {dims.label}, {duration} seconds, {fps} FPS, WebM — check the file before you submit it anywhere.
+              Exported video is {dims.label}, {duration} seconds, {fps} FPS, {format === "mp4" ? "MP4" : "WebM"} — check the
+              file before you submit it anywhere.
             </p>
           </div>
         </div>
