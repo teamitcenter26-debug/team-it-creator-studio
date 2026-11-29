@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
+import ToolGate from "@/components/ToolGate";
+import DownloadCard from "@/components/DownloadCard";
 import CtaSection from "@/components/CtaSection";
 
 export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "Download the Team IT Creator Studio Image Upscaler for Windows. AI super-resolution on your own computer — log in with your website email and password. Not a vector tool.", openGraph: { title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
-
-const DOWNLOAD_URL = "https://github.com/teamitcenter26-debug/team-it-creator-studio/releases/download/v1.0.0/Team-IT-Creator-Studio-Upscaler-Setup-1.0.0.exe";
 
 export default function ImageUpscalerPage() {
   return (
@@ -12,30 +12,10 @@ export default function ImageUpscalerPage() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="Image Upscaler" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
 
-        <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-navy">Download the desktop app</h2>
-              <p className="mt-2 max-w-2xl text-slate-600">
-                Version 1.0.0 for Windows 11 (64-bit). About 143 MB. Install it, then log in
-                with the same email and password you use on this website — an active plan is required.
-              </p>
-              <p className="mt-2 text-sm text-slate-500">
-                System: Windows 11, 8 GB RAM or more, SSD recommended.
-              </p>
-            </div>
-            <a
-              href={DOWNLOAD_URL}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan px-8 py-4 text-lg font-bold text-white shadow-lg transition hover:bg-cyan-dark"
-            >
-              ↓ Download for Windows
-            </a>
-          </div>
-          <ol className="mt-8 grid gap-4 text-slate-600 md:grid-cols-3">
-            <li className="rounded-xl bg-bg p-4"><strong className="text-navy">1. Download &amp; install</strong><br />Run the installer and follow the steps. It adds a Start menu and desktop shortcut.</li>
-            <li className="rounded-xl bg-bg p-4"><strong className="text-navy">2. Log in</strong><br />Sign in inside the app with your website email and password. Only accounts with an active plan can use it — <a className="font-semibold text-cyan-dark hover:underline" href="/pricing">buy a plan</a> first if you have not.</li>
-            <li className="rounded-xl bg-bg p-4"><strong className="text-navy">3. Upscale</strong><br />Drop in your images, pick a scale up to 16×, press Start Enhancement. Finished files save automatically into your output folder.</li>
-          </ol>
+        <div className="mt-10">
+          <ToolGate tool="Image Upscaler" next="/image-upscaler">
+            <DownloadCard />
+          </ToolGate>
         </div>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
