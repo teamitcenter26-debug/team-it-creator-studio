@@ -1,0 +1,72 @@
+// Shared site data — Team IT Creator Studio (Phase 1)
+// No secrets, no API keys, no auth/payment data here.
+
+export const SITE_NAME = "Team IT Creator Studio";
+export const SITE_PARENT = "Team IT Center";
+export const SITE_URL = "https://creator.teamitcenter.org";
+// Contact details — taken ONLY from the owner's Team IT Center visiting card.
+export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
+export const CONTACT_PHONES = ["+8801618422240", "+8801778742446"];
+export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
+export const SITE_DESCRIPTION =
+  "Team IT Creator Studio — AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator and Adobe Illustrator Script Library for creators.";
+
+export const NAV_LINKS = [
+  { label: "Home", href: "/" },
+  { label: "About", href: "/about" },
+  { label: "Features", href: "/features" },
+  { label: "Video Studio", href: "/video-studio" },
+  { label: "Image Upscaler", href: "/image-upscaler" },
+  { label: "Metadata Generator", href: "/metadata-generator" },
+  { label: "Vector Scripts", href: "/vector-scripts" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "FAQ", href: "/faq" },
+  { label: "Contact", href: "/contact" },
+];
+
+export const FOOTER_LINKS = [
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+  { label: "Support", href: "/support" },
+  { label: "FAQ", href: "/faq" },
+  { label: "Privacy Policy", href: "/privacy-policy" },
+  { label: "Terms & Conditions", href: "/terms" },
+  { label: "Refund Policy", href: "/refund-policy" },
+  { label: "Cookie Policy", href: "/cookie-policy" },
+  { label: "AI Disclaimer", href: "/ai-disclaimer" },
+  { label: "Copyright & IP Policy", href: "/copyright-ip" },
+];
+
+export type PricingPlan = {
+  name: string;
+  months: string;
+  priceBdt: number;
+  perMonth: string;
+  blurb: string;
+  featured?: boolean;
+};
+
+// Provisional pricing — labelled as proposed on every surface.
+export const PRICING_PLANS: PricingPlan[] = [
+  { name: "1 Month", months: "1 month", priceBdt: 399, perMonth: "BDT 399 / month", blurb: "Try the full studio for a month." },
+  { name: "3 Months", months: "3 months", priceBdt: 999, perMonth: "BDT 333 / month", blurb: "A full quarter of creating." },
+  { name: "6 Months", months: "6 months", priceBdt: 1799, perMonth: "BDT 300 / month", blurb: "Half a year, better value." },
+  { name: "12 Months", months: "12 months", priceBdt: 2999, perMonth: "BDT 250 / month", blurb: "Best value — a full year.", featured: true },
+];
+
+export const FAQS = [
+  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: an AI Motion Video Studio, a Windows desktop AI Image Upscaler, a Stock Metadata Generator and an Adobe Illustrator Script Library — built for stock contributors and designers." },
+  { q: "Is there a free plan?", a: "Phase 1 of this website is the public foundation only. Plans and access are shown as proposed pricing; sign-up, payment and account access will be added in a later phase." },
+  { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. The desktop app itself will be released in a later phase." },
+  { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },
+  { q: "Can I download the Illustrator scripts?", a: "No. The Vector Script Library offers a Code Viewer and a Copy Code button only. There is no download button." },
+  { q: "Which stock sites does the Metadata Generator support?", a: "Adobe Stock, Shutterstock, Freepik and Dreamstime. Each site has its own rules; generated titles, descriptions and keywords are suggestions you should review before submitting." },
+  { q: "How do I get support?", a: "Visit the Support page for help topics and the contact form, or use the Contact page to reach the Team IT Center team." },
+];
+
+export const ALL_ROUTES = [
+  "", "about", "features", "video-studio", "image-upscaler",
+  "metadata-generator", "vector-scripts", "pricing", "faq", "contact",
+  "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
+  "ai-disclaimer", "copyright-ip",
+];
