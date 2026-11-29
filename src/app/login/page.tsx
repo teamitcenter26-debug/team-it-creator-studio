@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -24,6 +25,9 @@ function safeNext(raw: string | null): string {
  * plan yet is sent back to the payment page (still signed in, so the
  * payment is linked to their account). The dashboard gate is
  * untouched: without a plan they still cannot enter the dashboard.
+ * Owner exception (2026-11-29): the owner (OWNER_EMAIL) has no bought
+ * plan and must still reach /admin, so the plan check is skipped for
+ * that email and the owner is sent to /admin.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -52,6 +56,12 @@ export default function LoginPage() {
     if (signInError || !data.user) {
       setError(signInError?.message || "Could not log in. Check your email and password.");
       setBusy(false);
+      return;
+    }
+    // Owner bypass: the owner has no bought plan and must still reach
+    // /admin, so the plan check is skipped for OWNER_EMAIL.
+    if (data.user.email && data.user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
+      router.push(next || "/admin");
       return;
     }
     const { data: profile } = await supabase
