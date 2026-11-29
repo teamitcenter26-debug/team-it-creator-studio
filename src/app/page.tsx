@@ -61,10 +61,10 @@ export default function HomePage() {
       {/* Image Upscaler Overview */}
       <section aria-labelledby="image-title">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" role="img" aria-label="Preview placeholder for the Windows AI Image Upscaler desktop app">
-            <p className="rounded-md bg-yellow-50 px-3 py-2 text-xs font-medium text-yellow-800">Demo preview — not a working tool</p>
+          <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" role="img" aria-label="Preview of the Image Upscaler tool">
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — upscale an image in your browser</p>
             <div className="mt-4 grid grid-cols-2 gap-3"><div className="flex h-40 items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-500">Before · 800 × 600</div><div className="flex h-40 items-center justify-center rounded-lg bg-navy text-sm text-white">After · upscaled</div></div>
-            <p className="mt-3 text-sm text-slate-600">Windows desktop app preview. This is not a vector tool.</p>
+            <p className="mt-3 text-sm text-slate-600">Try 2×, 3× or 4× with a before / after preview — and download the PNG. This is not a vector tool.</p>
           </div>
           <div className="order-1 lg:order-2">
             <SectionHeading align="left" eyebrow="Image" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application — not a web tool, not a vector tool. Upscale images on your own computer." />
