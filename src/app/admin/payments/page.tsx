@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import SectionHeading from "@/components/SectionHeading";
+import { getSupabase, type Payment } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
+
+function isMissingTableError(message: string): boolean {
+  return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
+}
+
+type Filter = "pending" | "approved" | "rejected" | "all";
+
+/**
+ * Admin — payment review (owner only).
+ * Only teamitcenter26@gmail.com may open this page; anyone else sees
+ * a plain "not allowed" page. Approve → the contributor's profile
+ * gets plan_active = true and plan = the purchased plan, and the
+ * payment is marked approved. Reject → the payment is marked rejected.
+ * The login/dashboard gate is untouched: approval is what lets a
+ * contributor log in afterwards.
+ */
+export default function AdminPaymentsPage() {
+  const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [filter, setFilter] = useState<Filter>("pending");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [setupMissing, setSetupMissing] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("payments")
+      .select("id, user_id, email, plan, amount_bdt, sender_bkash_number, trx_id, status, created_at")
+      .order("created_at", { ascending: false });
+    if (fetchError) {
+      if (isMissingTableError(fetchError.message)) {
+        setSetupMissing(true);
+        return;
+      }
+      setError(fetchError.message);
+      return;
+    }
+    setPayments((data as Payment[]) || []);
+  };
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setState("denied");
+      return;
+    }
+    supabase.auth.getSession().then(async ({ data }) => {
+      const email = data.session?.user?.email || "";
+      if (!data.session?.user || email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+        setState("denied");
+        return;
+      }
+      setState("ready");
+      await load();
+    });
+  }, []);
+
+  const approve = async (p: Payment) => {
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setBusyId(p.id);
+    // Activate the account first — if this fails, the payment stays pending.
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ plan: p.plan, plan_active: true })
+      .eq("id", p.user_id);
+    if (profileError) {
+      setError(`Could not activate the account for ${p.email || p.user_id}: ${profileError.message} The payment is still pending.`);
+      setBusyId(null);
+      return;
+    }
+    const { error: payError } = await supabase.from("payments").update({ status: "approved" }).eq("id", p.id);
+    setBusyId(null);
+    if (payError) {
+      setError(`Account activated, but the payment could not be marked approved: ${payError.message}`);
+      return;
+    }
+    setMessage(`Approved — ${p.email || p.user_id} now has the ${p.plan} plan and can log in.`);
+    await load();
+  };
+
+  const reject = async (p: Payment) => {
+    if (!window.confirm(`Reject this payment from ${p.email || p.user_id} (${p.plan}, BDT ${p.amount_bdt})? The contributor will stay without a plan.`)) return;
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setBusyId(p.id);
+    const { error: payError } = await supabase.from("payments").update({ status: "rejected" }).eq("id", p.id);
+    setBusyId(null);
+    if (payError) {
+      setError(payError.message);
+      return;
+    }
+    setMessage(`Rejected — ${p.email || p.user_id}.`);
+    await load();
+  };
+
+  if (state === "loading") {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <p className="text-sm text-slate-600">Checking…</p>
+      </section>
+    );
+  }
+
+  if (state === "denied") {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-md">
+          <SectionHeading align="left" eyebrow="Admin" title="Not allowed" description="You are not allowed to view this page." />
+          <p className="mt-6 text-sm text-slate-600">
+            This page is for the site owner only. <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const shown = filter === "all" ? payments : payments.filter((p) => p.status === filter);
+  const counts = {
+    pending: payments.filter((p) => p.status === "pending").length,
+    approved: payments.filter((p) => p.status === "approved").length,
+    rejected: payments.filter((p) => p.status === "rejected").length,
+  };
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl">
+        <SectionHeading align="left" eyebrow="Admin" title="Payment review" description="bKash payments waiting for approval. Approve only after you have checked the money arrived." />
+        {setupMissing && (
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+            The payments table is not set up yet. Run supabase-payments.sql in the Supabase dashboard (SQL Editor), then reload this page.
+          </p>
+        )}
+        {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+        {message && <p className="mt-6 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-800">{message}</p>}
+        <div className="mt-6 flex flex-wrap gap-2">
+          {(["pending", "approved", "rejected", "all"] as Filter[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFilter(f)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === f ? "bg-navy text-white" : "border border-slate-300 bg-white text-navy hover:bg-bg"}`}
+            >
+              {f === "all" ? `All (${payments.length})` : `${f[0].toUpperCase() + f.slice(1)} (${counts[f]})`}
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 ? (
+          <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+            {filter === "pending" ? "No payments waiting for approval." : `No ${filter} payments.`}
+          </p>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {shown.map((p) => (
+              <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-navy">{p.plan} · BDT {p.amount_bdt.toLocaleString("en-US")}</p>
+                    <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
+                    <p className="mt-1 text-sm text-slate-600">Sent from bKash: <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
+                    <p className="mt-1 text-xs text-slate-500">Status: {p.status}</p>
+                  </div>
+                  {p.status === "pending" && (
+                    <div className="flex gap-2">
+                      <button type="button" disabled={busyId === p.id} onClick={() => approve(p)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                        {busyId === p.id ? "Working…" : "Approve"}
+                      </button>
+                      <button type="button" disabled={busyId === p.id} onClick={() => reject(p)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

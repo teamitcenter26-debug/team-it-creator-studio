@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
+
+/** Only same-site paths may be used as a return destination. */
+function safeNext(raw: string | null): string {
+  if (!raw) return "";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "";
+  if (raw === "/login" || raw === "/signup" || raw.startsWith("/login?") || raw.startsWith("/signup?")) return "";
+  return raw;
+}
 
 /**
  * Login — real accounts (Supabase Auth).
@@ -12,6 +20,10 @@ import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
  * PURCHASED PLAN can enter. After sign-in we read their profile:
  * no active plan → signed out again, shown the plan page.
  * Active plan → dashboard.
+ * Exception for paying: ?next=/pay?plan=… — a contributor without a
+ * plan yet is sent back to the payment page (still signed in, so the
+ * payment is linked to their account). The dashboard gate is
+ * untouched: without a plan they still cannot enter the dashboard.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -20,6 +32,11 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [next, setNext] = useState("");
+
+  useEffect(() => {
+    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,12 +60,16 @@ export default function LoginPage() {
       .eq("id", data.user.id)
       .single();
     if (!profile?.plan_active) {
+      if (next.startsWith("/pay")) {
+        router.push(next);
+        return;
+      }
       await supabase.auth.signOut();
       setNotice("You do not have an active plan, so you cannot enter yet. Buy a plan first, then log in.");
       setBusy(false);
       return;
     }
-    router.push("/dashboard");
+    router.push(next || "/dashboard");
   };
 
   return (

@@ -28,3 +28,16 @@ export type Profile = {
   plan: string | null;
   plan_active: boolean;
 };
+
+/** One manual bKash payment submission (public.payments table). */
+export type Payment = {
+  id: string;
+  user_id: string;
+  email: string | null;
+  plan: string;
+  amount_bdt: number;
+  sender_bkash_number: string;
+  trx_id: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+};

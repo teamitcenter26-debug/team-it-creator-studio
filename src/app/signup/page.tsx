@@ -1,15 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
+
+/** Only same-site paths may be used as a return destination. */
+function safeNext(raw: string | null): string {
+  if (!raw) return "";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "";
+  if (raw === "/login" || raw === "/signup" || raw.startsWith("/login?") || raw.startsWith("/signup?")) return "";
+  return raw;
+}
 
 /**
  * Sign-up — real accounts (Supabase Auth).
  * Creates the account; a database trigger creates the profile row
  * (plan_active = false). A new account alone does NOT open entry —
  * the contributor must buy a plan first (see the login rule).
+ * ?next=… returns the contributor to the payment step after sign-up.
  */
 export default function SignupPage() {
   const [name, setName] = useState("");
@@ -18,6 +27,11 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [next, setNext] = useState("");
+
+  useEffect(() => {
+    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +70,11 @@ export default function SignupPage() {
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-semibold text-navy">Account created ✓</p>
             <p className="mt-2 text-sm text-slate-600">Your account is ready. To enter, you need an active plan — buy one, then log in.</p>
-            <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See plans →</Link>
+            {next ? (
+              <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue to payment →</Link>
+            ) : (
+              <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See plans →</Link>
+            )}
             <p className="mt-3 text-sm text-slate-600">Already bought a plan? <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link></p>
           </div>
         ) : (

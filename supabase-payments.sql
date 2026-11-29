@@ -1,0 +1,43 @@
+-- Team IT Creator Studio — payments table (Phase 3 step 2: manual bKash payment)
+-- Run this once in the Supabase Dashboard: SQL Editor → New query → paste → Run.
+-- Stores contributor bKash payment submissions. The owner reviews them on
+-- /admin/payments and approves → the contributor's profile gets
+-- plan_active = true and plan = the purchased plan.
+-- NOTE: the last policy below lets ONLY the owner update other users'
+-- profile rows (approval needs this). Contributors can still only
+-- update their own profile row, as before.
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  email text,
+  plan text not null,
+  amount_bdt integer not null,
+  sender_bkash_number text not null,
+  trx_id text not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.payments enable row level security;
+
+drop policy if exists "Users can insert own payment" on public.payments;
+create policy "Users can insert own payment"
+  on public.payments for insert with check (auth.uid() = user_id);
+
+drop policy if exists "Users can view own payments" on public.payments;
+create policy "Users can view own payments"
+  on public.payments for select using (auth.uid() = user_id);
+
+drop policy if exists "Owner can view all payments" on public.payments;
+create policy "Owner can view all payments"
+  on public.payments for select using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');
+
+drop policy if exists "Owner can update payments" on public.payments;
+create policy "Owner can update payments"
+  on public.payments for update using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');
+
+-- Owner can update any contributor profile (approval sets plan + plan_active).
+drop policy if exists "Owner can update any profile" on public.profiles;
+create policy "Owner can update any profile"
+  on public.profiles for update using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');

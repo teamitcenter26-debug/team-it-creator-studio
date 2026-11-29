@@ -4,6 +4,11 @@
 export const SITE_NAME = "Team IT Creator Studio";
 export const SITE_PARENT = "Team IT Center";
 export const SITE_URL = "https://creator.teamitcenter.org";
+// Payment — manual bKash (Phase 3 step 2). Our personal bKash number,
+// given by the owner. Contributors send the plan amount here via Send Money.
+export const BKASH_PERSONAL_NUMBER = "01778742446";
+// Owner account — the only account that may open the admin payment review.
+export const OWNER_EMAIL = "teamitcenter26@gmail.com";
 // Contact details — taken ONLY from the owner's Team IT Center visiting card.
 export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
 export const CONTACT_PHONES = ["+8801618422240", "+8801778742446"];

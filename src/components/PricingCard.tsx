@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { PricingPlan } from "@/lib/site";
 
 /** Single pricing plan card. Prices are provisional — see note on the page. */
@@ -15,7 +16,7 @@ export default function PricingCard({ plan }: { plan: PricingPlan }) {
         <li>✓ Illustrator script library</li>
         <li>✓ Support included</li>
       </ul>
-      <p className="mt-5 rounded-lg bg-bg px-4 py-2 text-center text-sm font-medium text-slate-500">Payment opens in a later phase</p>
+      <Link href={`/pay?plan=${encodeURIComponent(plan.name)}`} className="mt-5 rounded-lg bg-navy px-4 py-2 text-center text-sm font-semibold text-white hover:bg-navyDark">Buy this plan →</Link>
     </article>
   );
 }
