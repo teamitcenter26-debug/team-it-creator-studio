@@ -59,7 +59,7 @@ export const FAQS = [
   { q: "Is there a free plan?", a: "Phase 1 of this website is the public foundation only. Plans and access are shown as proposed pricing; sign-up, payment and account access will be added in a later phase." },
   { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. The desktop app itself will be released in a later phase." },
   { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },
-  { q: "Can I download the Illustrator scripts?", a: "No. The Vector Script Library offers a Code Viewer and a Copy Code button only. There is no download button." },
+  { q: "Can I download the Illustrator scripts?", a: "Yes. Each script has a Download .jsx button — save the file on your computer and run it in Illustrator with File > Scripts > Other Script. You can also copy the code instead." },
   { q: "Which stock sites does the Metadata Generator support?", a: "Adobe Stock, Shutterstock, Freepik and Dreamstime. Each site has its own rules; generated titles, descriptions and keywords are suggestions you should review before submitting." },
   { q: "How do I get support?", a: "Visit the Support page for help topics and the contact form, or use the Contact page to reach the Team IT Center team." },
 ];
