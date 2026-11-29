@@ -141,8 +141,6 @@ export default function AdminDashboardPage() {
 
         <div className="mt-8 flex flex-wrap gap-2">
           <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Payments review →</Link>
-          <Link href="/" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">View site →</Link>
-          <Link href="/pricing" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">Pricing →</Link>
         </div>
 
         <h2 className="mt-10 text-lg font-bold text-navy">Contributors</h2>
