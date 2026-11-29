@@ -67,5 +67,5 @@ export const ALL_ROUTES = [
   "", "about", "features", "video-studio", "image-upscaler",
   "metadata-generator", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
-  "ai-disclaimer", "copyright-ip", "login",
+  "ai-disclaimer", "copyright-ip", "login", "signup", "dashboard",
 ];

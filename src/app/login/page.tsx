@@ -1,45 +1,82 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 
 /**
- * Login page — placeholder for a later phase.
- * There are no accounts yet: login and sign-up open in a later phase,
- * when auth is built. The rule for that login is already fixed:
- * only a contributor with an ACTIVE PURCHASED PLAN can log in —
- * without a plan, there is no entry. The form below does not sign
- * anyone in and stores nothing; it only explains the rule.
+ * Login — real accounts (Supabase Auth).
+ * Rule (owner, 2026-11-29): only a contributor with an ACTIVE
+ * PURCHASED PLAN can enter. After sign-in we read their profile:
+ * no active plan → signed out again, shown the plan page.
+ * Active plan → dashboard.
  */
 export default function LoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const submit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setNotice("Login is not available yet — accounts open in a later phase. When they open, only contributors with an active purchased plan will be able to log in. Nothing was submitted or saved.");
+    setError("");
+    setNotice("");
+    const supabase = getSupabase();
+    if (!supabase) {
+      setNotice("Login setup is still in progress — accounts open very soon. Nothing was submitted.");
+      return;
+    }
+    setBusy(true);
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError || !data.user) {
+      setError(signInError?.message || "Could not log in. Check your email and password.");
+      setBusy(false);
+      return;
+    }
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan_active")
+      .eq("id", data.user.id)
+      .single();
+    if (!profile?.plan_active) {
+      await supabase.auth.signOut();
+      setNotice("You do not have an active plan, so you cannot enter yet. Buy a plan first, then log in.");
+      setBusy(false);
+      return;
+    }
+    router.push("/dashboard");
   };
+
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
         <SectionHeading align="left" eyebrow="Login" title="Login to your account" description="Login is for contributors with an active plan. If you have not bought a plan, you cannot enter — buy a plan first, then log in." />
-        <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are not open yet. Login and sign-up will open in a later phase — and when they open, entry will require an active purchased plan.</p>
+        {!isSupabaseConfigured() && (
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Login will open as soon as setup finishes.</p>
+        )}
         <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <label className="block text-sm font-semibold text-navy" htmlFor="login-email">Email</label>
-          <input id="login-email" type="email" required placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+          <input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
           <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="login-password">Password</label>
-          <input id="login-password" type="password" required placeholder="Your password" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-          <button type="submit" className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">
-            Login
-          </button>
+          <input id="login-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your password" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+          {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
           {notice && <p className="mt-4 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{notice}</p>}
+          <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+            {busy ? "Checking…" : "Login"}
+          </button>
           <p className="mt-4 text-center text-sm text-slate-600">
-            No plan yet? <a className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans and buy one →</a>
+            No plan yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans and buy one →</Link>
           </p>
           <p className="mt-2 text-center text-sm text-slate-600">
-            No account yet? <span className="font-semibold text-navy">Sign-up opens in a later phase.</span>
+            No account yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">Create an account →</Link>
           </p>
         </form>
         <p className="mt-4 text-center text-sm text-slate-500">
-          Meanwhile, the tools work without login: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Scripts</a>.
+          The tools work without login for now: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Scripts</a>.
         </p>
       </div>
     </section>
