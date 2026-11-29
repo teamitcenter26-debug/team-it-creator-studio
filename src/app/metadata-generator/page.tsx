@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import SectionHeading from "@/components/SectionHeading";
+import IpRiskDemo from "@/components/IpRiskDemo";
+import CtaSection from "@/components/CtaSection";
+
+export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with an IP Risk Checker warning system. Demo preview — never a guarantee of IP clearance or acceptance.", openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with IP risk warnings." } };
+
+const SITES = [
+  { name: "Adobe Stock", note: "Includes the IP Risk Checker warning below." },
+  { name: "Shutterstock", note: "Titles, descriptions and keywords shaped for Shutterstock." },
+  { name: "Freepik", note: "Keyword-first metadata for Freepik contributors." },
+  { name: "Dreamstime", note: "Titles and keywords for Dreamstime submissions." },
+];
+
+export default function MetadataGeneratorPage() {
+  return (
+    <>
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
+        <p className="mt-6 max-w-3xl rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Demo preview — not a working tool. No metadata is generated on this page and no AI service is connected.</p>
+
+        <h2 className="mt-12 text-2xl font-bold text-navy">Supported marketplaces</h2>
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {SITES.map((s) => (<article key={s.name} className="rounded-xl border border-slate-200 bg-white p-6"><h3 className="font-semibold text-navy">{s.name}</h3><p className="mt-2 text-sm text-slate-600">{s.note}</p></article>))}
+        </div>
+
+        <h2 className="mt-12 text-2xl font-bold text-navy">Adobe Stock — IP Risk Checker</h2>
+        <p className="mt-3 max-w-3xl text-slate-600">Before you submit to Adobe Stock, the checker shows a warning level for your draft. It looks for obvious IP indicators — such as recognisable brands, logos or protected characters — and tells you whether a manual review is needed.</p>
+        <div className="mt-6 max-w-3xl"><IpRiskDemo /></div>
+
+        <div className="mt-8 max-w-3xl rounded-xl border-2 border-navy bg-white p-6">
+          <h3 className="text-lg font-bold text-navy">AI Disclaimer — please read</h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">AI-generated titles, descriptions, keywords and risk warnings are suggestions only. They do not clear intellectual property rights, and they do not guarantee that Adobe Stock, Shutterstock, Freepik, Dreamstime or any other marketplace will accept your file. Each marketplace makes its own decision. You are responsible for the rights to your work — review every title, keyword and image yourself before submitting, and do not submit work you do not have the right to sell.</p>
+          <p className="mt-3 text-sm"><a className="font-semibold text-cyan-dark hover:underline" href="/ai-disclaimer">Read the full AI Disclaimer →</a></p>
+        </div>
+      </section>
+      <CtaSection />
+    </>
+  );
+}

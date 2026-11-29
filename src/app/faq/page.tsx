@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import SectionHeading from "@/components/SectionHeading";
+import FaqAccordion from "@/components/FaqAccordion";
+import CtaSection from "@/components/CtaSection";
+import { FAQS } from "@/lib/site";
+
+export const metadata: Metadata = { title: "FAQ — Frequently Asked Questions", description: "Frequently asked questions about Team IT Creator Studio: products, pricing, IP Risk Checker, Image Upscaler and Vector Scripts.", openGraph: { title: "FAQ | Team IT Creator Studio", description: "Answers about the Studio." } };
+
+export default function FaqPage() {
+  return (
+    <>
+      <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+        <SectionHeading eyebrow="FAQ" title="Frequently asked questions" description="Still stuck? Visit the Support page or contact the team." />
+        <div className="mt-10"><FaqAccordion items={FAQS} /></div>
+      </section>
+      <CtaSection />
+    </>
+  );
+}
