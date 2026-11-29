@@ -22,8 +22,8 @@ import {
   type GeminiKeyState,
 } from "@/components/StudioControls";
 
-type MediaType = "Photo" | "Video" | "Vector" | "Illustration";
-const MEDIA_TYPES: MediaType[] = ["Photo", "Video", "Vector", "Illustration"];
+type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
+const MEDIA_TYPES: MediaType[] = ["None / Auto-detect", "Photo", "Video", "Vector", "Illustration", "Transparent PNG"];
 
 type PromptFile = {
   id: string;
@@ -53,7 +53,7 @@ const DEFAULT_CONTROLS: Controls = {
   whiteBackground: false,
   cameraParams: false,
   detailLength: 466,
-  mediaType: "Photo",
+  mediaType: "None / Auto-detect",
   prefixOn: false,
   prefixText: "",
   suffixOn: false,
@@ -70,8 +70,15 @@ function buildInstruction(c: Controls, platform: PlatformId, aiGenerated: boolea
     `Keep the main prompt to about ${c.detailLength} characters (roughly ${words} words), written as one flowing paragraph.`,
     "Cover the subject, the scene and setting, the visual style, the lighting, the composition and the mood.",
     `The target marketplace is ${getPlatform(platform).name} — write the prompt for that kind of stock asset.`,
-    `The stock asset type is ${c.mediaType.toLowerCase()} — write the prompt for that kind of asset.`,
   ];
+  if (c.mediaType !== "None / Auto-detect") {
+    lines.push(`The stock asset type is ${c.mediaType.toLowerCase()} — write the prompt for that kind of asset.`);
+  }
+  if (c.mediaType === "Transparent PNG") {
+    lines.push(
+      "The asset is a transparent-background PNG — an isolated subject with no background, made for cut-out use. Write the prompt for a transparent PNG stock asset."
+    );
+  }
   if (platform === "freepik" && aiGenerated) {
     lines.push("This is an AI-generated image — write the prompt so it works as an AI image prompt.");
   }

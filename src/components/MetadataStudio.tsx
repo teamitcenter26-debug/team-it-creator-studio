@@ -21,8 +21,8 @@ import {
   type GeminiKeyState,
 } from "@/components/StudioControls";
 
-type MediaType = "Photo" | "Video" | "Vector" | "Illustration";
-const MEDIA_TYPES: MediaType[] = ["Photo", "Video", "Vector", "Illustration"];
+type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
+const MEDIA_TYPES: MediaType[] = ["None / Auto-detect", "Photo", "Video", "Vector", "Illustration", "Transparent PNG"];
 
 const STOPWORDS = new Set([
   "a", "an", "the", "of", "in", "on", "at", "to", "and", "or", "with", "for",
@@ -60,7 +60,7 @@ type MetaControls = {
 
 const DEFAULT_META_CONTROLS: MetaControls = {
   singleWord: true,
-  mediaType: "Photo",
+  mediaType: "None / Auto-detect",
   prefixOn: false,
   prefixText: "",
   suffixOn: false,
@@ -103,7 +103,14 @@ function buildMetaInstruction(
   } else {
     lines.push("Do not add negative keywords.");
   }
-  lines.push(`The stock asset type is ${c.mediaType.toLowerCase()} — write the metadata for that kind of asset.`);
+  if (c.mediaType !== "None / Auto-detect") {
+    lines.push(`The stock asset type is ${c.mediaType.toLowerCase()} — write the metadata for that kind of asset.`);
+  }
+  if (c.mediaType === "Transparent PNG") {
+    lines.push(
+      "The asset is a transparent-background PNG — an isolated subject with no background, made for cut-out use. Write the title, description and keywords for a transparent PNG stock asset."
+    );
+  }
   if (c.customInstruction.trim()) {
     lines.push(`Extra instruction from the contributor: ${c.customInstruction.trim()}`);
   }
