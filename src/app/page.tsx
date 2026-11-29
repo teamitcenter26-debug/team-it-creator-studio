@@ -38,7 +38,7 @@ export default function HomePage() {
           <ProductCard icon="🎬" title="AI Motion Video Studio" description="Turn still images and ideas into motion videos for stock and social — with a clear, guided workflow." href="/video-studio" linkLabel="Explore Video Studio" />
           <ProductCard icon="🖼️" title="Windows AI Image Upscaler" description="A separate Windows desktop application that upscales images with AI. Desktop only — not a web or vector tool." href="/image-upscaler" linkLabel="Explore Image Upscaler" note="Windows desktop app · download in a later phase" />
           <ProductCard icon="🏷️" title="Stock Metadata Generator" description="Titles, descriptions and keywords for Adobe Stock, Shutterstock, Freepik and Dreamstime — with an IP Risk Checker warning." href="/metadata-generator" linkLabel="Explore Metadata Generator" />
-          <ProductCard icon="✒️" title="Adobe Illustrator Script Library" description="Ready-to-review Illustrator scripts with a Code Viewer and Copy Code. No downloads — copy and use in your own Illustrator." href="/vector-scripts" linkLabel="Explore Vector Scripts" note="Code Viewer + Copy Code only" />
+          <ProductCard icon="✒️" title="Adobe Illustrator Script Library" description="Ready-to-review Illustrator scripts with a description, Code Viewer, Copy Code and Download. Save the .jsx file on your computer and run it in your own Illustrator." href="/vector-scripts" linkLabel="Explore Vector Scripts" note="Code Viewer + Copy Code + Download" />
         </div>
       </section>
 
@@ -94,7 +94,7 @@ export default function HomePage() {
       {/* Vector Script Library Overview */}
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Vector" title="Adobe Illustrator Script Library" description="Useful Illustrator scripts, shown in a Code Viewer. Copy the code you need — there is no download button." />
+          <SectionHeading eyebrow="Vector" title="Adobe Illustrator Script Library" description="Useful Illustrator scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer." />
           <div className="mt-8 rounded-xl border border-slate-200 bg-slate p-5 font-mono text-sm text-white">
             <p className="text-white/70">// Example — Illustrator script preview</p>
             <p>var doc = app.activeDocument;</p>
