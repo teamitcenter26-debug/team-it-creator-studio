@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import { MetadataToolTabs } from "@/components/ImageToPrompt";
+import ToolGate from "@/components/ToolGate";
 import IpRiskDemo from "@/components/IpRiskDemo";
 import CtaSection from "@/components/CtaSection";
 
@@ -19,7 +20,9 @@ export default function MetadataGeneratorPage() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
         <div className="mt-10">
-          <MetadataToolTabs />
+          <ToolGate tool="Metadata Generator" next="/metadata-generator">
+            <MetadataToolTabs />
+          </ToolGate>
         </div>
 
         <h2 className="mt-12 text-2xl font-bold text-navy">Supported marketplaces</h2>
