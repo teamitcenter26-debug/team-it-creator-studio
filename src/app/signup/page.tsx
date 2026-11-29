@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
+import PasswordField from "@/components/PasswordField";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 
 /** Only same-site paths may be used as a return destination. */
@@ -83,8 +84,7 @@ export default function SignupPage() {
             <input id="signup-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
             <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-email">Email</label>
             <input id="signup-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-password">Password</label>
-            <input id="signup-password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+            <PasswordField id="signup-password" label="Password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} wrapperClassName="mt-4" />
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
               {busy ? "Creating…" : "Create account"}

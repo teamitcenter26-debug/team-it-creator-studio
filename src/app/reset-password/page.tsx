@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
+import PasswordField from "@/components/PasswordField";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL, RECOVERY_EMAIL } from "@/lib/site";
 
@@ -147,10 +148,8 @@ export default function ResetPasswordPage() {
                 <p className="mt-2 text-xs text-slate-500">For the owner account, enter the recovery email as a second check.</p>
               </>
             )}
-            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="reset-password">New password</label>
-            <input id="reset-password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="reset-confirm-password">Confirm new password</label>
-            <input id="reset-confirm-password" type="password" required minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repeat the new password" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+            <PasswordField id="reset-password" label="New password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} wrapperClassName="mt-4" />
+            <PasswordField id="reset-confirm-password" label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat the new password" minLength={6} wrapperClassName="mt-4" />
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
               {busy ? "Saving…" : "Set new password"}
