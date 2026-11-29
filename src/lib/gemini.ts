@@ -99,34 +99,30 @@ export function splitNegative(text: string): { prompt: string; negative: string 
 }
 
 /**
- * Sends one image + instruction to Gemini 2.0 Flash with the contributor's
- * own key and returns the raw reply text. Throws plain-language errors for
- * bad keys (400), quota (429, as GeminiQuotaError), forbidden (403) and
- * other Google errors. Network failures surface as TypeError for the
- * caller to translate.
+ * Sends one instruction (+ optionally one image) to Gemini 2.0 Flash with
+ * the contributor's own key and returns the raw reply text. Pass image as
+ * null for a text-only call. Throws plain-language errors for bad keys
+ * (400), quota (429, as GeminiQuotaError), forbidden (403) and other
+ * Google errors. Network failures surface as TypeError for the caller to
+ * translate.
  */
 export class GeminiQuotaError extends Error {}
 
 export async function callGeminiText(
   key: string,
   instruction: string,
-  image: ApiImage,
+  image: ApiImage | null,
   signal?: AbortSignal
 ): Promise<string> {
+  const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [{ text: instruction }];
+  if (image) parts.push({ inlineData: { mimeType: image.mime, data: image.data } });
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: instruction },
-              { inlineData: { mimeType: image.mime, data: image.data } },
-            ],
-          },
-        ],
+        contents: [{ parts }],
         generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
       }),
       signal,
@@ -161,7 +157,7 @@ export async function callGeminiText(
     .map((p) => p.text ?? "")
     .join("")
     .trim();
-  if (!text) throw new Error("Gemini returned no text. Try the image again.");
+  if (!text) throw new Error(image ? "Gemini returned no text. Try the image again." : "Gemini returned no text. Try again.");
   return text;
 }
 
@@ -196,17 +192,46 @@ export type PoolResult = {
 };
 
 /**
+ * Reads the contributor's saved Gemini key pool straight from the browser,
+ * so a check always uses the latest keys — including keys added in another
+ * part of this page. Returns an empty pool when nothing is saved.
+ */
+export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
+  try {
+    if (typeof window === "undefined") return { keys: [], activeId: null };
+    const raw = window.localStorage.getItem(KEYS_STORAGE);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { keys?: PoolKey[]; activeId?: string | null };
+      const list = Array.isArray(parsed.keys)
+        ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
+        : [];
+      if (list.length > 0) {
+        return {
+          keys: list,
+          activeId: parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id,
+        };
+      }
+    }
+    const old = window.localStorage.getItem(KEY_STORAGE);
+    if (old && old.trim()) return { keys: [{ id: "legacy", key: old.trim() }], activeId: "legacy" };
+  } catch {
+    // Corrupt storage — no keys.
+  }
+  return { keys: [], activeId: null };
+}
+
+/**
  * Calls Gemini with the contributor's key pool: the Active key first; if
  * Google answers 429 (quota/rate limit) it tries the next saved key, and
  * so on. Other errors (bad key, forbidden, network) stop immediately.
  * Returns the reply plus which key was actually used, so the UI can say
- * so plainly.
+ * so plainly. Pass image as null for a text-only call.
  */
 export async function callGeminiWithPool(
   keys: PoolKey[],
   activeId: string | null,
   instruction: string,
-  image: ApiImage,
+  image: ApiImage | null,
   signal?: AbortSignal
 ): Promise<PoolResult> {
   const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
