@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import ImageUpscaler from "@/components/ImageUpscaler";
+import ToolGate from "@/components/ToolGate";
 import CtaSection from "@/components/CtaSection";
 
 export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "Windows Desktop AI Image Upscaler: a separate downloadable desktop application for Windows. Try the working browser upscaler on this page now. Not a vector tool.", openGraph: { title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
@@ -11,7 +12,9 @@ export default function ImageUpscalerPage() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="Image Upscaler" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
         <div className="mt-10">
-          <ImageUpscaler />
+          <ToolGate tool="Image Upscaler" next="/image-upscaler">
+            <ImageUpscaler />
+          </ToolGate>
         </div>
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <div>

@@ -32,7 +32,11 @@ export default function MetadataGeneratorPage() {
 
         <h2 className="mt-12 text-2xl font-bold text-navy">Adobe Stock — IP Risk Checker</h2>
         <p className="mt-3 max-w-3xl text-slate-600">Before you submit to Adobe Stock, paste your draft title and keywords and the checker scans them for obvious IP indicators — such as recognisable brands, logos or protected characters — and tells you whether a manual review is needed.</p>
-        <div className="mt-6 max-w-3xl"><IpRiskDemo /></div>
+        <div className="mt-6 max-w-3xl">
+          <ToolGate tool="Metadata Generator" next="/metadata-generator">
+            <IpRiskDemo />
+          </ToolGate>
+        </div>
 
         <div className="mt-8 max-w-3xl rounded-xl border-2 border-navy bg-white p-6">
           <h3 className="text-lg font-bold text-navy">AI Disclaimer — please read</h3>
