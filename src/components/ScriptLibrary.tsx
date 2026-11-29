@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CodeViewer from "./CodeViewer";
+import { getSupabase, type Script } from "@/lib/supabase/client";
 
 export type ScriptEntry = {
   id: string;
@@ -63,6 +64,7 @@ function fileNameFor(title: string): string {
  */
 export default function ScriptLibrary() {
   const [custom, setCustom] = useState<ScriptEntry[]>([]);
+  const [adminScripts, setAdminScripts] = useState<ScriptEntry[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [code, setCode] = useState("");
@@ -77,6 +79,30 @@ export default function ScriptLibrary() {
     } catch {
       setCustom([]);
     }
+  }, []);
+
+  // Scripts the owner uploaded from the admin panel — published site-wide
+  // (public.scripts). If the table does not exist yet (supabase-scripts.sql
+  // not run), the library simply shows the built-in scripts.
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase
+      .from("scripts")
+      .select("id, title, description, code, created_at")
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (error || !data) return;
+        setAdminScripts(
+          (data as Script[]).map((s) => ({
+            id: `admin-${s.id}`,
+            title: s.title,
+            description: s.description || "",
+            language: "ExtendScript (.jsx)",
+            code: s.code,
+          }))
+        );
+      });
   }, []);
 
   const saveCustom = (list: ScriptEntry[]) => {
@@ -136,7 +162,7 @@ export default function ScriptLibrary() {
     saveCustom(custom.filter((s) => s.id !== id));
   };
 
-  const scripts = [...BUILTIN_SCRIPTS, ...custom];
+  const scripts = [...BUILTIN_SCRIPTS, ...adminScripts, ...custom];
 
   return (
     <>

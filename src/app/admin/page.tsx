@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
-import { getSupabase, type Payment } from "@/lib/supabase/client";
+import { getSupabase, type Payment, type Script } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 
 function isMissingTableError(message: string): boolean {
@@ -34,6 +34,17 @@ export default function AdminDashboardPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [setupMissing, setSetupMissing] = useState(false);
+  // Vector Scripts uploaded from here (public.scripts, site-wide).
+  const [scripts, setScripts] = useState<Script[]>([]);
+  const [scriptsMissing, setScriptsMissing] = useState(false);
+  const [sTitle, setSTitle] = useState("");
+  const [sDescription, setSDescription] = useState("");
+  const [sCode, setSCode] = useState("");
+  const [sFileName, setSFileName] = useState("");
+  const [sError, setSError] = useState("");
+  const [sSaved, setSSaved] = useState("");
+  const [sBusy, setSBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = async () => {
     const supabase = getSupabase();
@@ -64,6 +75,95 @@ export default function AdminDashboardPage() {
     } else {
       setPayments((paymentData as Payment[]) || []);
     }
+    const { data: scriptData, error: scriptError } = await supabase
+      .from("scripts")
+      .select("id, title, description, code, created_at")
+      .order("created_at", { ascending: false });
+    if (scriptError) {
+      if (isMissingTableError(scriptError.message)) {
+        setScriptsMissing(true);
+      }
+    } else {
+      setScripts((scriptData as Script[]) || []);
+    }
+  };
+
+  const loadScriptsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("scripts")
+      .select("id, title, description, code, created_at")
+      .order("created_at", { ascending: false });
+    if (!fetchError && data) setScripts(data as Script[]);
+  };
+
+  const onScriptFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!/\.jsx?$|\.txt$/i.test(file.name)) {
+      setSError("Please choose a .jsx, .js or .txt script file.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSCode(String(reader.result || ""));
+      setSFileName(file.name);
+      setSError("");
+      if (!sTitle) setSTitle(file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+    };
+    reader.onerror = () => setSError("That file could not be read. Please try again.");
+    reader.readAsText(file);
+  };
+
+  const uploadScript = async () => {
+    setSError("");
+    setSSaved("");
+    if (!sTitle.trim()) {
+      setSError("Please give the script a title.");
+      return;
+    }
+    if (!sCode.trim()) {
+      setSError("Please paste the script code, or upload a .jsx file.");
+      return;
+    }
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setSBusy(true);
+    const { error: insertError } = await supabase.from("scripts").insert({
+      title: sTitle.trim(),
+      description: sDescription.trim(),
+      code: sCode.trim(),
+    });
+    setSBusy(false);
+    if (insertError) {
+      if (isMissingTableError(insertError.message)) {
+        setScriptsMissing(true);
+        setSError("The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then try again.");
+      } else {
+        setSError(insertError.message);
+      }
+      return;
+    }
+    setSSaved(`“${sTitle.trim()}” uploaded — it now shows in the Vector Scripts library for all contributors.`);
+    setSTitle("");
+    setSDescription("");
+    setSCode("");
+    setSFileName("");
+    await loadScriptsOnly();
+  };
+
+  const deleteScript = async (id: string, title: string) => {
+    if (!window.confirm(`Delete the script “${title}”? It will disappear from the Vector Scripts library for everyone.`)) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setDeletingId(id);
+    const { error: deleteError } = await supabase.from("scripts").delete().eq("id", id);
+    setDeletingId(null);
+    if (deleteError) {
+      setSError(deleteError.message);
+      return;
+    }
+    setScripts(scripts.filter((s) => s.id !== id));
   };
 
   useEffect(() => {
@@ -203,6 +303,79 @@ export default function AdminDashboardPage() {
             <p className="pt-2 text-sm text-slate-600">
               <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/payments">Review all payments and approve →</Link>
             </p>
+          </div>
+        )}
+
+        <h2 className="mt-10 text-lg font-bold text-navy">Vector Scripts</h2>
+        <p className="mt-1 text-sm text-slate-600">Upload an Illustrator script here and it appears in the Vector Scripts library for all contributors.</p>
+        {scriptsMissing && (
+          <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+            The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then reload this page.
+          </p>
+        )}
+        <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+          <label className="block text-sm font-semibold text-navy" htmlFor="admin-script-title">Script title</label>
+          <input
+            id="admin-script-title"
+            type="text"
+            value={sTitle}
+            onChange={(e) => setSTitle(e.target.value)}
+            placeholder="Example: Export all artboards as PNG"
+            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+          />
+
+          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-desc">Description — what does this script do?</label>
+          <textarea
+            id="admin-script-desc"
+            value={sDescription}
+            onChange={(e) => setSDescription(e.target.value)}
+            rows={3}
+            placeholder="Write a short description contributors will read before they download it."
+            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+          />
+
+          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-code">Script code</label>
+          <textarea
+            id="admin-script-code"
+            value={sCode}
+            onChange={(e) => setSCode(e.target.value)}
+            rows={8}
+            placeholder="Paste your ExtendScript (.jsx) code here…"
+            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-700"
+          />
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+              Upload a .jsx file
+              <input type="file" accept=".jsx,.js,.txt" className="hidden" onChange={(e) => onScriptFile(e.target.files?.[0])} />
+            </label>
+            {sFileName && <span className="text-xs text-slate-500">Loaded: {sFileName}</span>}
+          </div>
+
+          {sError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{sError}</p>}
+          {sSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{sSaved}</p>}
+
+          <button type="button" onClick={uploadScript} disabled={sBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+            {sBusy ? "Uploading…" : "Upload script"}
+          </button>
+        </div>
+
+        <h3 className="mt-8 text-base font-bold text-navy">Uploaded scripts ({scripts.length})</h3>
+        {scripts.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No scripts uploaded yet.</p>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {scripts.map((s) => (
+              <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div>
+                  <p className="font-semibold text-navy">{s.title}</p>
+                  <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
+                </div>
+                <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                  {deletingId === s.id ? "Deleting…" : "Delete"}
+                </button>
+              </article>
+            ))}
           </div>
         )}
       </div>

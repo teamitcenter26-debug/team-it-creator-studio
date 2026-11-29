@@ -29,6 +29,15 @@ export type Profile = {
   plan_active: boolean;
 };
 
+/** One Illustrator script uploaded by the owner (public.scripts table). */
+export type Script = {
+  id: string;
+  title: string;
+  description: string | null;
+  code: string;
+  created_at: string;
+};
+
 /** One manual bKash payment submission (public.payments table). */
 export type Payment = {
   id: string;

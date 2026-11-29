@@ -139,7 +139,12 @@ export default function AdminPaymentsPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
-        <SectionHeading align="left" eyebrow="Admin" title="Payment review" description="bKash payments waiting for approval. Approve only after you have checked the money arrived." />
+        <p className="text-sm">
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">← Back to dashboard</Link>
+        </p>
+        <div className="mt-4">
+          <SectionHeading align="left" eyebrow="Admin" title="Payment review" description="bKash payments waiting for approval. Approve only after you have checked the money arrived." />
+        </div>
         {setupMissing && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
             The payments table is not set up yet. Run supabase-payments.sql in the Supabase dashboard (SQL Editor), then reload this page.
