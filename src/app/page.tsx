@@ -86,12 +86,6 @@ export default function HomePage() {
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow="Vector" title="Adobe Illustrator Script Library" description="Useful Illustrator scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer." />
-          <div className="mt-8 rounded-xl border border-slate-200 bg-slate p-5 font-mono text-sm text-white">
-            <p className="text-white/70">// Example — Illustrator script preview</p>
-            <p>var doc = app.activeDocument;</p>
-            <p>var sel = doc.selection;</p>
-            <p>alert(&quot;Selected: &quot; + sel.length + &quot; objects&quot;);</p>
-          </div>
           <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Library →</Link>
         </div>
       </section>
