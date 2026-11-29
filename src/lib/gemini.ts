@@ -6,7 +6,8 @@
  * its own and never sees the key.
  */
 
-export const KEY_STORAGE = "itcs_gemini_api_key";
+export const KEY_STORAGE = "itcs_gemini_api_key"; // legacy single-key storage (migrated on load)
+export const KEYS_STORAGE = "itcs_gemini_api_keys"; // key pool: JSON { keys: [{id, key}], activeId }
 export const MAX_API_SIDE = 1024;
 export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -100,9 +101,12 @@ export function splitNegative(text: string): { prompt: string; negative: string 
 /**
  * Sends one image + instruction to Gemini 2.0 Flash with the contributor's
  * own key and returns the raw reply text. Throws plain-language errors for
- * bad keys (400), quota (429), forbidden (403) and other Google errors.
- * Network failures surface as TypeError for the caller to translate.
+ * bad keys (400), quota (429, as GeminiQuotaError), forbidden (403) and
+ * other Google errors. Network failures surface as TypeError for the
+ * caller to translate.
  */
+export class GeminiQuotaError extends Error {}
+
 export async function callGeminiText(
   key: string,
   instruction: string,
@@ -143,7 +147,7 @@ export async function callGeminiText(
       );
     }
     if (res.status === 429) {
-      throw new Error("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
+      throw new GeminiQuotaError("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
     }
     if (res.status === 403) {
       throw new Error("Google refused this request for your key. Make sure the Generative Language API is enabled for it in Google AI Studio.");
@@ -172,6 +176,63 @@ export function downloadBlob(blob: Blob, filename: string) {
 
 export function csvEscape(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
+}
+
+/** Masks a key the way the setup popup shows it: first 4 + "..." + last 4. */
+export function maskKey(key: string): string {
+  const k = key.trim();
+  if (k.length <= 8) return "••••••••";
+  return `${k.slice(0, 4)}...${k.slice(-4)}`;
+}
+
+export type PoolKey = { id: string; key: string };
+
+export type PoolResult = {
+  text: string;
+  usedKeyId: string;
+  usedKeyMasked: string;
+  rotated: boolean;
+  rotatedFromMasked: string | null;
+};
+
+/**
+ * Calls Gemini with the contributor's key pool: the Active key first; if
+ * Google answers 429 (quota/rate limit) it tries the next saved key, and
+ * so on. Other errors (bad key, forbidden, network) stop immediately.
+ * Returns the reply plus which key was actually used, so the UI can say
+ * so plainly.
+ */
+export async function callGeminiWithPool(
+  keys: PoolKey[],
+  activeId: string | null,
+  instruction: string,
+  image: ApiImage,
+  signal?: AbortSignal
+): Promise<PoolResult> {
+  const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+  let lastQuotaError: GeminiQuotaError | null = null;
+  let firstMasked: string | null = null;
+  for (const k of ordered) {
+    try {
+      const text = await callGeminiText(k.key, instruction, image, signal);
+      return {
+        text,
+        usedKeyId: k.id,
+        usedKeyMasked: maskKey(k.key),
+        rotated: firstMasked !== null,
+        rotatedFromMasked: firstMasked,
+      };
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      if (e instanceof GeminiQuotaError) {
+        if (firstMasked === null) firstMasked = maskKey(k.key);
+        lastQuotaError = e;
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastQuotaError ?? new Error("No Gemini API key is saved.");
 }
 
 /** Cuts text to at most `max` characters, at a word boundary where possible. */

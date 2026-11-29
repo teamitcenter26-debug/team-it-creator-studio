@@ -1,133 +1,396 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KEY_STORAGE } from "@/lib/gemini";
+import { KEYS_STORAGE, KEY_STORAGE, maskKey } from "@/lib/gemini";
 import { PLATFORMS, getPlatform, type PlatformId } from "@/lib/platforms";
 
-/* ---- Shared Gemini API key (one key for the whole page, both tabs) ---- */
+/* ---- Shared Gemini API key pool (one pool for the whole page, both tabs) ---- */
+
+export type GeminiKey = { id: string; key: string };
 
 export type GeminiKeyState = {
-  apiKey: string;
-  setApiKey: (v: string) => void;
+  keys: GeminiKey[];
+  activeId: string | null;
+  activeKey: string | null;
   keySaved: boolean;
-  showKey: boolean;
-  setShowKey: (v: boolean) => void;
-  /** Saves the key in this browser; returns an error message or null. */
-  saveKey: () => string | null;
-  clearKey: () => void;
+  /** Adds a key; returns an error message or null. */
+  addKey: (key: string) => string | null;
+  removeKey: (id: string) => void;
+  setActive: (id: string) => void;
 };
 
+function newKeyId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function useGeminiKey(): GeminiKeyState {
-  const [apiKey, setApiKeyState] = useState("");
-  const [keySaved, setKeySaved] = useState(false);
-  const [showKey, setShowKey] = useState(false);
+  const [keys, setKeys] = useState<GeminiKey[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const persist = (next: GeminiKey[], nextActive: string | null) => {
+    try {
+      window.localStorage.setItem(KEYS_STORAGE, JSON.stringify({ keys: next, activeId: nextActive }));
+    } catch {
+      // Storage unavailable — keys still work for this session.
+    }
+  };
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(KEY_STORAGE);
-      if (saved) {
-        setApiKeyState(saved);
-        setKeySaved(true);
+      const raw = window.localStorage.getItem(KEYS_STORAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { keys?: GeminiKey[]; activeId?: string | null };
+        const list = Array.isArray(parsed.keys)
+          ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
+          : [];
+        if (list.length > 0) {
+          setKeys(list);
+          setActiveId(parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id);
+          return;
+        }
+      }
+      // One-time migration from the old single-key storage.
+      const old = window.localStorage.getItem(KEY_STORAGE);
+      if (old && old.trim()) {
+        const migrated = [{ id: newKeyId(), key: old.trim() }];
+        setKeys(migrated);
+        setActiveId(migrated[0]!.id);
+        persist(migrated, migrated[0]!.id);
+        window.localStorage.removeItem(KEY_STORAGE);
       }
     } catch {
-      // localStorage unavailable — the key simply will not be remembered.
+      // Corrupt storage — start with no keys.
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const setApiKey = (v: string) => {
-    setApiKeyState(v);
-    setKeySaved(false);
+  const addKey = (raw: string): string | null => {
+    const key = raw.trim();
+    if (!key) return "Paste a Gemini API key first — get one free from Google AI Studio.";
+    if (keys.some((k) => k.key === key)) return "That key is already saved.";
+    const next = [...keys, { id: newKeyId(), key }];
+    const nextActive = activeId ?? next[0]!.id;
+    setKeys(next);
+    setActiveId(nextActive);
+    persist(next, nextActive);
+    return null;
   };
 
-  const saveKey = (): string | null => {
-    const key = apiKey.trim();
-    if (!key) return "Paste your Gemini API key first — get one free from Google AI Studio.";
-    try {
-      window.localStorage.setItem(KEY_STORAGE, key);
-      setKeySaved(true);
-      return null;
-    } catch {
-      return "Could not save the key in this browser — it will still work for this session.";
-    }
+  const removeKey = (id: string) => {
+    const next = keys.filter((k) => k.id !== id);
+    const nextActive = id === activeId ? (next[0]?.id ?? null) : activeId;
+    setKeys(next);
+    setActiveId(nextActive);
+    persist(next, nextActive);
   };
 
-  const clearKey = () => {
-    try {
-      window.localStorage.removeItem(KEY_STORAGE);
-    } catch {
-      // Ignore — the key is already gone from state.
-    }
-    setApiKeyState("");
-    setKeySaved(false);
-    setShowKey(false);
+  const setActive = (id: string) => {
+    if (!keys.some((k) => k.id === id)) return;
+    setActiveId(id);
+    persist(keys, id);
   };
 
-  return { apiKey, setApiKey, keySaved, showKey, setShowKey, saveKey, clearKey };
+  const activeKey = keys.find((k) => k.id === activeId)?.key ?? null;
+  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, removeKey, setActive };
 }
 
-export function GeminiReadyBadge({ keySaved }: { keySaved: boolean }) {
-  if (keySaved) {
-    return (
-      <span className="rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-        Gemini Ready ✓
-      </span>
-    );
-  }
+/* ---- Gemini API setup popup (opens from the badge) ---- */
+
+function EyeIcon({ off }: { off?: boolean }) {
   return (
-    <span className="rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-400">No key saved</span>
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off && <path strokeLinecap="round" d="M4 4l16 16" />}
+    </svg>
   );
 }
 
-export function GeminiKeyField({ gemini, onError }: { gemini: GeminiKeyState; onError: (msg: string) => void }) {
-  const onSave = () => {
-    const err = gemini.saveKey();
-    onError(err ?? "");
-  };
+function CopyIcon() {
   return (
-    <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
-      <p className="text-sm font-semibold text-white">Your Gemini API key</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-400">
-        Get a free key from Google AI Studio —{" "}
-        <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="font-semibold text-cyan hover:underline">
-          aistudio.google.com
-        </a>{" "}
-        — then paste it here. It stays in this browser only and is never sent to our server.
-      </p>
-      <input
-        type={gemini.showKey ? "text" : "password"}
-        value={gemini.apiKey}
-        onChange={(e) => gemini.setApiKey(e.target.value)}
-        placeholder="AIza… — your Gemini API key"
-        autoComplete="off"
-        className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-      />
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => gemini.setShowKey(!gemini.showKey)}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
-        >
-          {gemini.showKey ? "Hide key" : "Show key"}
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
-        >
-          Save key in this browser
-        </button>
-        {gemini.keySaved && (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15V5a2 2 0 0 1 2-2h10" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+    </svg>
+  );
+}
+
+export function GeminiKeyModal({ gemini, open, onClose }: { gemini: GeminiKeyState; open: boolean; onClose: () => void }) {
+  const [provider, setProvider] = useState<"gemini" | "mistral">("gemini");
+  const [newKey, setNewKey] = useState("");
+  const [newKeyError, setNewKeyError] = useState("");
+  const [visibleIds, setVisibleIds] = useState<string[]>([]);
+  const [copiedId, setCopiedId] = useState("");
+  const [showHowTo, setShowHowTo] = useState(false);
+
+  if (!open) return null;
+
+  const saveNewKey = () => {
+    const err = gemini.addKey(newKey);
+    if (err) {
+      setNewKeyError(err);
+      return;
+    }
+    setNewKey("");
+    setNewKeyError("");
+  };
+
+  const copyKey = async (id: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(""), 2000);
+    } catch {
+      // Clipboard unavailable — the key is still visible on Show.
+    }
+  };
+
+  const toggleVisible = (id: string) =>
+    setVisibleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const iconButton =
+    "rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Gemini API setup"
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-end border-b border-slate-800 px-4 py-3">
           <button
             type="button"
-            onClick={gemini.clearKey}
-            className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+            onClick={onClose}
+            aria-label="Close"
+            className="rounded-full border border-slate-700 px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
           >
-            Remove key
+            ✕
           </button>
-        )}
+        </div>
+
+        <div className="px-5 py-4">
+          <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1" role="tablist" aria-label="AI provider">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={provider === "gemini"}
+              onClick={() => setProvider("gemini")}
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
+                provider === "gemini" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              Gemini
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={provider === "mistral"}
+              onClick={() => setProvider("mistral")}
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
+                provider === "mistral" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              Mistral
+            </button>
+          </div>
+
+          {provider === "mistral" ? (
+            <div className="mt-4">
+              <h2 className="text-lg font-bold text-white">Mistral API setup</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                Mistral is not connected on this site yet — Gemini is the supported provider for generation. Add your Gemini API keys on
+                the Gemini tab to start generating.
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-4 w-full rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+              >
+                Close
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4">
+              <h2 className="text-lg font-bold text-white">Google Gemini API setup</h2>
+              <p className="mt-1 text-sm text-slate-400">Please set up 2 Gemini API keys to start generation.</p>
+
+              {gemini.keys.length === 0 ? (
+                <p className="mt-4 rounded-lg border border-slate-800 bg-slate-950 px-3 py-3 text-sm text-slate-400">
+                  No keys saved yet — add your first Gemini API key below.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {gemini.keys.map((k) => {
+                    const visible = visibleIds.includes(k.id);
+                    const isActive = k.id === gemini.activeId;
+                    return (
+                      <li
+                        key={k.id}
+                        onClick={() => gemini.setActive(k.id)}
+                        title="Click to make this key Active"
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${
+                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate-950"
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-200">
+                          {visible ? k.key : maskKey(k.key)}
+                        </span>
+                        {isActive && <span className="shrink-0 text-xs font-semibold text-emerald-300">✓ Active</span>}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleVisible(k.id);
+                          }}
+                          aria-label={visible ? "Hide key" : "Show key"}
+                          title={visible ? "Hide key" : "Show key"}
+                          className={iconButton}
+                        >
+                          <EyeIcon off={visible} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void copyKey(k.id, k.key);
+                          }}
+                          aria-label="Copy key"
+                          title={copiedId === k.id ? "Copied!" : "Copy key"}
+                          className={`${iconButton} ${copiedId === k.id ? "border-emerald-400/60 text-emerald-300" : ""}`}
+                        >
+                          <CopyIcon />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            gemini.removeKey(k.id);
+                          }}
+                          aria-label="Delete key"
+                          title="Delete key"
+                          className={`${iconButton} hover:border-red-400/60 hover:text-red-300`}
+                        >
+                          <TrashIcon />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {copiedId && <p className="mt-2 text-xs font-medium text-emerald-300">Key copied ✓</p>}
+
+              <div className="mt-3 flex gap-2">
+                <input
+                  type="password"
+                  value={newKey}
+                  onChange={(e) => setNewKey(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveNewKey();
+                  }}
+                  placeholder="AIza… — paste a Gemini API key"
+                  autoComplete="off"
+                  aria-label="Add a Gemini API key"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={saveNewKey}
+                  className="shrink-0 rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
+                >
+                  Save key
+                </button>
+              </div>
+              {newKeyError && <p className="mt-2 text-xs font-medium text-red-300">{newKeyError}</p>}
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                Keys are stored in this browser only — never on our server. Click a key to make it Active. If the Active key hits its
+                Google quota, generation automatically tries your next saved key.
+              </p>
+
+              <a
+                href="https://aistudio.google.com"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 block rounded-xl border border-cyan/60 px-4 py-3 text-center text-sm font-semibold text-cyan hover:bg-cyan/10"
+              >
+                ↗ Open Google AI Studio to Get Free API
+              </a>
+
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowHowTo((v) => !v)}
+                  className="flex-1 rounded-xl border border-rose-400/60 px-4 py-2 text-sm font-semibold text-rose-300 hover:bg-rose-400/10"
+                >
+                  ▶ How to Set API
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  Close
+                </button>
+              </div>
+              {showHowTo && (
+                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+                  <li>Open Google AI Studio and sign in with your Google account.</li>
+                  <li>Click “Create API key” and copy the key.</li>
+                  <li>Paste the key in the field above and press “Save key”.</li>
+                  <li>Add a second key the same way, so generation can switch keys if one hits its quota.</li>
+                </ol>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
+                <p className="text-xs text-slate-400">Need help creating an API key?</p>
+                <a
+                  href="https://wa.me/8801618422240"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-emerald-400/60 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/10"
+                >
+                  WhatsApp Help
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-      {gemini.keySaved && <p className="mt-2 text-xs font-medium text-emerald-300">Key saved in this browser. Nothing is sent to our server.</p>}
     </div>
+  );
+}
+
+/** The badge in the controls panel — opens the Gemini API setup popup. */
+export function GeminiKeyBadge({ gemini }: { gemini: GeminiKeyState }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={
+          gemini.keySaved
+            ? "rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300"
+            : "rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-800"
+        }
+      >
+        {gemini.keySaved ? "Gemini Ready ✓" : "Set Gemini key"}
+      </button>
+      <GeminiKeyModal gemini={gemini} open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
@@ -156,11 +419,11 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
 export function StudioTabs({
   active,
   onSelect,
-  keySaved,
+  gemini,
 }: {
   active: "metadata" | "prompt";
   onSelect: (t: "metadata" | "prompt") => void;
-  keySaved: boolean;
+  gemini: GeminiKeyState;
 }) {
   const miniTab = (isActive: boolean) =>
     `rounded-lg px-4 py-2 text-sm font-semibold ${isActive ? "bg-cyan text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}`;
@@ -172,7 +435,7 @@ export function StudioTabs({
       <button type="button" onClick={() => onSelect("prompt")} className={miniTab(active === "prompt")}>
         Prompts
       </button>
-      <GeminiReadyBadge keySaved={keySaved} />
+      <GeminiKeyBadge gemini={gemini} />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import {
   ACCEPTED_TYPES,
-  callGeminiText,
+  callGeminiWithPool,
   csvEscape,
   downloadBlob,
   makeSampleImage,
@@ -14,7 +14,6 @@ import {
 import { embedMetadataFile } from "@/lib/embedMetadata";
 import { getPlatform, type PlatformId } from "@/lib/platforms";
 import {
-  GeminiKeyField,
   PlatformSelector,
   PlatformSettings,
   StudioTabs,
@@ -196,6 +195,7 @@ export default function MetadataStudio({
   const [files, setFiles] = useState<MetaFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [poolNote, setPoolNote] = useState("");
   const [embedNote, setEmbedNote] = useState("");
   const [copied, setCopied] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -269,10 +269,10 @@ export default function MetadataStudio({
     setEmbedNote("");
   };
 
-  const generateOne = async (file: MetaFile, key: string, instruction: string, signal: AbortSignal) => {
+  const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    const text = await callGeminiText(key, instruction, file.apiImage, signal);
-    const parsed = parseMetadata(text);
+    const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
+    const parsed = parseMetadata(result.text);
     if (!parsed.title && parsed.keywords.length === 0) {
       throw new Error("Gemini returned no usable metadata. Try the image again.");
     }
@@ -293,20 +293,23 @@ export default function MetadataStudio({
       keywords: cleaned.slice(0, cap),
       dropped: cleaned.slice(cap),
       negativeKeywords: negative,
+      usedKeyMasked: result.usedKeyMasked,
+      rotated: result.rotated,
+      rotatedFromMasked: result.rotatedFromMasked,
     };
   };
 
   const generateAll = async () => {
     setError("");
+    setPoolNote("");
     setEmbedNote("");
     setCopied("");
     if (files.length === 0) {
       setError("Upload at least one image first — or try the sample image.");
       return;
     }
-    const key = gemini.apiKey.trim();
-    if (!key) {
-      setError("Paste your own Gemini API key first — get one free from Google AI Studio (link in the controls panel).");
+    if (gemini.keys.length === 0) {
+      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
       return;
     }
     const targets = files.filter((f) => f.apiImage);
@@ -324,7 +327,12 @@ export default function MetadataStudio({
         if (stopRef.current) break;
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" });
         try {
-          const result = await generateOne(file, key, instruction, controller.signal);
+          const result = await generateOne(file, instruction, controller.signal);
+          if (result.rotated) {
+            setPoolNote(
+              `The Active key (${result.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
+            );
+          }
           updateFile(file.id, { status: "done", ...result });
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") {
@@ -422,7 +430,7 @@ export default function MetadataStudio({
             </button>
           </div>
 
-          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} keySaved={gemini.keySaved} />
+          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} gemini={gemini} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -534,8 +542,6 @@ export default function MetadataStudio({
               />
             </div>
           </div>
-
-          <GeminiKeyField gemini={gemini} onError={setError} />
         </div>
 
         {/* RIGHT — Upload Files + results */}
@@ -672,10 +678,11 @@ export default function MetadataStudio({
             </button>
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            The images and your key go straight from your browser to Google Gemini. No call is made until you press Generate Metadata.
+            The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Metadata.
           </p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
+          {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}
           {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">{embedNote}</p>}
 
           {doneFiles.length === 0 ? (
@@ -825,7 +832,7 @@ export default function MetadataStudio({
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
-              <li>Paste your own free Gemini API key from Google AI Studio and save it in this browser.</li>
+              <li>Add one or more of your own free Gemini API keys — click “Set Gemini key” in the controls panel, paste a key from Google AI Studio and save it.</li>
               <li>Adjust the Generation Controls — title length, keywords count, media type, prefix/suffix and your own instruction.</li>
               <li>Press Generate Metadata. Each image is sent to Gemini from your browser, one at a time.</li>
               <li>Copy a title, description or keywords, download all results as CSV, or download the image with its metadata embedded.</li>

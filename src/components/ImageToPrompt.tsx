@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import MetadataStudio from "@/components/MetadataStudio";
 import {
   ACCEPTED_TYPES,
-  callGeminiText,
+  callGeminiWithPool,
   csvEscape,
   downloadBlob,
   makeSampleImage,
@@ -14,7 +14,6 @@ import {
 } from "@/lib/gemini";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
 import {
-  GeminiKeyField,
   PlatformSelector,
   PlatformSettings,
   StudioTabs,
@@ -126,6 +125,7 @@ export default function ImageToPrompt({
   const [files, setFiles] = useState<PromptFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [poolNote, setPoolNote] = useState("");
   const [copied, setCopied] = useState("");
   const [dragging, setDragging] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
@@ -194,22 +194,22 @@ export default function ImageToPrompt({
     return `${pre}${text}${suf}`;
   };
 
-  const generateOne = async (file: PromptFile, key: string, instruction: string, signal: AbortSignal) => {
+  const generateOne = async (file: PromptFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    const text = await callGeminiText(key, instruction, file.apiImage, signal);
-    return splitNegative(text);
+    const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
+    return { ...splitNegative(result.text), usedKeyMasked: result.usedKeyMasked, rotated: result.rotated, rotatedFromMasked: result.rotatedFromMasked };
   };
 
   const generateAll = async () => {
     setError("");
+    setPoolNote("");
     setCopied("");
     if (files.length === 0) {
       setError("Upload at least one image first — or try the sample image.");
       return;
     }
-    const key = gemini.apiKey.trim();
-    if (!key) {
-      setError("Paste your own Gemini API key first — get one free from Google AI Studio (link in the controls panel).");
+    if (gemini.keys.length === 0) {
+      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
       return;
     }
     const targets = files.filter((f) => f.apiImage);
@@ -227,7 +227,12 @@ export default function ImageToPrompt({
         if (stopRef.current) break;
         updateFile(file.id, { status: "generating", prompt: "", negative: "", error: "" });
         try {
-          const split = await generateOne(file, key, instruction, controller.signal);
+          const split = await generateOne(file, instruction, controller.signal);
+          if (split.rotated) {
+            setPoolNote(
+              `The Active key (${split.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
+            );
+          }
           updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") {
@@ -316,7 +321,7 @@ export default function ImageToPrompt({
             </button>
           </div>
 
-          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} keySaved={gemini.keySaved} />
+          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} gemini={gemini} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -398,8 +403,6 @@ export default function ImageToPrompt({
               />
             </div>
           </div>
-
-          <GeminiKeyField gemini={gemini} onError={setError} />
         </div>
 
         {/* RIGHT — Upload Files + results */}
@@ -535,10 +538,11 @@ export default function ImageToPrompt({
             </button>
           </div>
           <p className="mt-2 text-xs text-slate-500">
-            The images and your key go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
+            The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
           </p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
+          {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}
 
           {doneFiles.length === 0 ? (
             <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
@@ -608,7 +612,7 @@ export default function ImageToPrompt({
           {showHowTo && (
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
-              <li>Paste your own free Gemini API key from Google AI Studio and save it in this browser.</li>
+              <li>Add one or more of your own free Gemini API keys — click “Set Gemini key” in the controls panel, paste a key from Google AI Studio and save it.</li>
               <li>Adjust the Generation Controls — detail length, media type, white background, camera parameters, prefix/suffix and your own instruction.</li>
               <li>Press Generate Prompts. Each image is sent to Gemini from your browser, one at a time.</li>
               <li>Copy a prompt, download one file&rsquo;s .txt, or export all prompts as CSV or one TXT file.</li>
