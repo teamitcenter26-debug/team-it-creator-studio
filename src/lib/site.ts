@@ -19,7 +19,6 @@ export const NAV_LINKS = [
   { label: "Image Upscaler", href: "/image-upscaler" },
   { label: "Metadata Generator", href: "/metadata-generator" },
   { label: "Vector Scripts", href: "/vector-scripts" },
-  { label: "Pricing", href: "/pricing" },
   { label: "FAQ", href: "/faq" },
   { label: "Contact", href: "/contact" },
 ];
@@ -68,5 +67,5 @@ export const ALL_ROUTES = [
   "", "about", "features", "video-studio", "image-upscaler",
   "metadata-generator", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
-  "ai-disclaimer", "copyright-ip",
+  "ai-disclaimer", "copyright-ip", "login",
 ];

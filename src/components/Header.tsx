@@ -21,7 +21,7 @@ export default function Header() {
           {NAV_LINKS.slice(0, 8).map((l) => (
             <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</Link>
           ))}
-          <Link href="/pricing" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">See Pricing</Link>
+          <Link href="/login" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Login</Link>
         </nav>
         <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium lg:hidden" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
           {open ? "Close menu" : "Menu"}
@@ -33,6 +33,7 @@ export default function Header() {
             {NAV_LINKS.map((l) => (
               <li key={l.href}><Link href={l.href} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</Link></li>
             ))}
+            <li><Link href="/login" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Login</Link></li>
           </ul>
         </nav>
       )}
