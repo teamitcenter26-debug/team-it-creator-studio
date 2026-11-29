@@ -83,7 +83,7 @@ export default function HomePage() {
             <Link href="/metadata-generator" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Metadata Generator →</Link>
           </div>
           <div className="space-y-3">
-            <p className="rounded-md bg-yellow-50 px-3 py-2 text-xs font-medium text-yellow-800">Demo preview — not a working tool</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — generate metadata and check IP risk</p>
             <IpRiskBadge level="green" />
             <IpRiskBadge level="yellow" />
             <IpRiskBadge level="red" />

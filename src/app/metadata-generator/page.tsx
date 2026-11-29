@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
+import MetadataStudio from "@/components/MetadataStudio";
 import IpRiskDemo from "@/components/IpRiskDemo";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with an IP Risk Checker warning system. Demo preview — never a guarantee of IP clearance or acceptance.", openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with IP risk warnings." } };
+export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with an IP Risk Checker warning system. Works in your browser — never a guarantee of IP clearance or acceptance.", openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with IP risk warnings." } };
 
 const SITES = [
   { name: "Adobe Stock", note: "Includes the IP Risk Checker warning below." },
@@ -17,7 +18,9 @@ export default function MetadataGeneratorPage() {
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
-        <p className="mt-6 max-w-3xl rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Demo preview — not a working tool. No metadata is generated on this page and no AI service is connected.</p>
+        <div className="mt-10">
+          <MetadataStudio />
+        </div>
 
         <h2 className="mt-12 text-2xl font-bold text-navy">Supported marketplaces</h2>
         <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -25,7 +28,7 @@ export default function MetadataGeneratorPage() {
         </div>
 
         <h2 className="mt-12 text-2xl font-bold text-navy">Adobe Stock — IP Risk Checker</h2>
-        <p className="mt-3 max-w-3xl text-slate-600">Before you submit to Adobe Stock, the checker shows a warning level for your draft. It looks for obvious IP indicators — such as recognisable brands, logos or protected characters — and tells you whether a manual review is needed.</p>
+        <p className="mt-3 max-w-3xl text-slate-600">Before you submit to Adobe Stock, paste your draft title and keywords and the checker scans them for obvious IP indicators — such as recognisable brands, logos or protected characters — and tells you whether a manual review is needed.</p>
         <div className="mt-6 max-w-3xl"><IpRiskDemo /></div>
 
         <div className="mt-8 max-w-3xl rounded-xl border-2 border-navy bg-white p-6">
