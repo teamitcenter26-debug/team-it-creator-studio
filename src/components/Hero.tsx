@@ -1,19 +1,84 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 type Props = { title: string; subtitle: string; primaryHref?: string; primaryLabel?: string; secondaryHref?: string; secondaryLabel?: string };
 
+type SlideButton = { label: string; href: string; primary: boolean };
+type Slide = { eyebrow: string; title: string; subtitle: string; buttons: SlideButton[]; footnote?: string };
+
 /**
- * Homepage hero — Motion Hero style, in OUR brand colours only (navy / cyan /
- * indigo / white). A lightweight canvas draws slow glowing orbiting rings and
- * drifting particles behind the existing content; no third-party words or
- * badges, no new dependencies. With prefers-reduced-motion the canvas draws
- * one static frame and never animates.
+ * Homepage hero slider — Motion Hero style, in OUR brand colours only (navy /
+ * cyan / indigo / white). The lightweight canvas (slow glowing orbiting rings
+ * + drifting particles) stays as the shared background behind every slide.
+ * Slide 1 is exactly the previous hero. Slides 2–5 are the four products,
+ * with short lines taken from the site's own product descriptions — no
+ * invented claims, no fake stats, no third-party words or badges.
+ * Auto-rotates every 6 seconds; pauses on hover and on focus; dots +
+ * previous/next arrows; keyboard and touch swipe; with
+ * prefers-reduced-motion there is no auto-rotation and the canvas draws one
+ * static frame. No new dependencies.
  */
 export default function Hero({ title, subtitle, primaryHref = "/pricing", primaryLabel = "See Pricing", secondaryHref = "/features", secondaryLabel = "Explore Features" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
+
+  const slides: Slide[] = [
+    {
+      eyebrow: "A product of Team IT Center",
+      title,
+      subtitle,
+      buttons: [
+        { label: primaryLabel, href: primaryHref, primary: true },
+        { label: secondaryLabel, href: secondaryHref, primary: false },
+      ],
+      footnote: "Video Studio · Windows Image Upscaler · Stock Metadata Generator · Illustrator Script Library",
+    },
+    {
+      eyebrow: "Video",
+      title: "AI Motion Video Studio",
+      subtitle: "Make a motion video from your image — pick a motion style, preview it, and export a real video file in your browser.",
+      buttons: [{ label: "Open Video Studio", href: "/video-studio", primary: true }],
+    },
+    {
+      eyebrow: "Image",
+      title: "Windows Desktop AI Image Upscaler",
+      subtitle: "A separate downloadable Windows desktop application — upscale images on your own computer.",
+      buttons: [{ label: "Get the Image Upscaler", href: "/image-upscaler", primary: true }],
+    },
+    {
+      eyebrow: "Metadata",
+      title: "Stock Metadata Generator",
+      subtitle: "Titles, descriptions and keywords tuned for Adobe Stock, Shutterstock, Freepik and Dreamstime — plus an IP Risk Checker warning.",
+      buttons: [{ label: "Open Metadata Generator", href: "/metadata-generator", primary: true }],
+    },
+    {
+      eyebrow: "Vector",
+      title: "Adobe Illustrator Script Library",
+      subtitle: "Useful Illustrator scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer.",
+      buttons: [{ label: "Browse the Script Library", href: "/vector-scripts", primary: true }],
+    },
+  ];
+
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const count = slides.length;
+
+  const goTo = (i: number) => setIndex(((i % count) + count) % count);
+  const next = () => goTo(index + 1);
+  const prev = () => goTo(index - 1);
+
+  useEffect(() => {
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+
+  useEffect(() => {
+    if (reduced || paused) return;
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % count), 6000);
+    return () => window.clearInterval(id);
+  }, [reduced, paused, count]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -21,7 +86,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let raf = 0;
     let w = 0;
@@ -113,20 +178,53 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         vy: (Math.random() - 0.5) * 0.12,
         a: 0.25 + Math.random() * 0.55,
       }));
-      if (reduced) draw(0);
+      if (reducedMotion) draw(0);
     };
 
     resize();
     window.addEventListener("resize", resize);
-    if (!reduced) raf = requestAnimationFrame(tick);
+    if (!reducedMotion) raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
   }, []);
 
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      prev();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      next();
+    }
+  };
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (dx > 50) prev();
+    else if (dx < -50) next();
+  };
+
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-navy via-navy to-indigo text-white" aria-labelledby="hero-title">
+    <section
+      className="relative overflow-hidden bg-gradient-to-br from-navy via-navy to-indigo text-white"
+      aria-roledescription="carousel"
+      aria-label="Featured products"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+      onKeyDown={onKeyDown}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       {/* Motion Hero layer: orbiting rings + drifting particles, brand colours only. */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       {/* Central brand mark at the ring centre (desktop only; the rings sit in the
@@ -139,15 +237,82 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
           T
         </span>
       </div>
+
+      {/* Previous / next arrows (desktop and tablet; dots below serve mobile). */}
+      <button
+        type="button"
+        onClick={prev}
+        aria-label="Previous slide"
+        className="absolute left-3 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-navy/40 px-3 py-2 text-lg font-bold text-white hover:bg-white/20 md:flex"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        onClick={next}
+        aria-label="Next slide"
+        className="absolute right-3 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-navy/40 px-3 py-2 text-lg font-bold text-white hover:bg-white/20 md:flex"
+      >
+        ›
+      </button>
+
       <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-        <p className="inline-block rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white">A product of Team IT Center</p>
-        <h1 id="hero-title" className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{title}</h1>
-        <p className="mt-4 max-w-2xl text-lg text-white/85">{subtitle}</p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={primaryHref} className="rounded-lg bg-cyan px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-dark">{primaryLabel}</Link>
-          <Link href={secondaryHref} className="rounded-lg border border-white/40 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">{secondaryLabel}</Link>
+        <div className="grid">
+          {slides.map((slide, i) => {
+            const active = i === index;
+            return (
+              <div
+                key={slide.title}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} of ${count}`}
+                aria-hidden={!active}
+                className={`col-start-1 row-start-1 transition-[opacity,visibility] duration-500 motion-reduce:transition-none ${
+                  active ? "visible opacity-100" : "invisible opacity-0"
+                }`}
+              >
+                <p className="inline-block rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white">{slide.eyebrow}</p>
+                {i === 0 ? (
+                  <h1 id="hero-title" className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{slide.title}</h1>
+                ) : (
+                  <h2 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{slide.title}</h2>
+                )}
+                <p className="mt-4 max-w-2xl text-lg text-white/85">{slide.subtitle}</p>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  {slide.buttons.map((b) =>
+                    b.primary ? (
+                      <Link key={b.label} href={b.href} className="rounded-lg bg-cyan px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-dark">
+                        {b.label}
+                      </Link>
+                    ) : (
+                      <Link key={b.label} href={b.href} className="rounded-lg border border-white/40 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">
+                        {b.label}
+                      </Link>
+                    ),
+                  )}
+                </div>
+                {slide.footnote && <p className="mt-6 text-sm text-white/70">{slide.footnote}</p>}
+              </div>
+            );
+          })}
         </div>
-        <p className="mt-6 text-sm text-white/70">Video Studio · Windows Image Upscaler · Stock Metadata Generator · Illustrator Script Library</p>
+
+        {/* Dots */}
+        <div className="mt-10 flex items-center gap-2" role="tablist" aria-label="Choose slide">
+          {slides.map((slide, i) => (
+            <button
+              key={slide.title}
+              type="button"
+              role="tab"
+              aria-selected={i === index}
+              aria-label={`Go to slide ${i + 1}: ${slide.title}`}
+              onClick={() => goTo(i)}
+              className={`h-2.5 rounded-full transition-all duration-300 ${
+                i === index ? "w-8 bg-cyan" : "w-2.5 bg-white/40 hover:bg-white/70"
+              }`}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
