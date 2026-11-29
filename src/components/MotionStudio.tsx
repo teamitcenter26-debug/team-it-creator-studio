@@ -11,7 +11,7 @@ import { GeminiKeyModal, useGeminiKey } from "@/components/StudioControls";
 
 type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift";
 type Ratio = "16:9" | "9:16" | "1:1";
-type Resolution = "720p" | "1080p" | "4k";
+type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
 
 const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
@@ -29,20 +29,17 @@ const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
   "1:1": { w: 720, h: 720 },
 };
 
-function exportDims(ratio: Ratio, res: Resolution): { w: number; h: number; label: string } {
-  if (res === "720p") return { ...RATIO_DIMS[ratio], label: `${RATIO_DIMS[ratio].w} × ${RATIO_DIMS[ratio].h}` };
-  if (res === "1080p") {
-    return ratio === "16:9"
-      ? { w: 1920, h: 1080, label: "1920 × 1080" }
-      : ratio === "9:16"
-        ? { w: 1080, h: 1920, label: "1080 × 1920" }
-        : { w: 1080, h: 1080, label: "1080 × 1080" };
-  }
-  return ratio === "16:9"
-    ? { w: 3840, h: 2160, label: "3840 × 2160" }
-    : ratio === "9:16"
-      ? { w: 2160, h: 3840, label: "2160 × 3840" }
-      : { w: 2160, h: 2160, label: "2160 × 2160" };
+/** The five export sizes, in the order the owner specified. 4K is the default. */
+const RESOLUTIONS: { id: Resolution; label: string; w: number; h: number; dims: string }[] = [
+  { id: "720p", label: "720p (1280×720)", w: 1280, h: 720, dims: "1280 × 720" },
+  { id: "1080p", label: "1080p (1920×1080)", w: 1920, h: 1080, dims: "1920 × 1080" },
+  { id: "4k", label: "4K UHD (3840×2160)", w: 3840, h: 2160, dims: "3840 × 2160" },
+  { id: "square", label: "Square (1080×1080)", w: 1080, h: 1080, dims: "1080 × 1080" },
+  { id: "portrait", label: "Portrait (1080×1920)", w: 1080, h: 1920, dims: "1080 × 1920" },
+];
+
+function getResolution(id: Resolution) {
+  return RESOLUTIONS.find((r) => r.id === id) ?? RESOLUTIONS[0]!;
 }
 
 const DURATIONS = [5, 10, 15, 30];
@@ -56,6 +53,27 @@ type SavedPreset = {
   duration: number;
   fps: 30 | 60;
   resolution: Resolution;
+};
+
+/** One render in the sequential queue. Settings are snapshotted at queue time. */
+type RenderJob = {
+  id: string;
+  label: string;
+  status: "queued" | "rendering" | "done" | "failed";
+  progress: number;
+  downloadUrl: string;
+  error: string;
+  settings: {
+    style: MotionStyle;
+    duration: number;
+    fps: 30 | 60;
+    w: number;
+    h: number;
+    format: "webm" | "mp4";
+    qualityMbps: number;
+  };
+  imageDataUrl: string;
+  imageName: string;
 };
 
 /** Draws one frame of the motion effect onto a canvas context. */
@@ -124,14 +142,12 @@ export default function MotionStudio() {
   const [style, setStyle] = useState<MotionStyle>("zoom-in");
   const [duration, setDuration] = useState(10);
   const [fps, setFps] = useState<30 | 60>(30);
-  const [resolution, setResolution] = useState<Resolution>("720p");
+  const [resolution, setResolution] = useState<Resolution>("4k");
   const [qualityMbps, setQualityMbps] = useState(8);
   const [ratio, setRatio] = useState<Ratio>("16:9");
   const [previewZoom, setPreviewZoom] = useState(100);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [recording, setRecording] = useState(false);
-  const [downloadUrl, setDownloadUrl] = useState("");
   const [error, setError] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState("");
@@ -141,6 +157,14 @@ export default function MotionStudio() {
   const [presets, setPresets] = useState<SavedPreset[]>([]);
   const [presetName, setPresetName] = useState("");
   const [presetMsg, setPresetMsg] = useState("");
+
+  // Sequential render queue: renders run one at a time, in order.
+  const [jobs, setJobs] = useState<RenderJob[]>([]);
+  const activeJobRef = useRef<string | null>(null);
+  const jobCounterRef = useRef(0);
+  const isRendering = jobs.some((j) => j.status === "rendering");
+  const activeCount = jobs.filter((j) => j.status === "rendering").length;
+  const queuedCount = jobs.filter((j) => j.status === "queued").length;
 
   // Export format: WebM always works. MP4 is offered only when this
   // browser can actually record it (checked at runtime). MOV can never
@@ -169,7 +193,7 @@ export default function MotionStudio() {
   }, []);
 
   const previewDims = RATIO_DIMS[ratio];
-  const dims = exportDims(ratio, resolution);
+  const res = getResolution(resolution);
   const can4k = sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080;
 
   const drawPreview = useCallback(
@@ -206,7 +230,19 @@ export default function MotionStudio() {
     rafRef.current = requestAnimationFrame(tick);
   }, [drawPreview, progress, stopLoop]);
 
-  useEffect(() => () => stopLoop(), [stopLoop]);
+  useEffect(
+    () => () => {
+      stopLoop();
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        try {
+          recorderRef.current.stop();
+        } catch {
+          // Ignore — the recorder is already gone.
+        }
+      }
+    },
+    [stopLoop]
+  );
   useEffect(() => {
     drawPreview(0);
   }, [drawPreview, hasImage, ratio]);
@@ -241,7 +277,6 @@ export default function MotionStudio() {
         setImageName(name);
         setImageDataUrl(src);
         setSourceSize({ w: img.width, h: img.height });
-        setDownloadUrl("");
         setError("");
         setProgress(0);
         setSuggestion("");
@@ -388,86 +423,131 @@ export default function MotionStudio() {
     drawPreview(0);
   };
 
-  const exportVideo = () => {
-    const canvas = canvasRef.current;
-    const img = imgRef.current;
-    if (!canvas || !img || recording) return;
-    if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
-      setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
-      return;
-    }
-    const out = exportDims(ratio, resolution);
-    const off = document.createElement("canvas");
-    off.width = out.w;
-    off.height = out.h;
-    const octx = off.getContext("2d");
-    const pctx = canvas.getContext("2d");
-    if (!octx || !pctx) {
-      setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
-      return;
-    }
-    const mime =
-      format === "mp4"
-        ? mp4Mime
-        : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
-            try {
-              return MediaRecorder.isTypeSupported(m);
-            } catch {
-              return false;
-            }
-          }) || "";
-    let stream: MediaStream;
-    try {
-      stream = off.captureStream(fps);
-    } catch {
-      setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
-      return;
-    }
-    const chunks: Blob[] = [];
-    let recorder: MediaRecorder;
-    try {
-      recorder = mime
-        ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: qualityMbps * 1_000_000 })
-        : new MediaRecorder(stream);
-    } catch {
-      setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
-      return;
-    }
-    recorderRef.current = recorder;
-    recorder.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
+  /** Queues a render of the current image + settings. Renders run one at a time. */
+  const enqueueRender = () => {
+    if (!hasImage || !imageDataUrl) return;
+    const r = getResolution(resolution);
+    const n = ++jobCounterRef.current;
+    const job: RenderJob = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      label: `Render #${n} — ${TEMPLATES.find((t) => t.id === style)?.name ?? style}, ${duration}s, ${r.label}, ${format === "mp4" ? "MP4" : "WebM"}`,
+      status: "queued",
+      progress: 0,
+      downloadUrl: "",
+      error: "",
+      settings: {
+        style,
+        duration,
+        fps,
+        w: r.w,
+        h: r.h,
+        format,
+        qualityMbps,
+      },
+      imageDataUrl,
+      imageName,
     };
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: format === "mp4" ? "video/mp4" : "video/webm" });
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-      const url = URL.createObjectURL(blob);
-      setDownloadUrl(url);
-      setRecording(false);
-      // The video downloads directly as soon as rendering finishes.
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm";
-      a.click();
-    };
-    setDownloadUrl("");
+    setJobs((prev) => [...prev, job]);
     setError("");
-    setRecording(true);
-    setProgress(0);
-    recorder.start();
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min((now - start) / (duration * 1000), 1);
-      drawMotionFrame(octx, img, out.w, out.h, style, t);
-      drawMotionFrame(pctx, img, previewDims.w, previewDims.h, style, t);
-      setProgress(t);
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else if (recorderRef.current && recorderRef.current.state !== "inactive") {
-        recorderRef.current.stop();
-      }
-    };
-    rafRef.current = requestAnimationFrame(tick);
   };
+
+  /** Renders one queued job, then the queue moves on to the next one. */
+  const runJob = useCallback(
+    async (job: RenderJob) => {
+      const setJob = (patch: Partial<RenderJob>) =>
+        setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, ...patch } : j)));
+      setJob({ status: "rendering", progress: 0 });
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = () => reject(new Error("The queued image could not be read."));
+          im.src = job.imageDataUrl;
+        });
+        const s = job.settings;
+        const off = document.createElement("canvas");
+        off.width = s.w;
+        off.height = s.h;
+        const octx = off.getContext("2d");
+        const previewCanvas = canvasRef.current;
+        const pctx = previewCanvas?.getContext("2d") ?? null;
+        if (!octx) throw new Error("This browser cannot render video.");
+        if (typeof MediaRecorder === "undefined" || !off.captureStream) {
+          throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
+        }
+        const mime =
+          s.format === "mp4"
+            ? mp4Mime
+            : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
+                try {
+                  return MediaRecorder.isTypeSupported(m);
+                } catch {
+                  return false;
+                }
+              }) || "";
+        const stream = off.captureStream(s.fps);
+        const chunks: Blob[] = [];
+        let recorder: MediaRecorder;
+        try {
+          recorder = mime
+            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.qualityMbps * 1_000_000 })
+            : new MediaRecorder(stream);
+        } catch {
+          throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
+        }
+        recorderRef.current = recorder;
+        recorder.ondataavailable = (e) => {
+          if (e.data.size) chunks.push(e.data);
+        };
+        const stopped = new Promise<void>((resolve) => {
+          recorder.onstop = () => resolve();
+        });
+        recorder.start();
+        await new Promise<void>((resolve) => {
+          const start = performance.now();
+          const tick = (now: number) => {
+            const t = Math.min((now - start) / (s.duration * 1000), 1);
+            drawMotionFrame(octx, img, s.w, s.h, s.style, t);
+            if (pctx && previewCanvas) {
+              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t);
+            }
+            setJob({ progress: t });
+            if (t < 1) {
+              rafRef.current = requestAnimationFrame(tick);
+            } else {
+              resolve();
+            }
+          };
+          rafRef.current = requestAnimationFrame(tick);
+        });
+        if (recorder.state !== "inactive") recorder.stop();
+        await stopped;
+        const blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
+        const url = URL.createObjectURL(blob);
+        setJob({ status: "done", progress: 1, downloadUrl: url });
+        // The video downloads directly as soon as its render finishes.
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = s.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm";
+        a.click();
+      } catch (e) {
+        setJob({ status: "failed", error: e instanceof Error ? e.message : "Rendering failed." });
+      } finally {
+        activeJobRef.current = null;
+      }
+    },
+    [mp4Mime]
+  );
+
+  // Sequential queue: whenever nothing is rendering, start the next queued job.
+  useEffect(() => {
+    if (activeJobRef.current) return;
+    const next = jobs.find((j) => j.status === "queued");
+    if (!next) return;
+    activeJobRef.current = next.id;
+    void runJob(next);
+  }, [jobs, runJob]);
+
 
   const visibleTemplates = TEMPLATES.filter((t) => {
     const q = search.trim().toLowerCase();
@@ -496,10 +576,10 @@ export default function MotionStudio() {
         </div>
         <span
           className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            recording ? "bg-cyan/20 text-cyan" : "bg-slate-800 text-slate-300"
+            isRendering ? "bg-cyan/20 text-cyan" : "bg-slate-800 text-slate-300"
           }`}
         >
-          {recording ? "● Rendering…" : "Standby"}
+          {isRendering ? "● Rendering…" : "Standby"}
         </span>
       </div>
 
@@ -596,7 +676,7 @@ export default function MotionStudio() {
             <button
               type="button"
               onClick={suggestMotion}
-              disabled={!hasImage || suggesting || recording}
+              disabled={!hasImage || suggesting || isRendering}
               className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
               {suggesting ? "Asking Gemini…" : "✦ Suggest motion with Gemini"}
@@ -762,7 +842,7 @@ export default function MotionStudio() {
             <button
               type="button"
               onClick={() => (playing ? stopLoop() : playLoop())}
-              disabled={!hasImage || recording}
+              disabled={!hasImage || isRendering}
               className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
             >
               {playing ? "Pause preview" : "Play preview"}
@@ -796,7 +876,7 @@ export default function MotionStudio() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-white">Export to Video</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                {format === "mp4" ? "MP4" : "WebM"} • {dims.label} • {fps} FPS • {duration}s
+                {format === "mp4" ? "MP4" : "WebM"} • {res.dims} • {fps} FPS • {duration}s
               </span>
             </div>
 
@@ -838,14 +918,14 @@ export default function MotionStudio() {
                   aria-label="Export resolution"
                   className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
                 >
-                  <option value="720p">720p ({exportDims(ratio, "720p").label})</option>
-                  <option value="1080p">1080p ({exportDims(ratio, "1080p").label})</option>
-                  <option value="4k" disabled={!can4k}>
-                    4K UHD ({exportDims(ratio, "4k").label})
-                  </option>
+                  {RESOLUTIONS.map((r) => (
+                    <option key={r.id} value={r.id} disabled={r.id === "4k" && !can4k}>
+                      {r.label}
+                    </option>
+                  ))}
                 </select>
                 <p className="mt-1 text-xs text-slate-500">
-                  Output: {dims.label}
+                  Output: {res.dims}
                   {!can4k && hasImage && sourceSize
                     ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
                     : ""}
@@ -920,28 +1000,76 @@ export default function MotionStudio() {
 
             <button
               type="button"
-              onClick={exportVideo}
-              disabled={!hasImage || recording}
+              onClick={enqueueRender}
+              disabled={!hasImage}
               className="mt-5 w-full rounded-xl bg-cyan px-5 py-4 text-base font-bold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
-              {recording ? `Rendering… ${Math.round(progress * 100)}%` : "▶  Start Render"}
+              ▶  Start Render
             </button>
-            <p className="mt-2 text-xs text-slate-500">Keep this tab visible while rendering. The video is recorded live from the preview.</p>
+            <p className="mt-2 text-xs text-slate-500">
+              Renders run one at a time, in order. Keep this tab visible while rendering. Each video downloads directly when
+              its render finishes.
+            </p>
 
-            {downloadUrl && (
-              <div className="mt-4">
-                <p className="text-xs text-slate-400">Your video downloaded. If the download did not start, use this link:</p>
-                <a
-                  href={downloadUrl}
-                  download={format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
-                  className="mt-2 inline-block rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-900 hover:opacity-90"
-                >
-                  Download your video ({format === "mp4" ? ".mp4" : ".webm"}) ↓
-                </a>
+            {/* Render Queue System (Sequential) */}
+            <div className="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-300">Render Queue System (Sequential)</p>
+                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                  {activeCount}/1 active{queuedCount > 0 ? ` • ${queuedCount} queued` : ""}
+                </span>
               </div>
-            )}
+              {jobs.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-500">No renders in queue. Click Start Render to begin rendering.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {jobs.map((job) => (
+                    <li key={job.id} className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{job.label}</span>
+                        <span
+                          className={`shrink-0 text-xs font-semibold ${
+                            job.status === "done"
+                              ? "text-emerald-300"
+                              : job.status === "failed"
+                                ? "text-red-300"
+                                : job.status === "rendering"
+                                  ? "text-cyan"
+                                  : "text-slate-400"
+                          }`}
+                        >
+                          {job.status === "rendering"
+                            ? `Rendering… ${Math.round(job.progress * 100)}%`
+                            : job.status === "done"
+                              ? "Done ✓"
+                              : job.status === "failed"
+                                ? "Failed"
+                                : "Queued"}
+                        </span>
+                      </div>
+                      {job.status === "rendering" && (
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
+                          <div className="h-full bg-cyan" style={{ width: `${Math.round(job.progress * 100)}%` }} />
+                        </div>
+                      )}
+                      {job.error && <p className="mt-1 text-xs font-medium text-red-300">{job.error}</p>}
+                      {job.status === "done" && job.downloadUrl && (
+                        <a
+                          href={job.downloadUrl}
+                          download={job.settings.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
+                          className="mt-2 inline-block rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-900 hover:opacity-90"
+                        >
+                          Download video ({job.settings.format === "mp4" ? ".mp4" : ".webm"}) ↓
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
             <p className="mt-3 text-xs text-slate-500">
-              Exported video is {dims.label}, {duration} seconds, {fps} FPS, {format === "mp4" ? "MP4" : "WebM"} — check the
+              Exported video is {res.dims}, {duration} seconds, {fps} FPS, {format === "mp4" ? "MP4" : "WebM"} — check the
               file before you submit it anywhere.
             </p>
           </div>

@@ -9,7 +9,7 @@ export default function VideoStudioPage() {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Video Studio" title="AI Motion Video Studio" description="Turn still images and ideas into motion video — for stock portfolios and social content." />
+        <SectionHeading align="left" eyebrow="Video Studio" title="AI Motion Video Studio" description="Turn still images into motion video — for stock portfolios and social content." />
         <div className="mt-10">
           <MotionStudio />
         </div>
