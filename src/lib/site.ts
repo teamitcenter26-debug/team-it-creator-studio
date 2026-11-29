@@ -9,6 +9,12 @@ export const SITE_URL = "https://creator.teamitcenter.org";
 export const BKASH_PERSONAL_NUMBER = "01778742446";
 // Owner account — the only account that may open the admin payment review.
 export const OWNER_EMAIL = "teamitcenter26@gmail.com";
+// Recovery email for the owner's account — second step on Forgot Password.
+// Given by the owner (2026-11-29). When the OWNER account resets its
+// password, the user must also enter this email; it must match exactly.
+// This is a second knowledge step the owner asked for, not cryptographic
+// two-factor authentication. Other accounts reset with the email link only.
+export const RECOVERY_EMAIL = "amirunbegum93@gmail.com";
 // Contact details — taken ONLY from the owner's Team IT Center visiting card.
 export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
 export const CONTACT_PHONES = ["+8801618422240", "+8801778742446"];

@@ -89,6 +89,9 @@ export default function LoginPage() {
           <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
             {busy ? "Checking…" : "Login"}
           </button>
+          <p className="mt-3 text-center text-sm text-slate-600">
+            <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">Forgot password?</Link>
+          </p>
           <p className="mt-4 text-center text-sm text-slate-600">
             No plan yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans and buy one →</Link>
           </p>
