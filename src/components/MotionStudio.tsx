@@ -1,29 +1,116 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  callGeminiWithPool,
+  makeSampleImage,
+  maskKey,
+  prepareForApi,
+} from "@/lib/gemini";
+import { GeminiKeyModal, useGeminiKey } from "@/components/StudioControls";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right";
+type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift";
+type Ratio = "16:9" | "9:16" | "1:1";
+type Resolution = "720p" | "1080p" | "4k";
+type Filter = "all" | "canvas" | "presets";
 
-const STYLES: { id: MotionStyle; label: string }[] = [
-  { id: "zoom-in", label: "Slow zoom in" },
-  { id: "zoom-out", label: "Slow zoom out" },
-  { id: "pan-left", label: "Pan left" },
-  { id: "pan-right", label: "Pan right" },
+const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
+  { id: "zoom-in", name: "Slow Zoom In", desc: "Camera pushes in gently — good for landscapes and products." },
+  { id: "zoom-out", name: "Slow Zoom Out", desc: "Camera pulls back to reveal the whole scene." },
+  { id: "pan-left", name: "Pan Left", desc: "Slow horizontal move to the left across the image." },
+  { id: "pan-right", name: "Pan Right", desc: "Slow horizontal move to the right across the image." },
+  { id: "zoom-pan", name: "Zoom + Pan", desc: "Pushes in while drifting sideways — a cinematic combo." },
+  { id: "drift", name: "Gentle Drift", desc: "Slow push-in with a soft vertical drift." },
 ];
 
-const DURATIONS = [5, 10, 15];
-const W = 1280;
-const H = 720;
+const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
+  "16:9": { w: 1280, h: 720 },
+  "9:16": { w: 720, h: 1280 },
+  "1:1": { w: 720, h: 720 },
+};
+
+function exportDims(ratio: Ratio, res: Resolution): { w: number; h: number; label: string } {
+  if (res === "720p") return { ...RATIO_DIMS[ratio], label: `${RATIO_DIMS[ratio].w} × ${RATIO_DIMS[ratio].h}` };
+  if (res === "1080p") {
+    return ratio === "16:9"
+      ? { w: 1920, h: 1080, label: "1920 × 1080" }
+      : ratio === "9:16"
+        ? { w: 1080, h: 1920, label: "1080 × 1920" }
+        : { w: 1080, h: 1080, label: "1080 × 1080" };
+  }
+  return ratio === "16:9"
+    ? { w: 3840, h: 2160, label: "3840 × 2160" }
+    : ratio === "9:16"
+      ? { w: 2160, h: 3840, label: "2160 × 3840" }
+      : { w: 2160, h: 2160, label: "2160 × 2160" };
+}
+
+const DURATIONS = [3, 5, 10, 15, 30];
+const PREVIEW_LOOP_S = 3; // the live preview motion repeats every 3 seconds
+const PRESETS_KEY = "itcs_video_presets";
+
+type SavedPreset = {
+  id: string;
+  name: string;
+  style: MotionStyle;
+  duration: number;
+  fps: 30 | 60;
+  resolution: Resolution;
+};
+
+/** Draws one frame of the motion effect onto a canvas context. */
+function drawMotionFrame(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  W: number,
+  H: number,
+  style: MotionStyle,
+  t: number
+) {
+  ctx.fillStyle = "#08276a";
+  ctx.fillRect(0, 0, W, H);
+  const base = Math.max(W / img.width, H / img.height);
+  let scale = base;
+  let dx = 0;
+  let dy = 0;
+  if (style === "zoom-in") {
+    scale = base * (1.05 + 0.15 * t);
+  } else if (style === "zoom-out") {
+    scale = base * (1.2 - 0.15 * t);
+  } else if (style === "pan-left" || style === "pan-right") {
+    scale = base * 1.15;
+    const maxPan = Math.max(0, (img.width * scale - W) / 2);
+    const dir = style === "pan-left" ? 1 : -1;
+    dx = dir * maxPan * (1 - 2 * t);
+  } else if (style === "zoom-pan") {
+    scale = base * (1.05 + 0.15 * t);
+    const maxPan = Math.max(0, (img.width * scale - W) / 2);
+    dx = maxPan * (1 - 2 * t) * 0.8;
+  } else if (style === "drift") {
+    scale = base * (1.0 + 0.12 * t);
+    const maxDrift = Math.max(0, (img.height * scale - H) / 2);
+    dy = maxDrift * (2 * t - 1) * 0.7;
+  }
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2 + dy, dw, dh);
+}
 
 /**
- * Motion Studio — a real, working tool.
- * Turns one still image into a short motion video (slow zoom / pan),
+ * Video Studio — a real, working tool in the sample's style.
+ * Turns one still image into a short motion video (camera-style zoom/pan),
  * previewed on a canvas and exported as a .webm video file.
  * Everything runs in the visitor's own browser: the image is never
- * uploaded to a server, and no AI service is involved — this is
- * motion effects on your image, not AI-generated video.
+ * uploaded to a server. The video is made by the in-browser motion
+ * engine, NOT by AI — the contributor's own Gemini key (shared pool
+ * with the Metadata page) is only used for the optional motion
+ * suggestion. Browsers can only record WebM, so MP4/MOV are shown
+ * disabled with a plain note, never as a fake download.
  */
 export default function MotionStudio() {
+  const gemini = useGeminiKey();
+  const [keyOpen, setKeyOpen] = useState(false);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const rafRef = useRef<number>(0);
@@ -32,38 +119,46 @@ export default function MotionStudio() {
 
   const [hasImage, setHasImage] = useState(false);
   const [imageName, setImageName] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState("");
+  const [sourceSize, setSourceSize] = useState<{ w: number; h: number } | null>(null);
   const [style, setStyle] = useState<MotionStyle>("zoom-in");
   const [duration, setDuration] = useState(10);
+  const [fps, setFps] = useState<30 | 60>(30);
+  const [resolution, setResolution] = useState<Resolution>("720p");
+  const [qualityMbps, setQualityMbps] = useState(8);
+  const [posterTime, setPosterTime] = useState(1);
+  const [ratio, setRatio] = useState<Ratio>("16:9");
+  const [previewZoom, setPreviewZoom] = useState(100);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [recording, setRecording] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
+  const [posterUrl, setPosterUrl] = useState("");
   const [error, setError] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestion, setSuggestion] = useState("");
 
-  const drawFrame = useCallback((t: number) => {
-    const canvas = canvasRef.current;
-    const img = imgRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#08276a";
-    ctx.fillRect(0, 0, W, H);
-    if (!img) return;
-    const base = Math.max(W / img.width, H / img.height);
-    let scale = base;
-    let dx = 0;
-    if (style === "zoom-in") scale = base * (1.05 + 0.15 * t);
-    if (style === "zoom-out") scale = base * (1.2 - 0.15 * t);
-    if (style === "pan-left" || style === "pan-right") {
-      scale = base * 1.15;
-      const maxPan = (img.width * scale - W) / 2;
-      const dir = style === "pan-left" ? 1 : -1;
-      dx = dir * maxPan * (1 - 2 * t);
-    }
-    const dw = img.width * scale;
-    const dh = img.height * scale;
-    ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2, dw, dh);
-  }, [style]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [presets, setPresets] = useState<SavedPreset[]>([]);
+  const [presetName, setPresetName] = useState("");
+  const [presetMsg, setPresetMsg] = useState("");
+
+  const previewDims = RATIO_DIMS[ratio];
+  const dims = exportDims(ratio, resolution);
+  const can4k = sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080;
+
+  const drawPreview = useCallback(
+    (t: number) => {
+      const canvas = canvasRef.current;
+      const img = imgRef.current;
+      if (!canvas || !img) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t);
+    },
+    [previewDims, style]
+  );
 
   const stopLoop = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -71,92 +166,236 @@ export default function MotionStudio() {
     setPlaying(false);
   }, []);
 
-  const playLoop = useCallback((fromStart: boolean, onDone?: () => void) => {
+  // Live preview: the motion cycles every 3 seconds and repeats until paused.
+  const playLoop = useCallback(() => {
     stopLoop();
     const canvas = canvasRef.current;
     if (!canvas || !imgRef.current) return;
-    if (fromStart) startRef.current = performance.now();
-    else startRef.current = performance.now() - progress * duration * 1000;
+    startRef.current = performance.now() - progress * PREVIEW_LOOP_S * 1000;
     setPlaying(true);
     const tick = (now: number) => {
-      const t = Math.min((now - startRef.current) / (duration * 1000), 1);
-      drawFrame(t);
+      const t = ((now - startRef.current) / (PREVIEW_LOOP_S * 1000)) % 1;
+      drawPreview(t);
       setProgress(t);
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        setPlaying(false);
-        onDone?.();
-      }
+      rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  }, [drawFrame, duration, progress, stopLoop]);
+  }, [drawPreview, progress, stopLoop]);
 
   useEffect(() => () => stopLoop(), [stopLoop]);
-  useEffect(() => { drawFrame(0); }, [drawFrame, hasImage]);
+  useEffect(() => {
+    drawPreview(0);
+  }, [drawPreview, hasImage, ratio]);
+  useEffect(() => {
+    if (posterTime > duration) setPosterTime(duration);
+  }, [duration, posterTime]);
 
-  const loadImage = useCallback((src: string, name: string) => {
-    const img = new Image();
-    img.onload = () => {
-      imgRef.current = img;
-      setHasImage(true);
-      setImageName(name);
-      setDownloadUrl("");
-      setError("");
-      setProgress(0);
-      drawFrame(0);
-    };
-    img.onerror = () => setError("That image could not be read. Please try a JPG or PNG file.");
-    img.src = src;
-  }, [drawFrame]);
-
-  const onFile = (file: File | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file (JPG or PNG).");
-      return;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(PRESETS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedPreset[];
+        if (Array.isArray(parsed)) setPresets(parsed.filter((p) => p && typeof p.name === "string"));
+      }
+    } catch {
+      // Corrupt storage — start with no presets.
     }
-    const url = URL.createObjectURL(file);
-    loadImage(url, file.name);
+  }, []);
+
+  const persistPresets = (next: SavedPreset[]) => {
+    setPresets(next);
+    try {
+      window.localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+    } catch {
+      // Storage unavailable — presets still work for this session.
+    }
   };
 
-  const useSample = () => {
-    const c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, "#08276a");
-    g.addColorStop(0.6, "#4f46e5");
-    g.addColorStop(1, "#00adf1");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "rgba(255,255,255,0.16)";
-    ctx.beginPath(); ctx.arc(980, 180, 190, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(220, 560, 130, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 64px system-ui, sans-serif";
-    ctx.fillText("Team IT", 90, 350);
-    ctx.fillText("Creator Studio", 90, 430);
-    ctx.font = "28px system-ui, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
-    ctx.fillText("Sample image — replace it with your own photo.", 90, 490);
-    loadImage(c.toDataURL("image/png"), "Sample image");
+  const loadImage = useCallback(
+    (src: string, name: string) => {
+      const img = new Image();
+      img.onload = () => {
+        imgRef.current = img;
+        setHasImage(true);
+        setImageName(name);
+        setImageDataUrl(src);
+        setSourceSize({ w: img.width, h: img.height });
+        setDownloadUrl("");
+        setPosterUrl("");
+        setError("");
+        setProgress(0);
+        setSuggestion("");
+        if (resolution === "4k" && !(img.width >= 1920 && img.height >= 1080)) {
+          setResolution("1080p");
+        }
+        drawPreview(0);
+      };
+      img.onerror = () => setError("That image could not be read. Please try a JPG, PNG or WebP file.");
+      img.src = src;
+    },
+    [drawPreview, resolution]
+  );
+
+  const loadFile = (file: File) => {
+    if (file.type.startsWith("video/")) {
+      setError("Video files are not supported yet — motion is applied to still images (JPG, PNG or WebP).");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please choose a JPG, PNG or WebP image.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") loadImage(reader.result, file.name);
+    };
+    reader.onerror = () => setError("That file could not be read. Please try again.");
+    reader.readAsDataURL(file);
+  };
+
+  const onPaste = (e: React.ClipboardEvent) => {
+    const item = Array.from(e.clipboardData.items).find((i) => i.type.startsWith("image/"));
+    if (item) {
+      const file = item.getAsFile();
+      if (file) {
+        loadFile(file);
+        e.preventDefault();
+      }
+    }
+  };
+
+  const pasteFromClipboard = async () => {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) {
+          const blob = await item.getType(type);
+          loadFile(new File([blob], "pasted-image.png", { type }));
+          return;
+        }
+      }
+      setError("No image found on the clipboard — copy an image first, then paste.");
+    } catch {
+      setError("Your browser blocked clipboard access. Click the drop area and press Ctrl+V (Cmd+V on Mac) to paste.");
+    }
+  };
+
+  const useRandomImage = () => {
+    const sample = makeSampleImage();
+    if (!sample.dataUrl) {
+      setError("The sample image could not be made. Please upload your own image.");
+      return;
+    }
+    loadImage(sample.dataUrl, "Random sample image");
+  };
+
+  const suggestMotion = async () => {
+    if (!hasImage || !imageDataUrl || suggesting) return;
+    if (!gemini.keySaved) {
+      setKeyOpen(true);
+      setError("Add your own Gemini API key first — it stays in this browser. The key setup opened for you.");
+      return;
+    }
+    setSuggesting(true);
+    setError("");
+    setSuggestion("");
+    try {
+      const image = await prepareForApi(imageDataUrl);
+      const instruction = [
+        "You are a stock-video editor. Look at this still image and choose the best camera motion to turn it into a short stock video clip.",
+        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift.",
+        "Available durations in seconds: 5, 10, 15, 30.",
+        "Reply in exactly this format and nothing else:",
+        "Style: <one style id>",
+        "Duration: <one number>",
+        "Reason: <one short sentence>",
+      ].join("\n");
+      const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
+      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift)/i);
+      const durationMatch = result.text.match(/Duration:\s*(\d+)/);
+      const reasonMatch = result.text.match(/Reason:\s*(.+)/i);
+      const pickedStyle = styleMatch?.[1]?.toLowerCase() as MotionStyle | undefined;
+      const pickedDuration = durationMatch ? parseInt(durationMatch[1]!, 10) : NaN;
+      if (pickedStyle && DURATIONS.includes(pickedDuration)) {
+        setStyle(pickedStyle);
+        setDuration(pickedDuration);
+        setProgress(0);
+        drawPreview(0);
+        setSuggestion(
+          `Gemini suggests ${TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle}, ${pickedDuration}s` +
+            (reasonMatch?.[1] ? ` — ${reasonMatch[1].trim()}` : "") +
+            ` (used key ${result.usedKeyMasked}${result.rotated ? `, switched from ${result.rotatedFromMasked} on quota` : ""}). Applied — preview it, then Start Render.`
+        );
+      } else {
+        setSuggestion(`Gemini replied, but its suggestion could not be applied as-is: ${result.text}`);
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        setError("The suggestion was stopped.");
+      } else if (e instanceof TypeError) {
+        setError("Could not reach Google — check your connection and try again.");
+      } else {
+        setError(e instanceof Error ? e.message : "The suggestion failed. Try again.");
+      }
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const savePreset = () => {
+    const name = presetName.trim();
+    if (!name) {
+      setPresetMsg("Give the preset a name first.");
+      return;
+    }
+    const next = [
+      ...presets,
+      { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, name, style, duration, fps, resolution },
+    ];
+    persistPresets(next);
+    setPresetName("");
+    setPresetMsg(`Preset "${name}" saved in this browser.`);
+  };
+
+  const applyPreset = (p: SavedPreset) => {
+    setStyle(p.style);
+    setDuration(p.duration);
+    setFps(p.fps);
+    setResolution(p.resolution);
+    setProgress(0);
+    setPresetMsg(`Applied preset "${p.name}".`);
+    drawPreview(0);
   };
 
   const exportVideo = () => {
     const canvas = canvasRef.current;
-    if (!canvas || !imgRef.current || recording) return;
+    const img = imgRef.current;
+    if (!canvas || !img || recording) return;
     if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
       setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
       return;
     }
+    const out = exportDims(ratio, resolution);
+    const off = document.createElement("canvas");
+    off.width = out.w;
+    off.height = out.h;
+    const octx = off.getContext("2d");
+    const pctx = canvas.getContext("2d");
+    if (!octx || !pctx) {
+      setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
+      return;
+    }
     const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
-      try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+      try {
+        return MediaRecorder.isTypeSupported(m);
+      } catch {
+        return false;
+      }
     }) || "";
     let stream: MediaStream;
     try {
-      stream = canvas.captureStream(30);
+      stream = off.captureStream(fps);
     } catch {
       setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
       return;
@@ -164,94 +403,566 @@ export default function MotionStudio() {
     const chunks: Blob[] = [];
     let recorder: MediaRecorder;
     try {
-      recorder = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 }) : new MediaRecorder(stream);
+      recorder = mime
+        ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: qualityMbps * 1_000_000 })
+        : new MediaRecorder(stream);
     } catch {
       setError("Sorry — this browser cannot record video. Please try Chrome or Edge.");
       return;
     }
     recorderRef.current = recorder;
-    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: "video/webm" });
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
       setDownloadUrl(URL.createObjectURL(blob));
+      // Poster frame: draw the frame at the chosen time and save it as a JPG.
+      drawMotionFrame(octx, img, out.w, out.h, style, Math.min(posterTime / duration, 1));
+      setPosterUrl(off.toDataURL("image/jpeg", 0.9));
       setRecording(false);
     };
     setDownloadUrl("");
+    setPosterUrl("");
     setError("");
     setRecording(true);
+    setProgress(0);
     recorder.start();
-    playLoop(true, () => {
-      if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
-    });
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min((now - start) / (duration * 1000), 1);
+      drawMotionFrame(octx, img, out.w, out.h, style, t);
+      drawMotionFrame(pctx, img, previewDims.w, previewDims.h, style, t);
+      setProgress(t);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
   };
 
+  const visibleTemplates = TEMPLATES.filter((t) => {
+    const q = search.trim().toLowerCase();
+    return !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q);
+  });
+  const activeKey = gemini.keys.find((k) => k.id === gemini.activeId);
+  const selectedTemplate = TEMPLATES.find((t) => t.id === style);
+
+  const chip = (isActive: boolean) =>
+    `rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+      isActive ? "border-cyan bg-cyan text-white" : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+    }`;
+  const bigBtn = (isActive: boolean) =>
+    `rounded-lg border px-4 py-2 text-sm font-semibold ${
+      isActive ? "border-cyan bg-cyan text-white" : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+    }`;
+
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 bg-bg px-4 py-3">
-        <p className="text-sm font-semibold text-navy">Motion Studio — make a motion video from your image</p>
-        <p className="mt-1 text-xs text-slate-500">Runs entirely in your browser. Your image is never uploaded, and no AI service is used — this adds motion to your photo, it does not generate video with AI.</p>
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:px-6">
+        <div>
+          <p className="text-sm font-bold text-white">Video &amp; Image AI Hub</p>
+          <p className="mt-0.5 text-xs text-slate-400">
+            Runs entirely in your browser. Your image is never uploaded — and the video is made by the motion engine, not AI.
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+            recording ? "bg-cyan/20 text-cyan" : "bg-slate-800 text-slate-300"
+          }`}
+        >
+          {recording ? "● Rendering…" : "Standby"}
+        </span>
       </div>
 
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">
-            Choose an image
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          </label>
-          <button type="button" onClick={useSample} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-            Use a sample image
-          </button>
-          {hasImage && <span className="text-xs text-slate-500">Loaded: {imageName}</span>}
-        </div>
-
-        <div className="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-slate">
-          <canvas ref={canvasRef} width={W} height={H} className="block h-auto w-full" aria-label="Motion video preview" />
-        </div>
-        {!hasImage && <p className="mt-2 text-sm text-slate-600">Choose an image, or try the sample, to see your motion preview here.</p>}
-
-        <div className="mt-4">
-          <p className="text-sm font-semibold text-navy">Motion style</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {STYLES.map((s) => (
-              <button key={s.id} type="button" onClick={() => { setStyle(s.id); setProgress(0); drawFrame(0); }} aria-pressed={style === s.id} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${style === s.id ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                {s.label}
-              </button>
-            ))}
+      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[360px_1fr]">
+        {/* ---------- LEFT: upload, key pool, templates ---------- */}
+        <div>
+          <p className="text-sm font-semibold text-white">Upload Files</p>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => document.getElementById("vs-file-input")?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") document.getElementById("vs-file-input")?.click();
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files?.[0];
+              if (f) loadFile(f);
+            }}
+            onPaste={onPaste}
+            className="mt-2 cursor-pointer rounded-xl border border-dashed border-slate-600 bg-slate-950 px-4 py-8 text-center hover:border-cyan"
+          >
+            <p className="text-sm font-semibold text-slate-200">Drag image here, or click to browse</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Supports JPG, PNG, WebP. Video files are not supported yet — motion is applied to still images.
+            </p>
+            <input
+              id="vs-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) loadFile(f);
+                e.target.value = "";
+              }}
+            />
           </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="text-sm font-semibold text-navy">Clip length</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {DURATIONS.map((d) => (
-              <button key={d} type="button" onClick={() => setDuration(d)} aria-pressed={duration === d} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${duration === d ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                {d} seconds
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-          <div className="h-full bg-cyan" style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
-
-        {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => (playing ? stopLoop() : playLoop(progress >= 1, undefined))} disabled={!hasImage || recording} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {playing ? "Pause preview" : progress > 0 && progress < 1 ? "Resume preview" : "Play preview"}
-          </button>
-          <button type="button" onClick={exportVideo} disabled={!hasImage || recording} className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-            {recording ? "Recording video…" : "Export video (.webm)"}
-          </button>
-          {downloadUrl && (
-            <a href={downloadUrl} download="team-it-motion-video.webm" className="rounded-lg border border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-              Download your video ↓
-            </a>
+          {hasImage && (
+            <p className="mt-2 text-xs text-slate-400">
+              Loaded: {imageName}
+              {sourceSize ? ` (${sourceSize.w} × ${sourceSize.h})` : ""}
+            </p>
           )}
+
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={pasteFromClipboard}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              Paste Image
+            </button>
+            <button
+              type="button"
+              onClick={useRandomImage}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              Random Image
+            </button>
+          </div>
+
+          {/* Gemini Key Pool — shared with the Metadata page */}
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-200">
+                Gemini Key Pool ({gemini.keys.length} {gemini.keys.length === 1 ? "Key" : "Keys"})
+                {activeKey ? (
+                  <span className="ml-2 font-normal text-slate-400">• Active: {maskKey(activeKey.key)}</span>
+                ) : null}
+              </p>
+              <button
+                type="button"
+                onClick={() => setKeyOpen(true)}
+                className={
+                  gemini.keySaved
+                    ? "rounded-full border border-emerald-400/50 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-300"
+                    : "rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-800"
+                }
+              >
+                {gemini.keySaved ? "Gemini Ready ✓" : "Set Gemini key"}
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              The same keys you manage on the Metadata page. Add as many of your own keys as you like — generation uses the
+              Active key and switches on quota.
+            </p>
+          </div>
+          <GeminiKeyModal gemini={gemini} open={keyOpen} onClose={() => setKeyOpen(false)} />
+
+          {/* AI Motion Suggestion */}
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
+            <button
+              type="button"
+              onClick={suggestMotion}
+              disabled={!hasImage || suggesting || recording}
+              className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
+            >
+              {suggesting ? "Asking Gemini…" : "✦ Suggest motion with Gemini"}
+            </button>
+            <p className="mt-2 text-xs leading-relaxed text-slate-500">
+              Gemini looks at your image and suggests the best motion style and length. The video itself is still made by the
+              motion engine — Gemini only suggests. Uses your own key from the pool above.
+            </p>
+            {suggestion && <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-xs leading-relaxed text-slate-300">{suggestion}</p>}
+          </div>
+
+          {/* Animation Templates */}
+          <div className="mt-6">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-white">Animation Templates</p>
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{TEMPLATES.length}</span>
+            </div>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search templates by name or style…"
+              aria-label="Search templates"
+              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+            />
+            <div className="mt-2 flex gap-2">
+              {(["all", "canvas", "presets"] as Filter[]).map((f) => (
+                <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={chip(filter === f)}>
+                  {f === "all" ? "All" : f === "canvas" ? "Canvas" : "Presets"}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  const random = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)]!;
+                  setStyle(random.id);
+                  setProgress(0);
+                  drawPreview(0);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+              >
+                Random
+              </button>
+            </div>
+
+            {filter !== "presets" && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {visibleTemplates.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setStyle(t.id);
+                      setProgress(0);
+                      drawPreview(0);
+                    }}
+                    aria-pressed={style === t.id}
+                    className={`rounded-xl border p-3 text-left ${
+                      style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate-950 hover:border-slate-600"
+                    }`}
+                  >
+                    <p className="text-sm font-semibold text-white">{t.name}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">{t.desc}</p>
+                    <span className="mt-2 inline-block rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                      Canvas
+                    </span>
+                  </button>
+                ))}
+                {visibleTemplates.length === 0 && (
+                  <p className="col-span-2 text-xs text-slate-500">No template matches “{search}”.</p>
+                )}
+              </div>
+            )}
+
+            {filter !== "canvas" && (
+              <div className="mt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Your presets</p>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="text"
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    placeholder="Preset name, e.g. Slow product zoom"
+                    aria-label="Preset name"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={savePreset}
+                    className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                  >
+                    Save Preset
+                  </button>
+                </div>
+                {presets.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-500">
+                    No presets saved yet — set a motion, duration, frame rate and resolution, then save it here. Presets stay in
+                    this browser.
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {presets.map((p) => (
+                      <li key={p.id} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+                        <button type="button" onClick={() => applyPreset(p)} className="min-w-0 flex-1 text-left">
+                          <span className="block truncate text-sm font-semibold text-slate-100">{p.name}</span>
+                          <span className="block text-xs text-slate-500">
+                            {TEMPLATES.find((t) => t.id === p.style)?.name ?? p.style} • {p.duration}s • {p.fps} FPS •{" "}
+                            {p.resolution === "4k" ? "4K UHD" : p.resolution}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => persistPresets(presets.filter((x) => x.id !== p.id))}
+                          aria-label={`Delete preset ${p.name}`}
+                          className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-400 hover:border-red-400/60 hover:text-red-300"
+                        >
+                          Delete
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {presetMsg && <p className="mt-2 text-xs font-medium text-emerald-300">{presetMsg}</p>}
+              </div>
+            )}
+          </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Exported video is 1280 × 720, {duration} seconds, WebM format — ready for stock or social. Check the file before you submit it anywhere.</p>
+
+        {/* ---------- RIGHT: live preview + export ---------- */}
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-white">
+              <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />
+              LIVE PREVIEW
+            </p>
+            <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">3s loop</span>
+            {selectedTemplate && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{selectedTemplate.name}</span>}
+            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1" aria-label="Frame ratio">
+              <span className="px-2 text-xs font-semibold text-slate-400">Frame</span>
+              {(["16:9", "9:16", "1:1"] as Ratio[]).map((r) => (
+                <button key={r} type="button" onClick={() => setRatio(r)} aria-pressed={ratio === r} className={chip(ratio === r)}>
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-black">
+            <canvas
+              ref={canvasRef}
+              width={previewDims.w}
+              height={previewDims.h}
+              className="mx-auto block h-auto max-h-[520px] w-auto max-w-full"
+              style={{ transform: `scale(${previewZoom / 100})`, transformOrigin: "center top" }}
+              aria-label="Motion video preview"
+            />
+          </div>
+          {!hasImage && (
+            <p className="mt-2 text-sm text-slate-400">Choose an image, paste one, or try a random image to see your motion preview here.</p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => (playing ? stopLoop() : playLoop())}
+              disabled={!hasImage || recording}
+              className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+            >
+              {playing ? "Pause preview" : "Play preview"}
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="h-2 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
+                <div className="h-full bg-cyan" style={{ width: `${Math.round(progress * 100)}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-slate-400">
+                {(progress * PREVIEW_LOOP_S).toFixed(1)}s / 3s loop
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Preview zoom
+              <input
+                type="range"
+                min={50}
+                max={150}
+                step={5}
+                value={previewZoom}
+                onChange={(e) => setPreviewZoom(Number(e.target.value))}
+                aria-label="Preview zoom"
+                className="w-24 accent-cyan"
+              />
+              {previewZoom}%
+            </label>
+          </div>
+
+          {/* Export to Video */}
+          <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-white">Export to Video</p>
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+                WebM • {dims.label} • {fps} FPS • {duration}s
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Duration (seconds) <span className="ml-1 normal-case text-rose-300">Min 5s for Stock</span>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {DURATIONS.map((d) => (
+                    <button key={d} type="button" onClick={() => setDuration(d)} aria-pressed={duration === d} className={bigBtn(duration === d)}>
+                      {d}s
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  3s is a short clip for preview/social — stock submissions need min 5s.
+                </p>
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                  Custom:
+                  <input
+                    type="number"
+                    min={3}
+                    max={60}
+                    value={duration}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(v)) setDuration(Math.min(60, Math.max(3, v)));
+                    }}
+                    aria-label="Custom duration in seconds"
+                    className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
+                  />
+                  seconds
+                </label>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resolution</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(["720p", "1080p", "4k"] as Resolution[]).map((r) => {
+                    const disabled = r === "4k" && !can4k;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={disabled}
+                        title={
+                          disabled
+                            ? "4K needs a source image of at least 1920 × 1080 — yours is smaller, so it stays off."
+                            : undefined
+                        }
+                        onClick={() => setResolution(r)}
+                        aria-pressed={resolution === r}
+                        className={`${bigBtn(resolution === r)} disabled:cursor-not-allowed disabled:opacity-40`}
+                      >
+                        {r === "4k" ? "4K UHD" : r}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {resolution === "4k" ? dims.label : `Output: ${dims.label}`}
+                  {!can4k && hasImage && sourceSize
+                    ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
+                    : ""}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Framerate</p>
+                <div className="mt-2 flex gap-2">
+                  {([30, 60] as const).map((f) => (
+                    <button key={f} type="button" onClick={() => setFps(f)} aria-pressed={fps === f} className={bigBtn(fps === f)}>
+                      {f} FPS
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Format</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={true} className={bigBtn(true)}>
+                    WebM (VP9)
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    title="A browser cannot record MP4 — it can only record WebM, so MP4 stays off."
+                    className="cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-500 opacity-50"
+                  >
+                    MP4 (H.264)
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    title="A browser cannot record MOV — it can only record WebM, so MOV stays off."
+                    className="cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-500 opacity-50"
+                  >
+                    MOV (QT)
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  A browser can only record WebM video — MP4 and MOV cannot be produced in the browser.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <label className="flex items-center justify-between gap-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Quality level ({qualityMbps} Mbps bitrate)
+              </label>
+              <input
+                type="range"
+                min={2}
+                max={20}
+                step={1}
+                value={qualityMbps}
+                onChange={(e) => setQualityMbps(Number(e.target.value))}
+                aria-label="Video quality in megabits per second"
+                className="mt-2 w-full accent-cyan"
+              />
+              <p className="text-xs text-slate-500">Higher bitrate = sharper video, bigger file.</p>
+            </div>
+
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Video thumbnail / poster frame</p>
+                <span className="text-xs text-slate-300">{posterTime.toFixed(2)}s</span>
+                <button
+                  type="button"
+                  onClick={() => setPosterTime(1)}
+                  className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-800"
+                >
+                  Reset (1s)
+                </button>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={duration}
+                step={0.1}
+                value={Math.min(posterTime, duration)}
+                onChange={(e) => setPosterTime(Number(e.target.value))}
+                aria-label="Poster frame time in seconds"
+                className="mt-2 w-full accent-cyan"
+              />
+              <p className="text-xs text-slate-500">
+                The poster JPG is captured from this exact frame when the video renders, and downloads with the video.
+              </p>
+            </div>
+
+            {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
+
+            <button
+              type="button"
+              onClick={exportVideo}
+              disabled={!hasImage || recording}
+              className="mt-5 w-full rounded-xl bg-cyan px-5 py-4 text-base font-bold text-white hover:bg-cyan-dark disabled:opacity-50"
+            >
+              {recording ? `Rendering… ${Math.round(progress * 100)}%` : "▶  Start Render"}
+            </button>
+            <p className="mt-2 text-xs text-slate-500">Keep this tab visible while rendering. The video is recorded live from the preview.</p>
+
+            {(downloadUrl || posterUrl) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {downloadUrl && (
+                  <a
+                    href={downloadUrl}
+                    download="team-it-motion-video.webm"
+                    className="rounded-lg bg-emerald-400 px-5 py-3 text-sm font-semibold text-slate-900 hover:opacity-90"
+                  >
+                    Download your video (.webm) ↓
+                  </a>
+                )}
+                {posterUrl && (
+                  <a
+                    href={posterUrl}
+                    download="team-it-motion-video-poster.jpg"
+                    className="rounded-lg border border-slate-600 bg-slate-800 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-slate-700"
+                  >
+                    Download poster frame (.jpg) ↓
+                  </a>
+                )}
+              </div>
+            )}
+            <p className="mt-3 text-xs text-slate-500">
+              Exported video is {dims.label}, {duration} seconds, {fps} FPS, WebM — check the file before you submit it anywhere.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

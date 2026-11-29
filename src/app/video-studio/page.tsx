@@ -3,7 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import MotionStudio from "@/components/MotionStudio";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "AI Motion Video Studio: turn a still image into a short motion video with slow zoom and pan, preview it, and export a video file — right in your browser.", openGraph: { title: "Video Studio | Team IT Creator Studio", description: "AI Motion Video Studio for creators." } };
+export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "Video & Image AI Hub: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", openGraph: { title: "Video Studio | Team IT Creator Studio", description: "Video & Image AI Hub for creators." } };
 
 export default function VideoStudioPage() {
   return (
@@ -16,14 +16,14 @@ export default function VideoStudioPage() {
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <div>
             <h2 className="text-2xl font-bold text-navy">How it works</h2>
-            <ol className="mt-4 list-decimal space-y-3 pl-6 text-slate-600"><li><strong>Start:</strong> choose an image or try the sample image.</li><li><strong>Choose motion:</strong> pick a motion style — slow zoom, pan, parallax or subtle animation.</li><li><strong>Preview:</strong> review the motion before anything is final.</li><li><strong>Export:</strong> export a video sized for your stock or social workflow.</li></ol>
+            <ol className="mt-4 list-decimal space-y-3 pl-6 text-slate-600"><li><strong>Start:</strong> drag in an image, paste one, or try a random image.</li><li><strong>Choose motion:</strong> pick an animation template — slow zoom, pan, or a combo — or save your own preset. Your own Gemini keys (shared with the Metadata page) can suggest the best motion for your image.</li><li><strong>Preview:</strong> watch it live in 16:9, 9:16 or 1:1 before anything is final.</li><li><strong>Export:</strong> set duration, resolution, frame rate and quality, pick a poster frame, then Start Render to get a real WebM video file.</li></ol>
             <h2 className="mt-8 text-2xl font-bold text-navy">Made for stock video</h2>
             <p className="mt-3 text-slate-600">Short, clean, loop-friendly motion that fits stock video libraries. You review every result before you use it.</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="text-2xl font-bold text-navy">About this tool</h2>
-            <p className="mt-3 text-slate-600">The Motion Studio adds camera-style motion to your own still image and exports a real video file — all in your browser, with no upload and no AI service. It does not generate new video from text, and it does not use AI image generation. For AI-generated video from a prompt, a connected AI video service would be needed — that is a later step, not part of this tool.</p>
-            <div className="mt-4 flex gap-2"><span className="rounded-full bg-bg px-3 py-1 text-xs">Slow zoom</span><span className="rounded-full bg-bg px-3 py-1 text-xs">Pan</span><span className="rounded-full bg-bg px-3 py-1 text-xs">Parallax</span></div>
+            <p className="mt-3 text-slate-600">The Video Studio adds camera-style motion to your own still image and exports a real video file — all in your browser, with no upload. The video is made by the in-browser motion engine, not by AI: your own Gemini key is only used to suggest a motion style. A browser can only record WebM video, so MP4 and MOV are shown off — the export is a real .webm file, never a renamed one. For AI-generated video from a prompt, a connected AI video service would be needed — that is a later step, not part of this tool.</p>
+            <div className="mt-4 flex gap-2"><span className="rounded-full bg-bg px-3 py-1 text-xs">Slow zoom</span><span className="rounded-full bg-bg px-3 py-1 text-xs">Pan</span><span className="rounded-full bg-bg px-3 py-1 text-xs">Zoom + Pan</span><span className="rounded-full bg-bg px-3 py-1 text-xs">WebM export</span></div>
           </div>
         </div>
       </section>

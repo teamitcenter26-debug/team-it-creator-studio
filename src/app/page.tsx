@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Hero from "@/components/Hero";
 import SectionHeading from "@/components/SectionHeading";
-import ProductCard from "@/components/ProductCard";
 import PricingCard from "@/components/PricingCard";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
@@ -30,19 +29,9 @@ export default function HomePage() {
         primaryHref="/pricing" primaryLabel="See Pricing" secondaryHref="/features" secondaryLabel="Explore Features"
       />
 
-      {/* Product Overview */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="products-title">
-        <SectionHeading eyebrow="Products" title="One studio, four creator tools" description="Everything a stock contributor needs, in one place." />
-        <div id="products-title" className="sr-only">Product overview</div>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <ProductCard icon="🎬" title="AI Motion Video Studio" description="Turn still images and ideas into motion videos for stock and social — with a clear, guided workflow." href="/video-studio" linkLabel="Explore Video Studio" />
-          <ProductCard icon="🖼️" title="Windows AI Image Upscaler" description="A separate Windows desktop application that upscales images with AI. Desktop only — not a web or vector tool." href="/image-upscaler" linkLabel="Explore Image Upscaler" note="Windows desktop app · download in a later phase" />
-          <ProductCard icon="🏷️" title="Stock Metadata Generator" description="Titles, descriptions and keywords for Adobe Stock, Shutterstock, Freepik and Dreamstime — with an IP Risk Checker warning." href="/metadata-generator" linkLabel="Explore Metadata Generator" />
-          <ProductCard icon="✒️" title="Adobe Illustrator Script Library" description="Ready-to-review Illustrator scripts with a description, Code Viewer, Copy Code and Download. Save the .jsx file on your computer and run it in your own Illustrator." href="/vector-scripts" linkLabel="Explore Vector Scripts" note="Code Viewer + Copy Code + Download" />
-        </div>
-      </section>
-
-      {/* Video Studio Overview */}
+      {/* Video Studio Overview (the "One studio, four creator tools" product-cards
+          section that used to sit here was removed 2026-11-29 — it duplicated
+          the /features page, so the homepage now starts with the tool overviews) */}
       <section className="bg-white" aria-labelledby="video-title">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
