@@ -1,196 +1,174 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import MetadataStudio from "@/components/MetadataStudio";
+import {
+  ACCEPTED_TYPES,
+  callGeminiText,
+  csvEscape,
+  downloadBlob,
+  makeSampleImage,
+  prepareForApi,
+  splitNegative,
+  type ApiImage,
+} from "@/lib/gemini";
+import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
+import {
+  GeminiKeyField,
+  PlatformSelector,
+  PlatformSettings,
+  StudioTabs,
+  Toggle,
+  useGeminiKey,
+  type GeminiKeyState,
+} from "@/components/StudioControls";
 
-const KEY_STORAGE = "itcs_gemini_api_key";
-const MAX_API_SIDE = 1024;
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+type MediaType = "Photo" | "Video" | "Vector" | "Illustration";
+const MEDIA_TYPES: MediaType[] = ["Photo", "Video", "Vector", "Illustration"];
 
-const PROMPT_INSTRUCTION = [
-  "Look at this image carefully and write a detailed image-generation prompt for it,",
-  "suitable for stock and AI image work. Cover the subject, the scene and setting,",
-  "the visual style, the lighting, the composition and the mood. Keep the main",
-  "prompt to about 80-120 words, written as one flowing paragraph.",
-  "After the main prompt, on its own line, write exactly \"Negative prompt:\"",
-  "followed by a short negative prompt (things to avoid, e.g. blurry, distorted",
-  "hands, watermark, low quality). Do not add any other headings or commentary.",
-].join(" ");
+type PromptFile = {
+  id: string;
+  name: string;
+  dataUrl: string;
+  apiImage: ApiImage | null;
+  status: "ready" | "generating" | "done" | "error";
+  prompt: string;
+  negative: string;
+  error: string;
+};
 
-/** Draws a small sample scene (mountain lake at sunset) for trying the tool. */
-function makeSampleImage(): { dataUrl: string; mime: string } {
-  const canvas = document.createElement("canvas");
-  canvas.width = 800;
-  canvas.height = 600;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return { dataUrl: "", mime: "image/png" };
-  const sky = ctx.createLinearGradient(0, 0, 0, 420);
-  sky.addColorStop(0, "#f59e0b");
-  sky.addColorStop(0.6, "#fda4af");
-  sky.addColorStop(1, "#bae6fd");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 800, 420);
-  ctx.fillStyle = "#fef3c7";
-  ctx.beginPath();
-  ctx.arc(600, 150, 60, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#475569";
-  ctx.beginPath();
-  ctx.moveTo(0, 420);
-  ctx.lineTo(220, 180);
-  ctx.lineTo(430, 420);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#334155";
-  ctx.beginPath();
-  ctx.moveTo(300, 420);
-  ctx.lineTo(540, 140);
-  ctx.lineTo(800, 420);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.moveTo(540, 140);
-  ctx.lineTo(490, 220);
-  ctx.lineTo(590, 220);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#0ea5e9";
-  ctx.fillRect(0, 420, 800, 180);
-  ctx.fillStyle = "#0369a1";
-  ctx.fillRect(0, 420, 800, 6);
-  ctx.fillStyle = "#14532d";
-  ctx.fillRect(120, 330, 14, 90);
-  ctx.beginPath();
-  ctx.arc(127, 320, 55, 0, Math.PI * 2);
-  ctx.fill();
-  return { dataUrl: canvas.toDataURL("image/png"), mime: "image/png" };
-}
+type Controls = {
+  whiteBackground: boolean;
+  cameraParams: boolean;
+  detailLength: number;
+  mediaType: MediaType;
+  prefixOn: boolean;
+  prefixText: string;
+  suffixOn: boolean;
+  suffixText: string;
+  negativeWords: boolean;
+  customInstruction: string;
+};
 
-/** Downscales an image to at most MAX_API_SIDE on a side and returns JPEG base64. */
-function prepareForApi(dataUrl: string): Promise<{ mime: string; data: string }> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, MAX_API_SIDE / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("Could not read this image."));
-        return;
-      }
-      ctx.drawImage(img, 0, 0, w, h);
-      const out = canvas.toDataURL("image/jpeg", 0.85);
-      resolve({ mime: "image/jpeg", data: out.split(",")[1] ?? "" });
-    };
-    img.onerror = () => reject(new Error("Could not read this image."));
-    img.src = dataUrl;
-  });
-}
+const DEFAULT_CONTROLS: Controls = {
+  whiteBackground: false,
+  cameraParams: false,
+  detailLength: 466,
+  mediaType: "Photo",
+  prefixOn: false,
+  prefixText: "",
+  suffixOn: false,
+  suffixText: "",
+  negativeWords: true,
+  customInstruction: "",
+};
 
-type ApiImage = { mime: string; data: string };
-
-function splitNegative(text: string): { prompt: string; negative: string } {
-  const match = text.match(/\n\s*Negative prompt\s*:\s*([\s\S]*)$/i);
-  if (!match) return { prompt: text.trim(), negative: "" };
-  return {
-    prompt: text.slice(0, match.index ?? 0).trim(),
-    negative: (match[1] ?? "").trim(),
-  };
+/** Shapes the Gemini instruction from the Generation Controls + platform mode. */
+function buildInstruction(c: Controls, platform: PlatformId, aiGenerated: boolean): string {
+  const words = Math.max(30, Math.round(c.detailLength / 5));
+  const lines: string[] = [
+    "Look at this image carefully and write a detailed image-generation prompt for it, suitable for stock and AI image work.",
+    `Keep the main prompt to about ${c.detailLength} characters (roughly ${words} words), written as one flowing paragraph.`,
+    "Cover the subject, the scene and setting, the visual style, the lighting, the composition and the mood.",
+    `The target marketplace is ${getPlatform(platform).name} — write the prompt for that kind of stock asset.`,
+    `The stock asset type is ${c.mediaType.toLowerCase()} — write the prompt for that kind of asset.`,
+  ];
+  if (platform === "freepik" && aiGenerated) {
+    lines.push("This is an AI-generated image — write the prompt so it works as an AI image prompt.");
+  }
+  if (c.whiteBackground) {
+    lines.push("The subject is isolated on a pure white background — describe it as a clean white-background studio shot.");
+  }
+  if (c.cameraParams) {
+    lines.push("Include camera parameters in the prompt (camera, lens, aperture, shutter speed and ISO) that suit this scene.");
+  }
+  if (c.negativeWords) {
+    lines.push(
+      'After the main prompt, on its own line, write exactly "Negative prompt:" followed by a short negative prompt (things to avoid, e.g. blurry, distorted hands, watermark, low quality).'
+    );
+  } else {
+    lines.push("Do not add a negative prompt.");
+  }
+  if (c.customInstruction.trim()) {
+    lines.push(`Extra instruction from the contributor: ${c.customInstruction.trim()}`);
+  }
+  lines.push("Do not add any other headings or commentary.");
+  return lines.join(" ");
 }
 
 /**
- * Image to Prompt Generator — a real, working tool.
- * Sends your image to Google Gemini using YOUR OWN Gemini API key,
+ * Prompts studio — a real, working tool.
+ * Sends each image to Google Gemini using YOUR OWN Gemini API key,
  * straight from your browser. The key is stored in this browser only
  * (localStorage) — it is never sent to our server and never stored in
  * the site's code. The site has no AI service of its own.
  */
-export default function ImageToPrompt() {
+export default function ImageToPrompt({
+  gemini,
+  platform,
+  setPlatform,
+  aiGenerated,
+  setAiGenerated,
+  onShowMetadata,
+}: {
+  gemini: GeminiKeyState;
+  platform: PlatformId;
+  setPlatform: (id: PlatformId) => void;
+  aiGenerated: boolean;
+  setAiGenerated: (v: boolean) => void;
+  onShowMetadata: () => void;
+}) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const stopRef = useRef(false);
 
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [imageName, setImageName] = useState("");
-  const [apiImage, setApiImage] = useState<ApiImage | null>(null);
-  const [apiKey, setApiKey] = useState("");
-  const [keySaved, setKeySaved] = useState(false);
-  const [showKey, setShowKey] = useState(false);
+  const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
+  const [files, setFiles] = useState<PromptFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [negative, setNegative] = useState("");
   const [copied, setCopied] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(KEY_STORAGE);
-      if (saved) {
-        setApiKey(saved);
-        setKeySaved(true);
-      }
-    } catch {
-      // localStorage unavailable — the key simply will not be remembered.
-    }
-  }, []);
+  const setControl = <K extends keyof Controls>(key: K, value: Controls[K]) =>
+    setControls((c) => ({ ...c, [key]: value }));
 
-  const saveKey = () => {
-    const key = apiKey.trim();
-    if (!key) {
-      setError("Paste your Gemini API key first — get one free from Google AI Studio.");
-      return;
-    }
-    try {
-      window.localStorage.setItem(KEY_STORAGE, key);
-      setKeySaved(true);
+  const resetControls = () => setControls(DEFAULT_CONTROLS);
+
+  const updateFile = (id: string, patch: Partial<PromptFile>) =>
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+
+  const addDataUrl = (dataUrl: string, name: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setFiles((prev) => [...prev, { id, name, dataUrl, apiImage: null, status: "ready", prompt: "", negative: "", error: "" }]);
+    void prepareForApi(dataUrl)
+      .then((prepared) => updateFile(id, { apiImage: prepared }))
+      .catch(() => updateFile(id, { status: "error", error: "That image could not be read. Please try a JPG, PNG or WebP file." }));
+  };
+
+  const addFiles = (list: FileList | File[] | null | undefined) => {
+    if (!list) return;
+    const incoming = Array.from(list);
+    if (incoming.length === 0) return;
+    const rejected = incoming.filter((f) => !ACCEPTED_TYPES.includes(f.type)).map((f) => f.name);
+    if (rejected.length > 0) {
+      setError(
+        `Only JPG, PNG and WebP images can be used for prompt generation right now — EPS, AI and video files are not supported here and were not added. Skipped: ${rejected.join(", ")}`
+      );
+    } else {
       setError("");
-    } catch {
-      setError("Could not save the key in this browser — it will still work for this session.");
     }
-  };
-
-  const clearKey = () => {
-    try {
-      window.localStorage.removeItem(KEY_STORAGE);
-    } catch {
-      // Ignore — the key is already gone from state.
-    }
-    setApiKey("");
-    setKeySaved(false);
-    setShowKey(false);
-  };
-
-  const loadImageDataUrl = async (dataUrl: string, name: string) => {
-    setPreviewUrl(dataUrl);
-    setImageName(name);
-    setPrompt("");
-    setNegative("");
-    setError("");
-    try {
-      const prepared = await prepareForApi(dataUrl);
-      setApiImage(prepared);
-    } catch {
-      setApiImage(null);
-      setError("That image could not be read. Please try a JPG, PNG or WebP file.");
-    }
-  };
-
-  const onFile = (file: File | undefined) => {
-    if (!file) return;
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError("Please choose a JPG, PNG or WebP image.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result ?? "");
-      if (dataUrl) void loadImageDataUrl(dataUrl, file.name);
-    };
-    reader.onerror = () => setError("That image could not be read. Please try another file.");
-    reader.readAsDataURL(file);
+    incoming
+      .filter((f) => ACCEPTED_TYPES.includes(f.type))
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result ?? "");
+          if (dataUrl) addDataUrl(dataUrl, file.name);
+        };
+        reader.onerror = () => setError("An image could not be read. Please try another file.");
+        reader.readAsDataURL(file);
+      });
   };
 
   const useSample = () => {
@@ -199,89 +177,84 @@ export default function ImageToPrompt() {
       setError("Could not create the sample image in this browser.");
       return;
     }
-    void loadImageDataUrl(sample.dataUrl, "sample-image.png");
+    setError("");
+    addDataUrl(sample.dataUrl, "sample-image.png");
   };
 
-  const generate = async () => {
+  const removeFile = (id: string) => setFiles((prev) => prev.filter((f) => f.id !== id));
+  const clearAll = () => {
+    if (busy) return;
+    setFiles([]);
+    setError("");
+  };
+
+  const applyAffixes = (text: string) => {
+    const pre = controls.prefixOn && controls.prefixText.trim() ? `${controls.prefixText.trim()} ` : "";
+    const suf = controls.suffixOn && controls.suffixText.trim() ? ` ${controls.suffixText.trim()}` : "";
+    return `${pre}${text}${suf}`;
+  };
+
+  const generateOne = async (file: PromptFile, key: string, instruction: string, signal: AbortSignal) => {
+    if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
+    const text = await callGeminiText(key, instruction, file.apiImage, signal);
+    return splitNegative(text);
+  };
+
+  const generateAll = async () => {
     setError("");
     setCopied("");
-    setPrompt("");
-    setNegative("");
-    if (!apiImage || !previewUrl) {
-      setError("Choose an image first — upload one or try the sample image.");
+    if (files.length === 0) {
+      setError("Upload at least one image first — or try the sample image.");
       return;
     }
-    const key = apiKey.trim();
+    const key = gemini.apiKey.trim();
     if (!key) {
-      setError("Paste your own Gemini API key first — get one free from Google AI Studio (link below).");
+      setError("Paste your own Gemini API key first — get one free from Google AI Studio (link in the controls panel).");
       return;
     }
+    const targets = files.filter((f) => f.apiImage);
+    if (targets.length === 0) {
+      setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
+      return;
+    }
+    const instruction = buildInstruction(controls, platform, aiGenerated);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    stopRef.current = false;
     setBusy(true);
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: PROMPT_INSTRUCTION },
-                  { inlineData: { mimeType: apiImage.mime, data: apiImage.data } },
-                ],
-              },
-            ],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 1024 },
-          }),
-        }
-      );
-      if (!res.ok) {
-        let detail = "";
+      for (const file of targets) {
+        if (stopRef.current) break;
+        updateFile(file.id, { status: "generating", prompt: "", negative: "", error: "" });
         try {
-          const errBody = (await res.json()) as { error?: { message?: string } };
-          detail = errBody?.error?.message ?? "";
-        } catch {
-          detail = "";
+          const split = await generateOne(file, key, instruction, controller.signal);
+          updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") {
+            updateFile(file.id, { status: "ready" });
+            break;
+          }
+          const message =
+            e instanceof TypeError
+              ? "Could not reach Google — check your internet connection and try again."
+              : e instanceof Error
+                ? e.message
+                : "Something went wrong. Please try again.";
+          updateFile(file.id, { status: "error", error: message });
+          setError(message);
+          break;
         }
-        if (res.status === 400) {
-          throw new Error(
-            "Google rejected this API key. Check the key you pasted — it should start with \"AIza\" — and try again." +
-              (detail ? ` (${detail})` : "")
-          );
-        }
-        if (res.status === 429) {
-          throw new Error("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
-        }
-        if (res.status === 403) {
-          throw new Error("Google refused this request for your key. Make sure the Generative Language API is enabled for it in Google AI Studio.");
-        }
-        throw new Error(`Google returned an error (${res.status}). ${detail}`.trim());
-      }
-      const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      const text = (data.candidates?.[0]?.content?.parts ?? [])
-        .map((p) => p.text ?? "")
-        .join("")
-        .trim();
-      if (!text) {
-        throw new Error("Gemini returned no prompt. Try the image again.");
-      }
-      const split = splitNegative(text);
-      setPrompt(split.prompt);
-      setNegative(split.negative);
-    } catch (e) {
-      if (e instanceof TypeError) {
-        setError("Could not reach Google — check your internet connection and try again.");
-      } else if (e instanceof Error) {
-        setError(e.message);
-      } else {
-        setError("Something went wrong. Please try again.");
       }
     } finally {
       setBusy(false);
+      abortRef.current = null;
     }
+  };
+
+  const stopGeneration = () => {
+    stopRef.current = true;
+    abortRef.current?.abort();
+    setError("Stopped — the remaining images were not processed.");
   };
 
   const copyText = async (label: string, text: string) => {
@@ -294,166 +267,405 @@ export default function ImageToPrompt() {
     }
   };
 
-  const downloadTxt = () => {
-    if (!prompt) return;
+  const doneFiles = files.filter((f) => f.prompt);
+  const generatedCount = doneFiles.length;
+  const doneTotal = files.filter((f) => f.status === "done").length;
+
+  const exportCsv = () => {
+    if (doneFiles.length === 0) return;
+    const header = ["filename", "prompt", "negative_prompt"].join(",");
+    const rows = doneFiles.map((f) => [csvEscape(f.name), csvEscape(f.prompt), csvEscape(f.negative)].join(","));
+    downloadBlob(new Blob([[header, ...rows].join("\n")], { type: "text/csv" }), "prompts.csv");
+  };
+
+  const downloadAllTxt = () => {
+    if (doneFiles.length === 0) return;
+    const text = doneFiles
+      .map((f) => [`File: ${f.name}`, ``, `Prompt:`, f.prompt, ``, ...(f.negative ? [`Negative prompt:`, f.negative, ``] : []), `---`].join("\n"))
+      .join("\n");
+    downloadBlob(new Blob([text], { type: "text/plain" }), "prompts.txt");
+  };
+
+  const downloadFileTxt = (file: PromptFile) => {
+    if (!file.prompt) return;
     const text = [
-      `Image prompt:`,
-      prompt,
+      `File: ${file.name}`,
       ``,
-      ...(negative ? [`Negative prompt:`, negative, ``] : []),
-      `Image: ${imageName || "sample image"}`,
+      `Prompt:`,
+      file.prompt,
+      ``,
+      ...(file.negative ? [`Negative prompt:`, file.negative, ``] : []),
     ].join("\n");
-    const blob = new Blob([text], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "image-prompt.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+    const safeName = file.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9-_]+/g, "-") || "image";
+    downloadBlob(new Blob([text], { type: "text/plain" }), `prompt-${safeName}.txt`);
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 bg-bg px-4 py-3">
-        <p className="text-sm font-semibold text-navy">Image to Prompt Generator — describe your image with AI</p>
-        <p className="mt-1 text-xs text-slate-500">
-          Uses your own Google Gemini API key, sent straight from your browser to Google.
-          The site has no AI service of its own, never sees your key, and the key is stored in this browser only.
-        </p>
-      </div>
-
-      <div className="p-4 sm:p-6">
-        <p className="text-sm font-semibold text-navy">1. Your image</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">
-            Upload image
-          </button>
-          <button type="button" onClick={useSample} className="rounded-lg border border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-            Try a sample image
-          </button>
-        </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            onFile(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        {previewUrl && (
-          <div className="mt-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={previewUrl} alt="Your uploaded image" className="max-h-72 w-auto max-w-full rounded-lg border border-slate-200" />
-            <p className="mt-2 text-xs text-slate-500">{imageName}</p>
-          </div>
-        )}
-        {!previewUrl && <p className="mt-2 text-sm text-slate-600">Choose a JPG, PNG or WebP image, or try the sample, to see a preview here.</p>}
-
-        <p className="mt-6 text-sm font-semibold text-navy">2. Your own Gemini API key</p>
-        <p className="mt-1 text-xs text-slate-500">
-          Get a free key from Google AI Studio —{" "}
-          <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="font-semibold text-cyan-dark hover:underline">
-            aistudio.google.com
-          </a>{" "}
-          — then paste it here. It stays in this browser only and is never sent to our server.
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input
-            type={showKey ? "text" : "password"}
-            value={apiKey}
-            onChange={(e) => {
-              setApiKey(e.target.value);
-              setKeySaved(false);
-            }}
-            placeholder="AIza… — your Gemini API key"
-            autoComplete="off"
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-          />
-          <button type="button" onClick={() => setShowKey((v) => !v)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-bg">
-            {showKey ? "Hide key" : "Show key"}
-          </button>
-          <button type="button" onClick={saveKey} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-bg">
-            Save key in this browser
-          </button>
-          {keySaved && (
-            <button type="button" onClick={clearKey} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-bg">
-              Remove key
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+      <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* LEFT — Generation Controls */}
+        <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-white">Generation Controls</p>
+            <button
+              type="button"
+              onClick={resetControls}
+              className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+            >
+              Reset Controls
             </button>
-          )}
-        </div>
-        {keySaved && <p className="mt-2 text-xs font-medium text-green-700">Key saved in this browser. Nothing is sent to our server.</p>}
+          </div>
 
-        {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} keySaved={gemini.keySaved} />
+          <PlatformSelector platform={platform} onSelect={setPlatform} />
+          <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
-        <button type="button" onClick={() => void generate()} disabled={busy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-60">
-          {busy ? "Generating prompt…" : "Generate prompt"}
-        </button>
-        <p className="mt-2 text-xs text-slate-500">The image and your key go straight from your browser to Google Gemini. No call is made until you press Generate prompt.</p>
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <Toggle label="White Background Image" checked={controls.whiteBackground} onChange={(v) => setControl("whiteBackground", v)} />
+            <Toggle label="Camera Parameters" checked={controls.cameraParams} onChange={(v) => setControl("cameraParams", v)} />
 
-        {prompt && (
-          <div className="mt-6 space-y-5 border-t border-slate-200 pt-6">
-            <div>
+            <div className="py-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-navy">Image prompt</p>
-                <button type="button" onClick={() => void copyText("prompt", prompt)} className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-bg">
-                  {copied === "prompt" ? "Copied ✓" : "Copy prompt"}
-                </button>
+                <span className="text-sm text-slate-200">Prompt Detail Length</span>
+                <span className="text-xs text-slate-400">{controls.detailLength} chars (200–800)</span>
               </div>
-              <p className="mt-2 whitespace-pre-wrap rounded-lg bg-bg px-3 py-2 text-sm leading-relaxed text-slate-700">{prompt}</p>
+              <input
+                type="range"
+                min={200}
+                max={800}
+                step={1}
+                value={controls.detailLength}
+                onChange={(e) => setControl("detailLength", Number(e.target.value))}
+                aria-label="Prompt Detail Length"
+                className="mt-2 w-full accent-cyan"
+              />
+              <p className="mt-1 text-xs text-slate-500">Tip: 400–600 usually gives balanced prompt detail.</p>
             </div>
 
-            {negative && (
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-navy">Negative prompt</p>
-                  <button type="button" onClick={() => void copyText("negative", negative)} className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-bg">
-                    {copied === "negative" ? "Copied ✓" : "Copy negative prompt"}
-                  </button>
-                </div>
-                <p className="mt-2 whitespace-pre-wrap rounded-lg bg-bg px-3 py-2 text-sm leading-relaxed text-slate-700">{negative}</p>
-              </div>
-            )}
+            <div className="py-2">
+              <label htmlFor="media-type" className="text-sm text-slate-200">
+                Media Type Hint
+              </label>
+              <select
+                id="media-type"
+                value={controls.mediaType}
+                onChange={(e) => setControl("mediaType", e.target.value as MediaType)}
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+              >
+                {MEDIA_TYPES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <div className="flex flex-wrap gap-2">
+            <Toggle label="Prefix" checked={controls.prefixOn} onChange={(v) => setControl("prefixOn", v)} />
+            {controls.prefixOn && (
+              <input
+                type="text"
+                value={controls.prefixText}
+                onChange={(e) => setControl("prefixText", e.target.value)}
+                placeholder="Text added before every prompt"
+                aria-label="Prefix text"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            )}
+            <Toggle label="Suffix" checked={controls.suffixOn} onChange={(v) => setControl("suffixOn", v)} />
+            {controls.suffixOn && (
+              <input
+                type="text"
+                value={controls.suffixText}
+                onChange={(e) => setControl("suffixText", e.target.value)}
+                placeholder="Text added after every prompt"
+                aria-label="Suffix text"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            )}
+            <Toggle label="Negative Prompt Words" checked={controls.negativeWords} onChange={(v) => setControl("negativeWords", v)} />
+
+            <div className="py-2">
+              <label htmlFor="custom-instruction" className="text-sm text-slate-200">
+                Custom Prompt Instruction
+              </label>
+              <textarea
+                id="custom-instruction"
+                value={controls.customInstruction}
+                onChange={(e) => setControl("customInstruction", e.target.value)}
+                rows={3}
+                placeholder="Optional: extra global instructions for how prompts should be written."
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            </div>
+          </div>
+
+          <GeminiKeyField gemini={gemini} onError={setError} />
+        </div>
+
+        {/* RIGHT — Upload Files + results */}
+        <div className="p-4 sm:p-6">
+          <h2 className="text-lg font-bold text-white">Upload Files</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Upload preview images from your stock batch. The Prompts tool will generate a detailed prompt for each image.
+          </p>
+
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Upload image files"
+            onClick={() => fileRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              addFiles(e.dataTransfer.files);
+            }}
+            className={`mt-4 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors ${
+              dragging ? "border-cyan bg-cyan/10" : "border-slate-700 hover:border-slate-500"
+            }`}
+          >
+            <svg className="h-10 w-10 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v1.5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1.5M7 10l5-5 5 5M12 5v11" />
+            </svg>
+            <p className="mt-3 text-sm font-semibold text-slate-200">Drag &amp; drop files here, or click to select</p>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500">
+              JPG, PNG and WebP only. Only image files are supported for prompt generation right now — EPS, AI and video files are not
+              converted.
+            </p>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button type="button" onClick={useSample} className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+            Or try a sample image
+          </button>
+
+          {files.length > 0 && (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {files.map((f) => (
+                <div key={f.id} className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={f.dataUrl} alt={f.name} className="h-14 w-14 shrink-0 rounded-md border border-slate-700 object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium text-slate-200" title={f.name}>
+                      {f.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {f.status === "generating" ? "Generating…" : f.status === "done" ? "Prompt ready ✓" : f.status === "error" ? "Could not be read" : "Ready"}
+                    </p>
+                  </div>
+                  {!busy && (
+                    <button
+                      type="button"
+                      onClick={() => removeFile(f.id)}
+                      aria-label={`Remove ${f.name}`}
+                      className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
+            <p className="mr-auto text-sm text-slate-400">
+              {busy
+                ? `Generating prompts… ${doneTotal} of ${files.length} done`
+                : files.length === 0
+                  ? "No files uploaded yet."
+                  : `${files.length} file${files.length > 1 ? "s" : ""} uploaded${generatedCount > 0 ? ` · ${generatedCount} prompt${generatedCount > 1 ? "s" : ""} generated` : ""}.`}
+            </p>
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={busy || files.length === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Clear All
+            </button>
+            {busy && (
               <button
                 type="button"
-                onClick={() => void copyText("all", negative ? `Prompt: ${prompt}\n\nNegative prompt: ${negative}` : prompt)}
-                className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90"
+                onClick={stopGeneration}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-600"
               >
-                {copied === "all" ? "Copied all ✓" : "Copy all"}
+                Stop
               </button>
-              <button type="button" onClick={downloadTxt} className="rounded-lg border border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-                Download as .txt ↓
-              </button>
-            </div>
-            <p className="text-xs text-slate-500">The prompt is a suggestion from your own Gemini key — review every word before you use it, and remember the AI Disclaimer below.</p>
+            )}
+            <button
+              type="button"
+              onClick={() => void generateAll()}
+              disabled={busy || files.length === 0}
+              className="rounded-lg bg-cyan px-5 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
+            >
+              {busy ? "Generating…" : "Generate Prompts"}
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={generatedCount === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Export Prompt CSV
+            </button>
+            <button
+              type="button"
+              onClick={downloadAllTxt}
+              disabled={generatedCount === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Download Prompt TXT
+            </button>
           </div>
-        )}
+          <p className="mt-2 text-xs text-slate-500">
+            The images and your key go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
+          </p>
+
+          {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
+
+          {doneFiles.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
+              <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
+              <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Prompts&rdquo;.</p>
+            </div>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {doneFiles.map((f) => (
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-white">{f.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => downloadFileTxt(f)}
+                      className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                    >
+                      Download .txt ↓
+                    </button>
+                  </div>
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Prompt</p>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(`prompt-${f.id}`, f.prompt)}
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        {copied === `prompt-${f.id}` ? "Copied ✓" : "Copy prompt"}
+                      </button>
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.prompt}</p>
+                  </div>
+                  {f.negative && (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Negative prompt</p>
+                        <button
+                          type="button"
+                          onClick={() => void copyText(`negative-${f.id}`, f.negative)}
+                          className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        >
+                          {copied === `negative-${f.id}` ? "Copied ✓" : "Copy negative prompt"}
+                        </button>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.negative}</p>
+                    </div>
+                  )}
+                </article>
+              ))}
+              <p className="text-xs text-slate-500">
+                Prompts are suggestions from your own Gemini key — review every word before you use it, and remember the AI Disclaimer below.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4">
+            <p className="text-xs text-slate-500">No API keys are stored on any server.</p>
+            <button
+              type="button"
+              onClick={() => setShowHowTo((v) => !v)}
+              className="rounded-full border border-cyan/60 px-3 py-1 text-xs font-semibold text-cyan hover:bg-cyan/10"
+            >
+              How to use
+            </button>
+          </div>
+          {showHowTo && (
+            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+              <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
+              <li>Paste your own free Gemini API key from Google AI Studio and save it in this browser.</li>
+              <li>Adjust the Generation Controls — detail length, media type, white background, camera parameters, prefix/suffix and your own instruction.</li>
+              <li>Press Generate Prompts. Each image is sent to Gemini from your browser, one at a time.</li>
+              <li>Copy a prompt, download one file&rsquo;s .txt, or export all prompts as CSV or one TXT file.</li>
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-/** Tab switcher for the /metadata-generator page: Metadata Generator + Image to Prompt Generator. */
+/**
+ * Tab switcher for the /metadata-generator page: Metadata Generator + Prompts.
+ * Owns the shared state both tabs use: the platform mode, the platform's
+ * Title Length / Keywords Count sliders, the Freepik AI Generated toggle,
+ * and the one shared Gemini API key.
+ */
 export function MetadataToolTabs() {
   const [tab, setTab] = useState<"metadata" | "prompt">("metadata");
-  const tabButton = (active: boolean) =>
-    `rounded-lg border px-4 py-2 text-sm font-semibold ${
-      active ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"
-    }`;
+  const gemini = useGeminiKey();
+  const [platform, setPlatformState] = useState<PlatformId>(DEFAULT_PLATFORM);
+  const [titleLength, setTitleLength] = useState(() => getPlatform(DEFAULT_PLATFORM).titleDefault);
+  const [keywordsCount, setKeywordsCount] = useState(() => getPlatform(DEFAULT_PLATFORM).kwDefault);
+  const [aiGenerated, setAiGenerated] = useState(false);
+
+  /** Switching platform switches the whole mode: slider defaults/max and keyword cap. */
+  const setPlatform = (id: PlatformId) => {
+    const p = getPlatform(id);
+    setPlatformState(id);
+    setTitleLength(p.titleDefault);
+    setKeywordsCount(p.kwDefault);
+  };
+
+  if (tab === "prompt") {
+    return (
+      <ImageToPrompt
+        gemini={gemini}
+        platform={platform}
+        setPlatform={setPlatform}
+        aiGenerated={aiGenerated}
+        setAiGenerated={setAiGenerated}
+        onShowMetadata={() => setTab("metadata")}
+      />
+    );
+  }
   return (
-    <div>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Generator tools">
-        <button type="button" role="tab" aria-selected={tab === "metadata"} onClick={() => setTab("metadata")} className={tabButton(tab === "metadata")}>
-          Metadata Generator
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "prompt"} onClick={() => setTab("prompt")} className={tabButton(tab === "prompt")}>
-          Image to Prompt Generator
-        </button>
-      </div>
-      <div className="mt-6">{tab === "metadata" ? <MetadataStudio /> : <ImageToPrompt />}</div>
-    </div>
+    <MetadataStudio
+      gemini={gemini}
+      platform={platform}
+      setPlatform={setPlatform}
+      titleLength={titleLength}
+      setTitleLength={setTitleLength}
+      keywordsCount={keywordsCount}
+      setKeywordsCount={setKeywordsCount}
+      aiGenerated={aiGenerated}
+      setAiGenerated={setAiGenerated}
+      onShowPrompts={() => setTab("prompt")}
+    />
   );
 }

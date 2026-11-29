@@ -1,0 +1,184 @@
+/**
+ * Shared helpers for the Metadata + Prompts studio.
+ * Everything here runs in the contributor's browser: the Gemini API key
+ * is the contributor's own, stored in their browser only, and calls go
+ * straight from the browser to Google. The site has no AI service of
+ * its own and never sees the key.
+ */
+
+export const KEY_STORAGE = "itcs_gemini_api_key";
+export const MAX_API_SIDE = 1024;
+export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+export type ApiImage = { mime: string; data: string };
+
+/** Draws a small sample scene (mountain lake at sunset) for trying the tools. */
+export function makeSampleImage(): { dataUrl: string; mime: string } {
+  const canvas = document.createElement("canvas");
+  canvas.width = 800;
+  canvas.height = 600;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return { dataUrl: "", mime: "image/png" };
+  const sky = ctx.createLinearGradient(0, 0, 0, 420);
+  sky.addColorStop(0, "#f59e0b");
+  sky.addColorStop(0.6, "#fda4af");
+  sky.addColorStop(1, "#bae6fd");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 800, 420);
+  ctx.fillStyle = "#fef3c7";
+  ctx.beginPath();
+  ctx.arc(600, 150, 60, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#475569";
+  ctx.beginPath();
+  ctx.moveTo(0, 420);
+  ctx.lineTo(220, 180);
+  ctx.lineTo(430, 420);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#334155";
+  ctx.beginPath();
+  ctx.moveTo(300, 420);
+  ctx.lineTo(540, 140);
+  ctx.lineTo(800, 420);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.moveTo(540, 140);
+  ctx.lineTo(490, 220);
+  ctx.lineTo(590, 220);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#0ea5e9";
+  ctx.fillRect(0, 420, 800, 180);
+  ctx.fillStyle = "#0369a1";
+  ctx.fillRect(0, 420, 800, 6);
+  ctx.fillStyle = "#14532d";
+  ctx.fillRect(120, 330, 14, 90);
+  ctx.beginPath();
+  ctx.arc(127, 320, 55, 0, Math.PI * 2);
+  ctx.fill();
+  return { dataUrl: canvas.toDataURL("image/png"), mime: "image/png" };
+}
+
+/** Downscales an image to at most MAX_API_SIDE on a side and returns JPEG base64. */
+export function prepareForApi(dataUrl: string): Promise<ApiImage> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, MAX_API_SIDE / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Could not read this image."));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const out = canvas.toDataURL("image/jpeg", 0.85);
+      resolve({ mime: "image/jpeg", data: out.split(",")[1] ?? "" });
+    };
+    img.onerror = () => reject(new Error("Could not read this image."));
+    img.src = dataUrl;
+  });
+}
+
+/** Splits a Gemini reply into the main text and the "Negative prompt:" tail. */
+export function splitNegative(text: string): { prompt: string; negative: string } {
+  const match = text.match(/\n\s*Negative prompt\s*:\s*([\s\S]*)$/i);
+  if (!match) return { prompt: text.trim(), negative: "" };
+  return {
+    prompt: text.slice(0, match.index ?? 0).trim(),
+    negative: (match[1] ?? "").trim(),
+  };
+}
+
+/**
+ * Sends one image + instruction to Gemini 2.0 Flash with the contributor's
+ * own key and returns the raw reply text. Throws plain-language errors for
+ * bad keys (400), quota (429), forbidden (403) and other Google errors.
+ * Network failures surface as TypeError for the caller to translate.
+ */
+export async function callGeminiText(
+  key: string,
+  instruction: string,
+  image: ApiImage,
+  signal?: AbortSignal
+): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: instruction },
+              { inlineData: { mimeType: image.mime, data: image.data } },
+            ],
+          },
+        ],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
+      }),
+      signal,
+    }
+  );
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const errBody = (await res.json()) as { error?: { message?: string } };
+      detail = errBody?.error?.message ?? "";
+    } catch {
+      detail = "";
+    }
+    if (res.status === 400) {
+      throw new Error(
+        'Google rejected this API key. Check the key you pasted — it should start with "AIza" — and try again.' +
+          (detail ? ` (${detail})` : "")
+      );
+    }
+    if (res.status === 429) {
+      throw new Error("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
+    }
+    if (res.status === 403) {
+      throw new Error("Google refused this request for your key. Make sure the Generative Language API is enabled for it in Google AI Studio.");
+    }
+    throw new Error(`Google returned an error (${res.status}). ${detail}`.trim());
+  }
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  const text = (data.candidates?.[0]?.content?.parts ?? [])
+    .map((p) => p.text ?? "")
+    .join("")
+    .trim();
+  if (!text) throw new Error("Gemini returned no text. Try the image again.");
+  return text;
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function csvEscape(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+/** Cuts text to at most `max` characters, at a word boundary where possible. */
+export function truncateAtWord(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
+}

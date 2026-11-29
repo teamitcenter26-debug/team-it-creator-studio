@@ -1,85 +1,357 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import {
+  ACCEPTED_TYPES,
+  callGeminiText,
+  csvEscape,
+  downloadBlob,
+  makeSampleImage,
+  prepareForApi,
+  truncateAtWord,
+  type ApiImage,
+} from "@/lib/gemini";
+import { embedMetadataFile } from "@/lib/embedMetadata";
+import { getPlatform, type PlatformId } from "@/lib/platforms";
+import {
+  GeminiKeyField,
+  PlatformSelector,
+  PlatformSettings,
+  StudioTabs,
+  Toggle,
+  type GeminiKeyState,
+} from "@/components/StudioControls";
 
-type Marketplace = "adobe" | "shutterstock" | "freepik" | "dreamstime";
-
-const MARKETPLACES: { id: Marketplace; name: string; keywordMax: number; note: string }[] = [
-  { id: "adobe", name: "Adobe Stock", keywordMax: 49, note: "Max 49 keywords · title up to 200 characters." },
-  { id: "shutterstock", name: "Shutterstock", keywordMax: 50, note: "Max 50 keywords · title up to 200 characters." },
-  { id: "freepik", name: "Freepik", keywordMax: 50, note: "Keyword-first metadata · max 50 keywords." },
-  { id: "dreamstime", name: "Dreamstime", keywordMax: 50, note: "Max 50 keywords · title and keywords for Dreamstime." },
-];
+type MediaType = "Photo" | "Video" | "Vector" | "Illustration";
+const MEDIA_TYPES: MediaType[] = ["Photo", "Video", "Vector", "Illustration"];
 
 const STOPWORDS = new Set([
   "a", "an", "the", "of", "in", "on", "at", "to", "and", "or", "with", "for",
   "is", "are", "was", "were", "by", "from", "as", "it", "its", "this", "that",
-  "be", "has", "have", "had", "an", "over", "under", "into", "up", "down",
+  "be", "has", "have", "had", "over", "under", "into", "up", "down",
 ]);
 
-function cleanWords(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .split(/[\s-]+/)
-    .map((w) => w.trim())
-    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+type MetaFile = {
+  id: string;
+  name: string;
+  mime: string;
+  dataUrl: string;
+  apiImage: ApiImage | null;
+  status: "ready" | "generating" | "done" | "error";
+  title: string;
+  description: string;
+  keywords: string[];
+  negativeKeywords: string[];
+  dropped: string[];
+  error: string;
+};
+
+type MetaControls = {
+  singleWord: boolean;
+  mediaType: MediaType;
+  prefixOn: boolean;
+  prefixText: string;
+  suffixOn: boolean;
+  suffixText: string;
+  negativeTitleOn: boolean;
+  negativeTitleWords: string;
+  negativeKeywords: boolean;
+  customInstruction: string;
+};
+
+const DEFAULT_META_CONTROLS: MetaControls = {
+  singleWord: true,
+  mediaType: "Photo",
+  prefixOn: false,
+  prefixText: "",
+  suffixOn: false,
+  suffixText: "",
+  negativeTitleOn: false,
+  negativeTitleWords: "",
+  negativeKeywords: false,
+  customInstruction: "",
+};
+
+/** Shapes the Gemini instruction from the Generation Controls + platform mode. */
+function buildMetaInstruction(
+  c: MetaControls,
+  platform: PlatformId,
+  titleLength: number,
+  keywordsCount: number,
+  aiGenerated: boolean
+): string {
+  const p = getPlatform(platform);
+  const lines: string[] = [
+    `Look at this image carefully and write stock metadata for it, for ${p.name}.`,
+    `Title: a short SEO title, at most ${titleLength} characters, describing exactly what is in the image.`,
+  ];
+  if (platform === "freepik" && aiGenerated) {
+    lines.push('The image is AI-generated — the title must start with the words "AI Generated".');
+  }
+  lines.push("Description: one or two sentences describing the image for a stock buyer.");
+  lines.push(
+    `Keywords: up to ${keywordsCount} keywords, ${
+      c.singleWord ? "each a single word" : "single words or short two-word phrases"
+    }, separated by commas, no duplicates, all lower case.`
+  );
+  if (c.negativeTitleOn && c.negativeTitleWords.trim()) {
+    lines.push(`Do not use these words in the title: ${c.negativeTitleWords.trim()}.`);
+  }
+  if (c.negativeKeywords) {
+    lines.push(
+      'After the keywords, on its own line write exactly "Negative keywords:" followed by a short comma-separated list of keywords to avoid for this image.'
+    );
+  } else {
+    lines.push("Do not add negative keywords.");
+  }
+  lines.push(`The stock asset type is ${c.mediaType.toLowerCase()} — write the metadata for that kind of asset.`);
+  if (c.customInstruction.trim()) {
+    lines.push(`Extra instruction from the contributor: ${c.customInstruction.trim()}`);
+  }
+  lines.push(
+    'Return exactly these labeled lines and nothing else: "Title: ..." on one line, "Description: ..." on one line, "Keywords: ..." on one line' +
+      (c.negativeKeywords ? ', and "Negative keywords: ..." on one line.' : ".")
+  );
+  return lines.join(" ");
 }
 
-function titleCase(text: string): string {
-  const t = text.trim().replace(/\s+/g, " ");
-  if (!t) return "";
-  return t.charAt(0).toUpperCase() + t.slice(1);
+function parseMetadata(text: string): {
+  title: string;
+  description: string;
+  keywords: string[];
+  negativeKeywords: string[];
+} {
+  const line = (label: string) => {
+    const m = text.match(new RegExp(`^${label}:\\s*(.*)$`, "im"));
+    return (m?.[1] ?? "").trim();
+  };
+  const splitList = (value: string) =>
+    value
+      .split(",")
+      .map((k) => k.trim())
+      .filter(Boolean);
+  return {
+    title: line("Title"),
+    description: line("Description"),
+    keywords: splitList(line("Keywords")),
+    negativeKeywords: splitList(line("Negative keywords")),
+  };
 }
 
-function truncateAtWord(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
-  const lastSpace = cut.lastIndexOf(" ");
-  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
+function cleanKeywordList(raw: string[], singleWord: boolean): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const cleaned = item.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").trim();
+    if (!cleaned) continue;
+    const parts = singleWord ? cleaned.split(/[\s-]+/) : [cleaned];
+    for (const w of parts) {
+      const k = w.trim();
+      if (!k) continue;
+      if (singleWord && (k.length < 3 || STOPWORDS.has(k))) continue;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(k);
+    }
+  }
+  return out;
 }
 
 /**
  * Metadata Generator — a real, working tool.
- * Builds a title, description and keyword list from your own words,
- * shaped for the marketplace you pick, with that marketplace's
- * keyword limit applied. Everything runs in the browser: nothing is
- * uploaded and no AI service is connected. It formats and organises
- * YOUR words — it does not invent or AI-generate metadata.
+ * Sends each image to Google Gemini using YOUR OWN Gemini API key,
+ * straight from your browser, and shapes the title, description and
+ * keywords for the selected platform. The key is stored in this browser
+ * only (localStorage) — it is never sent to our server and never stored
+ * in the site's code. The site has no AI service of its own.
  */
-export default function MetadataStudio() {
-  const [subject, setSubject] = useState("");
-  const [extra, setExtra] = useState("");
-  const [marketplace, setMarketplace] = useState<Marketplace>("adobe");
-  const [result, setResult] = useState<{ title: string; description: string; keywords: string[]; dropped: string[] } | null>(null);
-  const [copied, setCopied] = useState("");
+export default function MetadataStudio({
+  gemini,
+  platform,
+  setPlatform,
+  titleLength,
+  setTitleLength,
+  keywordsCount,
+  setKeywordsCount,
+  aiGenerated,
+  setAiGenerated,
+  onShowPrompts,
+}: {
+  gemini: GeminiKeyState;
+  platform: PlatformId;
+  setPlatform: (id: PlatformId) => void;
+  titleLength: number;
+  setTitleLength: (n: number) => void;
+  keywordsCount: number;
+  setKeywordsCount: (n: number) => void;
+  aiGenerated: boolean;
+  setAiGenerated: (v: boolean) => void;
+  onShowPrompts: () => void;
+}) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const stopRef = useRef(false);
+
+  const [controls, setControls] = useState<MetaControls>(DEFAULT_META_CONTROLS);
+  const [files, setFiles] = useState<MetaFile[]>([]);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [embedNote, setEmbedNote] = useState("");
+  const [copied, setCopied] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
 
-  const mp = MARKETPLACES.find((m) => m.id === marketplace)!;
+  const p = getPlatform(platform);
+  const setControl = <K extends keyof MetaControls>(key: K, value: MetaControls[K]) =>
+    setControls((c) => ({ ...c, [key]: value }));
 
-  const generate = () => {
-    setError("");
-    setCopied("");
-    const cleanSubject = subject.trim().replace(/\s+/g, " ");
-    if (!cleanSubject) {
-      setError("Please describe your image first — what is in it?");
+  const resetControls = () => {
+    setTitleLength(p.titleDefault);
+    setKeywordsCount(p.kwDefault);
+    setAiGenerated(false);
+    setControls(DEFAULT_META_CONTROLS);
+  };
+
+  const updateFile = (id: string, patch: Partial<MetaFile>) =>
+    setFiles((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+
+  const addDataUrl = (dataUrl: string, name: string, mime: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setFiles((prev) => [
+      ...prev,
+      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" },
+    ]);
+    void prepareForApi(dataUrl)
+      .then((prepared) => updateFile(id, { apiImage: prepared }))
+      .catch(() => updateFile(id, { status: "error", error: "That image could not be read. Please try a JPG, PNG or WebP file." }));
+  };
+
+  const addFiles = (list: FileList | File[] | null | undefined) => {
+    if (!list) return;
+    const incoming = Array.from(list);
+    if (incoming.length === 0) return;
+    const rejected = incoming.filter((f) => !ACCEPTED_TYPES.includes(f.type)).map((f) => f.name);
+    if (rejected.length > 0) {
+      setError(
+        `Only JPG, PNG and WebP images can be used for metadata generation right now — EPS, AI and video files are not supported here and were not added. Skipped: ${rejected.join(", ")}`
+      );
+    } else {
+      setError("");
+    }
+    incoming
+      .filter((f) => ACCEPTED_TYPES.includes(f.type))
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result ?? "");
+          if (dataUrl) addDataUrl(dataUrl, file.name, file.type);
+        };
+        reader.onerror = () => setError("An image could not be read. Please try another file.");
+        reader.readAsDataURL(file);
+      });
+  };
+
+  const useSample = () => {
+    const sample = makeSampleImage();
+    if (!sample.dataUrl) {
+      setError("Could not create the sample image in this browser.");
       return;
     }
-    const title = truncateAtWord(titleCase(cleanSubject), 200);
-    const description = `${title}.`;
-    const seen = new Set<string>();
-    const keywords: string[] = [];
-    const dropped: string[] = [];
-    const add = (w: string) => {
-      const k = w.toLowerCase().trim();
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      if (keywords.length < mp.keywordMax) keywords.push(k);
-      else dropped.push(k);
+    setError("");
+    addDataUrl(sample.dataUrl, "sample-image.png", sample.mime);
+  };
+
+  const removeFile = (id: string) => setFiles((prev) => prev.filter((f) => f.id !== id));
+  const clearAll = () => {
+    if (busy) return;
+    setFiles([]);
+    setError("");
+    setEmbedNote("");
+  };
+
+  const generateOne = async (file: MetaFile, key: string, instruction: string, signal: AbortSignal) => {
+    if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
+    const text = await callGeminiText(key, instruction, file.apiImage, signal);
+    const parsed = parseMetadata(text);
+    if (!parsed.title && parsed.keywords.length === 0) {
+      throw new Error("Gemini returned no usable metadata. Try the image again.");
+    }
+    // Title: AI Generated prefix + affixes, then cut to the platform's title length.
+    const aiPrefix = platform === "freepik" && aiGenerated ? "AI Generated " : "";
+    const pre = controls.prefixOn && controls.prefixText.trim() ? `${controls.prefixText.trim()} ` : "";
+    const suf = controls.suffixOn && controls.suffixText.trim() ? ` ${controls.suffixText.trim()}` : "";
+    const maxCore = Math.max(10, titleLength - aiPrefix.length - pre.length - suf.length);
+    const core = truncateAtWord(parsed.title || "Untitled image", maxCore);
+    let title = `${aiPrefix}${pre}${core}${suf}`;
+    if (title.length > titleLength) title = truncateAtWord(title, titleLength);
+    const cleaned = cleanKeywordList(parsed.keywords, controls.singleWord);
+    const cap = Math.min(keywordsCount, p.keywordCap);
+    const negative = cleanKeywordList(parsed.negativeKeywords, true).slice(0, 20);
+    return {
+      title,
+      description: parsed.description || `${title}.`,
+      keywords: cleaned.slice(0, cap),
+      dropped: cleaned.slice(cap),
+      negativeKeywords: negative,
     };
-    cleanWords(cleanSubject).forEach(add);
-    extra.split(",").map((w) => w.trim()).filter(Boolean).forEach(add);
-    setResult({ title, description, keywords, dropped });
+  };
+
+  const generateAll = async () => {
+    setError("");
+    setEmbedNote("");
+    setCopied("");
+    if (files.length === 0) {
+      setError("Upload at least one image first — or try the sample image.");
+      return;
+    }
+    const key = gemini.apiKey.trim();
+    if (!key) {
+      setError("Paste your own Gemini API key first — get one free from Google AI Studio (link in the controls panel).");
+      return;
+    }
+    const targets = files.filter((f) => f.apiImage);
+    if (targets.length === 0) {
+      setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
+      return;
+    }
+    const instruction = buildMetaInstruction(controls, platform, titleLength, keywordsCount, aiGenerated);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    stopRef.current = false;
+    setBusy(true);
+    try {
+      for (const file of targets) {
+        if (stopRef.current) break;
+        updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" });
+        try {
+          const result = await generateOne(file, key, instruction, controller.signal);
+          updateFile(file.id, { status: "done", ...result });
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") {
+            updateFile(file.id, { status: "ready" });
+            break;
+          }
+          const message =
+            e instanceof TypeError
+              ? "Could not reach Google — check your internet connection and try again."
+              : e instanceof Error
+                ? e.message
+                : "Something went wrong. Please try again.";
+          updateFile(file.id, { status: "error", error: message });
+          setError(message);
+          break;
+        }
+      }
+    } finally {
+      setBusy(false);
+      abortRef.current = null;
+    }
+  };
+
+  const stopGeneration = () => {
+    stopRef.current = true;
+    abortRef.current?.abort();
+    setError("Stopped — the remaining images were not processed.");
   };
 
   const copyText = async (label: string, text: string) => {
@@ -92,127 +364,474 @@ export default function MetadataStudio() {
     }
   };
 
-  const downloadTxt = () => {
-    if (!result) return;
-    const text = [
-      `Marketplace: ${mp.name}`,
-      ``,
-      `Title:`,
-      result.title,
-      ``,
-      `Description:`,
-      result.description,
-      ``,
-      `Keywords (${result.keywords.length}):`,
-      result.keywords.join(", "),
-    ].join("\n");
-    const blob = new Blob([text], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "metadata.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+  const doneFiles = files.filter((f) => f.title);
+  const generatedCount = doneFiles.length;
+  const doneTotal = files.filter((f) => f.status === "done").length;
+
+  const exportCsv = () => {
+    if (doneFiles.length === 0) return;
+    const header = ["filename", "title", "description", "keywords", "negative_keywords", "marketplace"].join(",");
+    const rows = doneFiles.map((f) =>
+      [
+        csvEscape(f.name),
+        csvEscape(f.title),
+        csvEscape(f.description),
+        csvEscape(f.keywords.join("; ")),
+        csvEscape(f.negativeKeywords.join("; ")),
+        csvEscape(p.name),
+      ].join(",")
+    );
+    downloadBlob(new Blob([[header, ...rows].join("\n")], { type: "text/csv" }), "metadata.csv");
+  };
+
+  const downloadEmbedded = async (targets: MetaFile[]) => {
+    if (targets.length === 0) return;
+    setEmbedNote("");
+    const notes: string[] = [];
+    for (const file of targets) {
+      try {
+        const outcome = await embedMetadataFile({
+          name: file.name,
+          mime: file.mime,
+          dataUrl: file.dataUrl,
+          meta: { title: file.title, description: file.description, keywords: file.keywords },
+        });
+        for (const d of outcome.downloads) downloadBlob(d.blob, d.filename);
+        if (outcome.note) notes.push(outcome.note);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not embed metadata into that file.");
+        return;
+      }
+    }
+    if (notes.length > 0) setEmbedNote(notes.join(" "));
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 bg-bg px-4 py-3">
-        <p className="text-sm font-semibold text-navy">Metadata Generator — title, description and keywords</p>
-        <p className="mt-1 text-xs text-slate-500">Runs entirely in your browser. Nothing is uploaded and no AI service is used — it formats and organises your own words for the marketplace you pick.</p>
-      </div>
-
-      <div className="p-4 sm:p-6">
-        <label className="block text-sm font-semibold text-navy" htmlFor="mg-subject">
-          What is in your image?
-        </label>
-        <textarea
-          id="mg-subject"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          rows={3}
-          placeholder="Example: a red autumn leaf on a wooden table with soft morning light"
-          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-        />
-
-        <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="mg-extra">
-          Extra keywords (optional, comma separated)
-        </label>
-        <input
-          id="mg-extra"
-          type="text"
-          value={extra}
-          onChange={(e) => setExtra(e.target.value)}
-          placeholder="autumn, nature, close up, warm light"
-          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-        />
-
-        <p className="mt-4 text-sm font-semibold text-navy">Marketplace</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {MARKETPLACES.map((m) => (
-            <button key={m.id} type="button" onClick={() => setMarketplace(m.id)} aria-pressed={marketplace === m.id} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${marketplace === m.id ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-              {m.name}
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+      <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
+        {/* LEFT — Generation Controls */}
+        <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-white">Generation Controls</p>
+            <button
+              type="button"
+              onClick={resetControls}
+              className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+            >
+              Reset Controls
             </button>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-slate-500">{mp.note}</p>
-
-        {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-
-        <button type="button" onClick={generate} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">
-          Generate metadata
-        </button>
-
-        {result && (
-          <div className="mt-6 space-y-5 border-t border-slate-200 pt-6">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-navy">Title ({result.title.length}/200)</p>
-                <button type="button" onClick={() => copyText("title", result.title)} className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-bg">
-                  {copied === "title" ? "Copied ✓" : "Copy title"}
-                </button>
-              </div>
-              <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-sm text-slate-700">{result.title}</p>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-navy">Description</p>
-                <button type="button" onClick={() => copyText("description", result.description)} className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-bg">
-                  {copied === "description" ? "Copied ✓" : "Copy description"}
-                </button>
-              </div>
-              <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-sm text-slate-700">{result.description}</p>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-navy">Keywords ({result.keywords.length}/{mp.keywordMax})</p>
-                <button type="button" onClick={() => copyText("keywords", result.keywords.join(", "))} className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-bg">
-                  {copied === "keywords" ? "Copied ✓" : "Copy keywords"}
-                </button>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {result.keywords.map((k) => (
-                  <span key={k} className="rounded-full bg-bg px-3 py-1 text-xs text-slate-700">{k}</span>
-                ))}
-              </div>
-              {result.dropped.length > 0 && (
-                <p className="mt-2 text-xs text-amber-700">{result.dropped.length} keyword(s) left out — {mp.name} allows {mp.keywordMax}. Dropped: {result.dropped.join(", ")}</p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => copyText("all", `Title: ${result.title}\nDescription: ${result.description}\nKeywords: ${result.keywords.join(", ")}`)} className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90">
-                {copied === "all" ? "Copied all ✓" : "Copy all"}
-              </button>
-              <button type="button" onClick={downloadTxt} className="rounded-lg border border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-                Download as .txt ↓
-              </button>
-            </div>
-            <p className="text-xs text-slate-500">Review every word before you submit — you are responsible for the rights to your work, and each marketplace makes its own decision.</p>
           </div>
-        )}
+
+          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} keySaved={gemini.keySaved} />
+          <PlatformSelector platform={platform} onSelect={setPlatform} />
+          <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
+
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <div className="py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-slate-200">Title Length (max)</span>
+                <span className="text-xs text-slate-400">
+                  {titleLength} chars (Max {p.titleMax})
+                </span>
+              </div>
+              <input
+                type="range"
+                min={30}
+                max={p.titleMax}
+                step={1}
+                value={titleLength}
+                onChange={(e) => setTitleLength(Number(e.target.value))}
+                aria-label="Title Length"
+                className="mt-2 w-full accent-cyan"
+              />
+            </div>
+
+            <div className="py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-slate-200">Keywords Count</span>
+                <span className="text-xs text-slate-400">
+                  {keywordsCount} keywords ({p.kwMin}–{p.kwMax})
+                </span>
+              </div>
+              <input
+                type="range"
+                min={p.kwMin}
+                max={p.kwMax}
+                step={1}
+                value={keywordsCount}
+                onChange={(e) => setKeywordsCount(Number(e.target.value))}
+                aria-label="Keywords Count"
+                className="mt-2 w-full accent-cyan"
+              />
+            </div>
+
+            <Toggle label="Single-word keywords" checked={controls.singleWord} onChange={(v) => setControl("singleWord", v)} />
+
+            <div className="py-2">
+              <label htmlFor="meta-media-type" className="text-sm text-slate-200">
+                Media Type Hint
+              </label>
+              <select
+                id="meta-media-type"
+                value={controls.mediaType}
+                onChange={(e) => setControl("mediaType", e.target.value as MediaType)}
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+              >
+                {MEDIA_TYPES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <Toggle label="Prefix" checked={controls.prefixOn} onChange={(v) => setControl("prefixOn", v)} />
+            {controls.prefixOn && (
+              <input
+                type="text"
+                value={controls.prefixText}
+                onChange={(e) => setControl("prefixText", e.target.value)}
+                placeholder="Text added before every title"
+                aria-label="Prefix text"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            )}
+            <Toggle label="Suffix" checked={controls.suffixOn} onChange={(v) => setControl("suffixOn", v)} />
+            {controls.suffixOn && (
+              <input
+                type="text"
+                value={controls.suffixText}
+                onChange={(e) => setControl("suffixText", e.target.value)}
+                placeholder="Text added after every title"
+                aria-label="Suffix text"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            )}
+            <Toggle label="Negative Words for Title" checked={controls.negativeTitleOn} onChange={(v) => setControl("negativeTitleOn", v)} />
+            {controls.negativeTitleOn && (
+              <input
+                type="text"
+                value={controls.negativeTitleWords}
+                onChange={(e) => setControl("negativeTitleWords", e.target.value)}
+                placeholder="Words to keep out of the title, comma separated"
+                aria-label="Negative words for title"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            )}
+            <Toggle label="Negative Keywords" checked={controls.negativeKeywords} onChange={(v) => setControl("negativeKeywords", v)} />
+
+            <div className="py-2">
+              <label htmlFor="custom-meta-instruction" className="text-sm text-slate-200">
+                Custom Metadata Instruction
+              </label>
+              <textarea
+                id="custom-meta-instruction"
+                value={controls.customInstruction}
+                onChange={(e) => setControl("customInstruction", e.target.value)}
+                rows={3}
+                placeholder="Example: Titles must start with 'AI Generated'. Use short SEO keywords."
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+            </div>
+          </div>
+
+          <GeminiKeyField gemini={gemini} onError={setError} />
+        </div>
+
+        {/* RIGHT — Upload Files + results */}
+        <div className="p-4 sm:p-6">
+          <h2 className="text-lg font-bold text-white">Upload Files</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Upload preview images from your stock batch. The Metadata tool will generate a long SEO title, keywords and a description for
+            each image.
+          </p>
+
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Upload image files"
+            onClick={() => fileRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              addFiles(e.dataTransfer.files);
+            }}
+            className={`mt-4 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors ${
+              dragging ? "border-cyan bg-cyan/10" : "border-slate-700 hover:border-slate-500"
+            }`}
+          >
+            <svg className="h-10 w-10 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v1.5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1.5M7 10l5-5 5 5M12 5v11" />
+            </svg>
+            <p className="mt-3 text-sm font-semibold text-slate-200">Drag &amp; drop files here, or click to select</p>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500">
+              JPG, PNG and WebP only. Only image files are supported for metadata generation right now — EPS, AI and video files are not
+              converted.
+            </p>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              addFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button type="button" onClick={useSample} className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+            Or try a sample image
+          </button>
+
+          {files.length > 0 && (
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              {files.map((f) => (
+                <div key={f.id} className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={f.dataUrl} alt={f.name} className="h-14 w-14 shrink-0 rounded-md border border-slate-700 object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium text-slate-200" title={f.name}>
+                      {f.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {f.status === "generating" ? "Generating…" : f.status === "done" ? "Metadata ready ✓" : f.status === "error" ? "Could not be read" : "Ready"}
+                    </p>
+                  </div>
+                  {!busy && (
+                    <button
+                      type="button"
+                      onClick={() => removeFile(f.id)}
+                      aria-label={`Remove ${f.name}`}
+                      className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
+            <p className="mr-auto text-sm text-slate-400">
+              {busy
+                ? `Generating metadata… ${doneTotal} of ${files.length} done`
+                : files.length === 0
+                  ? "No files uploaded yet."
+                  : `${files.length} file${files.length > 1 ? "s" : ""} uploaded${generatedCount > 0 ? ` · ${generatedCount} metadata set${generatedCount > 1 ? "s" : ""} generated` : ""}.`}
+            </p>
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={busy || files.length === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Clear All
+            </button>
+            {busy && (
+              <button
+                type="button"
+                onClick={stopGeneration}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+              >
+                Stop
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void generateAll()}
+              disabled={busy || files.length === 0}
+              className="rounded-lg bg-cyan px-5 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
+            >
+              {busy ? "Generating…" : "Generate Metadata"}
+            </button>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={generatedCount === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Download CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadEmbedded(doneFiles)}
+              disabled={generatedCount === 0}
+              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+            >
+              Download Embedded File
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            The images and your key go straight from your browser to Google Gemini. No call is made until you press Generate Metadata.
+          </p>
+
+          {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
+          {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">{embedNote}</p>}
+
+          {doneFiles.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
+              <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
+              <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
+            </div>
+          ) : (
+            <div className="mt-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-white">
+                  {doneFiles.length} result{doneFiles.length > 1 ? "s" : ""} — {p.name}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyText(
+                      "all-results",
+                      doneFiles
+                        .map((f) => `File: ${f.name}\nTitle: ${f.title}\nDescription: ${f.description}\nKeywords: ${f.keywords.join(", ")}`)
+                        .join("\n\n")
+                    )
+                  }
+                  className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  {copied === "all-results" ? "Copied all ✓" : "Copy all results"}
+                </button>
+              </div>
+              {doneFiles.map((f) => (
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.dataUrl} alt={f.name} className="h-12 w-12 rounded-md border border-slate-700 object-cover" />
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={f.name}>
+                      {f.name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void downloadEmbedded([f])}
+                      className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                    >
+                      Download Embedded File ↓
+                    </button>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        Title ({f.title.length}/{titleLength})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(`title-${f.id}`, f.title)}
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        {copied === `title-${f.id}` ? "Copied ✓" : "Copy title"}
+                      </button>
+                    </div>
+                    <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">{f.title}</p>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Description</p>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(`desc-${f.id}`, f.description)}
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
+                      </button>
+                    </div>
+                    <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">{f.description}</p>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                        Keywords ({f.keywords.length}/{p.keywordCap})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(`kw-${f.id}`, f.keywords.join(", "))}
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        {copied === `kw-${f.id}` ? "Copied ✓" : "Copy keywords"}
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {f.keywords.map((k) => (
+                        <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
+                          {k}
+                        </span>
+                      ))}
+                    </div>
+                    {f.dropped.length > 0 && (
+                      <p className="mt-2 text-xs text-amber-300">
+                        {f.dropped.length} keyword(s) left out — {p.name} allows {p.keywordCap}. Dropped: {f.dropped.join(", ")}
+                      </p>
+                    )}
+                  </div>
+
+                  {f.negativeKeywords.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Negative keywords</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {f.negativeKeywords.map((k) => (
+                          <span key={k} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs text-red-300">
+                            {k}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(`all-${f.id}`, `Title: ${f.title}\nDescription: ${f.description}\nKeywords: ${f.keywords.join(", ")}`)
+                      }
+                      className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-dark"
+                    >
+                      {copied === `all-${f.id}` ? "Copied all ✓" : "Copy all"}
+                    </button>
+                  </div>
+                </article>
+              ))}
+              <p className="text-xs text-slate-500">
+                Review every word before you submit — you are responsible for the rights to your work, and each marketplace makes its own
+                decision.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4">
+            <p className="text-xs text-slate-500">No API keys are stored on any server.</p>
+            <button
+              type="button"
+              onClick={() => setShowHowTo((v) => !v)}
+              className="rounded-full border border-cyan/60 px-3 py-1 text-xs font-semibold text-cyan hover:bg-cyan/10"
+            >
+              How to use
+            </button>
+          </div>
+          {showHowTo && (
+            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+              <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
+              <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
+              <li>Paste your own free Gemini API key from Google AI Studio and save it in this browser.</li>
+              <li>Adjust the Generation Controls — title length, keywords count, media type, prefix/suffix and your own instruction.</li>
+              <li>Press Generate Metadata. Each image is sent to Gemini from your browser, one at a time.</li>
+              <li>Copy a title, description or keywords, download all results as CSV, or download the image with its metadata embedded.</li>
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );
