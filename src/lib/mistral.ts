@@ -7,7 +7,7 @@
  * Metadata + Prompts studios uses the SELECTED provider's active key
  * (see callWithProvider). The IP Risk Checker stays Gemini-only.
  *
- * Model: mistral-medium-2505 (Mistral Medium 3) — multimodal, it
+ * Model: mistral-medium-3 (Mistral Medium 3) — multimodal, it
  * accepts text AND image input, so the same model serves both the
  * text-only and the image-analysis calls. Endpoint: Mistral's
  * OpenAI-compatible chat completions API.
@@ -31,7 +31,7 @@ export const PROVIDER_STORAGE = "itcs_active_provider";
 export const MISTRAL_KEYS_STORAGE = "itcs_mistral_api_keys";
 
 /** Vision-capable chat model (Mistral Medium 3). */
-export const MISTRAL_MODEL = "mistral-medium-2505";
+export const MISTRAL_MODEL = "mistral-medium-3";
 
 export class MistralQuotaError extends Error {}
 
