@@ -50,7 +50,7 @@ export default function DashboardPage() {
       // note instead of a code.
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, plan, plan_active, referral_code, referred_by, bkash_number, email")
+        .select("id, full_name, plan, plan_active, referral_code, referred_by, bkash_number, email, referral_suspended")
         .eq("id", data.session.user.id)
         .single();
       let resolvedProfile = (profileData as Profile | null) || null;
@@ -148,6 +148,7 @@ export default function DashboardPage() {
           referralCode={profile?.referral_code ?? null}
           referralColumnMissing={referralColumnMissing}
           bkashNumber={profile?.bkash_number ?? null}
+          referralSuspended={profile?.referral_suspended ?? null}
         />
         <div className="mt-8">
           <PanelWorkspace

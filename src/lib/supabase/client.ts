@@ -29,6 +29,8 @@ export type Profile = {
   plan_active: boolean;
   /** Referral code (profiles.referral_code, Phase 3 / supabase-referrals.sql). Null until the DB update is run. */
   referral_code: string | null;
+  /** True when the owner suspended this user's referral benefits (profiles.referral_suspended, Phase 6). Null until the DB update is run. */
+  referral_suspended: boolean | null;
   /** Id of the user who referred this user (profiles.referred_by). */
   referred_by: string | null;
   /** Contributor's bKash number for commission payouts (profiles.bkash_number). */

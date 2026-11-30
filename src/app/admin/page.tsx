@@ -45,6 +45,13 @@ export default function AdminDashboardPage() {
   const [sSaved, setSSaved] = useState("");
   const [sBusy, setSBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Referral summary (Phase 6) — null when the referral tables are
+  // not set up yet; the dashboard never crashes on missing tables.
+  const [refSummary, setRefSummary] = useState<{
+    paidReferrals: number;
+    availableCommission: number;
+    pendingWithdrawals: number;
+  } | null>(null);
 
   const load = async () => {
     const supabase = getSupabase();
@@ -85,6 +92,24 @@ export default function AdminDashboardPage() {
       }
     } else {
       setScripts((scriptData as Script[]) || []);
+    }
+    // Referral summary (Phase 6): live commission + withdrawal counts.
+    // Each query settles on its own — a missing referral table leaves
+    // the summary as "not set up" instead of breaking the dashboard.
+    const [commRes, wdRes] = await Promise.all([
+      supabase.from("referral_commissions").select("amount_bdt, status"),
+      supabase.from("withdrawal_requests").select("status"),
+    ]);
+    if (!commRes.error && !wdRes.error && Array.isArray(commRes.data) && Array.isArray(wdRes.data)) {
+      const commissions = commRes.data as { amount_bdt: number; status: string }[];
+      const withdrawals = wdRes.data as { status: string }[];
+      setRefSummary({
+        paidReferrals: commissions.filter((c) => c.status !== "reversed").length,
+        availableCommission: commissions
+          .filter((c) => c.status === "available")
+          .reduce((sum, c) => sum + (c.amount_bdt || 0), 0),
+        pendingWithdrawals: withdrawals.filter((w) => w.status === "pending").length,
+      });
     }
   };
 
@@ -241,7 +266,31 @@ export default function AdminDashboardPage() {
 
         <div className="mt-8 flex flex-wrap gap-2">
           <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Payments review →</Link>
+          <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Referral management →</Link>
+          <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Withdrawal review →</Link>
         </div>
+
+        <h2 className="mt-10 text-lg font-bold text-navy">Referrals</h2>
+        {refSummary === null ? (
+          <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+            Referral stats will appear here once the database update is live (run supabase-referrals.sql).
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-sm font-medium text-slate-600">Successful paid referrals</p>
+              <p className="mt-2 text-2xl font-bold text-navy">{refSummary.paidReferrals}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-sm font-medium text-slate-600">Available commission (BDT)</p>
+              <p className="mt-2 text-2xl font-bold text-navy">৳{refSummary.availableCommission.toLocaleString("en-US")}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-sm font-medium text-slate-600">Pending withdrawals</p>
+              <p className="mt-2 text-2xl font-bold text-navy">{refSummary.pendingWithdrawals}</p>
+            </div>
+          </div>
+        )}
 
         <h2 className="mt-10 text-lg font-bold text-navy">Contributors</h2>
         {state === "loading" ? (

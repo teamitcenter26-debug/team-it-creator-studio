@@ -69,12 +69,15 @@ export default function ReferralSection({
   referralCode,
   referralColumnMissing,
   bkashNumber,
+  referralSuspended,
 }: {
   userId: string;
   referralCode: string | null;
   referralColumnMissing: boolean;
   /** Saved payout number (profiles.bkash_number). Null until the DB update is run / none saved yet. */
   bkashNumber: string | null;
+  /** True when the owner suspended this user's referral benefits (Phase 6): the link is hidden and no new commissions are earned. */
+  referralSuspended?: boolean | null;
 }) {
   const [clicks, setClicks] = useState<number | null>(null);
   const [referrals, setReferrals] = useState<number | null>(null);
@@ -456,7 +459,12 @@ export default function ReferralSection({
       <p className="mt-1 text-sm text-slate-600">
         Share your link — when someone signs up through it, they are counted as your referral.
       </p>
-      {referralColumnMissing || !referralCode ? (
+      {referralSuspended ? (
+        <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+          Your referral benefits are suspended — your referral link is hidden and new referrals earn no commission.
+          Commissions you already earned are unaffected. Please contact the admin if you think this is a mistake.
+        </p>
+      ) : referralColumnMissing || !referralCode ? (
         <p className="mt-4 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">
           Referral codes activate after the database update — your referral link will appear here then.
         </p>
