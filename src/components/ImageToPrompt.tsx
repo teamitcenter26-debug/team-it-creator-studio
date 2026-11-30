@@ -146,6 +146,8 @@ export default function ImageToPrompt({
   const [copied, setCopied] = useState("");
   const [dragging, setDragging] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; field: "prompt" } | null>(null);
+  const [editDraft, setEditDraft] = useState("");
 
   const setControl = <K extends keyof Controls>(key: K, value: Controls[K]) =>
     setControls((c) => ({ ...c, [key]: value }));
@@ -310,6 +312,71 @@ export default function ImageToPrompt({
     setError("Stopped — the remaining images were not processed.");
   };
 
+  // Per-file Regenerate (demo card button): re-runs Gemini for one file
+  // only, with the same quota check and counting as generateAll.
+  const regenerateOne = async (file: PromptFile) => {
+    if (busyRef.current) return;
+    setError("");
+    setPoolNote("");
+    if (gemini.keys.length === 0) {
+      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
+      return;
+    }
+    if (quota.isFree && quota.userId) {
+      const fresh = await quota.refreshUsage();
+      if (fresh !== null && fresh >= quota.limit) {
+        setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+        return;
+      }
+    }
+    const instruction = buildInstruction(controls, platform, aiGenerated);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    stopRef.current = false;
+    busyRef.current = true;
+    setBusy(true);
+    updateFile(file.id, { status: "generating", prompt: "", negative: "", error: "" });
+    try {
+      const split = await generateOne(file, instruction, controller.signal);
+      if (split.rotated) {
+        setPoolNote(
+          `The Active key (${split.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
+        );
+      }
+      updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
+      if (quota.isFree && quota.userId) await quota.recordOne();
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") {
+        updateFile(file.id, { status: "ready" });
+      } else {
+        const message =
+          e instanceof TypeError
+            ? "Could not reach Google — check your internet connection and try again."
+            : e instanceof Error
+              ? e.message
+              : "Something went wrong. Please try again.";
+        updateFile(file.id, { status: "error", error: message });
+        setError(message);
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      abortRef.current = null;
+    }
+  };
+
+  // Inline edit (demo card pencil): edit a generated prompt, then Save
+  // writes it back to the file.
+  const startEdit = (f: PromptFile) => {
+    setEditing({ id: f.id, field: "prompt" });
+    setEditDraft(f.prompt);
+  };
+  const saveEdit = (f: PromptFile) => {
+    if (!editing || editing.id !== f.id) return;
+    updateFile(f.id, { prompt: editDraft });
+    setEditing(null);
+  };
+
   const copyText = async (label: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -323,6 +390,9 @@ export default function ImageToPrompt({
   const doneFiles = files.filter((f) => f.prompt);
   const generatedCount = doneFiles.length;
   const doneTotal = files.filter((f) => f.status === "done").length;
+  const errorCount = files.filter((f) => f.status === "error").length;
+  const pendingCount = files.length - doneTotal - errorCount;
+  const allDone = files.length > 0 && doneTotal === files.length;
 
   const exportCsv = () => {
     if (doneFiles.length === 0) return;
@@ -569,10 +639,14 @@ export default function ImageToPrompt({
             <button
               type="button"
               onClick={() => void generateAll()}
-              disabled={busy || files.length === 0}
-              className="rounded-lg bg-cyan px-5 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
+              disabled={busy || files.length === 0 || allDone}
+              className={
+                allDone
+                  ? "rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white"
+                  : "rounded-lg bg-cyan px-5 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
+              }
             >
-              {busy ? "Generating…" : "Generate Prompts"}
+              {busy ? "Generating…" : allDone ? "Prompts generated" : "Generate Prompts"}
             </button>
             <button
               type="button"
@@ -591,6 +665,14 @@ export default function ImageToPrompt({
               Download Prompt TXT
             </button>
           </div>
+          {files.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm">
+              <p className="font-semibold text-white">Summary:</p>
+              <p className="font-medium text-emerald-400">✓ {doneTotal} done</p>
+              <p className="font-medium text-amber-300">⏳ {pendingCount} pending</p>
+              <p className="font-medium text-red-400">✗ {errorCount} error</p>
+            </div>
+          )}
           <p className="mt-2 text-xs text-slate-500">
             The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
           </p>
@@ -610,16 +692,29 @@ export default function ImageToPrompt({
               {files.map((f, i) => (
                 f.prompt ? (
                 <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-white">{f.name}</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
+                      {i + 1}
+                    </span>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={f.name}>
+                      {f.name}
+                    </p>
+                    <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                      Done
+                    </span>
                     <button
                       type="button"
-                      onClick={() => downloadFileTxt(f)}
-                      className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      onClick={() => void regenerateOne(f)}
+                      disabled={busy}
+                      className="shrink-0 rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
                     >
-                      Download .txt ↓
+                      Regenerate
                     </button>
                   </div>
+                  <div className="mt-3 flex gap-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="min-w-0 flex-1">
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Prompt</p>
@@ -630,8 +725,43 @@ export default function ImageToPrompt({
                       >
                         {copied === `prompt-${f.id}` ? "Copied ✓" : "Copy prompt"}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => startEdit(f)}
+                        aria-label="Edit prompt"
+                        className="rounded-lg border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        ✎
+                      </button>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.prompt}</p>
+                    {editing?.id === f.id && editing.field === "prompt" ? (
+                      <div className="mt-2">
+                        <textarea
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          rows={4}
+                          className="w-full rounded-lg border border-cyan/60 bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => saveEdit(f)}
+                            className="rounded-lg bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(null)}
+                            className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.prompt}</p>
+                    )}
                   </div>
                   {f.negative && (
                     <div className="mt-3">
@@ -648,6 +778,8 @@ export default function ImageToPrompt({
                       <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.negative}</p>
                     </div>
                   )}
+                    </div>
+                  </div>
                 </article>
                 ) : (
                 <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
