@@ -31,6 +31,10 @@ export default function PanelWorkspace({
   columns = "lg:grid-cols-2",
   tone = "light",
   wide = [],
+  // Owner (2026-11-30): bleed mode — the panels stretch edge to edge,
+  // left to right, full screen width (no outer padding, no rounded
+  // outer corners), used by the Metadata Generator studio panel.
+  bleed = false,
   children,
 }: {
   id: string;
@@ -38,6 +42,7 @@ export default function PanelWorkspace({
   columns?: string;
   tone?: "light" | "dark";
   wide?: boolean[];
+  bleed?: boolean;
   children: ReactNode;
 }) {
   const items = Children.toArray(children);
@@ -93,7 +98,7 @@ export default function PanelWorkspace({
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${bleed ? "px-4 sm:px-6" : ""}`}>
         <p className={`text-xs ${dark ? "text-slate-400" : "text-slate-500"}`}>
           Drag a panel by its <span className="font-semibold">⋮⋮ handle</span> to move it, or use the arrow buttons.
           Your layout is saved on this device.
@@ -111,7 +116,7 @@ export default function PanelWorkspace({
         </button>
       </div>
 
-      <div className={`grid items-start gap-4 p-4 sm:p-6 ${columns}`}>
+      <div className={`grid items-start gap-4 ${bleed ? "p-0" : "p-4 sm:p-6"} ${columns}`}>
         {order.map((panelIndex, pos) => {
           const title = titles[panelIndex] ?? `Panel ${panelIndex + 1}`;
           const isWide = wide[panelIndex] === true;
@@ -138,7 +143,9 @@ export default function PanelWorkspace({
                 setDragged(null);
                 setDropTarget(null);
               }}
-              className={`overflow-hidden rounded-xl border shadow-sm ${
+              className={`overflow-hidden shadow-sm ${
+                bleed ? "rounded-none border-y border-x-0" : "rounded-xl border"
+              } ${
                 isWide ? "lg:col-span-2" : ""
               } ${
                 isDropTarget

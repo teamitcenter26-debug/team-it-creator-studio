@@ -10,12 +10,15 @@ export const metadata: Metadata = { title: "Metadata Generator — Stock Metadat
 export default function MetadataGeneratorPage() {
   return (
     <>
-      <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
+      <section className="w-full px-0 py-8">
+        <div className="px-4 sm:px-6 lg:px-8">
+          <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
+        </div>
         <div className="mt-10">
           <PanelWorkspace
             id="metadata-page"
             columns="lg:grid-cols-2"
+            bleed
             wide={[true, false, false]}
             titles={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
           >
