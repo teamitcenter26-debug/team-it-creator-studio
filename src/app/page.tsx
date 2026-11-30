@@ -12,7 +12,7 @@ import { FAQS, PRICING_PLANS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators",
-  description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with IP Risk Checker, and Adobe Illustrator Script Library — from Team IT Center.",
+  description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with CSV export and IP Risk Checker, and Adobe Illustrator Script Library — from Team IT Center.",
   openGraph: { title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
 };
 

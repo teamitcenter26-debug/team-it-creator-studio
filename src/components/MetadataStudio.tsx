@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import {
   ACCEPTED_TYPES,
-  callGeminiWithPool,
   csvEscape,
   downloadBlob,
   makeSampleImage,
@@ -11,6 +10,7 @@ import {
   truncateAtWord,
   type ApiImage,
 } from "@/lib/gemini";
+import { callWithProvider, type AiProvider } from "@/lib/mistral";
 import { embedMetadataFile } from "@/lib/embedMetadata";
 import { useDailyQuota } from "@/lib/dailyLimit";
 import PanelWorkspace from "@/components/PanelWorkspace";
@@ -21,6 +21,7 @@ import {
   StudioTabs,
   Toggle,
   type GeminiKeyState,
+  type MistralKeyState,
 } from "@/components/StudioControls";
 
 type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
@@ -167,14 +168,18 @@ function cleanKeywordList(raw: string[], singleWord: boolean): string[] {
 
 /**
  * Metadata Generator — a real, working tool.
- * Sends each image to Google Gemini using YOUR OWN Gemini API key,
- * straight from your browser, and shapes the title, description and
- * keywords for the selected platform. The key is stored in this browser
- * only (localStorage) — it is never sent to our server and never stored
- * in the site's code. The site has no AI service of its own.
+ * Sends each image to your selected AI provider (Google Gemini or
+ * Mistral AI) using YOUR OWN API key, straight from your browser,
+ * and shapes the title, description and keywords for the selected
+ * platform. The key is stored in this browser only (localStorage) —
+ * it is never sent to our server and never stored in the site's code.
+ * The site has no AI service of its own.
  */
 export default function MetadataStudio({
   gemini,
+  mistral,
+  provider,
+  onProviderChange,
   platform,
   setPlatform,
   titleLength,
@@ -186,6 +191,9 @@ export default function MetadataStudio({
   onShowPrompts,
 }: {
   gemini: GeminiKeyState;
+  mistral: MistralKeyState;
+  provider: AiProvider;
+  onProviderChange: (p: AiProvider) => void;
   platform: PlatformId;
   setPlatform: (id: PlatformId) => void;
   titleLength: number;
@@ -290,10 +298,10 @@ export default function MetadataStudio({
 
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
+    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
     const parsed = parseMetadata(result.text);
     if (!parsed.title && parsed.keywords.length === 0) {
-      throw new Error("Gemini returned no usable metadata. Try the image again.");
+      throw new Error(`${provider === "mistral" ? "Mistral" : "Gemini"} returned no usable metadata. Try the image again.`);
     }
     // Title: AI Generated prefix + affixes, then cut to the platform's title length.
     const aiPrefix = platform === "freepik" && aiGenerated ? "AI Generated " : "";
@@ -315,6 +323,7 @@ export default function MetadataStudio({
       usedKeyMasked: result.usedKeyMasked,
       rotated: result.rotated,
       rotatedFromMasked: result.rotatedFromMasked,
+      provider: result.provider,
     };
   };
 
@@ -331,8 +340,13 @@ export default function MetadataStudio({
       setError("Upload at least one image first — or try the sample image.");
       return;
     }
-    if (gemini.keys.length === 0) {
-      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
+    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
+    if (activeKeys.length === 0) {
+      setError(
+        provider === "mistral"
+          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
+          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
+      );
       return;
     }
     const targets = files.filter((f) => f.apiImage);
@@ -375,7 +389,7 @@ export default function MetadataStudio({
           const result = await generateOne(file, instruction, controller.signal);
           if (result.rotated) {
             setPoolNote(
-              `The Active key (${result.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
+              `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
             );
           }
           updateFile(file.id, { status: "done", ...result });
@@ -418,8 +432,13 @@ export default function MetadataStudio({
     if (busyRef.current) return;
     setError("");
     setPoolNote("");
-    if (gemini.keys.length === 0) {
-      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
+    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
+    if (activeKeys.length === 0) {
+      setError(
+        provider === "mistral"
+          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
+          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
+      );
       return;
     }
     if (quota.isFree && quota.userId) {
@@ -440,7 +459,7 @@ export default function MetadataStudio({
       const result = await generateOne(file, instruction, controller.signal);
       if (result.rotated) {
         setPoolNote(
-          `The Active key (${result.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
+          `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
         );
       }
       updateFile(file.id, { status: "done", ...result });
@@ -560,7 +579,7 @@ export default function MetadataStudio({
             </button>
           </div>
 
-          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} gemini={gemini} />
+          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -820,7 +839,7 @@ export default function MetadataStudio({
             </div>
           )}
           <p className="mt-2 text-xs text-slate-500">
-            The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Metadata.
+            The images and your keys go straight from your browser to {provider === "mistral" ? "Mistral AI" : "Google Gemini"}. No call is made until you press Generate Metadata.
           </p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
@@ -1097,7 +1116,7 @@ export default function MetadataStudio({
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
-              <li>Add one or more of your own free Gemini API keys — click “Set Gemini key” in the controls panel, paste a key from Google AI Studio and save it.</li>
+              <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>
               <li>Adjust the Generation Controls — title length, keywords count, media type, prefix/suffix and your own instruction.</li>
               <li>Press Generate Metadata. Each image is sent to Gemini from your browser, one at a time.</li>
               <li>Copy a title, description or keywords, download all results as CSV, or download the image with its metadata embedded.</li>

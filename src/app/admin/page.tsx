@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type Payment, type Script } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -15,6 +16,18 @@ type DashboardProfile = {
   full_name: string | null;
   plan: string | null;
   plan_active: boolean;
+  /** Paid-plan expiry (profiles.plan_expires_at, supabase-plan-expiry.sql). Null until the DB update is run. */
+  plan_expires_at: string | null;
+  created_at: string;
+};
+
+type DiscountCode = {
+  id: string;
+  code: string;
+  discount_percent: number;
+  active: boolean;
+  used_by: string | null;
+  used_at: string | null;
   created_at: string;
 };
 
@@ -45,6 +58,15 @@ export default function AdminDashboardPage() {
   const [sSaved, setSSaved] = useState("");
   const [sBusy, setSBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Student discount codes (owner, 2026-11-30) — the list stays
+  // empty when the discount-codes table is not set up yet.
+  const [codes, setCodes] = useState<DiscountCode[]>([]);
+  const [codesMissing, setCodesMissing] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [codeSaved, setCodeSaved] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   // Referral summary (Phase 6) — null when the referral tables are
   // not set up yet; the dashboard never crashes on missing tables.
   const [refSummary, setRefSummary] = useState<{
@@ -58,9 +80,30 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .select("id, full_name, plan, plan_active, created_at")
+      .select("id, full_name, plan, plan_active, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
-    if (profileError) {
+    if (profileError && /plan_expires_at|column/i.test(profileError.message)) {
+      // plan_expires_at column not set up yet (supabase-plan-expiry.sql
+      // not run) — fall back to the base columns; expiry shows as "—".
+      const fallback = await supabase
+        .from("profiles")
+        .select("id, full_name, plan, plan_active, created_at")
+        .order("created_at", { ascending: false });
+      if (!fallback.error && fallback.data) {
+        setProfiles(
+          ((fallback.data as Omit<DashboardProfile, "plan_expires_at">[]) || []).map((p) => ({
+            ...p,
+            plan_expires_at: null,
+          })),
+        );
+      } else if (fallback.error) {
+        if (isMissingTableError(fallback.error.message)) {
+          setSetupMissing(true);
+        } else {
+          setError(fallback.error.message);
+        }
+      }
+    } else if (profileError) {
       if (isMissingTableError(profileError.message)) {
         setSetupMissing(true);
       } else {
@@ -71,7 +114,7 @@ export default function AdminDashboardPage() {
     }
     const { data: paymentData, error: paymentError } = await supabase
       .from("payments")
-      .select("id, user_id, email, plan, amount_bdt, sender_bkash_number, trx_id, status, created_at")
+      .select("id, user_id, email, plan, amount_bdt, discount_code, sender_bkash_number, trx_id, status, created_at")
       .order("created_at", { ascending: false });
     if (paymentError) {
       if (isMissingTableError(paymentError.message)) {
@@ -93,6 +136,19 @@ export default function AdminDashboardPage() {
     } else {
       setScripts((scriptData as Script[]) || []);
     }
+    // Student discount codes: a missing table leaves the list empty
+    // instead of breaking the dashboard.
+    const { data: codeData, error: codeFetchError } = await supabase
+      .from("discount_codes")
+      .select("id, code, discount_percent, active, used_by, used_at, created_at")
+      .order("created_at", { ascending: false });
+    if (codeFetchError) {
+      if (isMissingTableError(codeFetchError.message)) {
+        setCodesMissing(true);
+      }
+    } else {
+      setCodes((codeData as DiscountCode[]) || []);
+    }
     // Referral summary (Phase 6): live commission + withdrawal counts.
     // Each query settles on its own — a missing referral table leaves
     // the summary as "not set up" instead of breaking the dashboard.
@@ -111,6 +167,16 @@ export default function AdminDashboardPage() {
         pendingWithdrawals: withdrawals.filter((w) => w.status === "pending").length,
       });
     }
+  };
+
+  const loadCodesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("discount_codes")
+      .select("id, code, discount_percent, active, used_by, used_at, created_at")
+      .order("created_at", { ascending: false });
+    if (!fetchError && data) setCodes(data as DiscountCode[]);
   };
 
   const loadScriptsOnly = async () => {
@@ -191,6 +257,68 @@ export default function AdminDashboardPage() {
     setScripts(scripts.filter((s) => s.id !== id));
   };
 
+  /** Random code in the shape STU-XXXXXX (letters + digits, no look-alikes). */
+  const generateCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    const suffix = Array.from(bytes, (b) => chars[b % chars.length]).join("");
+    setCodeInput(`STU-${suffix}`);
+    setCodeError("");
+    setCodeSaved("");
+  };
+
+  const createCode = async () => {
+    setCodeError("");
+    setCodeSaved("");
+    const code = codeInput.trim().toUpperCase();
+    if (!code) {
+      setCodeError("Type a code, or generate one.");
+      return;
+    }
+    if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) {
+      setCodeError("Codes use letters, digits and hyphens only (3–32 characters).");
+      return;
+    }
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setCodeBusy(true);
+    const { error: insertError } = await supabase.from("discount_codes").insert({
+      code,
+      discount_percent: 50,
+    });
+    setCodeBusy(false);
+    if (insertError) {
+      if (isMissingTableError(insertError.message)) {
+        setCodesMissing(true);
+        setCodeError("The discount-codes table is not set up yet. Run supabase-discount-codes.sql in the Supabase dashboard (SQL Editor), then try again.");
+      } else if (/duplicate key|already exists/i.test(insertError.message)) {
+        setCodeError(`The code “${code}” already exists — pick another one.`);
+      } else {
+        setCodeError(insertError.message);
+      }
+      return;
+    }
+    setCodeSaved(`Code “${code}” created — 50% off one paid-plan purchase, single use.`);
+    setCodeInput("");
+    await loadCodesOnly();
+  };
+
+  const deactivateCode = async (id: string, code: string) => {
+    if (!window.confirm(`Deactivate the code “${code}”? It will stop working at once — nobody can use it afterwards.`)) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setDeactivatingId(id);
+    const { error: updateError } = await supabase.from("discount_codes").update({ active: false }).eq("id", id);
+    setDeactivatingId(null);
+    if (updateError) {
+      setCodeError(updateError.message);
+      return;
+    }
+    setCodeSaved(`Code “${code}” deactivated.`);
+    await loadCodesOnly();
+  };
+
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) {
@@ -223,6 +351,9 @@ export default function AdminDashboardPage() {
 
   const totalContributors = profiles.length;
   const activePlans = profiles.filter((p) => p.plan_active).length;
+  // Free Plan count (owner, 2026-11-30): every contributor whose
+  // stored plan is 'Free', counted together.
+  const freePlanCount = profiles.filter((p) => p.plan === "Free").length;
   const pendingPayments = payments.filter((p) => p.status === "pending").length;
   const approvedRevenue = payments
     .filter((p) => p.status === "approved")
@@ -233,6 +364,13 @@ export default function AdminDashboardPage() {
   for (const p of payments) {
     if (p.email && !paymentEmailByUser[p.user_id]) paymentEmailByUser[p.user_id] = p.email;
   }
+  // Discount codes: who used a code, by the email on their payment.
+  const codeUserEmailByCode: Record<string, string> = {};
+  for (const p of payments) {
+    if (p.discount_code && p.email && !codeUserEmailByCode[p.discount_code.toUpperCase()]) {
+      codeUserEmailByCode[p.discount_code.toUpperCase()] = p.email;
+    }
+  }
   // RLS hides other users' rows if the owner SELECT policy was never
   // run: payments exist (so contributors exist) but no profiles load.
   const profilesBlocked = state === "ready" && payments.length > 0 && profiles.length === 0;
@@ -240,6 +378,7 @@ export default function AdminDashboardPage() {
   const stats = [
     { label: "Total contributors", value: state === "loading" ? "…" : String(totalContributors) },
     { label: "Active plans", value: state === "loading" ? "…" : String(activePlans) },
+    { label: "Free Plan", value: state === "loading" ? "…" : String(freePlanCount) },
     { label: "Pending payments", value: state === "loading" ? "…" : String(pendingPayments) },
     { label: "Total approved revenue (BDT)", value: state === "loading" ? "…" : `BDT ${approvedRevenue.toLocaleString("en-US")}` },
   ];
@@ -255,7 +394,7 @@ export default function AdminDashboardPage() {
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((s) => (
             <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <p className="text-sm font-medium text-slate-600">{s.label}</p>
@@ -292,6 +431,71 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
+        <h2 className="mt-10 text-lg font-bold text-navy">Student discount codes</h2>
+        <p className="mt-1 text-sm text-slate-600">One code per Team IT Centre student — each code gives 50% off one paid-plan purchase, single use. Create a code here and give it to the student.</p>
+        {codesMissing && (
+          <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+            The discount-codes table is not set up yet. Run supabase-discount-codes.sql in the Supabase dashboard (SQL Editor), then reload this page.
+          </p>
+        )}
+        <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+          <label className="block text-sm font-semibold text-navy" htmlFor="admin-discount-code">New code</label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              id="admin-discount-code"
+              type="text"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+              placeholder="Example: STU-XXXXXX"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-slate-700"
+            />
+            <button type="button" onClick={generateCode} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+              Generate one
+            </button>
+            <button type="button" onClick={createCode} disabled={codeBusy} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+              {codeBusy ? "Creating…" : "Create code"}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Fixed 50% off, single use. The code works until it is used once or deactivated.</p>
+          {codeError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{codeError}</p>}
+          {codeSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{codeSaved}</p>}
+        </div>
+
+        <h3 className="mt-8 text-base font-bold text-navy">Codes ({codes.length})</h3>
+        {codes.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No codes created yet.</p>
+        ) : (
+          <div className="mt-3 space-y-3">
+            {codes.map((c) => (
+              <article key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div>
+                  <p className="font-semibold text-navy">{c.code} <span className="text-sm font-normal text-slate-500">· {c.discount_percent}% off</span></p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {c.used_by ? (
+                      <>Used{c.used_at ? ` on ${new Date(c.used_at).toLocaleDateString("en-GB")}` : ""}{codeUserEmailByCode[c.code.toUpperCase()] ? ` by ${codeUserEmailByCode[c.code.toUpperCase()]}` : ""}</>
+                    ) : c.active ? (
+                      "Unused"
+                    ) : (
+                      "Inactive"
+                    )}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">Created {new Date(c.created_at).toLocaleDateString("en-GB")}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`rounded-full px-2 py-1 text-xs font-semibold ${c.used_by ? "bg-slate-100 text-slate-600" : c.active ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
+                    {c.used_by ? "Used" : c.active ? "Unused" : "Inactive"}
+                  </span>
+                  {c.active && !c.used_by && (
+                    <button type="button" disabled={deactivatingId === c.id} onClick={() => deactivateCode(c.id, c.code)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deactivatingId === c.id ? "Deactivating…" : "Deactivate"}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
         <h2 className="mt-10 text-lg font-bold text-navy">Contributors</h2>
         {state === "loading" ? (
           <p className="mt-4 text-sm text-slate-600">Loading contributors…</p>
@@ -299,12 +503,13 @@ export default function AdminDashboardPage() {
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No contributors yet.</p>
         ) : (
           <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
                   <th className="px-4 py-3 font-semibold">Name</th>
                   <th className="px-4 py-3 font-semibold">Email</th>
                   <th className="px-4 py-3 font-semibold">Plan</th>
+                  <th className="px-4 py-3 font-semibold">Paid until</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 font-semibold">Joined</th>
                 </tr>
@@ -315,6 +520,13 @@ export default function AdminDashboardPage() {
                     <td className="px-4 py-3 font-medium text-navy">{p.full_name || "—"}</td>
                     <td className="px-4 py-3 text-slate-600">{paymentEmailByUser[p.id] || "—"}</td>
                     <td className="px-4 py-3 text-slate-600">{p.plan || "No plan"}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {isPaidPlanName(p.plan)
+                        ? isPlanExpired(p.plan_expires_at)
+                          ? `Expired ${formatPaidUntil(p.plan_expires_at)}`
+                          : formatPaidUntil(p.plan_expires_at)
+                        : "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.plan_active ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
                         {p.plan_active ? "Active" : "Inactive"}

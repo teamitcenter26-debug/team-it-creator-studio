@@ -67,7 +67,7 @@ export const FREE_PLAN: PricingPlan = {
   months: "Free forever",
   priceBdt: 0,
   perMonth: "৳0 / forever",
-  blurb: "Start free — 10 metadata generations and 10 image upscales a day, CSV export.",
+  blurb: "Start free — 10 metadata generations a day and 10 free image upscales, one-time, CSV export.",
   isFree: true,
   dailyMetadataLimit: 10,
   exportFormat: "CSV",

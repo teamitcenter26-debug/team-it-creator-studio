@@ -1,29 +1,66 @@
--- Team IT Creator Studio — Free-plan daily image-upscale limit
--- Owner request, 2026-11-30 (voice call): free-plan contributors and
--- customers get 10 image upscales a day, free, in the Windows desktop
--- Image Upscaler app. Paid plans are unlimited.
+-- Team IT Creator Studio — Free-plan LIFETIME image-upscale allowance
+-- Owner request, 2026-11-30 (voice call, CORRECTED ~16:34 — SUPERSEDES
+-- the 10/day rule): a Free-plan contributor/customer gets 10 image
+-- upscales TOTAL, one time, ever ("একবারই থাকবে", "সর্বোচ্চ দশটা").
+-- It does NOT reset daily. After the 10th free upscale the upscaler
+-- locks until they buy a paid plan. Paid plans are unlimited.
 --
 -- Run this in the Supabase SQL Editor for project
 -- team-it-creator-studio (ref zytrenbezdmaexwvnnzp). It only ADDS a
--- column and a config row; it changes no existing data.
+-- table and a config row; it changes no existing data.
 --
--- How it is used (client-side, same pattern as the metadata limit in
--- src/lib/dailyLimit.ts):
---   * the desktop app reads public.user_daily_usage.upscales for
---     (user_id, today in Asia/Dhaka) and blocks Free users at 10;
+-- How it is used (client-side, in the Windows desktop Image Upscaler):
+--   * the desktop app reads public.user_total_usage.upscales for the
+--     signed-in user and blocks Free users at 10;
 --   * after each SUCCESSFUL upscale it records +1 in the same row;
---   * the limit comes from public.app_config key
---     free_daily_upscale_limit (default 10 when unreadable).
--- The existing row-level policies on user_daily_usage already cover
--- the new column (they are row-level, not column-level), so no new
--- policy is needed. A new day is a new (user_id, day) row, so the
--- count resets automatically on the Dhaka calendar date.
+--   * the limit comes from public.app_config key free_upscale_limit
+--     (default 10 when unreadable).
+-- One row per user (user_id primary key) — the count never resets.
+--
+-- NOTE: an earlier draft of this file added a daily `upscales` column
+-- to public.user_daily_usage. That shape was WRONG for a lifetime
+-- allowance and was never run live. If it was ever run by mistake,
+-- the cleanup lines below remove it and its config key (no real data
+-- is lost — the column never held real counts).
 
+-- Drop the wrong daily shape if it somehow exists (no-op otherwise).
 alter table public.user_daily_usage
-  add column if not exists upscales integer not null default 0 check (upscales >= 0);
+  drop column if exists upscales;
 
+delete from public.app_config where key = 'free_daily_upscale_limit';
+
+-- =====================================================================
+-- user_total_usage — Free-plan LIFETIME upscale counter
+--    user_id primary key: one row per user, the count never resets.
+-- =====================================================================
+create table if not exists public.user_total_usage (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  upscales integer not null default 0 check (upscales >= 0),
+  primary key (user_id)
+);
+
+alter table public.user_total_usage enable row level security;
+
+drop policy if exists "Users can view own total usage" on public.user_total_usage;
+create policy "Users can view own total usage"
+  on public.user_total_usage for select using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert own total usage" on public.user_total_usage;
+create policy "Users can insert own total usage"
+  on public.user_total_usage for insert with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update own total usage" on public.user_total_usage;
+create policy "Users can update own total usage"
+  on public.user_total_usage for update using (auth.uid() = user_id);
+
+drop policy if exists "Owner can view all total usage" on public.user_total_usage;
+create policy "Owner can view all total usage"
+  on public.user_total_usage for select
+  using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');
+
+-- =====================================================================
+-- app_config — free_upscale_limit (default 10)
+-- =====================================================================
 insert into public.app_config (key, value)
-values ('free_daily_upscale_limit', '10')
+values ('free_upscale_limit', '10')
 on conflict (key) do nothing;
-
-comment on table public.app_config is 'Public config: commission_rate_percent, min_withdrawal_bdt, free_daily_metadata_limit, free_daily_upscale_limit.';

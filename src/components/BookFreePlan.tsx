@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
+import { claimFreePlan } from "@/lib/plan";
 
 /**
  * "Book Free Plan" on the Pricing page (owner, 2026-11-30).
@@ -55,12 +56,13 @@ export default function BookFreePlan() {
       setBusy(false);
       return;
     }
-    const { error: upsertError } = await supabase
-      .from("profiles")
-      .upsert({ id: userId, plan: "Free", plan_active: true }, { onConflict: "id" });
+    // Claim through claim_free_plan() (SECURITY DEFINER, own row
+    // only — direct profile writes are closed to the authenticated
+    // role, finding F4, owner 2026-11-30).
+    const ok = await claimFreePlan(supabase);
     setBusy(false);
-    if (upsertError) {
-      setError(upsertError.message);
+    if (!ok) {
+      setError("Could not book the Free Plan — please try again.");
       return;
     }
     setPlanName("Free");

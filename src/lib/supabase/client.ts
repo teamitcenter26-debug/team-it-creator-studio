@@ -27,6 +27,8 @@ export type Profile = {
   full_name: string | null;
   plan: string | null;
   plan_active: boolean;
+  /** Paid-plan expiry (profiles.plan_expires_at, supabase-plan-expiry.sql). Null = no expiry set (not expired). */
+  plan_expires_at: string | null;
   /** Referral code (profiles.referral_code, Phase 3 / supabase-referrals.sql). Null until the DB update is run. */
   referral_code: string | null;
   /** True when the owner suspended this user's referral benefits (profiles.referral_suspended, Phase 6). Null until the DB update is run. */
@@ -55,6 +57,8 @@ export type Payment = {
   email: string | null;
   plan: string;
   amount_bdt: number;
+  /** Student discount code used on this payment, if any (supabase-discount-codes.sql). */
+  discount_code: string | null;
   sender_bkash_number: string;
   trx_id: string;
   status: "pending" | "approved" | "rejected";

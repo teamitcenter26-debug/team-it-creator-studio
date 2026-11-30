@@ -7,6 +7,7 @@ import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
+import { claimFreePlan } from "@/lib/plan";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -105,25 +106,19 @@ export default function SignupPage() {
     // still claimed the Free Plan was active — now it is verified
     // and a failure is shown honestly. The database trigger also
     // grants the Free Plan at sign-up, so this is a second path.)
+    // The grant goes through claim_free_plan() (SECURITY DEFINER,
+    // own row only — direct profile writes are closed to the
+    // authenticated role, finding F4, owner 2026-11-30). The read
+    // below is what decides whether the grant worked — the trigger
+    // may already have granted it before this call runs.
     if (data.user) {
-      const { error: grantError } = await supabase.from("profiles").upsert(
-        {
-          id: data.user.id,
-          full_name: name.trim() || null,
-          plan: "Free",
-          plan_active: true,
-        },
-        { onConflict: "id" },
-      );
-      let grantOk = !grantError;
-      if (grantOk) {
-        const { data: granted } = await supabase
-          .from("profiles")
-          .select("plan_active")
-          .eq("id", data.user.id)
-          .single();
-        grantOk = !!granted?.plan_active;
-      }
+      await claimFreePlan(supabase);
+      const { data: granted } = await supabase
+        .from("profiles")
+        .select("plan_active")
+        .eq("id", data.user.id)
+        .single();
+      const grantOk = !!granted?.plan_active;
       if (!grantOk) {
         setPlanWarning("Your account is created, but the Free Plan could not be activated automatically. Log in — you will be sent to the Pricing page to book the Free Plan (৳0) with one click.");
       }

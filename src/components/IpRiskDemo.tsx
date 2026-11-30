@@ -1,9 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import IpRiskBadge, { type IpRiskLevel } from "./IpRiskBadge";
-import { GeminiKeyModal, useGeminiKey } from "./StudioControls";
+import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "./StudioControls";
 import { callGeminiWithPool, prepareForApi, readKeyPool, ACCEPTED_TYPES } from "@/lib/gemini";
+import { getSupabase } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
+import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 
 /**
  * IP Risk Checker — two ways to check, both in your browser:
@@ -24,6 +28,13 @@ import { callGeminiWithPool, prepareForApi, readKeyPool, ACCEPTED_TYPES } from "
  * clears intellectual property rights, and neither guarantees that
  * Adobe Stock or any marketplace will accept a file. Always review
  * rights yourself before submitting.
+ *
+ * PAID ONLY (owner, 2026-11-30): this checker is on paid plans only.
+ * Free-plan users see a locked notice instead of the checker UI
+ * (the "Important" disclaimer below it stays visible). The owner
+ * account is exempt — his own profile plan is 'Free', but he must
+ * be able to use his own checker. The Metadata Generator itself
+ * stays free (10/day); only this section is gated.
  */
 const RED_TERMS = [
   "nike", "adidas", "apple", "samsung", "coca-cola", "coke", "pepsi",
@@ -85,6 +96,12 @@ function parseGeminiIpReply(reply: string): { level: IpRiskLevel; terms: string[
 
 export default function IpRiskDemo() {
   const gemini = useGeminiKey();
+  // The key modal is shared with the studios: it needs the Mistral
+  // pool and the provider selector too. The checker itself stays
+  // Gemini-only (its button says 'Check with Gemini') — no Mistral
+  // change here.
+  const mistral = useMistralKey();
+  const { provider, setProvider } = useActiveProvider();
   const [text, setText] = useState("");
   const [level, setLevel] = useState<IpRiskLevel | null>(null);
   const [matchedRed, setMatchedRed] = useState<string[]>([]);
@@ -110,6 +127,39 @@ export default function IpRiskDemo() {
   const [imageGeminiTerms, setImageGeminiTerms] = useState<string[]>([]);
   const [imageGeminiReason, setImageGeminiReason] = useState("");
   const [imageGeminiError, setImageGeminiError] = useState("");
+
+  // Paid-only gate (owner, 2026-11-30): null = plan still loading,
+  // true = paid plan (or the owner), false = Free plan. While the
+  // plan is loading nothing interactive renders; Free users get the
+  // locked notice below instead of the checker UI.
+  const [paid, setPaid] = useState<boolean | null>(null);
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setPaid(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user ?? null;
+      if (!user) {
+        if (!cancelled) setPaid(false);
+        return;
+      }
+      const owner =
+        !!user.email && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+      // Effective plan (owner, 2026-11-30): a paid plan past its
+      // plan_expires_at reads as 'Free' — the checker locks for it.
+      const profile = await readPlanColumns(supabase, user.id);
+      if (cancelled) return;
+      const effective = profile ? getEffectivePlan(profile) : "";
+      setPaid(owner || (profile?.plan_active === true && effective !== "" && effective !== "Free"));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /** Runs automatically right after an image is picked: local scan of
       the file name, then a Gemini vision scan of the image itself. */
@@ -218,6 +268,36 @@ export default function IpRiskDemo() {
       setCheckingGemini(false);
     }
   };
+
+  // Locked state for Free-plan users: the interactive checker
+  // (upload/scan, Check with Gemini, results) is hidden; the
+  // "Important" disclaimer stays visible. The Metadata Generator
+  // itself is unaffected — only this section is gated.
+  if (paid === false) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
+        <p className="mt-1 text-xs text-slate-500">Scans your words against a built-in list of well-known brands, logos and protected characters — in your browser, nothing uploaded. Or check with Gemini using your own free Gemini key for a deeper scan.</p>
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="text-sm font-semibold text-navy">IP Risk Checker is on paid plans</p>
+          <p className="mt-1 text-sm text-slate-600">This checker is available on paid plans only. Upgrade to a paid plan to use it.</p>
+          <Link href="/pricing" className="mt-2 inline-block text-sm font-semibold text-cyan-dark hover:underline">
+            See pricing →
+          </Link>
+        </div>
+        <p className="mt-4 text-sm text-slate-600"><strong>Important:</strong> This checker is a warning aid only. It does not clear intellectual property rights and does not guarantee that Adobe Stock or any other marketplace will accept a file. Always review rights yourself before submitting.</p>
+      </div>
+    );
+  }
+
+  if (paid === null) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
+        <p className="mt-3 text-sm text-slate-500">Checking your plan…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -340,7 +420,7 @@ export default function IpRiskDemo() {
           Gemini check uses your saved key ({gemini.keys.length} {gemini.keys.length === 1 ? "key" : "keys"} in this browser) — the Active key is tried first.
         </p>
       )}
-      <GeminiKeyModal gemini={gemini} open={keyModalOpen} onClose={() => setKeyModalOpen(false)} />
+      <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyModalOpen} onClose={() => setKeyModalOpen(false)} />
 
       {level && (
         <div className="mt-4">

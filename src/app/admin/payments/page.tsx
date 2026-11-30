@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type Payment } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { activatePaidPlan, formatPaidUntil } from "@/lib/plan";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -16,8 +17,12 @@ type Filter = "pending" | "approved" | "rejected" | "all";
  * Admin — payment review (owner only).
  * Only teamitcenter26@gmail.com may open this page; anyone else sees
  * a plain "not allowed" page. Approve → the contributor's profile
- * gets plan_active = true and plan = the purchased plan, and the
- * payment is marked approved. Reject → the payment is marked rejected.
+ * gets plan_active = true, plan = the purchased plan and
+ * plan_expires_at = the end of the anniversary day (Asia/Dhaka),
+ * through the activate_plan() SECURITY DEFINER function (owner,
+ * 2026-11-30 — direct profile writes are closed to the
+ * authenticated role, finding F4) — and the payment is marked
+ * approved. Reject → the payment is marked rejected.
  * The login/dashboard gate is untouched: approval is what lets a
  * contributor log in afterwards.
  */
@@ -35,7 +40,7 @@ export default function AdminPaymentsPage() {
     if (!supabase) return;
     const { data, error: fetchError } = await supabase
       .from("payments")
-      .select("id, user_id, email, plan, amount_bdt, sender_bkash_number, trx_id, status, created_at")
+      .select("id, user_id, email, plan, amount_bdt, discount_code, sender_bkash_number, trx_id, status, created_at")
       .order("created_at", { ascending: false });
     if (fetchError) {
       if (isMissingTableError(fetchError.message)) {
@@ -72,12 +77,11 @@ export default function AdminPaymentsPage() {
     if (!supabase) return;
     setBusyId(p.id);
     // Activate the account first — if this fails, the payment stays pending.
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({ plan: p.plan, plan_active: true })
-      .eq("id", p.user_id);
-    if (profileError) {
-      setError(`Could not activate the account for ${p.email || p.user_id}: ${profileError.message} The payment is still pending.`);
+    // activate_plan() is owner-only (SECURITY DEFINER) and sets the
+    // plan + plan_active + plan_expires_at in one call.
+    const activation = await activatePaidPlan(supabase, p.user_id, p.plan);
+    if (!activation.ok) {
+      setError(`Could not activate the account for ${p.email || p.user_id}: ${activation.error || "activation failed"} The payment is still pending.`);
       setBusyId(null);
       return;
     }
@@ -87,7 +91,7 @@ export default function AdminPaymentsPage() {
       setError(`Account activated, but the payment could not be marked approved: ${payError.message}`);
       return;
     }
-    setMessage(`Approved — ${p.email || p.user_id} now has the ${p.plan} plan and can log in.`);
+    setMessage(`Approved — ${p.email || p.user_id} now has the ${p.plan} plan${activation.expiresAt ? `, paid until ${formatPaidUntil(activation.expiresAt)}` : ""} and can log in.`);
     await load();
   };
 
@@ -177,6 +181,9 @@ export default function AdminPaymentsPage() {
                     <p className="font-semibold text-navy">{p.plan} · BDT {p.amount_bdt.toLocaleString("en-US")}</p>
                     <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
                     <p className="mt-1 text-sm text-slate-600">Sent from bKash: <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
+                    {p.discount_code && (
+                      <p className="mt-1 text-sm text-slate-600">Student code: <strong className="text-navy">{p.discount_code}</strong> · 50% off applied — check the amount sent matches the halved price.</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-500">Status: {p.status}</p>
                   </div>
                   {p.status === "pending" && (

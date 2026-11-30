@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import MetadataStudio from "@/components/MetadataStudio";
 import {
   ACCEPTED_TYPES,
-  callGeminiWithPool,
   csvEscape,
   downloadBlob,
   makeSampleImage,
@@ -12,6 +11,7 @@ import {
   splitNegative,
   type ApiImage,
 } from "@/lib/gemini";
+import { callWithProvider, type AiProvider } from "@/lib/mistral";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
 import { useDailyQuota } from "@/lib/dailyLimit";
 import PanelWorkspace from "@/components/PanelWorkspace";
@@ -20,8 +20,11 @@ import {
   PlatformSettings,
   StudioTabs,
   Toggle,
+  useActiveProvider,
   useGeminiKey,
+  useMistralKey,
   type GeminiKeyState,
+  type MistralKeyState,
 } from "@/components/StudioControls";
 
 type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
@@ -106,13 +109,17 @@ function buildInstruction(c: Controls, platform: PlatformId, aiGenerated: boolea
 
 /**
  * Prompts studio — a real, working tool.
- * Sends each image to Google Gemini using YOUR OWN Gemini API key,
- * straight from your browser. The key is stored in this browser only
- * (localStorage) — it is never sent to our server and never stored in
- * the site's code. The site has no AI service of its own.
+ * Sends each image to your selected AI provider (Google Gemini or
+ * Mistral AI) using YOUR OWN API key, straight from your browser.
+ * The key is stored in this browser only (localStorage) — it is never
+ * sent to our server and never stored in the site's code. The site has
+ * no AI service of its own.
  */
 export default function ImageToPrompt({
   gemini,
+  mistral,
+  provider,
+  onProviderChange,
   platform,
   setPlatform,
   aiGenerated,
@@ -120,6 +127,9 @@ export default function ImageToPrompt({
   onShowMetadata,
 }: {
   gemini: GeminiKeyState;
+  mistral: MistralKeyState;
+  provider: AiProvider;
+  onProviderChange: (p: AiProvider) => void;
   platform: PlatformId;
   setPlatform: (id: PlatformId) => void;
   aiGenerated: boolean;
@@ -215,8 +225,8 @@ export default function ImageToPrompt({
 
   const generateOne = async (file: PromptFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
-    return { ...splitNegative(result.text), usedKeyMasked: result.usedKeyMasked, rotated: result.rotated, rotatedFromMasked: result.rotatedFromMasked };
+    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
+    return { ...splitNegative(result.text), usedKeyMasked: result.usedKeyMasked, rotated: result.rotated, rotatedFromMasked: result.rotatedFromMasked, provider: result.provider };
   };
 
   const generateAll = async () => {
@@ -231,8 +241,13 @@ export default function ImageToPrompt({
       setError("Upload at least one image first — or try the sample image.");
       return;
     }
-    if (gemini.keys.length === 0) {
-      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
+    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
+    if (activeKeys.length === 0) {
+      setError(
+        provider === "mistral"
+          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
+          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
+      );
       return;
     }
     const targets = files.filter((f) => f.apiImage);
@@ -275,7 +290,7 @@ export default function ImageToPrompt({
           const split = await generateOne(file, instruction, controller.signal);
           if (split.rotated) {
             setPoolNote(
-              `The Active key (${split.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
+              `The Active key (${split.rotatedFromMasked ?? "…"}) hit its ${split.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
             );
           }
           updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
@@ -318,8 +333,13 @@ export default function ImageToPrompt({
     if (busyRef.current) return;
     setError("");
     setPoolNote("");
-    if (gemini.keys.length === 0) {
-      setError("Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.");
+    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
+    if (activeKeys.length === 0) {
+      setError(
+        provider === "mistral"
+          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
+          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
+      );
       return;
     }
     if (quota.isFree && quota.userId) {
@@ -340,7 +360,7 @@ export default function ImageToPrompt({
       const split = await generateOne(file, instruction, controller.signal);
       if (split.rotated) {
         setPoolNote(
-          `The Active key (${split.rotatedFromMasked ?? "…"}) hit its Google quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
+          `The Active key (${split.rotatedFromMasked ?? "…"}) hit its ${split.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${split.usedKeyMasked}).`
         );
       }
       updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
@@ -445,7 +465,7 @@ export default function ImageToPrompt({
             </button>
           </div>
 
-          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} gemini={gemini} />
+          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -674,7 +694,7 @@ export default function ImageToPrompt({
             </div>
           )}
           <p className="mt-2 text-xs text-slate-500">
-            The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
+            The images and your keys go straight from your browser to {provider === "mistral" ? "Mistral AI" : "Google Gemini"}. No call is made until you press Generate Prompts.
           </p>
           {/* Footer label for the tool (owner, 2026-11-30): the "Stock Metadata Generator" heading was removed from the top of the page and moved here, into the Upload Files footer. */}
           <p className="mt-3 border-t border-slate-800 pt-3 text-xs font-semibold text-slate-400">Stock Metadata Generator</p>
@@ -818,7 +838,7 @@ export default function ImageToPrompt({
                 )
               ))}
               <p className="text-xs text-slate-500">
-                Prompts are suggestions from your own Gemini key — review every word before you use it, and remember the AI Disclaimer below.
+                Prompts are suggestions from your own {provider === "mistral" ? "Mistral" : "Gemini"} key — review every word before you use it, and remember the AI Disclaimer below.
               </p>
             </div>
           )}
@@ -836,7 +856,7 @@ export default function ImageToPrompt({
           {showHowTo && (
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
-              <li>Add one or more of your own free Gemini API keys — click “Set Gemini key” in the controls panel, paste a key from Google AI Studio and save it.</li>
+              <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>
               <li>Adjust the Generation Controls — detail length, media type, white background, camera parameters, prefix/suffix and your own instruction.</li>
               <li>Press Generate Prompts. Each image is sent to Gemini from your browser, one at a time.</li>
               <li>Copy a prompt, download one file&rsquo;s .txt, or export all prompts as CSV or one TXT file.</li>
@@ -857,6 +877,11 @@ export default function ImageToPrompt({
 export function MetadataToolTabs() {
   const [tab, setTab] = useState<"metadata" | "prompt">("metadata");
   const gemini = useGeminiKey();
+  // Mistral key pool + selected provider (owner, 2026-11-30): the two
+  // pools are separate, and generation uses the selected provider's
+  // active key. Gemini is the default, so existing users see no change.
+  const mistral = useMistralKey();
+  const { provider, setProvider } = useActiveProvider();
   const [platform, setPlatformState] = useState<PlatformId>(DEFAULT_PLATFORM);
   const [titleLength, setTitleLength] = useState(() => getPlatform(DEFAULT_PLATFORM).titleDefault);
   const [keywordsCount, setKeywordsCount] = useState(() => getPlatform(DEFAULT_PLATFORM).kwDefault);
@@ -874,6 +899,9 @@ export function MetadataToolTabs() {
     return (
       <ImageToPrompt
         gemini={gemini}
+        mistral={mistral}
+        provider={provider}
+        onProviderChange={setProvider}
         platform={platform}
         setPlatform={setPlatform}
         aiGenerated={aiGenerated}
@@ -885,6 +913,9 @@ export function MetadataToolTabs() {
   return (
     <MetadataStudio
       gemini={gemini}
+      mistral={mistral}
+      provider={provider}
+      onProviderChange={setProvider}
       platform={platform}
       setPlatform={setPlatform}
       titleLength={titleLength}

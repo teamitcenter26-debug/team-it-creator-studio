@@ -7,6 +7,8 @@ import SectionHeading from "@/components/SectionHeading";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ReferralSection from "@/components/ReferralSection";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
+import { formatPaidUntil, getEffectivePlan, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 
 /**
  * Dashboard — only for signed-in contributors WITH an active plan.
@@ -15,11 +17,17 @@ import { getSupabase, type Profile } from "@/lib/supabase/client";
  * Free Plan (Phase 2): plan 'Free' with plan_active = true opens the
  * dashboard exactly like a paid plan. The plan strip above the
  * workspace shows the plan — "Contributor Free Plan — ৳0" — and, for
- * Free users, today's metadata generations and image upscales out of
- * 10 each, read from public.user_daily_usage when that table exists.
- * If the table does not exist yet (or the read fails), the slot
- * honestly shows "—" and the dashboard does not crash. Daily-limit
- * enforcement itself is Phase 5, in the Metadata and Prompts studios
+ * Free users, today's metadata generations out of 10, read from
+ * public.user_daily_usage when that table exists, plus their LIFETIME
+ * image upscales out of 10 (owner, 2026-11-30, corrected: 10 total,
+ * one-time, never resets), read from public.user_total_usage, plus
+ * this month's videos out of 10, read from
+ * public.user_monthly_usage (final video rule, owner 2026-11-30:
+ * Free = 10 videos/month, paid = unlimited). Paid users and the
+ * owner see "Unlimited videos" instead of a count. If a table does
+ * not exist yet (or the read fails), the slot honestly shows "—"
+ * and the dashboard does not crash. Daily-limit enforcement itself
+ * is Phase 5, in the Metadata and Prompts studios
  * (src/lib/dailyLimit.ts) and the desktop upscaler app — the strip
  * here stays a read-only display.
  */
@@ -33,8 +41,10 @@ export default function DashboardPage() {
   const [referralColumnMissing, setReferralColumnMissing] = useState(false);
   /** Today's metadata generations for Free users; null = unknown (no table / no read). */
   const [todayUsage, setTodayUsage] = useState<number | null>(null);
-  /** Today's image upscales for Free users; null = unknown (no table / no upscales column yet). */
-  const [todayUpscales, setTodayUpscales] = useState<number | null>(null);
+  /** Lifetime image upscales for Free users (10 total, one-time); null = unknown (no table yet). */
+  const [totalUpscales, setTotalUpscales] = useState<number | null>(null);
+  /** This month's videos for Free users; null = unknown (no table yet). Paid users and the owner are unlimited. */
+  const [todayVideos, setTodayVideos] = useState<number | null>(null);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -53,7 +63,7 @@ export default function DashboardPage() {
       // note instead of a code.
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, plan, plan_active, referral_code, referred_by, bkash_number, email, referral_suspended")
+        .select("id, full_name, plan, plan_active, plan_expires_at, referral_code, referred_by, bkash_number, email, referral_suspended")
         .eq("id", data.session.user.id)
         .single();
       let resolvedProfile = (profileData as Profile | null) || null;
@@ -70,14 +80,20 @@ export default function DashboardPage() {
       }
       const profileDataResolved = resolvedProfile;
       setProfile(profileDataResolved);
+      // Effective plan (owner, 2026-11-30): a paid plan past its
+      // plan_expires_at reads as 'Free' — free limits apply and the
+      // usage reads below use the Free counters.
+      const effectivePlan = getEffectivePlan(
+        profileDataResolved ?? { plan: null, plan_expires_at: null },
+      );
       if (!profileDataResolved?.plan_active) {
         setState("locked");
         return;
       }
       setState("open");
-      // Free Plan daily usage (Phase 2 placeholder read only).
+      // Free Plan usage (Phase 2 placeholder read only).
       // "Today" in the owner's timezone (Asia/Dhaka).
-      if (profileDataResolved?.plan === "Free") {
+      if (effectivePlan === "Free") {
         const today = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Dhaka",
           year: "numeric",
@@ -86,28 +102,56 @@ export default function DashboardPage() {
         }).format(new Date());
         const { data: usage, error } = await supabase
           .from("user_daily_usage")
-          .select("generations, upscales")
+          .select("generations")
           .eq("user_id", data.session.user.id)
           .eq("day", today)
           .maybeSingle();
         if (!error && usage) {
           setTodayUsage(usage.generations);
-          setTodayUpscales(typeof usage.upscales === "number" ? usage.upscales : 0);
         } else if (!error && !usage) {
           setTodayUsage(0);
-          setTodayUpscales(0);
         } else {
-          // Any error — most likely the upscales column does not exist
-          // yet (supabase-upscale-limit.sql not run). Fall back to the
-          // generations-only read; upscales stays unknown ("—").
-          const { data: legacy } = await supabase
-            .from("user_daily_usage")
-            .select("generations")
+          // Any error — most likely the table does not exist yet.
+          // No usage recorded, so today reads 0.
+          setTodayUsage(0);
+        }
+        // Free-plan LIFETIME upscales (owner, 2026-11-30, corrected):
+        // 10 total, one-time, never resets. Read from
+        // public.user_total_usage; a missing table leaves it
+        // unknown ("—") instead of breaking the dashboard.
+        const { data: total, error: totalError } = await supabase
+          .from("user_total_usage")
+          .select("upscales")
+          .eq("user_id", data.session.user.id)
+          .maybeSingle();
+        if (!totalError && total) {
+          setTotalUpscales(total.upscales);
+        } else if (!totalError && !total) {
+          setTotalUpscales(0);
+        }
+        // Error (most likely the table does not exist yet —
+        // supabase-upscale-limit.sql not run): stays null ("—").
+        // Free-plan monthly video usage (final video rule, owner
+        // 2026-11-30): this calendar month in Asia/Dhaka. The owner
+        // is unlimited, so his renders are never counted — no read.
+        const isOwnerEmail =
+          (data.session.user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
+        if (!isOwnerEmail) {
+          const month = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Dhaka",
+            year: "numeric",
+            month: "2-digit",
+          }).format(new Date());
+          const { data: monthly, error: monthlyError } = await supabase
+            .from("user_monthly_usage")
+            .select("videos")
             .eq("user_id", data.session.user.id)
-            .eq("day", today)
+            .eq("month", month)
             .maybeSingle();
-          if (legacy) setTodayUsage(legacy.generations);
-          else setTodayUsage(0);
+          if (!monthlyError && monthly) setTodayVideos(monthly.videos);
+          else if (!monthlyError && !monthly) setTodayVideos(0);
+          // Error (most likely the table does not exist yet —
+          // supabase-video-limit.sql not run): stays null ("—").
         }
       }
     });
@@ -143,7 +187,12 @@ export default function DashboardPage() {
     );
   }
 
-  const isFree = profile?.plan === "Free";
+  // Effective plan (owner, 2026-11-30): a paid plan past its
+  // plan_expires_at reads as 'Free' — free limits apply.
+  const effectivePlan = getEffectivePlan(profile ?? { plan: null, plan_expires_at: null });
+  const isFree = effectivePlan === "Free";
+  const expiredPaid = isPaidPlanName(profile?.plan) && isPlanExpired(profile?.plan_expires_at);
+  const isOwner = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
   const planLabel = isFree ? "Contributor Free Plan — ৳0" : profile?.plan || "Active plan";
 
   return (
@@ -156,7 +205,19 @@ export default function DashboardPage() {
             <p className="text-sm text-slate-600">Today: {todayUsage === null ? "—" : todayUsage} / 10 metadata generations</p>
           )}
           {isFree && (
-            <p className="text-sm text-slate-600">Today: {todayUpscales === null ? "—" : todayUpscales} / 10 image upscales</p>
+            <p className="text-sm text-slate-600">Free upscales used: {totalUpscales === null ? "—" : totalUpscales} / 10</p>
+          )}
+          {isFree && !isOwner && (
+            <p className="text-sm text-slate-600">This month: {todayVideos === null ? "—" : todayVideos} / 10 videos used</p>
+          )}
+          {(!isFree || isOwner) && (
+            <p className="text-sm text-slate-600">Unlimited videos</p>
+          )}
+          {!isFree && profile?.plan_expires_at && (
+            <p className="text-sm text-slate-600">Paid until {formatPaidUntil(profile.plan_expires_at)}</p>
+          )}
+          {expiredPaid && (
+            <p className="text-sm text-slate-600">Your {profile?.plan} plan expired on {formatPaidUntil(profile?.plan_expires_at)} — you are on the Free Plan now.</p>
           )}
           {isFree && (
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">Upgrade to a paid plan →</Link>

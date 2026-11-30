@@ -4,7 +4,7 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import IpRiskDemo from "@/components/IpRiskDemo";
 
-export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with an IP Risk Checker warning system. Works in your browser — never a guarantee of IP clearance or acceptance.", openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with IP risk warnings." } };
+export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export and an IP Risk Checker warning system. Works in your browser — never a guarantee of IP clearance or acceptance.", keywords: ["CSV", "CSVGen Pro", "stock metadata generator", "CSV export", "Adobe Stock metadata", "Shutterstock keywords"], openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with CSV export and IP risk warnings." } };
 
 export default function MetadataGeneratorPage() {
   return (

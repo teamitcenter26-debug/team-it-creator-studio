@@ -11,6 +11,12 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
+  // SEO keywords (owner, 2026-11-30): "CSV" and "CSVGen Pro" — hidden
+  // in meta only, never as visible page copy ('CSVGen Pro' is another
+  // product's name). The studio's own CSV export is the honest link:
+  // the Metadata Generator downloads results as CSV.
+  keywords: ["CSV", "CSVGen Pro", "Team IT Creator Studio", "stock metadata generator", "image upscaler", "AI motion video studio", "vector scripts"],
+  icons: { icon: "/team-it-centre-logo.png", apple: "/team-it-centre-logo.png" },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,

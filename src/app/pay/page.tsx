@@ -32,16 +32,46 @@ export default function PayPage() {
   const [setupMissing, setSetupMissing] = useState(false);
   const [submitted, setSubmitted] = useState<Payment | null>(null);
   const [existingPending, setExistingPending] = useState<Payment | null>(null);
+  // Student discount code from ?code= (owner, 2026-11-30): validated
+  // with the validate_discount_code RPC (valid + percent only — the
+  // code list is never readable). Validating here does NOT use the
+  // code up; it is claimed atomically on submit, before the payment
+  // is recorded. codeValid: null = no code given / not checked yet.
+  const [codeParam, setCodeParam] = useState("");
+  const [codeValid, setCodeValid] = useState<boolean | null>(null);
+  const [codePercent, setCodePercent] = useState(0);
+  const [codeMessage, setCodeMessage] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const planName = params.get("plan") || "";
     const found = PRICING_PLANS.find((p) => p.name.toLowerCase() === planName.toLowerCase());
     setPlan(found ?? null);
+    const code = (params.get("code") || "").trim().toUpperCase();
+    setCodeParam(code);
     const supabase = getSupabase();
     if (!supabase) {
       setAuthChecked(true);
       return;
+    }
+    if (code && found) {
+      supabase.rpc("validate_discount_code", { p_code: code }).then(({ data, error }) => {
+        if (error) {
+          // Most likely supabase-discount-codes.sql has not been run yet.
+          setCodeValid(false);
+          setCodeMessage("Student codes are not set up yet — full price applies.");
+          return;
+        }
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row && row.valid && row.discount_percent > 0) {
+          setCodeValid(true);
+          setCodePercent(row.discount_percent);
+          setCodeMessage("");
+        } else {
+          setCodeValid(false);
+          setCodeMessage("That student code is not valid or has already been used — full price applies.");
+        }
+      });
     }
     supabase.auth.getSession().then(async ({ data }) => {
       const u = data.session?.user;
@@ -53,7 +83,7 @@ export default function PayPage() {
           // returns no rows here — the submit step reports it plainly.
           const { data: rows } = await supabase
             .from("payments")
-            .select("id, user_id, email, plan, amount_bdt, sender_bkash_number, trx_id, status, created_at")
+            .select("id, user_id, email, plan, amount_bdt, discount_code, sender_bkash_number, trx_id, status, created_at")
             .eq("user_id", u.id)
             .eq("plan", found.name)
             .eq("status", "pending")
@@ -98,18 +128,36 @@ export default function PayPage() {
       return;
     }
     setBusy(true);
+    // Student code: claim it atomically FIRST — redeem_discount_code
+    // succeeds only when the code is still active and unused, so one
+    // code can never pay for two purchases. Only then record the
+    // payment. If the claim fails, nothing is recorded and the full
+    // price applies instead.
+    let discountCode: string | null = null;
+    if (codeValid && codeParam) {
+      const { data: claimed, error: claimError } = await supabase.rpc("redeem_discount_code", { p_code: codeParam, p_user_id: user.id });
+      if (claimError || claimed !== true) {
+        setBusy(false);
+        setCodeValid(false);
+        setCodeMessage("This student code was just used — full price applies. Send the full amount below.");
+        setError("This student code has already been used. The price below is now the full price — send that amount instead.");
+        return;
+      }
+      discountCode = codeParam;
+    }
     const { data, error: insertError } = await supabase
       .from("payments")
       .insert({
         user_id: user.id,
         email: user.email,
         plan: plan.name,
-        amount_bdt: plan.priceBdt,
+        amount_bdt: amountDue,
+        discount_code: discountCode,
         sender_bkash_number: sender,
         trx_id: trx,
         status: "pending",
       })
-      .select("id, user_id, email, plan, amount_bdt, sender_bkash_number, trx_id, status, created_at")
+      .select("id, user_id, email, plan, amount_bdt, discount_code, sender_bkash_number, trx_id, status, created_at")
       .single();
     setBusy(false);
     if (insertError) {
@@ -149,12 +197,30 @@ export default function PayPage() {
     );
   }
 
-  const returnUrl = `/pay?plan=${encodeURIComponent(plan.name)}`;
+  // Amount actually due: halved when a valid student code is applied
+  // (rounded to whole taka: 399 → 200, 999 → 500, 1799 → 900,
+  // 2999 → 1500). The code rides along through signup/login so it is
+  // not lost when a new visitor creates an account first.
+  const amountDue =
+    codeValid && codePercent > 0
+      ? Math.round((plan.priceBdt * (100 - codePercent)) / 100)
+      : plan.priceBdt;
+  const returnUrl =
+    `/pay?plan=${encodeURIComponent(plan.name)}` +
+    (codeParam ? `&code=${encodeURIComponent(codeParam)}` : "");
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Pay with bKash" title={`Pay for ${plan.name}`} description={`Send BDT ${plan.priceBdt.toLocaleString("en-US")} via bKash Send Money, then submit your transaction details below.`} />
+        <SectionHeading align="left" eyebrow="Pay with bKash" title={`Pay for ${plan.name}`} description={`Send BDT ${amountDue.toLocaleString("en-US")} via bKash Send Money, then submit your transaction details below.`} />
+        {codeValid && codePercent > 0 && (
+          <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
+            {codePercent}% off with student code {codeParam} — send BDT {amountDue.toLocaleString("en-US")} instead of BDT {plan.priceBdt.toLocaleString("en-US")}.
+          </p>
+        )}
+        {codeParam && codeValid === false && codeMessage && (
+          <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{codeMessage}</p>
+        )}
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Payment setup is still in progress — please try again very soon.</p>
         )}
@@ -163,7 +229,8 @@ export default function PayPage() {
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-semibold text-navy">Payment submitted ✓</p>
             <p className="mt-2 text-sm text-slate-600">
-              We received your {plan.name} payment (BDT {submitted.amount_bdt.toLocaleString("en-US")}, TrxID {submitted.trx_id}).
+              We received your {plan.name} payment (BDT {submitted.amount_bdt.toLocaleString("en-US")}, TrxID {submitted.trx_id}
+              {submitted.discount_code ? `, student code ${submitted.discount_code}` : ""}).
               We will check it and activate your account after approval. You can log in once it is approved.
             </p>
             <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Back to pricing →</Link>
@@ -173,7 +240,7 @@ export default function PayPage() {
             <p className="text-sm font-semibold text-navy">Payment already submitted</p>
             <p className="mt-2 text-sm text-slate-600">
               You already have a pending payment for {existingPending.plan} (BDT {existingPending.amount_bdt.toLocaleString("en-US")},
-              TrxID {existingPending.trx_id}, sent from {existingPending.sender_bkash_number}).
+              TrxID {existingPending.trx_id}{existingPending.discount_code ? `, student code ${existingPending.discount_code}` : ""}, sent from {existingPending.sender_bkash_number}).
               We are checking it — your account will be activated after approval.
             </p>
             <button type="button" onClick={() => setExistingPending(null)} className="mt-4 text-sm font-semibold text-cyan-dark hover:underline">
@@ -196,7 +263,17 @@ export default function PayPage() {
                 {copied ? "Copied ✓" : "Copy number"}
               </button>
               <p className="mt-4 text-sm text-slate-600">
-                Amount: <strong className="text-navy">BDT {plan.priceBdt.toLocaleString("en-US")}</strong> · Plan: <strong className="text-navy">{plan.name}</strong>
+                Amount:{" "}
+                {codeValid && codePercent > 0 ? (
+                  <>
+                    <span className="text-slate-400 line-through">BDT {plan.priceBdt.toLocaleString("en-US")}</span>{" "}
+                    <strong className="text-navy">BDT {amountDue.toLocaleString("en-US")}</strong>
+                    <span className="font-semibold text-green-700"> · {codePercent}% off with student code {codeParam}</span>
+                  </>
+                ) : (
+                  <strong className="text-navy">BDT {plan.priceBdt.toLocaleString("en-US")}</strong>
+                )}{" "}
+                · Plan: <strong className="text-navy">{plan.name}</strong>
               </p>
               <p className="mt-2 text-sm text-slate-600">Signed in as <strong className="text-navy">{user.email}</strong> — the payment will be linked to this account.</p>
             </div>

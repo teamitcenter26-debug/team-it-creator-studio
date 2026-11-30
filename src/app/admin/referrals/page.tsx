@@ -6,6 +6,7 @@ import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type AuditLog, type ReferralCommission } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { logAdminAction } from "@/lib/adminAudit";
+import { setReferralSuspended } from "@/lib/plan";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -324,19 +325,19 @@ export default function AdminReferralsPage() {
     const supabase = getSupabase();
     if (!supabase || !ownerId) return;
     setBusyId(user.id);
-    const { error: updError } = await supabase
-      .from("profiles")
-      .update({ referral_suspended: suspended })
-      .eq("id", user.id);
+    // Suspend through set_referral_suspended() (SECURITY DEFINER,
+    // owner only — direct profile writes are closed to the
+    // authenticated role, finding F4, owner 2026-11-30).
+    const result = await setReferralSuspended(supabase, user.id, suspended);
     setBusyId(null);
-    if (updError) {
-      if (isMissingColumnError(updError.message)) {
+    if (!result.ok) {
+      if (result.error && isMissingColumnError(result.error)) {
         setSuspendColumnMissing(true);
         setError(
           "The referral_suspended column does not exist yet — run the updated supabase-referrals.sql in the Supabase dashboard (SQL Editor), then try again.",
         );
       } else {
-        setError(updError.message);
+        setError(result.error || "Could not update the suspension.");
       }
       return;
     }

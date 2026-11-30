@@ -43,7 +43,7 @@ export default function ImageUpscalerPage() {
             <h2 className="text-2xl font-bold text-navy">Before you download</h2>
             <ul className="mt-4 space-y-3 text-slate-600">
               <li>• You need a Team IT Creator Studio account with an <strong>active plan</strong>. New here? Create an account, then buy a plan.</li>
-              <li>• The Contributor Free Plan includes <strong>10 image upscales a day</strong>; paid plans are unlimited.</li>
+              <li>• The Contributor Free Plan includes <strong>10 free image upscales, one-time</strong>; paid plans are unlimited.</li>
               <li>• The download is hosted on our GitHub Releases page. If the button does not start, check your browser&apos;s download bar or try again.</li>
               <li>• Windows may show a SmartScreen warning because the app is new and unsigned — click &quot;More info&quot; then &quot;Run anyway&quot;.</li>
               <li>• Very small or heavily compressed images will stay soft — upscaling cannot invent detail that is not there.</li>

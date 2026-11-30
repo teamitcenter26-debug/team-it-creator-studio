@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
+import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 
 /**
  * Phase 5 — Free-plan daily metadata limit + shared helpers.
@@ -153,22 +154,17 @@ export async function recordGeneration(
   }
 }
 
-/** The signed-in user's plan ('Free' | paid plan name | null when unknown). */
+/** The signed-in user's EFFECTIVE plan ('Free' | paid plan name | null when unknown).
+ * A paid plan past its plan_expires_at reads as 'Free' (owner,
+ * 2026-11-30), so the 10/day limit applies to expired paid users too. */
 export async function getUserPlan(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<string | null> {
-  try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("plan")
-      .eq("id", userId)
-      .maybeSingle();
-    if (error || !data) return null;
-    return data.plan ?? null;
-  } catch {
-    return null;
-  }
+  const profile = await readPlanColumns(supabase, userId);
+  if (!profile) return null;
+  const effective = getEffectivePlan(profile);
+  return effective || null;
 }
 
 export type DailyQuota = {

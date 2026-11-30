@@ -1,0 +1,214 @@
+/**
+ * Mistral as a working provider alongside Gemini (owner, 2026-11-30).
+ * Same pattern as src/lib/gemini.ts: the contributor's own Mistral
+ * API key(s) live in their browser only (localStorage pool
+ * itcs_mistral_api_keys), calls go straight from the browser to
+ * Mistral's API, and the site never sees the key. Generation in the
+ * Metadata + Prompts studios uses the SELECTED provider's active key
+ * (see callWithProvider). The IP Risk Checker stays Gemini-only.
+ *
+ * Model: mistral-medium-2505 (Mistral Medium 3) — multimodal, it
+ * accepts text AND image input, so the same model serves both the
+ * text-only and the image-analysis calls. Endpoint: Mistral's
+ * OpenAI-compatible chat completions API.
+ */
+
+import {
+  callGeminiWithPool,
+  maskKey,
+  type ApiImage,
+  type PoolKey,
+  type PoolResult,
+} from "./gemini";
+
+export type AiProvider = "gemini" | "mistral";
+
+/** Selected provider, persisted in the browser (see useActiveProvider in StudioControls). */
+export const PROVIDER_STORAGE = "itcs_active_provider";
+
+/** Mistral key pool: JSON { keys: [{id, key}], activeId } — mirrors itcs_gemini_api_keys. */
+export const MISTRAL_KEYS_STORAGE = "itcs_mistral_api_keys";
+
+/** Vision-capable chat model (Mistral Medium 3). */
+export const MISTRAL_MODEL = "mistral-medium-2505";
+
+export class MistralQuotaError extends Error {}
+
+/**
+ * Sends one instruction (+ optionally one image) to Mistral with the
+ * contributor's own key and returns the raw reply text. Pass image as
+ * null for a text-only call. Throws plain-language errors for bad
+ * keys (401), quota/rate limit (429, as MistralQuotaError), out of
+ * credits (402) and other Mistral errors. Network failures surface
+ * as TypeError for the caller to translate.
+ */
+export async function callMistralText(
+  key: string,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<string> {
+  const content: (
+    | { type: "text"; text: string }
+    | { type: "image_url"; image_url: { url: string } }
+  )[] = [{ type: "text", text: instruction }];
+  if (image) {
+    content.push({
+      type: "image_url",
+      image_url: { url: `data:${image.mime};base64,${image.data}` },
+    });
+  }
+  const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${key}`,
+    },
+    body: JSON.stringify({
+      model: MISTRAL_MODEL,
+      messages: [{ role: "user", content }],
+      temperature: 0.7,
+      max_tokens: 1200,
+    }),
+    signal,
+  });
+  if (!res.ok) {
+    let detail = "";
+    try {
+      const errBody = (await res.json()) as {
+        message?: string;
+        error?: { message?: string } | string;
+      };
+      detail =
+        errBody?.message ??
+        (typeof errBody?.error === "string" ? errBody.error : errBody?.error?.message) ??
+        "";
+    } catch {
+      detail = "";
+    }
+    if (res.status === 401) {
+      throw new Error(
+        "Mistral rejected this API key. Check the key you pasted — it should be a Mistral API key from console.mistral.ai — and try again." +
+          (detail ? ` (${detail})` : ""),
+      );
+    }
+    if (res.status === 429) {
+      throw new MistralQuotaError(
+        "Mistral says the key has hit its quota or rate limit. Wait a little and try again, or use another key.",
+      );
+    }
+    if (res.status === 402) {
+      throw new Error(
+        "Mistral says this account is out of credits. Top up the account at console.mistral.ai, or use another key." +
+          (detail ? ` (${detail})` : ""),
+      );
+    }
+    throw new Error(`Mistral returned an error (${res.status}). ${detail}`.trim());
+  }
+  const data = (await res.json()) as {
+    choices?: { message?: { content?: string | { type?: string; text?: string }[] } }[];
+  };
+  const raw = data.choices?.[0]?.message?.content ?? "";
+  const text = (
+    typeof raw === "string"
+      ? raw
+      : raw.map((p) => p.text ?? "").join("")
+  ).trim();
+  if (!text) {
+    throw new Error(
+      image ? "Mistral returned no text. Try the image again." : "Mistral returned no text. Try again.",
+    );
+  }
+  return text;
+}
+
+/**
+ * Reads the contributor's saved Mistral key pool straight from the
+ * browser, so a check always uses the latest keys. Returns an empty
+ * pool when nothing is saved.
+ */
+export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null } {
+  try {
+    if (typeof window === "undefined") return { keys: [], activeId: null };
+    const raw = window.localStorage.getItem(MISTRAL_KEYS_STORAGE);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { keys?: PoolKey[]; activeId?: string | null };
+      const list = Array.isArray(parsed.keys)
+        ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
+        : [];
+      if (list.length > 0) {
+        return {
+          keys: list,
+          activeId: parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id,
+        };
+      }
+    }
+  } catch {
+    // Corrupt storage — no keys.
+  }
+  return { keys: [], activeId: null };
+}
+
+/**
+ * Calls Mistral with the contributor's key pool: the Active key
+ * first; if Mistral answers 429 (quota/rate limit) it tries the
+ * next saved key, and so on. Other errors (bad key, out of credits,
+ * network) stop immediately. Mirrors callGeminiWithPool.
+ */
+export async function callMistralWithPool(
+  keys: PoolKey[],
+  activeId: string | null,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<PoolResult> {
+  const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+  let lastQuotaError: MistralQuotaError | null = null;
+  let firstMasked: string | null = null;
+  for (const k of ordered) {
+    try {
+      const text = await callMistralText(k.key, instruction, image, signal);
+      return {
+        text,
+        usedKeyId: k.id,
+        usedKeyMasked: maskKey(k.key),
+        rotated: firstMasked !== null,
+        rotatedFromMasked: firstMasked,
+      };
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      if (e instanceof MistralQuotaError) {
+        if (firstMasked === null) firstMasked = maskKey(k.key);
+        lastQuotaError = e;
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastQuotaError ?? new Error("No Mistral API key is saved.");
+}
+
+export type KeyPool = { keys: PoolKey[]; activeId: string | null };
+
+/**
+ * Generation through the SELECTED provider's key pool: Mistral when
+ * the Mistral tab is selected, Gemini otherwise. The result carries
+ * which provider answered, so the UI can name it in the quota note.
+ * Free daily limits count successful generations regardless of
+ * provider — the quota logic is untouched by this dispatch.
+ */
+export async function callWithProvider(
+  provider: AiProvider,
+  gemini: KeyPool,
+  mistral: KeyPool,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<PoolResult & { provider: AiProvider }> {
+  if (provider === "mistral") {
+    const result = await callMistralWithPool(mistral.keys, mistral.activeId, instruction, image, signal);
+    return { ...result, provider: "mistral" };
+  }
+  const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image, signal);
+  return { ...result, provider: "gemini" };
+}

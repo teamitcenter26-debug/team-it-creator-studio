@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   callGeminiWithPool,
   makeSampleImage,
   maskKey,
   prepareForApi,
 } from "@/lib/gemini";
-import { GeminiKeyModal, useGeminiKey } from "@/components/StudioControls";
+import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "@/components/StudioControls";
 import PanelWorkspace from "@/components/PanelWorkspace";
+import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
 type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift";
 type Ratio = "16:9" | "9:16" | "1:1";
@@ -128,6 +130,15 @@ function drawMotionFrame(
  */
 export default function MotionStudio() {
   const gemini = useGeminiKey();
+  // Mistral key pool + selected provider (owner, 2026-11-30): the
+  // shared key modal manages both pools. The Motion Suggestion itself
+  // stays Gemini-only — only Metadata / Image to Prompt generate
+  // through the selected provider.
+  const mistral = useMistralKey();
+  const { provider, setProvider } = useActiveProvider();
+  /** Free-plan monthly video limit (10/month, then auto-lock; paid
+      plans and the owner are unlimited). See src/lib/monthlyVideoLimit. */
+  const videoQuota = useMonthlyVideoQuota();
   const [keyOpen, setKeyOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -425,8 +436,17 @@ export default function MotionStudio() {
   };
 
   /** Queues a render of the current image + settings. Renders run one at a time. */
-  const enqueueRender = () => {
+  const enqueueRender = async () => {
     if (!hasImage || !imageDataUrl) return;
+    // Free-plan monthly limit: check fresh from the DB before queuing.
+    // Paid users and the owner skip the gate entirely. When the usage
+    // table is missing the gate stays open — the limit cannot work
+    // until supabase-video-limit.sql is run.
+    const check = await videoQuota.checkLimit();
+    if (!check.allowed) {
+      setError(`You have reached this month's free limit of ${check.limit} videos. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`);
+      return;
+    }
     const r = getResolution(resolution);
     const n = ++jobCounterRef.current;
     const job: RenderJob = {
@@ -457,8 +477,16 @@ export default function MotionStudio() {
     async (job: RenderJob) => {
       const setJob = (patch: Partial<RenderJob>) =>
         setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, ...patch } : j)));
-      setJob({ status: "rendering", progress: 0 });
       try {
+        // Free-plan monthly limit, re-checked before each render, so a
+        // queue stops the moment the quota is exhausted mid-queue
+        // (e.g. 1 left, 3 queued → 1 renders, the rest fail here).
+        const check = await videoQuota.checkLimit();
+        if (!check.allowed) {
+          setJob({ status: "failed", error: `Monthly free limit of ${check.limit} videos reached. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.` });
+          return;
+        }
+        setJob({ status: "rendering", progress: 0 });
         const img = await new Promise<HTMLImageElement>((resolve, reject) => {
           const im = new Image();
           im.onload = () => resolve(im);
@@ -526,6 +554,11 @@ export default function MotionStudio() {
         const blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
         const url = URL.createObjectURL(blob);
         setJob({ status: "done", progress: 1, downloadUrl: url });
+        // Count this render exactly once, right after it succeeded —
+        // only Free users are counted (paid/owner are unlimited and
+        // recordOne() no-ops for them). A failed count never fails
+        // the result.
+        await videoQuota.recordOne();
         // The video downloads directly as soon as its render finishes.
         const a = document.createElement("a");
         a.href = url;
@@ -675,7 +708,7 @@ export default function MotionStudio() {
               Active key and switches on quota.
             </p>
           </div>
-          <GeminiKeyModal gemini={gemini} open={keyOpen} onClose={() => setKeyOpen(false)} />
+          <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyOpen} onClose={() => setKeyOpen(false)} />
 
           {/* AI Motion Suggestion */}
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
@@ -1016,6 +1049,20 @@ export default function MotionStudio() {
               Renders run one at a time, in order. Keep this tab visible while rendering. Each video downloads directly when
               its render finishes.
             </p>
+            {/* Free-plan monthly video usage (paid plans are unlimited). */}
+            {videoQuota.isFree && (
+              <p className="mt-2 text-xs font-semibold text-slate-300">
+                This month: {videoQuota.used === null ? "—" : videoQuota.used} / {videoQuota.limit} videos
+              </p>
+            )}
+            {videoQuota.isFree && videoQuota.used !== null && videoQuota.used >= videoQuota.limit && (
+              <p className="mt-1 text-xs text-slate-400">
+                Free monthly limit reached —{" "}
+                <Link href="/pricing" className="font-semibold text-cyan hover:underline">
+                  upgrade to a paid plan for unlimited videos →
+                </Link>
+              </p>
+            )}
 
             {/* Render Queue System (Sequential) */}
             <div className="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">

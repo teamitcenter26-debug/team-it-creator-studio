@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { claimFreePlan } from "@/lib/plan";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -44,15 +45,16 @@ export default function AuthCallbackPage() {
         return;
       }
       // Grant the Free Plan if this account has no active plan yet.
+      // Through claim_free_plan() (SECURITY DEFINER, own row only —
+      // direct profile writes are closed to the authenticated role,
+      // finding F4, owner 2026-11-30).
       const { data: profile } = await supabase
         .from("profiles")
         .select("plan_active")
         .eq("id", userId)
         .single();
       if (!profile?.plan_active) {
-        await supabase
-          .from("profiles")
-          .upsert({ id: userId, plan: "Free", plan_active: true }, { onConflict: "id" });
+        await claimFreePlan(supabase);
       }
       router.push(next || "/dashboard");
     };
