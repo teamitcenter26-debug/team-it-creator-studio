@@ -672,40 +672,6 @@ export default function MetadataStudio({
             Or try a sample image
           </button>
 
-          {/* Uploaded images always render BELOW the drag-and-drop zone, in upload order (owner, 2026-11-30). */}
-          {files.length > 0 && (
-            <div className="mt-4">
-              <p className="text-sm font-semibold text-white">
-                Uploaded images — {files.length} file{files.length > 1 ? "s" : ""}
-              </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {files.map((f) => (
-                <div key={f.id} className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.dataUrl} alt={f.name} className="h-14 w-14 shrink-0 rounded-md border border-slate-700 object-cover" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-slate-200" title={f.name}>
-                      {f.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {f.status === "generating" ? "Generating…" : f.status === "done" ? "Metadata ready ✓" : f.status === "error" ? "Could not be read" : "Ready"}
-                    </p>
-                  </div>
-                  {!busy && (
-                    <button
-                      type="button"
-                      onClick={() => removeFile(f.id)}
-                      aria-label={`Remove ${f.name}`}
-                      className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-              </div>
-            </div>
-          )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
             <p className="mr-auto text-sm text-slate-400">
@@ -773,7 +739,7 @@ export default function MetadataStudio({
           {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}
           {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">{embedNote}</p>}
 
-          {doneFiles.length === 0 ? (
+          {files.length === 0 ? (
             <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
               <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
               <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
@@ -782,8 +748,9 @@ export default function MetadataStudio({
             <div className="mt-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-white">
-                  {doneFiles.length} result{doneFiles.length > 1 ? "s" : ""} — {p.name}
+                  {files.length} file{files.length > 1 ? "s" : ""} — {p.name}
                 </p>
+                {doneFiles.length > 0 && (
                 <button
                   type="button"
                   onClick={() =>
@@ -798,8 +765,10 @@ export default function MetadataStudio({
                 >
                   {copied === "all-results" ? "Copied all ✓" : "Copy all results"}
                 </button>
+                )}
               </div>
-              {doneFiles.map((f) => (
+              {files.map((f, i) => (
+                f.title ? (
                 <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
                   <div className="flex flex-wrap items-center gap-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -898,6 +867,44 @@ export default function MetadataStudio({
                     </button>
                   </div>
                 </article>
+                ) : (
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
+                      {i + 1}
+                    </span>
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={f.name}>
+                      {f.name}
+                    </p>
+                    <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">
+                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Could not be read" : "Pending"}
+                    </span>
+                    {!busy && (
+                      <button
+                        type="button"
+                        onClick={() => removeFile(f.id)}
+                        aria-label={`Remove ${f.name}`}
+                        className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-3 flex gap-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Title</p>
+                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-500">
+                        {f.status === "error" ? f.error : "—"}
+                      </p>
+                      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
+                      <p className="mt-1 text-xs text-slate-500">0 keywords</p>
+                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-500">—</p>
+                    </div>
+                  </div>
+                </article>
+                )
               ))}
               <p className="text-xs text-slate-500">
                 Review every word before you submit — you are responsible for the rights to your work, and each marketplace makes its own
