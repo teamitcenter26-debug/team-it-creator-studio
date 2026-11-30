@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import IpRiskBadge, { type IpRiskLevel } from "./IpRiskBadge";
 import { GeminiKeyModal, useGeminiKey } from "./StudioControls";
-import { callGeminiWithPool, readKeyPool } from "@/lib/gemini";
+import { callGeminiWithPool, prepareForApi, readKeyPool, ACCEPTED_TYPES } from "@/lib/gemini";
 
 /**
  * IP Risk Checker — two ways to check, both in your browser:
@@ -14,6 +14,11 @@ import { callGeminiWithPool, readKeyPool } from "@/lib/gemini";
  *    the Metadata studio and Video Studio use) and asks it to flag
  *    trademarked brands, organisation emblems, flags, protected
  *    characters and other IP risks. No image is sent, only your words.
+ * 3. Image upload — the file name is scanned locally at once, and
+ *    with a saved key Gemini looks at the image itself (vision) and
+ *    flags visible brands, logos, emblems, flags, characters and
+ *    people. The image is sent to Gemini only for that check, from
+ *    your browser, with your own key.
  *
  * Both show GREEN / YELLOW / RED. Both are a warning aid only — neither
  * clears intellectual property rights, and neither guarantees that
@@ -50,6 +55,15 @@ REASON: one short sentence explaining the level
 
 Use RED when a clear protected brand, logo, emblem, flag, character or celebrity is present. Use YELLOW when something is only unclear or a hint. Use GREEN when nothing risky is present.`;
 
+const GEMINI_IMAGE_IP_PROMPT = `Look at this image and check it for intellectual-property risk for Adobe Stock. List anything you can actually see: trademarked brand names or logos, organisation emblems (WHO, United Nations, Red Cross, Red Crescent), government or national emblems, national flags, protected fictional characters, celebrities or recognisable people, and any other protected work. Also flag anything that only hints at a brand or character.
+
+Reply in exactly this format, nothing else:
+LEVEL: GREEN or YELLOW or RED
+TERMS: comma-separated risky things you saw, or "none"
+REASON: one short sentence explaining the level
+
+Use RED when a clear protected brand, logo, emblem, flag, character or celebrity is visible. Use YELLOW when something is only unclear or a hint. Use GREEN when nothing risky is visible.`;
+
 /** Reads LEVEL / TERMS / REASON out of Gemini's reply. Returns null when the reply does not follow the format. */
 function parseGeminiIpReply(reply: string): { level: IpRiskLevel; terms: string[]; reason: string } | null {
   const levelMatch = reply.match(/LEVEL\s*:\s*(GREEN|YELLOW|RED)/i);
@@ -82,6 +96,88 @@ export default function IpRiskDemo() {
   const [geminiReason, setGeminiReason] = useState("");
   const [geminiUsed, setGeminiUsed] = useState("");
   const [geminiError, setGeminiError] = useState("");
+  // ---- Image upload (owner, 2026-11-30): upload an image and its IP
+  // risks appear automatically — local filename scan at once, plus a
+  // Gemini vision look at the image itself when a key is saved. ----
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [imageName, setImageName] = useState("");
+  const [imageDataUrl, setImageDataUrl] = useState("");
+  const [imageLevel, setImageLevel] = useState<IpRiskLevel | null>(null);
+  const [imageRed, setImageRed] = useState<string[]>([]);
+  const [imageYellow, setImageYellow] = useState<string[]>([]);
+  const [imageChecking, setImageChecking] = useState(false);
+  const [imageGeminiLevel, setImageGeminiLevel] = useState<IpRiskLevel | null>(null);
+  const [imageGeminiTerms, setImageGeminiTerms] = useState<string[]>([]);
+  const [imageGeminiReason, setImageGeminiReason] = useState("");
+  const [imageGeminiError, setImageGeminiError] = useState("");
+
+  /** Runs automatically right after an image is picked: local scan of
+      the file name, then a Gemini vision scan of the image itself. */
+  const onImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!ACCEPTED_TYPES.includes(file.type as (typeof ACCEPTED_TYPES)[number])) {
+      setImageGeminiError("Please upload a JPG, PNG or WebP image.");
+      return;
+    }
+    setImageGeminiError("");
+    setImageGeminiLevel(null);
+    setImageGeminiTerms([]);
+    setImageGeminiReason("");
+    setImageName(file.name);
+    // Local scan: the file name itself often carries the brand/character.
+    const lower = ` ${file.name.toLowerCase()} `;
+    const red = RED_TERMS.filter((t) => lower.includes(t));
+    const yellow = YELLOW_TERMS.filter((t) => lower.includes(t));
+    setImageRed(red);
+    setImageYellow(yellow);
+    setImageLevel(red.length > 0 ? "red" : yellow.length > 0 ? "yellow" : "green");
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(new Error("Could not read this image."));
+      reader.readAsDataURL(file);
+    }).catch(() => "");
+    if (!dataUrl) {
+      setImageGeminiError("Could not read this image. Try a JPG, PNG or WebP file.");
+      return;
+    }
+    setImageDataUrl(dataUrl);
+    // Gemini vision look — needs the contributor's own key; without
+    // one, only the local file-name scan above applies.
+    const pool = readKeyPool();
+    if (pool.keys.length === 0) return;
+    setImageChecking(true);
+    try {
+      const apiImage = await prepareForApi(dataUrl);
+      const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IMAGE_IP_PROMPT, apiImage);
+      const parsed = parseGeminiIpReply(result.text);
+      if (!parsed) {
+        setImageGeminiError("Gemini's reply could not be read. Try the image again.");
+        return;
+      }
+      setImageGeminiLevel(parsed.level);
+      setImageGeminiTerms(parsed.terms);
+      setImageGeminiReason(parsed.reason);
+    } catch (e) {
+      setImageGeminiError(e instanceof Error ? e.message : "Gemini could not be reached. Try again.");
+    } finally {
+      setImageChecking(false);
+    }
+  };
+
+  /** Delete the uploaded image and its results, so another image can be uploaded (owner, 2026-11-30). */
+  const clearImage = () => {
+    setImageName("");
+    setImageDataUrl("");
+    setImageLevel(null);
+    setImageRed([]);
+    setImageYellow([]);
+    setImageChecking(false);
+    setImageGeminiLevel(null);
+    setImageGeminiTerms([]);
+    setImageGeminiReason("");
+    setImageGeminiError("");
+  };
 
   const check = () => {
     const lower = ` ${text.toLowerCase()} `;
@@ -127,6 +223,91 @@ export default function IpRiskDemo() {
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
       <p className="mt-1 text-xs text-slate-500">Scans your words against a built-in list of well-known brands, logos and protected characters — in your browser, nothing uploaded. Or check with Gemini using your own free Gemini key for a deeper scan.</p>
+
+      {/* Image upload — IP risks appear automatically after upload. */}
+      <div className="mt-4 rounded-lg border border-slate-200 bg-bg p-4">
+        <p className="text-sm font-semibold text-navy">Or upload an image — IP risks appear automatically</p>
+        <p className="mt-1 text-xs text-slate-500">The file name is scanned at once. With your own free Gemini key saved, Gemini also looks at the image itself and flags visible brands, logos, emblems, flags, characters and people.</p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            void onImageFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark"
+          >
+            Upload an image
+          </button>
+          {imageDataUrl && (
+            <button
+              type="button"
+              onClick={clearImage}
+              className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+            >
+              Delete image
+            </button>
+          )}
+        </div>
+        {imageDataUrl && (
+          <div className="mt-3 flex items-start gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageDataUrl} alt={imageName} className="h-20 w-20 shrink-0 rounded-lg border border-slate-300 object-cover" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-slate-700" title={imageName}>{imageName}</p>
+              <p className="mt-1 text-xs text-slate-500">{imageChecking ? "Gemini is looking at the image…" : "Upload another image to check it instead."}</p>
+            </div>
+          </div>
+        )}
+        {imageLevel && (
+          <div className="mt-3">
+            <IpRiskBadge level={imageLevel} />
+            {imageRed.length > 0 && (
+              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the file name:</strong> {imageRed.join(", ")}</p>
+            )}
+            {imageRed.length === 0 && imageYellow.length > 0 && (
+              <p className="mt-2 text-sm text-amber-700"><strong>Unclear in the file name:</strong> {imageYellow.join(", ")}</p>
+            )}
+            {imageRed.length === 0 && imageYellow.length === 0 && (
+              <p className="mt-2 text-sm text-slate-600">No obvious IP indicators in the file name — the image itself is checked below.</p>
+            )}
+          </div>
+        )}
+        {!gemini.keySaved && imageDataUrl && (
+          <p className="mt-3 text-sm text-slate-600">
+            For the automatic image look, add your own free Gemini key.{" "}
+            <button type="button" onClick={() => setKeyModalOpen(true)} className="font-semibold text-cyan-dark hover:underline">
+              Add a Gemini key
+            </button>
+          </p>
+        )}
+        {imageGeminiError && (
+          <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{imageGeminiError}</p>
+        )}
+        {imageGeminiLevel && (
+          <div className="mt-3">
+            <p className="text-sm font-semibold text-navy">Gemini image check</p>
+            <div className="mt-2">
+              <IpRiskBadge level={imageGeminiLevel} />
+            </div>
+            {imageGeminiTerms.length > 0 && (
+              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the image:</strong> {imageGeminiTerms.join(", ")}</p>
+            )}
+            {imageGeminiReason && <p className="mt-2 text-sm text-slate-600">{imageGeminiReason}</p>}
+            {imageGeminiLevel === "green" && imageGeminiTerms.length === 0 && (
+              <p className="mt-2 text-sm text-slate-600">Gemini saw no obvious IP risk in this image. This is not a clearance — review the rights yourself.</p>
+            )}
+          </div>
+        )}
+      </div>
+
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}

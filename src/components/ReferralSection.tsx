@@ -93,6 +93,8 @@ export default function ReferralSection({
   const [withdrawalsTotal, setWithdrawalsTotal] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
+  /** Collapse/expand the whole referral box (owner, 2026-11-30): "My Referral Link" is a bold toggle — click to open, click again to hide. Open by default. */
+  const [open, setOpen] = useState(true);
 
   // ---- Phase 5: bKash withdrawal form ----
   /** Minimum withdrawal in taka, from app_config (default 500). */
@@ -455,7 +457,18 @@ export default function ReferralSection({
 
   return (
     <section aria-labelledby="referral-title" className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 id="referral-title" className="text-base font-bold text-navy">My Referral Link</h2>
+      <button
+        type="button"
+        id="referral-title"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between text-left text-lg font-extrabold text-navy"
+      >
+        <span>My Referral Link</span>
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+      <>
       <p className="mt-1 text-sm text-slate-600">
         Share your link — when someone signs up through it, they are counted as your referral.
       </p>
@@ -733,6 +746,8 @@ export default function ReferralSection({
           {formSuccess && <p className="mt-2 text-sm font-medium text-green-700">{formSuccess}</p>}
         </form>
       </div>
+      </>
+      )}
     </section>
   );
 }
