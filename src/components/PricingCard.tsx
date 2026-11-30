@@ -17,6 +17,7 @@ export default function PricingCard({ plan }: { plan: PricingPlan }) {
           <li>✓ Export Format: {plan.exportFormat}</li>
           <li>✓ Plan Type: {plan.planType}</li>
           <li>✓ 10 successful metadata generations per day</li>
+          <li>✓ 10 image upscales per day (Windows desktop app)</li>
           <li>✓ CSV export</li>
           <li>✓ Registration + login required</li>
         </ul>

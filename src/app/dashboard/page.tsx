@@ -15,12 +15,13 @@ import { getSupabase, type Profile } from "@/lib/supabase/client";
  * Free Plan (Phase 2): plan 'Free' with plan_active = true opens the
  * dashboard exactly like a paid plan. The plan strip above the
  * workspace shows the plan — "Contributor Free Plan — ৳0" — and, for
- * Free users, today's metadata generations out of 10, read from
- * public.user_daily_usage when that table exists. If the table does
- * not exist yet (or the read fails), the slot honestly shows "—"
- * and the dashboard does not crash. Daily-limit enforcement itself
- * is Phase 5, in the Metadata and Prompts studios
- * (src/lib/dailyLimit.ts) — the strip here stays a read-only display.
+ * Free users, today's metadata generations and image upscales out of
+ * 10 each, read from public.user_daily_usage when that table exists.
+ * If the table does not exist yet (or the read fails), the slot
+ * honestly shows "—" and the dashboard does not crash. Daily-limit
+ * enforcement itself is Phase 5, in the Metadata and Prompts studios
+ * (src/lib/dailyLimit.ts) and the desktop upscaler app — the strip
+ * here stays a read-only display.
  */
 export default function DashboardPage() {
   const router = useRouter();
@@ -32,6 +33,8 @@ export default function DashboardPage() {
   const [referralColumnMissing, setReferralColumnMissing] = useState(false);
   /** Today's metadata generations for Free users; null = unknown (no table / no read). */
   const [todayUsage, setTodayUsage] = useState<number | null>(null);
+  /** Today's image upscales for Free users; null = unknown (no table / no upscales column yet). */
+  const [todayUpscales, setTodayUpscales] = useState<number | null>(null);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -83,13 +86,29 @@ export default function DashboardPage() {
         }).format(new Date());
         const { data: usage, error } = await supabase
           .from("user_daily_usage")
-          .select("generations")
+          .select("generations, upscales")
           .eq("user_id", data.session.user.id)
           .eq("day", today)
           .maybeSingle();
-        // Any error (e.g. table not created yet) → unknown, shown as "—".
-        if (!error && usage) setTodayUsage(usage.generations);
-        else if (!error && !usage) setTodayUsage(0);
+        if (!error && usage) {
+          setTodayUsage(usage.generations);
+          setTodayUpscales(typeof usage.upscales === "number" ? usage.upscales : 0);
+        } else if (!error && !usage) {
+          setTodayUsage(0);
+          setTodayUpscales(0);
+        } else {
+          // Any error — most likely the upscales column does not exist
+          // yet (supabase-upscale-limit.sql not run). Fall back to the
+          // generations-only read; upscales stays unknown ("—").
+          const { data: legacy } = await supabase
+            .from("user_daily_usage")
+            .select("generations")
+            .eq("user_id", data.session.user.id)
+            .eq("day", today)
+            .maybeSingle();
+          if (legacy) setTodayUsage(legacy.generations);
+          else setTodayUsage(0);
+        }
       }
     });
   }, [router]);
@@ -135,6 +154,9 @@ export default function DashboardPage() {
           <p className="text-sm font-semibold text-navy">Plan: {planLabel}</p>
           {isFree && (
             <p className="text-sm text-slate-600">Today: {todayUsage === null ? "—" : todayUsage} / 10 metadata generations</p>
+          )}
+          {isFree && (
+            <p className="text-sm text-slate-600">Today: {todayUpscales === null ? "—" : todayUpscales} / 10 image upscales</p>
           )}
           {isFree && (
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">Upgrade to a paid plan →</Link>
