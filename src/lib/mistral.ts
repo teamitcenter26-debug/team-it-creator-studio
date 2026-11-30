@@ -14,6 +14,7 @@
  */
 
 import {
+  API_TIMEOUT_MS,
   callGeminiWithPool,
   maskKey,
   type ApiImage,
@@ -34,13 +35,21 @@ export const MISTRAL_MODEL = "mistral-medium-2505";
 
 export class MistralQuotaError extends Error {}
 
+/** Thrown when one attempt runs past the timeout — retryable: the pool tries the next key. */
+export class MistralTimeoutError extends Error {}
+
+/** Thrown on HTTP 503 (service overloaded) — retryable: the pool tries the next key. */
+export class MistralOverloadError extends Error {}
+
 /**
  * Sends one instruction (+ optionally one image) to Mistral with the
  * contributor's own key and returns the raw reply text. Pass image as
  * null for a text-only call. Throws plain-language errors for bad
- * keys (401), quota/rate limit (429, as MistralQuotaError), out of
- * credits (402) and other Mistral errors. Network failures surface
- * as TypeError for the caller to translate.
+ * keys (401), quota/rate limit (429, as MistralQuotaError), overload
+ * (503, as MistralOverloadError), out of credits (402) and other
+ * Mistral errors. A call that runs past API_TIMEOUT_MS throws
+ * MistralTimeoutError. Network failures surface as TypeError for the
+ * caller to translate.
  */
 export async function callMistralText(
   key: string,
@@ -58,20 +67,36 @@ export async function callMistralText(
       image_url: { url: `data:${image.mime};base64,${image.data}` },
     });
   }
-  const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${key}`,
-    },
-    body: JSON.stringify({
-      model: MISTRAL_MODEL,
-      messages: [{ role: "user", content }],
-      temperature: 0.7,
-      max_tokens: 1200,
-    }),
-    signal,
-  });
+  // The caller's signal (user Cancel) and the timeout both abort the
+  // request; the timeout only fires when the caller has not cancelled.
+  const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
+  const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  let res: Response;
+  try {
+    res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: MISTRAL_MODEL,
+        messages: [{ role: "user", content }],
+        temperature: 0.7,
+        max_tokens: 1200,
+      }),
+      signal: combinedSignal,
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      if (signal?.aborted) throw e; // the user cancelled — not a timeout.
+      if (timeoutSignal.aborted) {
+        throw new MistralTimeoutError("Mistral took too long to answer. Try again.");
+      }
+      throw e;
+    }
+    throw e;
+  }
   if (!res.ok) {
     let detail = "";
     try {
@@ -95,6 +120,12 @@ export async function callMistralText(
     if (res.status === 429) {
       throw new MistralQuotaError(
         "Mistral says the key has hit its quota or rate limit. Wait a little and try again, or use another key.",
+      );
+    }
+    if (res.status === 503) {
+      throw new MistralOverloadError(
+        "Mistral says this service is overloaded right now. Please wait a little and try again." +
+          (detail ? ` (${detail})` : ""),
       );
     }
     if (res.status === 402) {
@@ -151,9 +182,10 @@ export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null
 
 /**
  * Calls Mistral with the contributor's key pool: the Active key
- * first; if Mistral answers 429 (quota/rate limit) it tries the
- * next saved key, and so on. Other errors (bad key, out of credits,
- * network) stop immediately. Mirrors callGeminiWithPool.
+ * first; if Mistral answers 429 (quota/rate limit), 503 (overload)
+ * or the call times out, it tries the next saved key, and so on.
+ * Other errors (bad key, out of credits, network) and a user Cancel
+ * stop immediately. Mirrors callGeminiWithPool.
  */
 export async function callMistralWithPool(
   keys: PoolKey[],
@@ -163,7 +195,7 @@ export async function callMistralWithPool(
   signal?: AbortSignal,
 ): Promise<PoolResult> {
   const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
-  let lastQuotaError: MistralQuotaError | null = null;
+  let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
   for (const k of ordered) {
     try {
@@ -177,15 +209,15 @@ export async function callMistralWithPool(
       };
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") throw e;
-      if (e instanceof MistralQuotaError) {
+      if (e instanceof MistralQuotaError || e instanceof MistralTimeoutError || e instanceof MistralOverloadError) {
         if (firstMasked === null) firstMasked = maskKey(k.key);
-        lastQuotaError = e;
+        lastRetryableError = e;
         continue;
       }
       throw e;
     }
   }
-  throw lastQuotaError ?? new Error("No Mistral API key is saved.");
+  throw lastRetryableError ?? new Error("No Mistral API key is saved.");
 }
 
 export type KeyPool = { keys: PoolKey[]; activeId: string | null };

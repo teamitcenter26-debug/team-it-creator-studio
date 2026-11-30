@@ -102,11 +102,25 @@ export function splitNegative(text: string): { prompt: string; negative: string 
  * Sends one instruction (+ optionally one image) to Gemini 3.8 Flash with
  * the contributor's own key and returns the raw reply text. Pass image as
  * null for a text-only call. Throws plain-language errors for bad keys
- * (400), quota (429, as GeminiQuotaError), forbidden (403) and other
- * Google errors. Network failures surface as TypeError for the caller to
- * translate.
+ * (400), quota (429, as GeminiQuotaError), overload (503, as
+ * GeminiOverloadError), forbidden (403) and other Google errors. A call
+ * that runs past API_TIMEOUT_MS throws GeminiTimeoutError. Network
+ * failures surface as TypeError for the caller to translate.
  */
 export class GeminiQuotaError extends Error {}
+
+/** Thrown when one attempt runs past the timeout — retryable: the pool tries the next key. */
+export class GeminiTimeoutError extends Error {}
+
+/** Thrown on HTTP 503 (model overloaded) — retryable: the pool tries the next key. */
+export class GeminiOverloadError extends Error {}
+
+/**
+ * A single AI call may run at most 60 seconds. Without a timeout a
+ * stalled response never settles and the UI stays on "generating"
+ * forever with no data and no error.
+ */
+export const API_TIMEOUT_MS = 60000;
 
 export async function callGeminiText(
   key: string,
@@ -116,18 +130,34 @@ export async function callGeminiText(
 ): Promise<string> {
   const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [{ text: instruction }];
   if (image) parts.push({ inlineData: { mimeType: image.mime, data: image.data } });
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
-      }),
-      signal,
+  // The caller's signal (user Cancel) and the timeout both abort the
+  // request; the timeout only fires when the caller has not cancelled.
+  const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
+  const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
+        }),
+        signal: combinedSignal,
+      }
+    );
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      if (signal?.aborted) throw e; // the user cancelled — not a timeout.
+      if (timeoutSignal.aborted) {
+        throw new GeminiTimeoutError("Google took too long to answer. Try again.");
+      }
+      throw e;
     }
-  );
+    throw e;
+  }
   if (!res.ok) {
     let detail = "";
     try {
@@ -144,6 +174,12 @@ export async function callGeminiText(
     }
     if (res.status === 429) {
       throw new GeminiQuotaError("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
+    }
+    if (res.status === 503) {
+      throw new GeminiOverloadError(
+        "Google says this model is overloaded right now. Please wait a little and try again." +
+          (detail ? ` (${detail})` : "")
+      );
     }
     if (res.status === 403) {
       throw new Error("Google refused this request for your key. Make sure the Generative Language API is enabled for it in Google AI Studio.");
@@ -222,8 +258,9 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
 
 /**
  * Calls Gemini with the contributor's key pool: the Active key first; if
- * Google answers 429 (quota/rate limit) it tries the next saved key, and
- * so on. Other errors (bad key, forbidden, network) stop immediately.
+ * Google answers 429 (quota/rate limit), 503 (overload) or the call times
+ * out, it tries the next saved key, and so on. Other errors (bad key,
+ * forbidden, network) and a user Cancel stop immediately.
  * Returns the reply plus which key was actually used, so the UI can say
  * so plainly. Pass image as null for a text-only call.
  */
@@ -235,7 +272,7 @@ export async function callGeminiWithPool(
   signal?: AbortSignal
 ): Promise<PoolResult> {
   const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
-  let lastQuotaError: GeminiQuotaError | null = null;
+  let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
   for (const k of ordered) {
     try {
@@ -249,15 +286,15 @@ export async function callGeminiWithPool(
       };
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") throw e;
-      if (e instanceof GeminiQuotaError) {
+      if (e instanceof GeminiQuotaError || e instanceof GeminiTimeoutError || e instanceof GeminiOverloadError) {
         if (firstMasked === null) firstMasked = maskKey(k.key);
-        lastQuotaError = e;
+        lastRetryableError = e;
         continue;
       }
       throw e;
     }
   }
-  throw lastQuotaError ?? new Error("No Gemini API key is saved.");
+  throw lastRetryableError ?? new Error("No Gemini API key is saved.");
 }
 
 /** Cuts text to at most `max` characters, at a word boundary where possible. */
