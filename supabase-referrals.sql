@@ -451,6 +451,19 @@ begin
     return 'invalid_code';
   end if;
 
+  -- SECURITY (Phase 7 fix): only the referee themselves may apply a
+  -- code to their own account. Without this check any signed-in user
+  -- could call this SECURITY DEFINER function with ANOTHER user's id
+  -- as p_referee_id and attach themselves as that user's referrer,
+  -- diverting that user's future commission to themselves. The signup
+  -- flow always calls it with the new user's own session, so
+  -- auth.uid() = p_referee_id there. A call with no session cannot
+  -- reach this function at all (EXECUTE is granted to authenticated
+  -- only), so this check breaks no legitimate call.
+  if auth.uid() is distinct from p_referee_id then
+    return 'invalid_code';
+  end if;
+
   select id into v_referrer_id
     from public.profiles
     where referral_code = v_code;
@@ -669,6 +682,15 @@ $$;
 -- profiles columns need no new grant (existing grants cover the table).
 grant select on public.referral_attributions to authenticated;
 grant select on public.referral_commissions to authenticated;
+-- SECURITY (Phase 7 fix): the owner-only UPDATE grant on
+-- referral_commissions was missing, so the Mark Paid commission flip
+-- (admin/withdrawals flipCommissionsToPaid) failed with "permission
+-- denied" even for the owner — the withdrawal was marked paid while
+-- its commissions stayed 'available', so the paid amount popped back
+-- into the user's available balance and could be withdrawn a second
+-- time. The RLS policy "Owner can update commissions" still gates
+-- this grant: only the owner email can actually update a row.
+grant update on public.referral_commissions to authenticated;
 grant select on public.commission_ledger to authenticated;
 grant select, insert on public.withdrawal_requests to authenticated;
 grant update on public.withdrawal_requests to authenticated;

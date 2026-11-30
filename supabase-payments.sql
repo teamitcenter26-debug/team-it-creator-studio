@@ -41,3 +41,11 @@ create policy "Owner can update payments"
 drop policy if exists "Owner can update any profile" on public.profiles;
 create policy "Owner can update any profile"
   on public.profiles for update using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');
+
+-- GRANTS (required — without these, PostgREST returns "permission denied
+-- for table profiles/payments" for every signed-in user, so login, the
+-- dashboard plan gate, the admin page and the desktop app can never read
+-- a profile even after the owner approves a payment. RLS policies alone
+-- are not enough: the authenticated role also needs table privileges.)
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.payments to authenticated;
