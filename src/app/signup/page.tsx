@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import PasswordField from "@/components/PasswordField";
+import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 
@@ -43,6 +44,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [referralCode, setReferralCode] = useState("");
   const [referralNote, setReferralNote] = useState("");
+  const [planWarning, setPlanWarning] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,8 +101,12 @@ export default function SignupPage() {
     }
     // Grant the Contributor Free Plan automatically (Phase 2).
     // Best effort: a failure here must not fail the sign-up itself.
+    // (2026-11-30: the grant used to fail silently while the page
+    // still claimed the Free Plan was active — now it is verified
+    // and a failure is shown honestly. The database trigger also
+    // grants the Free Plan at sign-up, so this is a second path.)
     if (data.user) {
-      await supabase.from("profiles").upsert(
+      const { error: grantError } = await supabase.from("profiles").upsert(
         {
           id: data.user.id,
           full_name: name.trim() || null,
@@ -109,6 +115,18 @@ export default function SignupPage() {
         },
         { onConflict: "id" },
       );
+      let grantOk = !grantError;
+      if (grantOk) {
+        const { data: granted } = await supabase
+          .from("profiles")
+          .select("plan_active")
+          .eq("id", data.user.id)
+          .single();
+        grantOk = !!granted?.plan_active;
+      }
+      if (!grantOk) {
+        setPlanWarning("Your account is created, but the Free Plan could not be activated automatically. Log in — you will be sent to the Pricing page to book the Free Plan (৳0) with one click.");
+      }
       // Referral attribution (Phase 3): apply the code, if one was
       // supplied / stored. apply_referral_code() returns 'ok' |
       // 'invalid_code' | 'self_referral' | 'already_referred' and is the
@@ -152,8 +170,12 @@ export default function SignupPage() {
         )}
         {done ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Account created ✓ — your Contributor Free Plan is active</p>
-            <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 10 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
+            <p className="text-sm font-semibold text-navy">Account created ✓{planWarning ? "" : " — your Contributor Free Plan is active"}</p>
+            {planWarning ? (
+              <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{planWarning}</p>
+            ) : (
+              <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 10 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
+            )}
             {referralNote && <p className="mt-3 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">{referralNote}</p>}
             {next ? (
               <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue →</Link>
@@ -179,6 +201,7 @@ export default function SignupPage() {
             <p className="mt-4 text-center text-sm text-slate-600">
               Already have an account? <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
             </p>
+            <GoogleSignIn next={next} />
           </form>
         )}
       </div>

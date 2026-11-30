@@ -7,10 +7,15 @@ import { BKASH_PERSONAL_NUMBER, FREE_PLAN, PRICING_PLANS } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Pricing", description: "Team IT Creator Studio pricing: Contributor Free Plan ৳0 (10 metadata generations a day, CSV export), plus paid plans 1 month BDT 399, 3 months BDT 999, 6 months BDT 1,799, 12 months BDT 2,999. Paid plans: pay with bKash Send Money.", openGraph: { title: "Pricing | Team IT Creator Studio", description: "Free plan ৳0 and paid plans in BDT." } };
 
-export default function PricingPage() {
+export default function PricingPage({ searchParams }: { searchParams?: { noplan?: string } }) {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        {searchParams?.noplan === "1" && (
+          <p className="mx-auto mb-8 max-w-3xl rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+            You do not have an active plan yet — book the Contributor Free Plan (৳0) below with one click, or buy a paid plan, then continue.
+          </p>
+        )}
         <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in Bangladeshi Taka (BDT). These prices may change before launch. Payment is open: pay with bKash Send Money, then submit your transaction ID — we activate your account after approval." />
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <PricingCard plan={FREE_PLAN} />

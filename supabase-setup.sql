@@ -26,14 +26,21 @@ drop policy if exists "Users can update own profile" on public.profiles;
 create policy "Users can update own profile"
   on public.profiles for update using (auth.uid() = id);
 
+-- The trigger grants the Contributor Free Plan (plan 'Free',
+-- plan_active = true, ৳0) to every new account right inside the
+-- database — so the grant can never be lost by a failed browser
+-- request. (Owner, 2026-11-30: a referral signup reached login with
+-- no plan at all, because the grant lived only in the signup page
+-- and failed silently. The signup page keeps its own grant as well,
+-- as a second path, and now verifies it.)
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 as $$
 begin
-  insert into public.profiles (id, full_name)
-  values (new.id, new.raw_user_meta_data ->> 'full_name')
+  insert into public.profiles (id, full_name, plan, plan_active)
+  values (new.id, new.raw_user_meta_data ->> 'full_name', 'Free', true)
   on conflict (id) do nothing;
   return new;
 end;

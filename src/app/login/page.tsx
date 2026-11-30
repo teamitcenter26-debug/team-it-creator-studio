@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import PasswordField from "@/components/PasswordField";
+import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 
@@ -21,9 +22,14 @@ function safeNext(raw: string | null): string {
  * Rule (owner, 2026-11-29; Free Plan, Phase 2): only a contributor
  * with an ACTIVE plan can enter — a paid plan, or the Contributor
  * Free Plan (plan 'Free', granted automatically at sign-up, ৳0).
- * After sign-in we read their profile: no active plan → signed out
- * again, shown the plan page ("Buy a plan first"). Active plan
- * (paid or Free) → dashboard.
+ * After sign-in we read their profile: no active plan → the
+ * contributor stays signed in and is sent to /pricing, where the
+ * Free Plan (৳0) can be booked with one click — or a paid plan
+ * bought. (Changed 2026-11-30: the old behaviour signed them out
+ * here, which left a plan-less account with no way back in — the
+ * Pricing page could only offer "Sign up free" to a signed-out
+ * visitor. The dashboard and the tools still refuse entry without
+ * an active plan, so this changes no gate, only the way back.)
  * Exception for paying: ?next=/pay?plan=… — a contributor without a
  * plan yet is sent back to the payment page (still signed in, so the
  * payment is linked to their account). The dashboard gate is
@@ -77,9 +83,9 @@ export default function LoginPage() {
         router.push(next);
         return;
       }
-      await supabase.auth.signOut();
-      setNotice("You do not have an active plan, so you cannot enter yet. Buy a plan first, then log in.");
-      setBusy(false);
+      // No active plan yet: stay signed in and send them to Pricing,
+      // where the Free Plan (৳0) is one click away — or a paid plan.
+      router.push("/pricing?noplan=1");
       return;
     }
     router.push(next || "/dashboard");
@@ -110,6 +116,7 @@ export default function LoginPage() {
           <p className="mt-2 text-center text-sm text-slate-600">
             No account yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">Create an account →</Link>
           </p>
+          <GoogleSignIn next={next} showOneTap />
         </form>
         <p className="mt-4 text-center text-sm text-slate-500">
           The tools work without login for now: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Scripts</a>.

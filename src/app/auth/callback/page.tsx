@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { getSupabase } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
+
+/** Only same-site paths may be used as a return destination. */
+function safeNext(raw: string | null): string {
+  if (!raw) return "";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "";
+  if (raw === "/login" || raw === "/signup" || raw.startsWith("/login?") || raw.startsWith("/signup?")) return "";
+  return raw;
+}
+
+/**
+ * OAuth return page (Google sign-in, owner 2026-11-30).
+ * The browser Supabase client (detectSessionInUrl) exchanges the
+ * ?code= in the URL for a session using the verifier stored when the
+ * Google button was clicked. Then: owner → /admin; a contributor
+ * with no active plan is granted the Contributor Free Plan
+ * (plan 'Free', plan_active = true — the same grant email sign-up
+ * gives, so Google sign-in works exactly like email sign-up); then
+ * → ?next= or /dashboard.
+ */
+export default function AuthCallbackPage() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setError("Login setup is still in progress — please try again very soon.");
+      return;
+    }
+    const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+    let done = false;
+    const finish = async (userId: string, email?: string | null) => {
+      if (done) return;
+      done = true;
+      if (email && email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
+        router.push(next || "/admin");
+        return;
+      }
+      // Grant the Free Plan if this account has no active plan yet.
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan_active")
+        .eq("id", userId)
+        .single();
+      if (!profile?.plan_active) {
+        await supabase
+          .from("profiles")
+          .upsert({ id: userId, plan: "Free", plan_active: true }, { onConflict: "id" });
+      }
+      router.push(next || "/dashboard");
+    };
+    const timer = setTimeout(() => {
+      if (!done) setError("Google sign-in took too long — please go back and try again.");
+    }, 20000);
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) finish(data.session.user.id, data.session.user.email);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) finish(session.user.id, session.user.email);
+    });
+    return () => {
+      clearTimeout(timer);
+      listener.subscription.unsubscribe();
+    };
+  }, [router]);
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        {error ? (
+          <>
+            <p className="text-sm font-semibold text-navy">Could not finish Google sign-in</p>
+            <p className="mt-2 text-sm text-slate-600">{error}</p>
+            <Link
+              href="/login"
+              className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark"
+            >
+              Back to login →
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="text-sm font-semibold text-navy">Signing you in with Google…</p>
+            <p className="mt-2 text-sm text-slate-600">Please wait — your Contributor Free Plan is being activated.</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

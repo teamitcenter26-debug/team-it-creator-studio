@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BookFreePlan from "@/components/BookFreePlan";
 import type { PricingPlan } from "@/lib/site";
 
 /** Single pricing plan card. Prices are provisional — see note on the page. */
@@ -19,7 +20,7 @@ export default function PricingCard({ plan }: { plan: PricingPlan }) {
           <li>✓ CSV export</li>
           <li>✓ Registration + login required</li>
         </ul>
-        <Link href="/signup" className="mt-5 rounded-lg bg-cyan px-4 py-2 text-center text-sm font-semibold text-white hover:bg-cyan-dark">Sign up free →</Link>
+        <BookFreePlan />
       </article>
     );
   }

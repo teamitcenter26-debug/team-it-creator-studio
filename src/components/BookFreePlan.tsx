@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { getSupabase } from "@/lib/supabase/client";
+
+/**
+ * "Book Free Plan" on the Pricing page (owner, 2026-11-30).
+ * Signed out → "Sign up free" (existing behaviour).
+ * Signed in, no active plan → "Book Free Plan" button: activates the
+ * Contributor Free Plan (plan 'Free', plan_active = true, ৳0 — no
+ * payment, no admin approval) on their own account, then links to
+ * the dashboard. Signed in with an active plan → shows it.
+ */
+export default function BookFreePlan() {
+  const [state, setState] = useState<"loading" | "signedOut" | "noPlan" | "active">("loading");
+  const [planName, setPlanName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setState("signedOut");
+      return;
+    }
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session?.user) {
+        setState("signedOut");
+        return;
+      }
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan, plan_active")
+        .eq("id", data.session.user.id)
+        .single();
+      if (profile?.plan_active) {
+        setPlanName(profile.plan || "");
+        setState("active");
+      } else {
+        setState("noPlan");
+      }
+    });
+  }, []);
+
+  const book = async () => {
+    setError("");
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setBusy(true);
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) {
+      setState("signedOut");
+      setBusy(false);
+      return;
+    }
+    const { error: upsertError } = await supabase
+      .from("profiles")
+      .upsert({ id: userId, plan: "Free", plan_active: true }, { onConflict: "id" });
+    setBusy(false);
+    if (upsertError) {
+      setError(upsertError.message);
+      return;
+    }
+    setPlanName("Free");
+    setState("active");
+  };
+
+  if (state === "loading") {
+    return (
+      <span className="mt-5 rounded-lg bg-slate-100 px-4 py-2 text-center text-sm font-semibold text-slate-500">
+        Checking…
+      </span>
+    );
+  }
+  if (state === "signedOut") {
+    return (
+      <Link
+        href="/signup"
+        className="mt-5 rounded-lg bg-cyan px-4 py-2 text-center text-sm font-semibold text-white hover:bg-cyan-dark"
+      >
+        Sign up free →
+      </Link>
+    );
+  }
+  if (state === "active") {
+    return (
+      <div className="mt-5">
+        <p className="rounded-lg bg-emerald-50 px-4 py-2 text-center text-sm font-semibold text-emerald-700">
+          ✓ {planName ? `${planName} plan` : "Plan"} active
+        </p>
+        <Link
+          href="/dashboard"
+          className="mt-2 block rounded-lg bg-navy px-4 py-2 text-center text-sm font-semibold text-white hover:bg-navyDark"
+        >
+          Go to dashboard →
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-5">
+      <button
+        type="button"
+        onClick={book}
+        disabled={busy}
+        className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
+      >
+        {busy ? "Booking…" : "Book Free Plan →"}
+      </button>
+      {error && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+      <p className="mt-2 text-center text-xs text-slate-500">৳0 — no payment needed, active right away.</p>
+    </div>
+  );
+}
