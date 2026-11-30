@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
+import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import DownloadCard from "@/components/DownloadCard";
 
@@ -8,17 +9,22 @@ export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop A
 export default function ImageUpscalerPage() {
   return (
     <>
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="Image Upscaler" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
 
         <div className="mt-10">
-          <ToolGate tool="Image Upscaler" next="/image-upscaler">
-            <DownloadCard />
-          </ToolGate>
-        </div>
-
-        <div className="mt-10 grid gap-8 lg:grid-cols-2">
-          <div>
+          <PanelWorkspace
+            id="image-upscaler-page"
+            columns="lg:grid-cols-2"
+            wide={[true, false, false]}
+            titles={["Download for Windows", "What is inside", "Before you download"]}
+          >
+            <div className="p-4 sm:p-5">
+              <ToolGate tool="Image Upscaler" next="/image-upscaler">
+                <DownloadCard />
+              </ToolGate>
+            </div>
+            <div className="p-6">
             <h2 className="text-2xl font-bold text-navy">What is inside</h2>
             <ul className="mt-4 space-y-3 text-slate-600">
               <li>✓ <strong>AI Upscale (super-resolution)</strong> — a real ESRGAN neural model that runs offline on your own computer. No cloud service, no API key needed.</li>
@@ -33,7 +39,7 @@ export default function ImageUpscalerPage() {
             <p className="mt-3 text-slate-600">It is an image upscaler for photos and raster artwork. It is <strong>not</strong> a vector tool and it does not edit Illustrator files — that is the job of the <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Script Library</a>.</p>
             <p className="mt-4 text-slate-600">Your files stay on your PC — upscaling happens locally on your computer, and nothing is uploaded anywhere.</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-6">
+          <div className="p-6">
             <h2 className="text-2xl font-bold text-navy">Before you download</h2>
             <ul className="mt-4 space-y-3 text-slate-600">
               <li>• You need a Team IT Creator Studio account with an <strong>active plan</strong>. New here? Create an account, then buy a plan.</li>
@@ -43,6 +49,7 @@ export default function ImageUpscalerPage() {
             </ul>
             <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><strong>Need help?</strong> Write to us — support is available for contributors with an active plan.</p>
           </div>
+          </PanelWorkspace>
         </div>
       </section>
     </>

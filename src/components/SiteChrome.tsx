@@ -78,7 +78,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     return (
       <>
         <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Creator Studio — contributor dashboard">
               <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
               <span className="leading-tight">

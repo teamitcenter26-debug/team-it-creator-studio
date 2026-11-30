@@ -13,6 +13,7 @@ import {
   type ApiImage,
 } from "@/lib/gemini";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
+import PanelWorkspace from "@/components/PanelWorkspace";
 import {
   PlatformSelector,
   PlatformSettings,
@@ -314,7 +315,12 @@ export default function ImageToPrompt({
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
-      <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
+      <PanelWorkspace
+        id="prompt-studio"
+        tone="dark"
+        columns="lg:grid-cols-[340px_minmax(0,1fr)]"
+        titles={["Generation Controls", "Upload Files & Results"]}
+      >
         {/* LEFT — Generation Controls */}
         <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2">
@@ -626,7 +632,7 @@ export default function ImageToPrompt({
             </ol>
           )}
         </div>
-      </div>
+      </PanelWorkspace>
     </div>
   );
 }

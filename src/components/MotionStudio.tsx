@@ -8,6 +8,7 @@ import {
   prepareForApi,
 } from "@/lib/gemini";
 import { GeminiKeyModal, useGeminiKey } from "@/components/StudioControls";
+import PanelWorkspace from "@/components/PanelWorkspace";
 
 type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift";
 type Ratio = "16:9" | "9:16" | "1:1";
@@ -583,7 +584,12 @@ export default function MotionStudio() {
         </span>
       </div>
 
-      <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[360px_1fr]">
+      <PanelWorkspace
+        id="video-studio"
+        tone="dark"
+        columns="lg:grid-cols-[360px_minmax(0,1fr)]"
+        titles={["Upload, Keys & Templates", "Live Preview & Export"]}
+      >
         {/* ---------- LEFT: upload, key pool, templates ---------- */}
         <div>
           <p className="text-sm font-semibold text-white">Upload Files</p>
@@ -1074,7 +1080,7 @@ export default function MotionStudio() {
             </p>
           </div>
         </div>
-      </div>
+      </PanelWorkspace>
     </div>
   );
 }

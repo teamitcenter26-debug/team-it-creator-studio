@@ -1,0 +1,219 @@
+"use client";
+
+import { Children, useEffect, useState, type ReactNode } from "react";
+
+/**
+ * PanelWorkspace — the contributor panel's full-screen, rearrangeable
+ * panel layout (owner, 2026-11-30: both options).
+ *
+ * 1. Full screen: the panels fill the full width of the page, side by
+ *    side (two columns on desktop, one column on small screens) — no
+ *    cramped fixed-width column. The `columns` prop keeps each tool's
+ *    own column widths (e.g. a 360px controls column beside the preview).
+ * 2. Draggable panels: every panel has a drag handle (the ⋮⋮ grip in its
+ *    header). Drag a panel by its handle onto another panel to swap
+ *    them, or use the ← / → buttons in the header (touch + keyboard).
+ *    The order is saved in localStorage, per workspace id, so the
+ *    contributor's layout survives a reload. A Reset button restores
+ *    the original order.
+ *
+ * File-upload drag-and-drop is NOT touched: only the panel header
+ * handle is draggable, and the workspace drag handlers ignore any
+ * drag that carries files (dataTransfer.types includes "Files"), so a
+ * file dragged onto a dropzone inside a panel still reaches that
+ * dropzone. Internal panel drags call stopPropagation so a nested
+ * workspace (e.g. the studio inside a page-level workspace) never
+ * reorders its parent.
+ */
+export default function PanelWorkspace({
+  id,
+  titles,
+  columns = "lg:grid-cols-2",
+  tone = "light",
+  wide = [],
+  children,
+}: {
+  id: string;
+  titles: string[];
+  columns?: string;
+  tone?: "light" | "dark";
+  wide?: boolean[];
+  children: ReactNode;
+}) {
+  const items = Children.toArray(children);
+  const count = items.length;
+  const [order, setOrder] = useState<number[]>(() => items.map((_, i) => i));
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | null>(null);
+
+  // Restore the contributor's saved layout (client only, after mount,
+  // so the server render never mismatches).
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`panel-order:${id}`);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as number[];
+      if (
+        Array.isArray(saved) &&
+        saved.length === count &&
+        [...saved].sort((a, b) => a - b).every((v, i) => v === i)
+      ) {
+        setOrder(saved);
+      }
+    } catch {
+      // Corrupt saved order — keep the default order.
+    }
+    // Only the workspace identity and panel count decide the layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, count]);
+
+  const save = (next: number[]) => {
+    setOrder(next);
+    try {
+      window.localStorage.setItem(`panel-order:${id}`, JSON.stringify(next));
+    } catch {
+      // Storage unavailable — the layout still works for this visit.
+    }
+  };
+
+  const move = (fromPos: number, toPos: number) => {
+    if (toPos < 0 || toPos >= count || fromPos === toPos) return;
+    const next = [...order];
+    const [moved] = next.splice(fromPos, 1);
+    next.splice(toPos, 0, moved);
+    save(next);
+  };
+
+  const reset = () => save(items.map((_, i) => i));
+
+  const isFileDrag = (e: React.DragEvent) =>
+    Array.from(e.dataTransfer.types || []).includes("Files");
+
+  const dark = tone === "dark";
+
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className={`text-xs ${dark ? "text-slate-400" : "text-slate-500"}`}>
+          Drag a panel by its <span className="font-semibold">⋮⋮ handle</span> to move it, or use the arrow buttons.
+          Your layout is saved on this device.
+        </p>
+        <button
+          type="button"
+          onClick={reset}
+          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            dark
+              ? "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
+              : "border-slate-300 bg-white text-navy hover:bg-bg"
+          }`}
+        >
+          Reset layout
+        </button>
+      </div>
+
+      <div className={`grid items-start gap-4 p-4 sm:p-6 ${columns}`}>
+        {order.map((panelIndex, pos) => {
+          const title = titles[panelIndex] ?? `Panel ${panelIndex + 1}`;
+          const isWide = wide[panelIndex] === true;
+          const isDropTarget = dropTarget === pos && dragged !== null && dragged !== pos;
+          return (
+            <section
+              key={panelIndex}
+              aria-label={title}
+              onDragOver={(e) => {
+                if (isFileDrag(e)) return; // files belong to the dropzone inside the panel
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = "move";
+                if (dropTarget !== pos) setDropTarget(pos);
+              }}
+              onDragLeave={() => {
+                if (dropTarget === pos) setDropTarget(null);
+              }}
+              onDrop={(e) => {
+                if (isFileDrag(e)) return; // let the file dropzone handle it
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragged !== null) move(dragged, pos);
+                setDragged(null);
+                setDropTarget(null);
+              }}
+              className={`overflow-hidden rounded-xl border shadow-sm ${
+                isWide ? "lg:col-span-2" : ""
+              } ${
+                isDropTarget
+                  ? "border-cyan ring-2 ring-cyan"
+                  : dark
+                    ? "border-slate-800 bg-slate-900"
+                    : "border-slate-200 bg-white"
+              } ${dragged === pos ? "opacity-60" : ""}`}
+            >
+              <div
+                className={`flex items-center gap-2 border-b px-3 py-2 ${
+                  dark ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-bg"
+                }`}
+              >
+                <span
+                  draggable
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Drag to move the ${title} panel`}
+                  title="Drag to move this panel"
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    e.dataTransfer.setData("text/plain", String(pos));
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragged(pos);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setDropTarget(null);
+                  }}
+                  className={`cursor-grab touch-none select-none rounded px-1 text-base font-bold leading-none active:cursor-grabbing ${
+                    dark ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-navy"
+                  }`}
+                >
+                  ⋮⋮
+                </span>
+                <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${dark ? "text-white" : "text-navy"}`}>
+                  {title}
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => move(pos, pos - 1)}
+                    disabled={pos === 0}
+                    aria-label={`Move ${title} left`}
+                    title="Move panel left"
+                    className={`rounded-md border px-2 py-1 text-xs font-bold disabled:opacity-30 ${
+                      dark
+                        ? "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        : "border-slate-300 text-navy hover:bg-white"
+                    }`}
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => move(pos, pos + 1)}
+                    disabled={pos === count - 1}
+                    aria-label={`Move ${title} right`}
+                    title="Move panel right"
+                    className={`rounded-md border px-2 py-1 text-xs font-bold disabled:opacity-30 ${
+                      dark
+                        ? "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        : "border-slate-300 text-navy hover:bg-white"
+                    }`}
+                  >
+                    →
+                  </button>
+                </span>
+              </div>
+              <div className={dark ? "text-slate-100" : ""}>{items[panelIndex]}</div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
