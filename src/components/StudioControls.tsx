@@ -444,14 +444,14 @@ export function StudioTabs({
 function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "sparkle") {
     return (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#22D3EE" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="#22D3EE" aria-hidden="true">
         <path d="M12 2.5 13.9 9.1 20.5 11 13.9 12.9 12 19.5 10.1 12.9 3.5 11 10.1 9.1Z" />
       </svg>
     );
   }
   if (logo.kind === "adobe") {
     return (
-      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-black text-[13px] font-black leading-none text-white">
+      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-black text-[15px] font-black leading-none text-white">
         St
       </span>
     );
@@ -459,7 +459,7 @@ function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "letter") {
     return (
       <span
-        className="flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none text-white"
+        className="flex h-8 w-8 items-center justify-center rounded-full text-lg font-black leading-none text-white"
         style={{ backgroundColor: logo.bg }}
       >
         {logo.letter}
@@ -469,17 +469,17 @@ function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "circle") {
     return (
       <span
-        className="flex h-7 w-7 items-center justify-center rounded-full"
+        className="flex h-8 w-8 items-center justify-center rounded-full"
         style={{ backgroundColor: logo.bg }}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill={logo.fg} aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill={logo.fg} aria-hidden="true">
           <path d={logo.path} />
         </svg>
       </span>
     );
   }
   return (
-    <svg viewBox="0 0 24 24" className="h-7 w-7" fill={logo.color} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-8 w-8" fill={logo.color} aria-hidden="true">
       <path d={logo.path} />
     </svg>
   );
@@ -506,7 +506,7 @@ export function PlatformSelector({
               title={p.name}
               aria-label={p.name}
               aria-pressed={selected}
-              className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 transition ${
+              className={`relative flex h-14 w-14 items-center justify-center rounded-xl border-2 transition ${
                 selected
                   ? "border-cyan-400"
                   : p.id === "general"
