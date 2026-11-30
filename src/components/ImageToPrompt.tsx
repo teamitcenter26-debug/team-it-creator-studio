@@ -471,8 +471,13 @@ export default function ImageToPrompt({
             Or try a sample image
           </button>
 
+          {/* Uploaded images always render BELOW the drag-and-drop zone, in upload order (owner, 2026-11-30). */}
           {files.length > 0 && (
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <div className="mt-4">
+              <p className="text-sm font-semibold text-white">
+                Uploaded images — {files.length} file{files.length > 1 ? "s" : ""}
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {files.map((f) => (
                 <div key={f.id} className="flex items-center gap-3 rounded-lg border border-slate-800 bg-slate-950 p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -497,6 +502,7 @@ export default function ImageToPrompt({
                   )}
                 </div>
               ))}
+              </div>
             </div>
           )}
 
