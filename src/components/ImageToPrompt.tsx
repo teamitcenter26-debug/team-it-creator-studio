@@ -360,6 +360,7 @@ export default function ImageToPrompt({
         tone="dark"
         columns="lg:grid-cols-[340px_minmax(0,1fr)]"
         titles={["Generation Controls", "Upload Files & Results"]}
+        hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
         {/* LEFT — Generation Controls */}
         <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
