@@ -7,13 +7,6 @@ import IpRiskDemo from "@/components/IpRiskDemo";
 
 export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with an IP Risk Checker warning system. Works in your browser — never a guarantee of IP clearance or acceptance.", openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with IP risk warnings." } };
 
-const SITES = [
-  { name: "Adobe Stock", note: "Includes the IP Risk Checker warning below." },
-  { name: "Shutterstock", note: "Titles, descriptions and keywords shaped for Shutterstock." },
-  { name: "Freepik", note: "Keyword-first metadata for Freepik contributors." },
-  { name: "Dreamstime", note: "Titles and keywords for Dreamstime submissions." },
-];
-
 export default function MetadataGeneratorPage() {
   return (
     <>
@@ -23,20 +16,13 @@ export default function MetadataGeneratorPage() {
           <PanelWorkspace
             id="metadata-page"
             columns="lg:grid-cols-2"
-            wide={[true, true, false, false]}
-            titles={["Metadata & Prompts Studio", "Supported marketplaces", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
+            wide={[true, false, false]}
+            titles={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
           >
             <div className="p-4 sm:p-5">
               <ToolGate tool="Metadata Generator" next="/metadata-generator">
                 <MetadataToolTabs />
               </ToolGate>
-            </div>
-
-            <div className="p-6">
-              <h2 className="text-2xl font-bold text-navy">Supported marketplaces</h2>
-              <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {SITES.map((s) => (<article key={s.name} className="rounded-xl border border-slate-200 bg-white p-6"><h3 className="font-semibold text-navy">{s.name}</h3><p className="mt-2 text-sm text-slate-600">{s.note}</p></article>))}
-              </div>
             </div>
 
             <div className="p-6">
