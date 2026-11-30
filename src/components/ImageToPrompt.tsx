@@ -607,6 +607,8 @@ export default function ImageToPrompt({
           <p className="mt-2 text-xs text-slate-500">
             The images and your keys go straight from your browser to Google Gemini. No call is made until you press Generate Prompts.
           </p>
+          {/* Footer label for the tool (owner, 2026-11-30): the "Stock Metadata Generator" heading was removed from the top of the page and moved here, into the Upload Files footer. */}
+          <p className="mt-3 border-t border-slate-800 pt-3 text-xs font-semibold text-slate-400">Stock Metadata Generator</p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
           {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}

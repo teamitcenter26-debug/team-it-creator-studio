@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import SectionHeading from "@/components/SectionHeading";
 import { MetadataToolTabs } from "@/components/ImageToPrompt";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
@@ -11,10 +10,7 @@ export default function MetadataGeneratorPage() {
   return (
     <>
       <section className="w-full px-0 py-8">
-        <div className="px-4 sm:px-6 lg:px-8">
-          <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" />
-        </div>
-        <div className="mt-10">
+        <div>
           <PanelWorkspace
             id="metadata-page"
             columns="lg:grid-cols-2"
