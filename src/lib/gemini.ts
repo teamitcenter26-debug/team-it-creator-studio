@@ -99,7 +99,7 @@ export function splitNegative(text: string): { prompt: string; negative: string 
 }
 
 /**
- * Sends one instruction (+ optionally one image) to Gemini 2.0 Flash with
+ * Sends one instruction (+ optionally one image) to Gemini 3.8 Flash with
  * the contributor's own key and returns the raw reply text. Pass image as
  * null for a text-only call. Throws plain-language errors for bad keys
  * (400), quota (429, as GeminiQuotaError), forbidden (403) and other
@@ -117,7 +117,7 @@ export async function callGeminiText(
   const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [{ text: instruction }];
   if (image) parts.push({ inlineData: { mimeType: image.mime, data: image.data } });
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

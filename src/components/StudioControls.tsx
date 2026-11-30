@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { KEYS_STORAGE, KEY_STORAGE, maskKey } from "@/lib/gemini";
-import { PLATFORMS, getPlatform, type PlatformId } from "@/lib/platforms";
+import { PLATFORMS, getPlatform, type Platform, type PlatformId } from "@/lib/platforms";
 
 /* ---- Shared Gemini API key pool (one pool for the whole page, both tabs) ---- */
 
@@ -440,7 +440,50 @@ export function StudioTabs({
   );
 }
 
-/* ---- Platform mode switcher ---- */
+/* ---- Platform mode switcher (logo tiles, owner's screenshot 2026-11-30) ---- */
+function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
+  if (logo.kind === "sparkle") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#22D3EE" aria-hidden="true">
+        <path d="M12 2.5 13.9 9.1 20.5 11 13.9 12.9 12 19.5 10.1 12.9 3.5 11 10.1 9.1Z" />
+      </svg>
+    );
+  }
+  if (logo.kind === "adobe") {
+    return (
+      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-black text-[13px] font-black leading-none text-white">
+        St
+      </span>
+    );
+  }
+  if (logo.kind === "letter") {
+    return (
+      <span
+        className="flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none text-white"
+        style={{ backgroundColor: logo.bg }}
+      >
+        {logo.letter}
+      </span>
+    );
+  }
+  if (logo.kind === "circle") {
+    return (
+      <span
+        className="flex h-7 w-7 items-center justify-center rounded-full"
+        style={{ backgroundColor: logo.bg }}
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill={logo.fg} aria-hidden="true">
+          <path d={logo.path} />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" fill={logo.color} aria-hidden="true">
+      <path d={logo.path} />
+    </svg>
+  );
+}
 
 export function PlatformSelector({
   platform,
@@ -453,19 +496,35 @@ export function PlatformSelector({
     <div className="mt-4">
       <p className="text-sm text-slate-200">Select Platform</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        {PLATFORMS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            onClick={() => onSelect(p.id)}
-            aria-pressed={platform === p.id}
-            className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
-              platform === p.id ? "border-cyan bg-cyan text-white" : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            {p.name}
-          </button>
-        ))}
+        {PLATFORMS.map((p) => {
+          const selected = platform === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => onSelect(p.id)}
+              title={p.name}
+              aria-label={p.name}
+              aria-pressed={selected}
+              className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 transition ${
+                selected
+                  ? "border-cyan-400"
+                  : p.id === "general"
+                    ? "border-slate-700 hover:border-slate-500"
+                    : "border-slate-200 hover:border-slate-400"
+              } ${p.id === "general" ? "bg-slate-900" : "bg-white shadow-sm"}`}
+            >
+              {selected && (
+                <span className="absolute -top-2 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-md bg-cyan-400 text-slate-900">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 12.5 9.5 18 20 6.5" />
+                  </svg>
+                </span>
+              )}
+              <PlatformLogo logo={p.logo} />
+            </button>
+          );
+        })}
       </div>
     </div>
   );

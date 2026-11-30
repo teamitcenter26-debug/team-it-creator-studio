@@ -10,7 +10,7 @@ import { callGeminiWithPool, prepareForApi, readKeyPool, ACCEPTED_TYPES } from "
  * 1. A local scan against a built-in list of well-known brands, logos
  *    and protected characters — works with no key at all.
  * 2. "Check with Gemini" — sends your pasted title/keywords to Gemini
- *    2.0 Flash with YOUR OWN free Gemini key (the same shared key pool
+ *    3.8 Flash with YOUR OWN free Gemini key (the same shared key pool
  *    the Metadata studio and Video Studio use) and asks it to flag
  *    trademarked brands, organisation emblems, flags, protected
  *    characters and other IP risks. No image is sent, only your words.
