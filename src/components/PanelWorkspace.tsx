@@ -39,6 +39,9 @@ export default function PanelWorkspace({
   // Reset layout button were removed completely from the contributor
   // panel — not needed. Drag handles and arrow buttons in the panel
   // headers still work.
+  // Owner (2026-11-30): hide the header line (⋮⋮ grip, title, ←/→)
+  // for the named panels only — the panel content below stays.
+  hideHeaderFor = [],
   children,
 }: {
   id: string;
@@ -47,6 +50,7 @@ export default function PanelWorkspace({
   tone?: "light" | "dark";
   wide?: boolean[];
   bleed?: boolean;
+  hideHeaderFor?: string[];
   children: ReactNode;
 }) {
   const items = Children.toArray(children);
@@ -140,6 +144,7 @@ export default function PanelWorkspace({
                     : "border-slate-200 bg-white"
               } ${dragged === pos ? "opacity-60" : ""}`}
             >
+              {!hideHeaderFor.includes(title) && (
               <div
                 className={`flex items-center gap-2 border-b px-3 py-2 ${
                   dark ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-bg"
@@ -201,6 +206,7 @@ export default function PanelWorkspace({
                   </button>
                 </span>
               </div>
+              )}
               <div className={dark ? "text-slate-100" : ""}>{items[panelIndex]}</div>
             </section>
           );

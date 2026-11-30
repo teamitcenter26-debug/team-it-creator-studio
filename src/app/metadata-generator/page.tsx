@@ -17,6 +17,7 @@ export default function MetadataGeneratorPage() {
             bleed
             wide={[true, false, false]}
             titles={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
+            hideHeaderFor={["Metadata & Prompts Studio"]}
           >
             <div className="p-4 sm:p-5">
               <ToolGate tool="Metadata Generator" next="/metadata-generator">
