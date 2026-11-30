@@ -598,8 +598,27 @@ export default function MetadataStudio({
           </div>
         </div>
 
-        {/* RIGHT — Upload Files + results */}
-        <div className="p-4 sm:p-6">
+        {/* RIGHT — Upload Files + results.
+            Owner (2026-11-30): the WHOLE panel is the drop target, not
+            just the dashed box — files dropped anywhere here land in the
+            "Uploaded images" list BELOW the dropzone, never on top. */}
+        <div
+          className="p-4 sm:p-6"
+          onDragOver={(e) => {
+            if (Array.from(e.dataTransfer.types || []).includes("Files")) {
+              e.preventDefault();
+              e.stopPropagation();
+              setDragging(true);
+            }
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragging(false);
+            addFiles(e.dataTransfer.files);
+          }}
+        >
           <h2 className="text-lg font-bold text-white">Upload Files</h2>
           <p className="mt-1 text-sm text-slate-400">
             Upload preview images from your stock batch. The Metadata tool will generate a long SEO title, keywords and a description for
@@ -621,6 +640,7 @@ export default function MetadataStudio({
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
               e.preventDefault();
+              e.stopPropagation();
               setDragging(false);
               addFiles(e.dataTransfer.files);
             }}

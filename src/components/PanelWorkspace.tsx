@@ -115,7 +115,15 @@ export default function PanelWorkspace({
               key={panelIndex}
               aria-label={title}
               onDragOver={(e) => {
-                if (isFileDrag(e)) return; // files belong to the dropzone inside the panel
+                // Owner (2026-11-30): files dropped anywhere in a panel must
+                // NEVER reorder panels and NEVER let the browser open the
+                // file on top — they belong to the dropzone inside the
+                // panel, where they land in the list BELOW it.
+                if (isFileDrag(e)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
                 e.dataTransfer.dropEffect = "move";
@@ -125,7 +133,14 @@ export default function PanelWorkspace({
                 if (dropTarget === pos) setDropTarget(null);
               }}
               onDrop={(e) => {
-                if (isFileDrag(e)) return; // let the file dropzone handle it
+                // Owner (2026-11-30): same as above — a file drop must not
+                // reorder panels and must not let the browser navigate to
+                // the file. The panel's own dropzone/container handles it.
+                if (isFileDrag(e)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
                 if (dragged !== null) move(dragged, pos);
