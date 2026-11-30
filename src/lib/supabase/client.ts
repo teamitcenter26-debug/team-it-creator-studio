@@ -27,6 +27,14 @@ export type Profile = {
   full_name: string | null;
   plan: string | null;
   plan_active: boolean;
+  /** Referral code (profiles.referral_code, Phase 3 / supabase-referrals.sql). Null until the DB update is run. */
+  referral_code: string | null;
+  /** Id of the user who referred this user (profiles.referred_by). */
+  referred_by: string | null;
+  /** Contributor's bKash number for commission payouts (profiles.bkash_number). */
+  bkash_number: string | null;
+  /** Account email, mirrored on the profile row (profiles.email). */
+  email: string | null;
 };
 
 /** One Illustrator script uploaded by the owner (public.scripts table). */
@@ -48,5 +56,91 @@ export type Payment = {
   sender_bkash_number: string;
   trx_id: string;
   status: "pending" | "approved" | "rejected";
+  created_at: string;
+};
+
+/** One referral link: who referred whom (public.referral_attributions table). */
+export type ReferralAttribution = {
+  id: string;
+  referrer_id: string;
+  referee_id: string;
+  referral_code: string | null;
+  clicked_at: string | null;
+  created_at: string;
+  expires_at: string | null;
+  status: "active" | "used" | "expired" | "revoked";
+};
+
+/** One 20% commission on a referee's first approved payment (public.referral_commissions table). */
+export type ReferralCommission = {
+  id: string;
+  referrer_id: string;
+  referee_id: string;
+  payment_id: string;
+  amount_bdt: number;
+  rate_percent: number;
+  status: "pending" | "payable" | "available" | "paid" | "reversed";
+  created_at: string;
+};
+
+/** One running-balance entry for a referrer (public.commission_ledger table). */
+export type CommissionLedger = {
+  id: string;
+  user_id: string;
+  commission_id: string | null;
+  type: "credit" | "debit" | "reversal";
+  amount_bdt: number;
+  balance_after_bdt: number;
+  note: string | null;
+  created_at: string;
+};
+
+/** One manual bKash commission payout request (public.withdrawal_requests table). */
+export type WithdrawalRequest = {
+  id: string;
+  user_id: string;
+  amount_bdt: number;
+  bkash_number: string;
+  status: "pending" | "approved" | "rejected" | "paid";
+  admin_trx_id: string | null;
+  requested_at: string;
+  decided_at: string | null;
+  paid_at: string | null;
+  admin_note: string | null;
+};
+
+/** Free-plan daily metadata-generation counter (public.user_daily_usage table). */
+export type DailyUsage = {
+  user_id: string;
+  day: string;
+  generations: number;
+};
+
+/** One referral-link click (public.referral_clicks table). Only a hash of the visitor IP is stored, never the raw IP. */
+export type ReferralClick = {
+  id: string;
+  referral_code: string;
+  referrer_id: string | null;
+  ip_hash: string | null;
+  user_agent: string | null;
+  clicked_at: string;
+};
+
+/** One public config row (public.app_config table). */
+export type AppConfig = {
+  key: string;
+  value: string;
+  updated_at: string;
+};
+
+/** One audit-trail row, readable only by the owner (public.audit_logs table). */
+export type AuditLog = {
+  id: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  details: Record<string, unknown>;
   created_at: string;
 };

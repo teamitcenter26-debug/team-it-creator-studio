@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import PanelWorkspace from "@/components/PanelWorkspace";
+import ReferralSection from "@/components/ReferralSection";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
 
 /**
@@ -25,6 +26,9 @@ export default function DashboardPage() {
   const [state, setState] = useState<"loading" | "locked" | "open">("loading");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
+  const [userId, setUserId] = useState("");
+  /** True when profiles.referral_code does not exist yet (SQL not run) — the referral section shows a plain note instead of a code. */
+  const [referralColumnMissing, setReferralColumnMissing] = useState(false);
   /** Today's metadata generations for Free users; null = unknown (no table / no read). */
   const [todayUsage, setTodayUsage] = useState<number | null>(null);
 
@@ -37,20 +41,39 @@ export default function DashboardPage() {
         return;
       }
       setEmail(data.session.user.email || "");
-      const { data: profileData } = await supabase
+      setUserId(data.session.user.id);
+      // Read the profile with the referral columns (Phase 3). If that
+      // read fails because supabase-referrals.sql has not been run yet
+      // (no referral_code column), fall back to the base columns so the
+      // dashboard still opens — the referral section then shows a plain
+      // note instead of a code.
+      const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("id, full_name, plan, plan_active")
+        .select("id, full_name, plan, plan_active, referral_code, referred_by, bkash_number, email")
         .eq("id", data.session.user.id)
         .single();
-      setProfile((profileData as Profile | null) || null);
-      if (!profileData?.plan_active) {
+      let resolvedProfile = (profileData as Profile | null) || null;
+      if (profileError || !profileData) {
+        const { data: baseProfile } = await supabase
+          .from("profiles")
+          .select("id, full_name, plan, plan_active")
+          .eq("id", data.session.user.id)
+          .single();
+        if (baseProfile) {
+          resolvedProfile = baseProfile as Profile;
+          setReferralColumnMissing(true);
+        }
+      }
+      const profileDataResolved = resolvedProfile;
+      setProfile(profileDataResolved);
+      if (!profileDataResolved?.plan_active) {
         setState("locked");
         return;
       }
       setState("open");
       // Free Plan daily usage (Phase 2 placeholder read only).
       // "Today" in the owner's timezone (Asia/Dhaka).
-      if (profileData?.plan === "Free") {
+      if (profileDataResolved?.plan === "Free") {
         const today = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Dhaka",
           year: "numeric",
@@ -116,6 +139,14 @@ export default function DashboardPage() {
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">Upgrade to a paid plan →</Link>
           )}
         </div>
+        {/* My Referral Link (Phase 3) — above the PanelWorkspace, never
+            as workspace children. Serves every active-plan user (Free or
+            paid, contributor or approved customer). */}
+        <ReferralSection
+          userId={userId}
+          referralCode={profile?.referral_code ?? null}
+          referralColumnMissing={referralColumnMissing}
+        />
         <div className="mt-8">
           <PanelWorkspace
             id="dashboard"

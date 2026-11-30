@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import PasswordField from "@/components/PasswordField";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
+import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -27,11 +28,21 @@ function safeNext(raw: string | null): string {
  * and there is no session yet), the account simply stays inactive
  * and the login rule below applies — nothing here breaks sign-up.
  * ?next=… returns the contributor to the payment step after sign-up.
+ * Referral code (Phase 3): an optional field, prefilled from the stored
+ * ?ref= code. The code is validated by looking up profiles by
+ * referral_code, and attribution is applied after sign-up via the
+ * SECURITY DEFINER RPC apply_referral_code() (supabase-referrals.sql).
+ * A bad / missing / already-used code never blocks the account: the
+ * account is still created and Free-granted, and a plain note explains
+ * what happened with the referral. If the RPC does not exist yet (SQL
+ * not run), signup continues normally with a plain note.
  */
 export default function SignupPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [referralCode, setReferralCode] = useState("");
+  const [referralNote, setReferralNote] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +50,9 @@ export default function SignupPage() {
 
   useEffect(() => {
     setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+    // Prefill the referral code from the stored ?ref= code (first wins).
+    const stored = captureReferralFromUrl();
+    if (stored) setReferralCode(stored);
   }, []);
 
   const submit = async (e: React.FormEvent) => {
@@ -54,6 +68,25 @@ export default function SignupPage() {
       return;
     }
     setBusy(true);
+    const code = normalizeReferralCode(referralCode);
+    // Soft pre-check: does the code exist? A lookup failure (e.g. the
+    // profiles.referral_code column does not exist yet) is NOT an error
+    // — the RPC after sign-up is authoritative, and a missing code
+    // never blocks the account.
+    if (code) {
+      try {
+        const { data: referrer, error: lookupError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("referral_code", code)
+          .maybeSingle();
+        if (!lookupError && !referrer) {
+          setReferralNote(`Referral code ${code} was not found, so no referrer will be recorded — your account will still be created.`);
+        }
+      } catch {
+        // Unverifiable — proceed; the RPC result below decides the note.
+      }
+    }
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
@@ -76,6 +109,36 @@ export default function SignupPage() {
         },
         { onConflict: "id" },
       );
+      // Referral attribution (Phase 3): apply the code, if one was
+      // supplied / stored. apply_referral_code() returns 'ok' |
+      // 'invalid_code' | 'self_referral' | 'already_referred' and is the
+      // only write path for referral_attributions. Any failure (RPC
+      // missing because the SQL has not been run yet, no session yet,
+      // network error) leaves the account + Free plan untouched — the
+      // note below is plain text only.
+      if (code) {
+        try {
+          const { data: rpcResult, error: rpcError } = await supabase.rpc(
+            "apply_referral_code",
+            { p_referee_id: data.user.id, p_referral_code: code },
+          );
+          if (rpcError) {
+            setReferralNote("Referral attribution could not be saved yet (database update pending) — your account and Free Plan are still active.");
+          } else if (rpcResult === "ok") {
+            setReferralNote(`Referral code ${code} applied — thanks for joining through a referral.`);
+          } else if (rpcResult === "invalid_code") {
+            setReferralNote(`Referral code ${code} was not found, so no referrer was recorded — your account and Free Plan are still active.`);
+          } else if (rpcResult === "self_referral") {
+            setReferralNote("You cannot use your own referral code — your account and Free Plan are still active.");
+          } else if (rpcResult === "already_referred") {
+            setReferralNote("This account already has a referrer — your account and Free Plan are still active.");
+          } else {
+            setReferralNote("Referral attribution could not be saved — your account and Free Plan are still active.");
+          }
+        } catch {
+          setReferralNote("Referral attribution could not be saved yet (database update pending) — your account and Free Plan are still active.");
+        }
+      }
     }
     setDone(true);
   };
@@ -91,6 +154,7 @@ export default function SignupPage() {
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-semibold text-navy">Account created ✓ — your Contributor Free Plan is active</p>
             <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 10 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
+            {referralNote && <p className="mt-3 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">{referralNote}</p>}
             {next ? (
               <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue →</Link>
             ) : (
@@ -105,6 +169,9 @@ export default function SignupPage() {
             <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-email">Email</label>
             <input id="signup-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
             <PasswordField id="signup-password" label="Password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} wrapperClassName="mt-4" />
+            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-referral">Referral code (optional)</label>
+            <input id="signup-referral" type="text" value={referralCode} onChange={(e) => setReferralCode(normalizeReferralCode(e.target.value))} placeholder="e.g. CON100001" autoComplete="off" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+            <p className="mt-1 text-xs text-slate-500">If someone shared their referral link with you, their code is filled in here. Leave it blank if you do not have one.</p>
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
               {busy ? "Creating…" : "Create account"}
