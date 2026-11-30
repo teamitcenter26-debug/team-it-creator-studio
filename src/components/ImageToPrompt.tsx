@@ -428,7 +428,7 @@ export default function ImageToPrompt({
       <PanelWorkspace
         id="prompt-studio"
         tone="dark"
-        columns="lg:grid-cols-[340px_minmax(0,1fr)]"
+        columns="lg:grid-cols-[488px_minmax(0,1fr)]"
         titles={["Generation Controls", "Upload Files & Results"]}
         hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
