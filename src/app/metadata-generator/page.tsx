@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Metadata Generator — Stock Metadat
 export default function MetadataGeneratorPage() {
   return (
     <>
-      <section className="w-full px-0 py-8">
+      <section className="w-full px-0 py-2">
         <div>
           <PanelWorkspace
             id="metadata-page"
