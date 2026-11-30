@@ -19,7 +19,8 @@ import { getSupabase, type Profile } from "@/lib/supabase/client";
  * public.user_daily_usage when that table exists. If the table does
  * not exist yet (or the read fails), the slot honestly shows "—"
  * and the dashboard does not crash. Daily-limit enforcement itself
- * is Phase 5, not this phase.
+ * is Phase 5, in the Metadata and Prompts studios
+ * (src/lib/dailyLimit.ts) — the strip here stays a read-only display.
  */
 export default function DashboardPage() {
   const router = useRouter();
@@ -146,6 +147,7 @@ export default function DashboardPage() {
           userId={userId}
           referralCode={profile?.referral_code ?? null}
           referralColumnMissing={referralColumnMissing}
+          bkashNumber={profile?.bkash_number ?? null}
         />
         <div className="mt-8">
           <PanelWorkspace

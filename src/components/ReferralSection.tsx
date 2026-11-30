@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  getSupabase,
-  type ReferralCommission,
-  type WithdrawalRequest,
-} from "@/lib/supabase/client";
+import { getSupabase, type ReferralCommission, type WithdrawalRequest } from "@/lib/supabase/client";
 import { buildReferralLink } from "@/lib/referral";
+import {
+  DEFAULT_MIN_WITHDRAWAL_BDT,
+  getAppConfigInt,
+  isValidBkashNumber,
+} from "@/lib/dailyLimit";
 
 /**
  * My Referral Link + Referral Earnings — dashboard section (Phase 3 + Phase 4).
@@ -45,8 +46,20 @@ import { buildReferralLink } from "@/lib/referral";
  *   first, latest 20) and withdrawal_requests (newest first, latest
  *   20). The referee is shown only as "Customer" — the referrer
  *   cannot read other users' profiles (profiles RLS: own row only),
- *   so no other user's email is ever displayed. The withdrawal FORM
- *   is Phase 5; this section shows history only.
+ *   so no other user's email is ever displayed.
+ * - Withdrawal form (Phase 5): the user's saved bKash number
+ *   (profiles.bkash_number, editable here), their Available Balance
+ *   (same computation as above), an amount and a Submit button. The
+ *   minimum comes from app_config min_withdrawal_bdt (default 500).
+ *   On submit the balance is re-read fresh from the DB immediately
+ *   before the insert, so a double-click cannot create two requests
+ *   that together exceed the balance; the button is disabled while
+ *   submitting. Exactly ONE withdrawal_requests row is inserted
+ *   (status 'pending', user_id = the signed-in user's own id).
+ *   Approval / payment is admin-only (Phase 6) — the client never
+ *   writes status 'approved' or 'paid', and never inserts a request
+ *   for another user. A paid request shows its admin_trx_id in the
+ *   history list.
  * - If the tables do not exist yet (supabase-referrals.sql not run),
  *   every query fails gracefully: stats show "—", lists show a plain
  *   note, the dashboard never crashes and no numbers are invented.
@@ -55,10 +68,13 @@ export default function ReferralSection({
   userId,
   referralCode,
   referralColumnMissing,
+  bkashNumber,
 }: {
   userId: string;
   referralCode: string | null;
   referralColumnMissing: boolean;
+  /** Saved payout number (profiles.bkash_number). Null until the DB update is run / none saved yet. */
+  bkashNumber: string | null;
 }) {
   const [clicks, setClicks] = useState<number | null>(null);
   const [referrals, setReferrals] = useState<number | null>(null);
@@ -74,6 +90,186 @@ export default function ReferralSection({
   const [withdrawalsTotal, setWithdrawalsTotal] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
+
+  // ---- Phase 5: bKash withdrawal form ----
+  /** Minimum withdrawal in taka, from app_config (default 500). */
+  const [minWithdrawal, setMinWithdrawal] = useState(DEFAULT_MIN_WITHDRAWAL_BDT);
+  /** Saved payout number; starts from the profile prop. */
+  const [savedBkash, setSavedBkash] = useState<string | null>(bkashNumber);
+  const [editingBkash, setEditingBkash] = useState(false);
+  const [bkashDraft, setBkashDraft] = useState("");
+  const [bkashSaving, setBkashSaving] = useState(false);
+  const [bkashNote, setBkashNote] = useState("");
+  const [bkashError, setBkashError] = useState("");
+  const [amountInput, setAmountInput] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formSuccess, setFormSuccess] = useState("");
+
+  useEffect(() => {
+    setSavedBkash(bkashNumber);
+  }, [bkashNumber]);
+
+  // Minimum withdrawal from app_config; default 500 when unreadable.
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    let cancelled = false;
+    void getAppConfigInt(supabase, "min_withdrawal_bdt", DEFAULT_MIN_WITHDRAWAL_BDT).then(
+      (v) => {
+        if (!cancelled) setMinWithdrawal(v);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Fresh available balance, re-read from the DB (all rows, not the
+      display-limited 20): available commissions minus locked
+      (pending/approved) withdrawals, floored at 0. Null when either
+      side cannot be read. */
+  const readFreshAvailable = async (): Promise<number | null> => {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const [cRes, wRes] = await Promise.all([
+      supabase
+        .from("referral_commissions")
+        .select("amount_bdt, status")
+        .eq("referrer_id", userId),
+      supabase
+        .from("withdrawal_requests")
+        .select("amount_bdt, status")
+        .eq("user_id", userId),
+    ]);
+    if (cRes.error || wRes.error || !Array.isArray(cRes.data) || !Array.isArray(wRes.data))
+      return null;
+    const availableSum = (cRes.data as { amount_bdt: number; status: string }[])
+      .filter((c) => c.status === "available")
+      .reduce((total, c) => total + (c.amount_bdt || 0), 0);
+    const locked = (wRes.data as { amount_bdt: number; status: string }[])
+      .filter((w) => w.status === "pending" || w.status === "approved")
+      .reduce((total, w) => total + (w.amount_bdt || 0), 0);
+    return Math.max(0, availableSum - locked);
+  };
+
+  const saveBkash = async () => {
+    setBkashError("");
+    setBkashNote("");
+    const cleaned = bkashDraft.replace(/[\s-]/g, "");
+    if (!isValidBkashNumber(cleaned)) {
+      setBkashError("Enter your 11-digit bKash number, for example 017XXXXXXXX.");
+      return;
+    }
+    const supabase = getSupabase();
+    if (!supabase || !userId) {
+      setBkashError("Could not connect. Please try again.");
+      return;
+    }
+    setBkashSaving(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ bkash_number: cleaned })
+      .eq("id", userId);
+    setBkashSaving(false);
+    if (error) {
+      setBkashError(error.message);
+      return;
+    }
+    setSavedBkash(cleaned);
+    setEditingBkash(false);
+    setBkashNote("Your bKash number was updated. The admin will verify it before payment.");
+  };
+
+  const submitWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setFormError("");
+    setFormSuccess("");
+    const supabase = getSupabase();
+    if (!supabase || !userId) {
+      setFormError("Could not connect. Please try again.");
+      return;
+    }
+    if (!savedBkash) {
+      setFormError("Add your bKash number first.");
+      return;
+    }
+    if (!isValidBkashNumber(savedBkash)) {
+      setFormError("Your saved bKash number is not valid. Please update it.");
+      return;
+    }
+    const amount = Math.floor(Number(amountInput));
+    if (!Number.isFinite(amount) || amount < minWithdrawal) {
+      setFormError(`The minimum withdrawal is ৳${minWithdrawal.toLocaleString("en-US")}.`);
+      return;
+    }
+    // First-pass checks against the displayed balance (fast feedback).
+    if (availableBalance === null) {
+      setFormError("Your available balance is not known yet — please wait for the earnings to load and try again.");
+      return;
+    }
+    if (availableBalance < minWithdrawal) {
+      setFormError(
+        `Your available balance (৳${availableBalance.toLocaleString("en-US")}) is below the minimum withdrawal of ৳${minWithdrawal.toLocaleString("en-US")}.`,
+      );
+      return;
+    }
+    if (amount > availableBalance) {
+      setFormError("The amount is more than your available balance.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // Re-check the balance immediately before the insert, so a
+      // double-click (or a second tab) cannot create two requests
+      // that together exceed the balance.
+      const freshAvailable = await readFreshAvailable();
+      if (freshAvailable === null) {
+        setFormError("Could not check your balance just now. Please try again.");
+        return;
+      }
+      setAvailableBalance(freshAvailable);
+      if (freshAvailable < minWithdrawal) {
+        setFormError(
+          `Your available balance (৳${freshAvailable.toLocaleString("en-US")}) is below the minimum withdrawal of ৳${minWithdrawal.toLocaleString("en-US")}.`,
+        );
+        return;
+      }
+      if (amount > freshAvailable) {
+        setFormError("Your available balance changed — the amount is now more than your available balance.");
+        return;
+      }
+      // Exactly ONE row, status 'pending', for the signed-in user's
+      // own id. The client never writes approved/paid (admin-only).
+      const { data, error } = await supabase
+        .from("withdrawal_requests")
+        .insert({
+          user_id: userId,
+          amount_bdt: amount,
+          bkash_number: savedBkash,
+          status: "pending",
+        })
+        .select(
+          "id, user_id, amount_bdt, bkash_number, status, admin_trx_id, requested_at, decided_at, paid_at, admin_note",
+        )
+        .single();
+      if (error || !data) {
+        setFormError(error?.message || "Could not submit the withdrawal request. Please try again.");
+        return;
+      }
+      const row = data as WithdrawalRequest;
+      setWithdrawals((prev) => (prev === null ? [row] : [row, ...prev]));
+      setWithdrawalsTotal((prev) => (prev === null ? 1 : prev + 1));
+      setAvailableBalance(freshAvailable - amount);
+      setAmountInput("");
+      setFormSuccess(
+        `Withdrawal request submitted for ৳${amount.toLocaleString("en-US")}. It is now Pending — the admin will review it.`,
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!userId) return;
@@ -395,10 +591,139 @@ export default function ReferralSection({
                 Showing the latest {withdrawals.length} of {withdrawalsTotal} withdrawal requests.
               </p>
             )}
-          <p className="mt-2 text-xs text-slate-500">
-            The withdrawal request form comes in a later update — this section shows your history only.
-          </p>
         </div>
+      </div>
+
+      {/* Withdrawal request form (Phase 5). Payouts go to the bKash
+          number below; the admin verifies the number and pays
+          manually — there is no automatic bKash payment. */}
+      <div className="mt-6 border-t border-slate-200 pt-6">
+        <h3 className="text-sm font-bold text-navy">Request a Withdrawal</h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Available Balance:{" "}
+          <strong className="text-navy">{money(availableBalance)}</strong>
+          {" · "}Minimum withdrawal: ৳{minWithdrawal.toLocaleString("en-US")}. Requests are
+          reviewed by the admin and paid manually to your bKash number.
+        </p>
+
+        <div className="mt-3">
+          <p className="text-sm font-semibold text-navy">bKash number</p>
+          {editingBkash ? (
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={bkashDraft}
+                onChange={(e) => setBkashDraft(e.target.value)}
+                placeholder="017XXXXXXXX"
+                aria-label="bKash number"
+                className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void saveBkash()}
+                  disabled={bkashSaving}
+                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
+                >
+                  {bkashSaving ? "Saving…" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingBkash(false);
+                    setBkashError("");
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : savedBkash ? (
+            <p className="mt-2 text-sm text-slate-700">
+              {savedBkash}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setBkashDraft(savedBkash);
+                  setBkashError("");
+                  setBkashNote("");
+                  setEditingBkash(true);
+                }}
+                className="font-semibold text-cyan-dark hover:underline"
+              >
+                Edit
+              </button>
+            </p>
+          ) : (
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={bkashDraft}
+                onChange={(e) => setBkashDraft(e.target.value)}
+                placeholder="017XXXXXXXX"
+                aria-label="bKash number"
+                className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
+              />
+              <button
+                type="button"
+                onClick={() => void saveBkash()}
+                disabled={bkashSaving}
+                className="shrink-0 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
+              >
+                {bkashSaving ? "Saving…" : "Save bKash number"}
+              </button>
+            </div>
+          )}
+          {bkashError && <p className="mt-2 text-sm font-medium text-red-600">{bkashError}</p>}
+          {bkashNote && <p className="mt-2 text-sm text-slate-600">{bkashNote}</p>}
+        </div>
+
+        <form onSubmit={(e) => void submitWithdrawal(e)} className="mt-4">
+          <label htmlFor="withdrawal-amount" className="text-sm font-semibold text-navy">
+            Amount (৳)
+          </label>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="withdrawal-amount"
+              type="number"
+              min={minWithdrawal}
+              step={1}
+              inputMode="numeric"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder={`Minimum ৳${minWithdrawal}`}
+              className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
+            />
+            <button
+              type="submit"
+              disabled={
+                submitting ||
+                !savedBkash ||
+                availableBalance === null ||
+                availableBalance < minWithdrawal
+              }
+              className="shrink-0 rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
+            >
+              {submitting ? "Submitting…" : "Submit Withdrawal Request"}
+            </button>
+          </div>
+          {availableBalance !== null && availableBalance < minWithdrawal && (
+            <p className="mt-2 text-sm text-slate-600">
+              Your available balance is below the minimum withdrawal of ৳
+              {minWithdrawal.toLocaleString("en-US")}.
+            </p>
+          )}
+          {availableBalance === null && (
+            <p className="mt-2 text-sm text-slate-600">
+              Your available balance will appear here once the database update is live.
+            </p>
+          )}
+          {formError && <p className="mt-2 text-sm font-medium text-red-600">{formError}</p>}
+          {formSuccess && <p className="mt-2 text-sm font-medium text-green-700">{formSuccess}</p>}
+        </form>
       </div>
     </section>
   );

@@ -13,6 +13,7 @@ import {
   type ApiImage,
 } from "@/lib/gemini";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
+import { useDailyQuota } from "@/lib/dailyLimit";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import {
   PlatformSelector,
@@ -128,6 +129,14 @@ export default function ImageToPrompt({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stopRef = useRef(false);
+  /** Sync double-click guard: setBusy(true) alone is not enough, a
+      second click can land before React re-renders and disables the
+      button. This ref blocks a second generateAll() outright. */
+  const busyRef = useRef(false);
+  /** Phase 5 daily limit (Free plan only; paid users are unlimited).
+      The Prompts tab shares the Gemini path, so it gets the same gate
+      — otherwise it would be a bypass around the Metadata limit. */
+  const quota = useDailyQuota();
 
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const [files, setFiles] = useState<PromptFile[]>([]);
@@ -209,6 +218,10 @@ export default function ImageToPrompt({
   };
 
   const generateAll = async () => {
+    // Double-click guard (see busyRef above): a second Generate click
+    // while a run is in progress must not start a second run — and
+    // must not bypass the daily-limit check below.
+    if (busyRef.current) return;
     setError("");
     setPoolNote("");
     setCopied("");
@@ -225,14 +238,36 @@ export default function ImageToPrompt({
       setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
       return;
     }
+    // Phase 5 — Free-plan daily limit: check today's usage fresh from
+    // the DB before any Gemini call. Paid users skip the gate entirely.
+    // When the usage table is missing (used === null) the gate stays
+    // open — the limit cannot work until supabase-referrals.sql is run.
+    if (quota.isFree && quota.userId) {
+      const fresh = await quota.refreshUsage();
+      if (fresh !== null && fresh >= quota.limit) {
+        setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+        return;
+      }
+    }
     const instruction = buildInstruction(controls, platform, aiGenerated);
     const controller = new AbortController();
     abortRef.current = controller;
     stopRef.current = false;
+    busyRef.current = true;
     setBusy(true);
     try {
       for (const file of targets) {
         if (stopRef.current) break;
+        // Re-check the remaining quota inside the loop, before each
+        // file, so a batch stops the moment the quota is exhausted
+        // mid-batch.
+        if (quota.isFree && quota.userId) {
+          const fresh = await quota.refreshUsage();
+          if (fresh !== null && fresh >= quota.limit) {
+            setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+            break;
+          }
+        }
         updateFile(file.id, { status: "generating", prompt: "", negative: "", error: "" });
         try {
           const split = await generateOne(file, instruction, controller.signal);
@@ -242,6 +277,10 @@ export default function ImageToPrompt({
             );
           }
           updateFile(file.id, { status: "done", prompt: applyAffixes(split.prompt), negative: split.negative });
+          // Count this generation exactly once, right after it
+          // succeeded — never on render, so re-renders cannot
+          // double-count. A failed count never fails the result.
+          if (quota.isFree && quota.userId) await quota.recordOne();
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") {
             updateFile(file.id, { status: "ready" });
@@ -259,6 +298,7 @@ export default function ImageToPrompt({
         }
       }
     } finally {
+      busyRef.current = false;
       setBusy(false);
       abortRef.current = null;
     }
@@ -514,6 +554,14 @@ export default function ImageToPrompt({
                   ? "No files uploaded yet."
                   : `${files.length} file${files.length > 1 ? "s" : ""} uploaded${generatedCount > 0 ? ` · ${generatedCount} prompt${generatedCount > 1 ? "s" : ""} generated` : ""}.`}
             </p>
+            {/* Phase 5 — Free-plan daily usage (from the DB row; "—" while
+                the user_daily_usage table is missing). Paid plans are
+                unlimited, so no counter is shown for them. */}
+            {quota.isFree && (
+              <p className="text-sm font-semibold text-slate-300">
+                Today: {quota.used === null ? "—" : quota.used} / {quota.limit}
+              </p>
+            )}
             <button
               type="button"
               onClick={clearAll}
