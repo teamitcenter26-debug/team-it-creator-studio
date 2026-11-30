@@ -99,13 +99,13 @@ export function splitNegative(text: string): { prompt: string; negative: string 
 }
 
 /**
- * Sends one instruction (+ optionally one image) to Gemini 3.8 Flash with
- * the contributor's own key and returns the raw reply text. Pass image as
- * null for a text-only call. Throws plain-language errors for bad keys
- * (400), quota (429, as GeminiQuotaError), overload (503, as
- * GeminiOverloadError), forbidden (403) and other Google errors. A call
- * that runs past API_TIMEOUT_MS throws GeminiTimeoutError. Network
- * failures surface as TypeError for the caller to translate.
+ * Sends one instruction (+ optionally one image) to the given Gemini model
+ * (defaults to GEMINI_MODEL) with the contributor's own key and returns the
+ * raw reply text. Pass image as null for a text-only call. Throws
+ * plain-language errors for bad keys (400), quota (429, as GeminiQuotaError),
+ * overload (503, as GeminiOverloadError), forbidden (403) and other Google
+ * errors. A call that runs past API_TIMEOUT_MS throws GeminiTimeoutError.
+ * Network failures surface as TypeError for the caller to translate.
  */
 export class GeminiQuotaError extends Error {}
 
@@ -122,11 +122,16 @@ export class GeminiOverloadError extends Error {}
  */
 export const API_TIMEOUT_MS = 60000;
 
+/** Primary model. When it answers 503 (overloaded), the same key is retried with the fallback — a 503 is per-model capacity, and the older model usually still has room. */
+export const GEMINI_MODEL = "gemini-3.8-flash";
+export const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+
 export async function callGeminiText(
   key: string,
   instruction: string,
   image: ApiImage | null,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  model: string = GEMINI_MODEL
 ): Promise<string> {
   const parts: { text?: string; inlineData?: { mimeType: string; data: string } }[] = [{ text: instruction }];
   if (image) parts.push({ inlineData: { mimeType: image.mime, data: image.data } });
@@ -137,7 +142,7 @@ export async function callGeminiText(
   let res: Response;
   try {
     res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(key)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -259,8 +264,11 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
 /**
  * Calls Gemini with the contributor's key pool: the Active key first; if
  * Google answers 429 (quota/rate limit), 503 (overload) or the call times
- * out, it tries the next saved key, and so on. Other errors (bad key,
- * forbidden, network) and a user Cancel stop immediately.
+ * out, it tries the next saved key, and so on. On a 503 from the primary
+ * model it first retries the SAME key with the fallback model
+ * (gemini-2.5-flash), because a 503 is per-model capacity — the older model
+ * usually still has room — and only then moves to the next key. Other
+ * errors (bad key, forbidden, network) and a user Cancel stop immediately.
  * Returns the reply plus which key was actually used, so the UI can say
  * so plainly. Pass image as null for a text-only call.
  */
@@ -275,23 +283,31 @@ export async function callGeminiWithPool(
   let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
   for (const k of ordered) {
-    try {
-      const text = await callGeminiText(k.key, instruction, image, signal);
-      return {
-        text,
-        usedKeyId: k.id,
-        usedKeyMasked: maskKey(k.key),
-        rotated: firstMasked !== null,
-        rotatedFromMasked: firstMasked,
-      };
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
-      if (e instanceof GeminiQuotaError || e instanceof GeminiTimeoutError || e instanceof GeminiOverloadError) {
-        if (firstMasked === null) firstMasked = maskKey(k.key);
-        lastRetryableError = e;
-        continue;
+    // Primary model first, then its fallback with the same key.
+    for (const model of [GEMINI_MODEL, GEMINI_FALLBACK_MODEL]) {
+      try {
+        const text = await callGeminiText(k.key, instruction, image, signal, model);
+        return {
+          text,
+          usedKeyId: k.id,
+          usedKeyMasked: maskKey(k.key),
+          rotated: firstMasked !== null,
+          rotatedFromMasked: firstMasked,
+        };
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") throw e;
+        if (e instanceof GeminiQuotaError || e instanceof GeminiTimeoutError || e instanceof GeminiOverloadError) {
+          lastRetryableError = e;
+          // A 503 from the primary model is per-model overload: retry this
+          // key with the fallback model before moving to the next key.
+          // The fallback retry is the same key, so it is not a rotation —
+          // only record the "rotated from" key when actually moving on.
+          if (e instanceof GeminiOverloadError && model === GEMINI_MODEL) continue;
+          if (firstMasked === null) firstMasked = maskKey(k.key);
+          break;
+        }
+        throw e;
       }
-      throw e;
     }
   }
   throw lastRetryableError ?? new Error("No Gemini API key is saved.");
