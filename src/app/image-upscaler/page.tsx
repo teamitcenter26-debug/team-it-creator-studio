@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import ToolGate from "@/components/ToolGate";
 import DownloadCard from "@/components/DownloadCard";
-import CtaSection from "@/components/CtaSection";
 
 export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "Download the Team IT Creator Studio Image Upscaler for Windows. AI super-resolution on your own computer — log in with your website email and password. Not a vector tool.", openGraph: { title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
 
@@ -37,16 +36,15 @@ export default function ImageUpscalerPage() {
           <div className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="text-2xl font-bold text-navy">Before you download</h2>
             <ul className="mt-4 space-y-3 text-slate-600">
-              <li>• You need a Team IT Creator Studio account with an <strong>active plan</strong>. New here? <a className="font-semibold text-cyan-dark hover:underline" href="/signup">Create an account</a>, then <a className="font-semibold text-cyan-dark hover:underline" href="/pricing">buy a plan</a>.</li>
+              <li>• You need a Team IT Creator Studio account with an <strong>active plan</strong>. New here? Create an account, then buy a plan.</li>
               <li>• The download is hosted on our GitHub Releases page. If the button does not start, check your browser&apos;s download bar or try again.</li>
               <li>• Windows may show a SmartScreen warning because the app is new and unsigned — click &quot;More info&quot; then &quot;Run anyway&quot;.</li>
               <li>• Very small or heavily compressed images will stay soft — upscaling cannot invent detail that is not there.</li>
             </ul>
-            <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><strong>Need help?</strong> Write to us on the <a className="font-semibold text-cyan-dark hover:underline" href="/contact">Contact page</a> or <a className="font-semibold text-cyan-dark hover:underline" href="/support">Support page</a>.</p>
+            <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><strong>Need help?</strong> Write to us — support is available for contributors with an active plan.</p>
           </div>
         </div>
       </section>
-      <CtaSection />
     </>
   );
 }

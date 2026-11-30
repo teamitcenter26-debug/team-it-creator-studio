@@ -53,8 +53,8 @@ export default function ToolGate({
           <p className="text-sm text-slate-600">This tool is for contributors with an active plan.</p>
         )}
         <p className="mt-2 text-sm text-slate-600">Buy a plan, then log in to use it.</p>
+        <p className="mt-3 text-sm font-semibold text-navy">Buy a plan to unlock this tool.</p>
         <Link href={`/login?next=${encodeURIComponent(next)}`} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Login →</Link>
-        <Link href="/pricing" className="mt-3 block text-sm font-semibold text-cyan-dark hover:underline">See plans and buy one →</Link>
       </div>
     </div>
   );

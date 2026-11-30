@@ -57,7 +57,7 @@ export default function DashboardPage() {
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm text-slate-600">Signed in as <strong className="text-navy">{email}</strong>.</p>
             <p className="mt-2 text-sm text-slate-600">Buy a plan to unlock your dashboard and the contributor tools.</p>
-            <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See plans and buy one →</Link>
+            <p className="mt-4 text-sm font-semibold text-navy">Your plan is not active yet — buy a plan to unlock the panel.</p>
             <button type="button" onClick={logout} className="mt-3 block text-sm font-semibold text-slate-600 hover:underline">Log out</button>
           </div>
         </div>

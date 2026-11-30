@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import MotionStudio from "@/components/MotionStudio";
 import ToolGate from "@/components/ToolGate";
-import CtaSection from "@/components/CtaSection";
 
 export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "Video & Image AI Hub: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", openGraph: { title: "Video Studio | Team IT Creator Studio", description: "Video & Image AI Hub for creators." } };
 
@@ -30,7 +29,6 @@ export default function VideoStudioPage() {
           </div>
         </div>
       </section>
-      <CtaSection />
     </>
   );
 }

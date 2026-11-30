@@ -32,7 +32,7 @@ export default function DownloadCard() {
       </div>
       <ol className="mt-8 grid gap-4 text-slate-600 md:grid-cols-3">
         <li className="rounded-xl bg-bg p-4"><strong className="text-navy">1. Download &amp; install</strong><br />Run the installer and follow the steps. It adds a Start menu and desktop shortcut.</li>
-        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">2. Log in</strong><br />Sign in inside the app with your website email and password. Only accounts with an active plan can use it — <a className="font-semibold text-cyan-dark hover:underline" href="/pricing">buy a plan</a> first if you have not.</li>
+        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">2. Log in</strong><br />Sign in inside the app with your website email and password. Only accounts with an active plan can use it — buy a plan first if you have not.</li>
         <li className="rounded-xl bg-bg p-4"><strong className="text-navy">3. Upscale</strong><br />Drop in your images, pick a scale up to 16×, press Start Enhancement. Finished files save automatically into your output folder.</li>
       </ol>
     </div>

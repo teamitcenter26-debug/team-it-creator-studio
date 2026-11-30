@@ -6,21 +6,46 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getSupabase } from "@/lib/supabase/client";
 
+const PANEL_LINKS = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/video-studio", label: "Video Studio" },
+  { href: "/metadata-generator", label: "Metadata Generator" },
+  { href: "/vector-scripts", label: "Vector Scripts" },
+  { href: "/image-upscaler", label: "Image Upscaler" },
+];
+
 /**
- * Site chrome — public header + footer on every page EXCEPT admin.
+ * Site chrome — public header + footer on every page EXCEPT admin
+ * and the contributor panel.
  * The owner (2026-11-29) wants the admin panel to show ONLY the
  * admin dashboard: no public navigation, no footer, and no link
  * that takes him outside the admin area. On admin routes the only
  * chrome is a minimal bar with just the brand — and the brand
  * links to /admin, never to the public homepage.
+ * The owner (2026-11-30) wants the same for the contributor panel:
+ * once a contributor is inside /dashboard or one of the four tools,
+ * nothing must ever take them outside the panel. So those routes
+ * get a minimal panel bar instead of the public header/footer:
+ * brand links to /dashboard (never the public homepage), navigation
+ * only to the dashboard and the four tools, and Sign out goes to
+ * /login. The locked screen (no session / no active plan) renders
+ * inside this panel chrome too.
  */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isPanel =
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    pathname === "/video-studio" ||
+    pathname === "/metadata-generator" ||
+    pathname === "/vector-scripts" ||
+    pathname === "/image-upscaler";
 
   // Owner (2026-11-29): a Sign out option inside the admin panel.
   // Signs out via Supabase, then goes to /login (never the public homepage).
+  // Same for the contributor panel (2026-11-30).
   const signOut = async () => {
     const supabase = getSupabase();
     if (supabase) await supabase.auth.signOut();
@@ -43,6 +68,54 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               Sign out
             </button>
           </div>
+        </header>
+        <main className="flex-1">{children}</main>
+      </>
+    );
+  }
+
+  if (isPanel) {
+    return (
+      <>
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+            <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Creator Studio — contributor dashboard">
+              <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
+              <span className="leading-tight">
+                <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
+                <span className="block text-xs text-slate-500">Contributor Panel</span>
+              </span>
+            </Link>
+            <nav aria-label="Contributor panel" className="hidden items-center gap-1 lg:flex">
+              {PANEL_LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={pathname === l.href ? "page" : undefined}
+                  className={`rounded-md px-3 py-2 text-sm font-medium ${pathname === l.href ? "bg-bg text-navy" : "text-slate-700 hover:bg-bg hover:text-navy"}`}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+            <button type="button" onClick={signOut} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+              Sign out
+            </button>
+          </div>
+          <nav aria-label="Contributor panel" className="border-t border-slate-200 bg-white px-4 py-2 lg:hidden">
+            <div className="flex flex-wrap gap-1">
+              {PANEL_LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={pathname === l.href ? "page" : undefined}
+                  className={`rounded-md px-3 py-2 text-sm font-medium ${pathname === l.href ? "bg-bg text-navy" : "text-slate-700 hover:bg-bg"}`}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </div>
+          </nav>
         </header>
         <main className="flex-1">{children}</main>
       </>
