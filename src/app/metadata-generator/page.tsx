@@ -12,7 +12,7 @@ export default function MetadataGeneratorPage() {
     <>
       <section className="w-full px-0 py-8">
         <div className="px-4 sm:px-6 lg:px-8">
-          <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" description="Titles, descriptions and keywords for four marketplaces — with an IP Risk Checker warning for Adobe Stock drafts." />
+          <SectionHeading align="left" eyebrow="Metadata Generator" title="Stock Metadata Generator" />
         </div>
         <div className="mt-10">
           <PanelWorkspace
