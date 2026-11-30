@@ -16,9 +16,16 @@ function safeNext(raw: string | null): string {
 
 /**
  * Sign-up — real accounts (Supabase Auth).
- * Creates the account; a database trigger creates the profile row
- * (plan_active = false). A new account alone does NOT open entry —
- * the contributor must buy a plan first (see the login rule).
+ * Free Plan (Phase 2): after a successful sign-up the contributor is
+ * granted the Contributor Free Plan automatically — plan 'Free',
+ * plan_active = true — so they can log in and use the tools within
+ * the daily limit (10 metadata generations a day) with no payment.
+ * The handle_new_user trigger creates the profile row with
+ * plan_active = false, so we upsert the Free plan onto it here
+ * (upsert, not update, in case the trigger row is not there yet).
+ * If this grant ever fails (e.g. email confirmation is switched on
+ * and there is no session yet), the account simply stays inactive
+ * and the login rule below applies — nothing here breaks sign-up.
  * ?next=… returns the contributor to the payment step after sign-up.
  */
 export default function SignupPage() {
@@ -47,7 +54,7 @@ export default function SignupPage() {
       return;
     }
     setBusy(true);
-    const { error: signUpError } = await supabase.auth.signUp({
+    const { data, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: name.trim() } },
@@ -57,26 +64,39 @@ export default function SignupPage() {
       setError(signUpError.message);
       return;
     }
+    // Grant the Contributor Free Plan automatically (Phase 2).
+    // Best effort: a failure here must not fail the sign-up itself.
+    if (data.user) {
+      await supabase.from("profiles").upsert(
+        {
+          id: data.user.id,
+          full_name: name.trim() || null,
+          plan: "Free",
+          plan_active: true,
+        },
+        { onConflict: "id" },
+      );
+    }
     setDone(true);
   };
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Sign up" title="Create your account" description="Create your contributor account. An account alone does not open entry — you will need an active plan to log in." />
+        <SectionHeading align="left" eyebrow="Sign up" title="Create your account" description="Create your contributor account. The Contributor Free Plan (৳0) is active on your account right away — log in and use the tools within the daily limit of 10 metadata generations a day. No payment needed." />
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Sign-up will open as soon as setup finishes.</p>
         )}
         {done ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Account created ✓</p>
-            <p className="mt-2 text-sm text-slate-600">Your account is ready. To enter, you need an active plan — buy one, then log in.</p>
+            <p className="text-sm font-semibold text-navy">Account created ✓ — your Contributor Free Plan is active</p>
+            <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 10 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
             {next ? (
-              <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue to payment →</Link>
+              <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue →</Link>
             ) : (
-              <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See plans →</Link>
+              <Link href="/login" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Log in and start →</Link>
             )}
-            <p className="mt-3 text-sm text-slate-600">Already bought a plan? <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link></p>
+            <p className="mt-3 text-sm text-slate-600">Want a paid plan instead? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans →</Link></p>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

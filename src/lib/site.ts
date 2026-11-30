@@ -54,6 +54,24 @@ export type PricingPlan = {
   perMonth: string;
   blurb: string;
   featured?: boolean;
+  /** Free plan only: no payment, no /pay link. */
+  isFree?: boolean;
+  dailyMetadataLimit?: number;
+  exportFormat?: string;
+  planType?: string;
+};
+
+/** Contributor Free Plan — ৳0, granted automatically at sign-up (Phase 2). */
+export const FREE_PLAN: PricingPlan = {
+  name: "Contributor Free Plan",
+  months: "Free forever",
+  priceBdt: 0,
+  perMonth: "৳0 / forever",
+  blurb: "Start free — 10 metadata generations a day, CSV export.",
+  isFree: true,
+  dailyMetadataLimit: 10,
+  exportFormat: "CSV",
+  planType: "Free",
 };
 
 // Provisional pricing — labelled as proposed on every surface.
@@ -66,7 +84,7 @@ export const PRICING_PLANS: PricingPlan[] = [
 
 export const FAQS = [
   { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: an AI Motion Video Studio, a Windows desktop AI Image Upscaler, a Stock Metadata Generator and an Adobe Illustrator Script Library — built for stock contributors and designers." },
-  { q: "Is there a free plan?", a: "Phase 1 of this website is the public foundation only. Plans and access are shown as proposed pricing; sign-up, payment and account access will be added in a later phase." },
+  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 10 successful metadata generations per day, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
   { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. The desktop app itself will be released in a later phase." },
   { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },
   { q: "Can I download the Illustrator scripts?", a: "Yes. Each script has a Download .jsx button — save the file on your computer and run it in Illustrator with File > Scripts > Other Script. You can also copy the code instead." },

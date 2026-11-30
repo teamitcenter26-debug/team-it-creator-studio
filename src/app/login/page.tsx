@@ -18,10 +18,12 @@ function safeNext(raw: string | null): string {
 
 /**
  * Login — real accounts (Supabase Auth).
- * Rule (owner, 2026-11-29): only a contributor with an ACTIVE
- * PURCHASED PLAN can enter. After sign-in we read their profile:
- * no active plan → signed out again, shown the plan page.
- * Active plan → dashboard.
+ * Rule (owner, 2026-11-29; Free Plan, Phase 2): only a contributor
+ * with an ACTIVE plan can enter — a paid plan, or the Contributor
+ * Free Plan (plan 'Free', granted automatically at sign-up, ৳0).
+ * After sign-in we read their profile: no active plan → signed out
+ * again, shown the plan page ("Buy a plan first"). Active plan
+ * (paid or Free) → dashboard.
  * Exception for paying: ?next=/pay?plan=… — a contributor without a
  * plan yet is sent back to the payment page (still signed in, so the
  * payment is linked to their account). The dashboard gate is
@@ -86,7 +88,7 @@ export default function LoginPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Login" title="Login to your account" description="Login is for contributors with an active plan. If you have not bought a plan, you cannot enter — buy a plan first, then log in." />
+        <SectionHeading align="left" eyebrow="Login" title="Login to your account" description="Login is for contributors with an active plan — a paid plan, or the free Contributor Free Plan (৳0, active on sign-up). If you have no active plan, you cannot enter — buy a plan first, then log in." />
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Login will open as soon as setup finishes.</p>
         )}
@@ -103,7 +105,7 @@ export default function LoginPage() {
             <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">Forgot password?</Link>
           </p>
           <p className="mt-4 text-center text-sm text-slate-600">
-            No plan yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans and buy one →</Link>
+            No plan yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans →</Link> — or <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">sign up free</Link> (Free Plan, ৳0).
           </p>
           <p className="mt-2 text-center text-sm text-slate-600">
             No account yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">Create an account →</Link>
