@@ -35,6 +35,10 @@ export default function PanelWorkspace({
   // left to right, full screen width (no outer padding, no rounded
   // outer corners), used by the Metadata Generator studio panel.
   bleed = false,
+  // Owner (2026-11-30): the top "Drag a panel..." hint bar and its
+  // Reset layout button were removed completely from the contributor
+  // panel — not needed. Drag handles and arrow buttons in the panel
+  // headers still work.
   children,
 }: {
   id: string;
@@ -89,8 +93,6 @@ export default function PanelWorkspace({
     save(next);
   };
 
-  const reset = () => save(items.map((_, i) => i));
-
   const isFileDrag = (e: React.DragEvent) =>
     Array.from(e.dataTransfer.types || []).includes("Files");
 
@@ -98,23 +100,6 @@ export default function PanelWorkspace({
 
   return (
     <div>
-      <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 ${bleed ? "px-4 sm:px-6" : ""}`}>
-        <p className={`text-xs ${dark ? "text-slate-400" : "text-slate-500"}`}>
-          Drag a panel by its <span className="font-semibold">⋮⋮ handle</span> to move it, or use the arrow buttons.
-          Your layout is saved on this device.
-        </p>
-        <button
-          type="button"
-          onClick={reset}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
-            dark
-              ? "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
-              : "border-slate-300 bg-white text-navy hover:bg-bg"
-          }`}
-        >
-          Reset layout
-        </button>
-      </div>
 
       <div className={`grid items-start gap-4 ${bleed ? "p-0" : "p-4 sm:p-6"} ${columns}`}>
         {order.map((panelIndex, pos) => {
