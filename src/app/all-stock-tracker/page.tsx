@@ -4,7 +4,7 @@ import AdobeStockTracker from "@/components/AdobeStockTracker";
 import ShutterstockTracker from "@/components/ShutterstockTracker";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "All Stock Tracker — Adobe Stock & Shutterstock Trackers", description: "All Stock Tracker: search Adobe Stock and Shutterstock by keyword or contributor, view portfolios, and generate prompts with your shared Gemini key. Trackers for stock contributors.", alternates: { canonical: "/all-stock-tracker" }, openGraph: { url: "/all-stock-tracker", type: "website", siteName: "Team IT Creator Studio", title: "All Stock Tracker | Team IT Creator Studio", description: "Adobe Stock Tracker and Shutterstock Tracker in one place." } };
+export const metadata: Metadata = { title: "All Stock Tracker — Adobe Stock & Shutterstock Trackers", description: "All Stock Tracker: search Adobe Stock and Shutterstock by keyword or contributor, view portfolios, and generate prompts with your own Gemini key. Trackers for stock contributors.", alternates: { canonical: "/all-stock-tracker" }, openGraph: { url: "/all-stock-tracker", type: "website", siteName: "Team IT Creator Studio", title: "All Stock Tracker | Team IT Creator Studio", description: "Adobe Stock Tracker and Shutterstock Tracker in one place." } };
 
 export default function AllStockTrackerPage() {
   return (

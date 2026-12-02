@@ -11,10 +11,13 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * ToolGate — hides a working tool until the visitor is signed in
  * WITH an active plan (owner's rule, 2026-11-29; Free Plan, Phase 2:
  * plan 'Free' with plan_active = true opens the tool exactly like a
- * paid plan). Fail closed: the locked screen is the initial render
- * (including server-side), and the tool only appears after the
- * client-side check proves an active plan. Everyone else sees the
- * locked screen with Login (returns here via ?next=) and pricing links.
+ * paid plan). Fail closed: a neutral loading line is the initial
+ * render (including server-side), and the tool only appears after the
+ * client-side check proves an active plan. The locked screen appears
+ * only after the check settles with no active plan — so a paid
+ * customer never flashes the lock while the check is running
+ * (owner, 2026-12-02). Everyone else sees the locked screen with
+ * Login (returns here via ?next=) and pricing links.
  *
  * paidOnly (owner, 2026-11-30): for tools that are on paid plans
  * only — currently Script Collection and Remove Background
@@ -77,10 +80,12 @@ export default function ToolGate({
 
   if (open) return <>{children}</>;
 
-  // Paid-only tools: wait for the plan check before showing any lock,
-  // so a signed-in Free user never flashes the generic "sign up free"
-  // prompt — they get the paid-only screen below instead.
-  if (paidOnly && !checked) {
+  // Wait for the plan check before showing any lock, so nobody
+  // flashes the lock screen while the check is still running —
+  // a paid customer opens the tool directly and never sees the
+  // lock at all. (Paid-only tools had this guard already; the
+  // general path did not — owner, 2026-12-02.)
+  if (!checked) {
     return (
       <div className="mx-auto max-w-md">
         <p className="text-sm text-slate-600">Checking your plan…</p>

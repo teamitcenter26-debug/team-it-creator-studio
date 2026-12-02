@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   // export is the honest link: the Metadata Generator downloads
   // results as CSV.
   keywords: ["CSV", "CSVGen Pro", "CSVGen", "Team IT Creator Studio", "stock metadata generator", "image upscaler", "AI motion video studio", "vector scripts"],
-  icons: { icon: "/team-it-centre-logo.png", apple: "/team-it-centre-logo.png" },
+  icons: { icon: "/team-it-centre-logo.jpg", apple: "/team-it-centre-logo.jpg" },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,

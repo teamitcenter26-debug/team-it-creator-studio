@@ -623,7 +623,14 @@ function composePrompt(opts: PromptOptions, used: Set<string>): string {
     const subject = pick(data.subjects);
     const setting = pick(data.settings);
     const detail = pick(data.details);
-    const detail2 = pick(data.details);
+    // detail2 must differ from detail — picking twice from the same small
+    // list could repeat one phrase verbatim ("… and …" with the same words).
+    let detail2 = pick(data.details);
+    if (data.details.length > 1) {
+      for (let guard = 0; detail2 === detail && guard < 10; guard++) {
+        detail2 = pick(data.details);
+      }
+    }
     const opener = typeOpener(opts.type);
     const closer = typeCloser(opts.type);
     const directionSentence = direction

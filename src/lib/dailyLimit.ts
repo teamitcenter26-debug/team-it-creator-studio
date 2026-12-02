@@ -12,12 +12,17 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  *   'Free'; paid-plan users are unlimited.
  * - "Today" is the Asia/Dhaka calendar date, matching the dashboard
  *   plan strip.
- * - Everything degrades gracefully while supabase-referrals.sql has
- *   not been run yet: a missing user_daily_usage / app_config table
- *   means the usage is unknown (null), generation is NOT blocked on
- *   a guess, and no fake numbers are shown. The increment is a
- *   best-effort write — a failed increment never fails a generation
- *   that already succeeded.
+ * - N3 FIX (2026-12-02, supabase-quota-enforcement.sql): the counter
+ *   is NO LONGER written from the browser. The only write path is the
+ *   SECURITY DEFINER RPC record_quota_use() (atomic +1, refused at the
+ *   limit, never resettable by the user), and the gate reads through
+ *   the SECURITY DEFINER RPC check_quota(). Both RPCs compute the
+ *   Dhaka day server-side. If an RPC errors or is missing, a Free user
+ *   is BLOCKED (fail closed) — never let through on a guess. That is
+ *   why supabase-quota-enforcement.sql must run live BEFORE the code
+ *   that calls these RPCs is deployed.
+ * - Reads (today's count for display) still go through the plain
+ *   SELECT on the user's own row, which the RLS policy still allows.
  */
 
 export const DEFAULT_DAILY_METADATA_LIMIT = 10;
@@ -53,6 +58,59 @@ export async function getDailyLimit(
     return Number.isFinite(n) && n > 0 ? n : DEFAULT_DAILY_METADATA_LIMIT;
   } catch {
     return DEFAULT_DAILY_METADATA_LIMIT;
+  }
+}
+
+/** Quota kinds the server-side RPCs understand (supabase-quota-enforcement.sql). */
+export type QuotaKind = "metadata" | "video" | "event-calendar" | "prompt-engineering";
+
+export type QuotaCheckResult = { allowed: boolean; used: number | null; limit: number };
+
+/**
+ * Call the server-side check_quota RPC. Returns null when the RPC
+ * errors or is missing — the caller MUST treat null as NOT allowed
+ * (fail closed, N3). The RPC reads the plan and the counter itself,
+ * so the answer cannot be forged from the browser.
+ */
+export async function checkQuotaRpc(
+  supabase: SupabaseClient,
+  kind: QuotaKind,
+): Promise<QuotaCheckResult | null> {
+  try {
+    const { data, error } = await supabase.rpc("check_quota", { p_kind: kind });
+    if (error || !data) return null;
+    const r = data as { allowed?: unknown; used?: unknown; limit?: unknown };
+    if (typeof r.allowed !== "boolean") return null;
+    return {
+      allowed: r.allowed,
+      used: typeof r.used === "number" ? r.used : null,
+      limit: typeof r.limit === "number" ? r.limit : DEFAULT_DAILY_METADATA_LIMIT,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Call the server-side record_quota_use RPC (atomic +1, refused at
+ * the limit). Returns { ok, used } — used is the fresh count, or null
+ * for unlimited (paid / owner) users. A refused/failed call is NOT a
+ * generation failure; it only means the count did not move.
+ */
+export async function recordQuotaUseRpc(
+  supabase: SupabaseClient,
+  kind: QuotaKind,
+): Promise<{ ok: boolean; used: number | null }> {
+  try {
+    const { data, error } = await supabase.rpc("record_quota_use", { p_kind: kind });
+    if (error || !data) return { ok: false, used: null };
+    const r = data as { ok?: unknown; used?: unknown };
+    return {
+      ok: r.ok === true,
+      used: typeof r.used === "number" ? r.used : null,
+    };
+  } catch {
+    return { ok: false, used: null };
   }
 }
 
@@ -105,53 +163,23 @@ export async function getTodayUsage(
  * Record ONE successful generation for today. Called exactly once per
  * successful generateOne() call, from the generation loop — never from
  * render or an effect — so a re-render can never double-count.
- * Read-then-write on the (user_id, day) primary key; if the insert
- * loses a race to a row created in between, it retries as an update.
- * Returns false when the table is missing / the write fails; the
- * caller treats that as "unknown", never as a generation failure.
+ * N3 FIX: the count goes through the SECURITY DEFINER RPC
+ * record_quota_use('metadata') — the browser no longer writes the
+ * counter table at all. The `day` argument is kept for callers but
+ * ignored: the RPC computes the Asia/Dhaka day server-side.
+ * Returns { ok, used } — used is the fresh server count, or null for
+ * unlimited (paid / owner) users. ok = false when the RPC refuses
+ * (already at the limit) or fails; the caller treats that as "count
+ * did not move", never as a generation failure.
  */
 export async function recordGeneration(
   supabase: SupabaseClient,
   userId: string,
   day: string = todayDhaka(),
-): Promise<boolean> {
-  try {
-    const { data, error } = await supabase
-      .from("user_daily_usage")
-      .select("generations")
-      .eq("user_id", userId)
-      .eq("day", day)
-      .maybeSingle();
-    if (error) return false;
-    if (data) {
-      const { error: updateError } = await supabase
-        .from("user_daily_usage")
-        .update({ generations: (data.generations || 0) + 1 })
-        .eq("user_id", userId)
-        .eq("day", day);
-      return !updateError;
-    }
-    const { error: insertError } = await supabase
-      .from("user_daily_usage")
-      .insert({ user_id: userId, day, generations: 1 });
-    if (!insertError) return true;
-    // Lost a race: the row appeared between the read and the insert.
-    const { data: retry } = await supabase
-      .from("user_daily_usage")
-      .select("generations")
-      .eq("user_id", userId)
-      .eq("day", day)
-      .maybeSingle();
-    if (!retry) return false;
-    const { error: retryError } = await supabase
-      .from("user_daily_usage")
-      .update({ generations: (retry.generations || 0) + 1 })
-      .eq("user_id", userId)
-      .eq("day", day);
-    return !retryError;
-  } catch {
-    return false;
-  }
+): Promise<{ ok: boolean; used: number | null }> {
+  void day;
+  void userId;
+  return recordQuotaUseRpc(supabase, "metadata");
 }
 
 /** The signed-in user's EFFECTIVE plan ('Free' | paid plan name | null when unknown).
@@ -179,6 +207,13 @@ export type DailyQuota = {
   limit: number;
   /** Today's generations, or null when unknown (table missing / no session). */
   used: number | null;
+  /**
+   * Fresh server-side check: is another generation allowed right now?
+   * Paid users are never gated. FAIL CLOSED (N3): when the server-side
+   * check cannot be read, a Free user is NOT allowed — the action is
+   * blocked instead of being let through on a guess.
+   */
+  checkLimit: () => Promise<{ allowed: boolean; used: number | null; limit: number }>;
   /** Re-read today's count from the DB. Returns the fresh count (null = unknown). */
   refreshUsage: () => Promise<number | null>;
   /** Record one successful generation (once per generateOne success). */
@@ -201,6 +236,10 @@ export function useDailyQuota(): DailyQuota {
   const userIdRef = useRef<string | null>(null);
   const usedRef = useRef<number | null>(null);
   usedRef.current = used;
+  const limitRef = useRef<number>(DEFAULT_DAILY_METADATA_LIMIT);
+  limitRef.current = limit;
+  const isFreeRef = useRef(false);
+  isFreeRef.current = plan === "Free";
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -244,13 +283,36 @@ export function useDailyQuota(): DailyQuota {
     return fresh;
   }, []);
 
+  const checkLimit = useCallback(async (): Promise<{
+    allowed: boolean;
+    used: number | null;
+    limit: number;
+  }> => {
+    const supabase = getSupabase();
+    const id = userIdRef.current;
+    const lim = limitRef.current;
+    if (!supabase || !id || !isFreeRef.current) {
+      return { allowed: true, used: usedRef.current, limit: lim };
+    }
+    // N3 fail-closed: a missing/erroring server check blocks a Free
+    // user instead of letting the action through on a guess.
+    const result = await checkQuotaRpc(supabase, "metadata");
+    if (result === null) {
+      return { allowed: false, used: usedRef.current, limit: lim };
+    }
+    if (result.used !== null) setUsed(result.used);
+    return { allowed: result.allowed, used: result.used, limit: result.limit };
+  }, []);
+
   const recordOne = useCallback(async (): Promise<boolean> => {
     const supabase = getSupabase();
     const id = userIdRef.current;
     if (!supabase || !id) return false;
-    const ok = await recordGeneration(supabase, id, dayRef.current);
-    if (ok) setUsed((prev) => (prev === null ? 1 : prev + 1));
-    return ok;
+    const result = await recordGeneration(supabase, id, dayRef.current);
+    // Use the authoritative server count when there is one; unlimited
+    // (paid / owner) users have no count to update.
+    if (result.ok && result.used !== null) setUsed(result.used);
+    return result.ok;
   }, []);
 
   return {
@@ -260,6 +322,7 @@ export function useDailyQuota(): DailyQuota {
     planKnown,
     limit,
     used,
+    checkLimit,
     refreshUsage,
     recordOne,
   };

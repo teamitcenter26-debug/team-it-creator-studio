@@ -255,14 +255,14 @@ export default function ImageToPrompt({
       setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
       return;
     }
-    // Phase 5 — Free-plan daily limit: check today's usage fresh from
-    // the DB before any Gemini call. Paid users skip the gate entirely.
-    // When the usage table is missing (used === null) the gate stays
-    // open — the limit cannot work until supabase-referrals.sql is run.
+    // Free-plan daily limit (N3, server-side): check today's usage
+    // through the check_quota RPC before any Gemini call. Paid users
+    // skip the gate entirely. When the server check cannot be read,
+    // the gate CLOSES (fail closed) — never open on a guess.
     if (quota.isFree && quota.userId) {
-      const fresh = await quota.refreshUsage();
-      if (fresh !== null && fresh >= quota.limit) {
-        setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+      const check = await quota.checkLimit();
+      if (!check.allowed) {
+        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
         return;
       }
     }
@@ -279,9 +279,9 @@ export default function ImageToPrompt({
         // file, so a batch stops the moment the quota is exhausted
         // mid-batch.
         if (quota.isFree && quota.userId) {
-          const fresh = await quota.refreshUsage();
-          if (fresh !== null && fresh >= quota.limit) {
-            setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+          const check = await quota.checkLimit();
+          if (!check.allowed) {
+            setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
             break;
           }
         }
@@ -345,9 +345,9 @@ export default function ImageToPrompt({
       return;
     }
     if (quota.isFree && quota.userId) {
-      const fresh = await quota.refreshUsage();
-      if (fresh !== null && fresh >= quota.limit) {
-        setError(`You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`);
+      const check = await quota.checkLimit();
+      if (!check.allowed) {
+        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
         return;
       }
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase, type ReferralCommission, type WithdrawalRequest } from "@/lib/supabase/client";
+import ReferralLeaderboard from "@/components/ReferralLeaderboard";
 import { buildReferralLink } from "@/lib/referral";
 import {
   DEFAULT_MIN_WITHDRAWAL_BDT,
@@ -70,6 +71,7 @@ export default function ReferralSection({
   referralColumnMissing,
   bkashNumber,
   referralSuspended,
+  isOwner,
 }: {
   userId: string;
   referralCode: string | null;
@@ -78,6 +80,8 @@ export default function ReferralSection({
   bkashNumber: string | null;
   /** True when the owner suspended this user's referral benefits (Phase 6): the link is hidden and no new commissions are earned. */
   referralSuspended?: boolean | null;
+  /** True when the signed-in user is the owner — only the owner can read every referrer's rows, so only they see the full leaderboard. */
+  isOwner?: boolean;
 }) {
   const [clicks, setClicks] = useState<number | null>(null);
   const [referrals, setReferrals] = useState<number | null>(null);
@@ -614,6 +618,11 @@ export default function ReferralSection({
             )}
         </div>
       </div>
+
+      {/* Top Referrers leaderboard — read-only; the full board is
+          readable only for the owner (RLS), everyone else sees only
+          their own count. See ReferralLeaderboard.tsx. */}
+      <ReferralLeaderboard userId={userId} isOwner={isOwner ?? false} />
 
       {/* Withdrawal request form (Phase 5). Payouts go to the bKash
           number below; the admin verifies the number and pays

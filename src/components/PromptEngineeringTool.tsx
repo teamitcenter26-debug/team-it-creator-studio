@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CAMERA_ANGLES,
@@ -81,14 +81,42 @@ export default function PromptEngineeringTool() {
   const [cameraAngle, setCameraAngle] = useState<string>("Auto");
   const [direction, setDirection] = useState<string>("");
   const [prompts, setPrompts] = useState<string[]>([]);
+  const [eventName, setEventName] = useState<string>("");
+
+  /**
+   * Event → Prompt link (owner, 2026-12-02): arriving from the Event
+   * Calendar carries ?event=<title>&keywords=<a, b>&category=<c> in
+   * the URL. Pre-fill Additional Directions with the event name and
+   * keywords, and set the category only when it matches a prompt
+   * category (most event categories have no prompt equivalent, so
+   * the default stays). Read from window.location in a mount-only
+   * effect so no Suspense boundary is needed; direct visits with no
+   * params change nothing.
+   */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const eventTitle = params.get("event")?.trim() ?? "";
+    const keywords = params.get("keywords")?.trim() ?? "";
+    const eventCategory = params.get("category")?.trim() ?? "";
+    if (eventTitle === "" && keywords === "") return;
+    const parts: string[] = [];
+    if (eventTitle !== "") parts.push(`For the event "${eventTitle}"`);
+    if (keywords !== "") parts.push(`keywords: ${keywords}`);
+    setDirection(parts.join(", "));
+    if (eventTitle !== "") setEventName(eventTitle);
+    const matchingCategory = CATEGORIES.find((c) => c === eventCategory);
+    if (matchingCategory !== undefined) setCategory(matchingCategory);
+    // Runs once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [limitError, setLimitError] = useState("");
   /** Free-plan daily quota (owner, 2026-12-02): 10 prompt generations
       per day for Free users; paid plans and the owner are unlimited.
-      `used` is null while the user_daily_tool_usage table is missing
-      (supabase-tool-quotas.sql not run yet) — the gate then stays
-      open rather than blocking on a guess. */
+      The gate reads through the server-side check_quota RPC (N3) —
+      when the check cannot be read, a Free user is BLOCKED (fail
+      closed). */
   const quota = useToolDailyQuota("prompt-engineering");
 
   const hasPrompts = prompts.length > 0;
@@ -309,6 +337,12 @@ export default function PromptEngineeringTool() {
         >
           ✨ GENERATE PROMPTS
         </button>
+        {eventName !== "" && (
+          <p className="mt-3 rounded-lg border border-[#00ADF1]/40 bg-[#00ADF1]/10 px-3 py-2 text-xs leading-relaxed text-cyan-200">
+            Prompts for event: <span className="font-semibold text-white">{eventName}</span> — the
+            event name and keywords are filled in above; edit them or press Generate.
+          </p>
+        )}
         {/* Free-plan daily usage (paid plans are unlimited, so no
             counter is shown for them; "—" while the
             user_daily_tool_usage table is missing). */}

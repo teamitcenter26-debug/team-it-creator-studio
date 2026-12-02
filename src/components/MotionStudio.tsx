@@ -12,7 +12,7 @@ import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph";
+type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear";
 type Ratio = "16:9" | "9:16" | "1:1";
 type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
@@ -26,6 +26,10 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "drift", name: "Gentle Drift", desc: "Slow push-in with a soft vertical drift." },
   { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
   { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
+  { id: "finchart", name: "Financial Growth Chart", desc: "Four quarterly bars rise one by one with a glowing trend arrow — no photo needed." },
+  { id: "sale", name: "Sale Banner", desc: "Bold SALE banner slides in with a glowing badge and accent shapes — no photo needed." },
+  { id: "eid", name: "Eid Mubarak", desc: "Crescent moon and twinkling stars glow over a warm greeting — no photo needed." },
+  { id: "newyear", name: "New Year Countdown", desc: "Numbers count down, then fireworks sparkles burst over the greeting — no photo needed." },
 ];
 
 const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
@@ -34,7 +38,8 @@ const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
   "1:1": { w: 720, h: 720 },
 };
 
-/** The five export sizes, in the order the owner specified. 4K is the default. */
+/** The five export sizes, in the order the owner specified. 1080p is the
+    default; 4K unlocks only when the source supports it (see can4k). */
 const RESOLUTIONS: { id: Resolution; label: string; w: number; h: number; dims: string }[] = [
   { id: "720p", label: "720p (1280×720)", w: 1280, h: 720, dims: "1280 × 720" },
   { id: "1080p", label: "1080p (1920×1080)", w: 1920, h: 1080, dims: "1920 × 1080" },
@@ -58,6 +63,15 @@ type SavedPreset = {
   duration: number;
   fps: 30 | 60;
   resolution: Resolution;
+};
+
+/** What Gemini observed in a reference image, and how the look is recreated. */
+type ReferenceLook = {
+  subject: string;
+  summary: string;
+  palette: string[];
+  direction: "left" | "right" | null;
+  pace: "slow" | "normal" | "fast";
 };
 
 /** One render in the sequential queue. Settings are snapshotted at queue time. */
@@ -95,7 +109,7 @@ function mulberry32(seed: number) {
 
 /** True for the procedural animated backgrounds, which need no uploaded image. */
 function isProceduralStyle(style: MotionStyle) {
-  return style === "starfield" || style === "bargraph";
+  return style === "starfield" || style === "bargraph" || style === "finchart" || style === "sale" || style === "eid" || style === "newyear";
 }
 
 /** Soft radial glow sprite, pre-rendered once and reused for stars and glows. */
@@ -464,6 +478,780 @@ function drawBarGraphFrame(ctx: CanvasRenderingContext2D, W: number, H: number, 
   }
 }
 
+/** Quarterly bar heights as a fraction of the chart area above the baseline. */
+const FINCHART_HEIGHTS = [0.38, 0.56, 0.74, 0.95];
+/** Default bar colours, top -> mid (owner's reference: pink, orange, yellow, purple/blue). */
+const FINCHART_COLORS: [string, string][] = [
+  ["#f472b6", "#be185d"],
+  ["#fb923c", "#c2410c"],
+  ["#facc15", "#a16207"],
+  ["#818cf8", "#4338ca"],
+];
+const FINCHART_LABELS = ["Q1", "Q2", "Q3", "Q4"];
+const FINCHART_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+/** Darken a #rrggbb colour by factor f (0..1) — derives a bar's mid colour from a reference palette colour. */
+function shadeHex(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((n & 255) * f)));
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+}
+
+/** Rounded-rectangle path (manual arcs — no reliance on ctx.roundRect). */
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+/** Rounded-top-only rectangle path (bars, header strip). */
+function rrTop(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const rad = Math.max(0, Math.min(r, w / 2, h));
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + rad);
+  ctx.arcTo(x, y, x + rad, y, rad);
+  ctx.lineTo(x + w - rad, y);
+  ctx.arcTo(x + w, y, x + w, y + rad, rad);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+}
+
+/**
+ * Procedural "Financial Growth Chart" — matches the owner's reference video:
+ * dark navy grid backdrop, a rounded card with a header strip
+ * ("FINANCIAL PERFORMANCE & GROWTH TRAJECTORY"), four bars rising one by
+ * one (Q1 pink, Q2 orange, Q3 yellow, Q4 purple/blue, tallest), a glowing
+ * cyan trend line with an arrow that draws across the bar tops as they rise,
+ * Q1–Q4 axis labels, and a "TOTAL GROWTH +284.5%" badge. `t` is 0..1 across
+ * the clip. `palette` (from reference matching) replaces the four bar-top
+ * colours when supplied. The chart fills the frame — a supplied reference
+ * image is NOT drawn over it, because the image's flat pixels cannot be
+ * split into moving elements; the look is recreated procedurally.
+ */
+function drawFinChartFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  palette?: string[]
+) {
+  const u = Math.min(W, H) / 1080;
+
+  // Dark navy backdrop + faint grid (brand navy / dark slate).
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.32, 0, W * 0.5, H * 0.32, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0c1e42");
+  bg.addColorStop(0.55, "#081226");
+  bg.addColorStop(1, "#04081a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(120,160,220,0.06)";
+  ctx.lineWidth = 1;
+  const stepX = W * 0.055;
+  const stepY = H * 0.055;
+  ctx.beginPath();
+  for (let x = stepX; x < W; x += stepX) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+  }
+  for (let y = stepY; y < H; y += stepY) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+
+  // Card.
+  const cardX0 = W * 0.06;
+  const cardX1 = W * 0.94;
+  const cardY0 = H * 0.1;
+  const cardY1 = H * 0.9;
+  const cardW = cardX1 - cardX0;
+  const cardH = cardY1 - cardY0;
+  const cardR = Math.min(W, H) * 0.02;
+  const cardGrad = ctx.createLinearGradient(0, cardY0, 0, cardY1);
+  cardGrad.addColorStop(0, "#0e1828");
+  cardGrad.addColorStop(1, "#0a1120");
+  rr(ctx, cardX0, cardY0, cardW, cardH, cardR);
+  ctx.fillStyle = cardGrad;
+  ctx.fill();
+  // Faint grid inside the card.
+  ctx.save();
+  rr(ctx, cardX0, cardY0, cardW, cardH, cardR);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(120,160,220,0.05)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = cardX0 + stepX; x < cardX1; x += stepX) {
+    ctx.moveTo(x, cardY0);
+    ctx.lineTo(x, cardY1);
+  }
+  for (let y = cardY0 + stepY; y < cardY1; y += stepY) {
+    ctx.moveTo(cardX0, y);
+    ctx.lineTo(cardX1, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Header strip.
+  const headerH = cardH * 0.085;
+  rrTop(ctx, cardX0, cardY0, cardW, headerH, cardR);
+  ctx.fillStyle = "#1b2536";
+  ctx.fill();
+  // Card outline (drawn after the header so the border stays on top).
+  rr(ctx, cardX0, cardY0, cardW, cardH, cardR);
+  ctx.strokeStyle = "rgba(148,163,184,0.30)";
+  ctx.lineWidth = Math.max(1, 1.5 * u);
+  ctx.stroke();
+  // Three dots + header text.
+  const dotR = headerH * 0.16;
+  const dotY = cardY0 + headerH / 2;
+  const dotX0 = cardX0 + cardW * 0.022;
+  const dotColors = ["#ef4444", "#f59e0b", "#10b981"];
+  dotColors.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(dotX0 + i * dotR * 2.6, dotY, dotR, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const headerLabel = "FINANCIAL PERFORMANCE & GROWTH TRAJECTORY";
+  const textX = dotX0 + 3 * dotR * 2.6 + dotR * 1.2;
+  const maxTextW = cardX1 - cardW * 0.02 - textX;
+  let fontPx = headerH * 0.36;
+  ctx.font = `600 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+  while (fontPx > 6 * u && ctx.measureText(headerLabel).width > maxTextW) {
+    fontPx *= 0.94;
+    ctx.font = `600 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+  }
+  ctx.fillStyle = "#cbd5e1";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(headerLabel, textX, dotY);
+
+  // Chart geometry.
+  const chartTop = cardY0 + headerH + cardH * 0.02;
+  const baseline = cardY0 + cardH * 0.83;
+  const chartH = baseline - chartTop;
+  const spacing = cardW * 0.18;
+  const centers = FINCHART_LABELS.map((_, i) => cardX0 + cardW * 0.18 + i * spacing);
+  const barW = cardW * 0.062;
+
+  // Bars, rising one by one.
+  for (let i = 0; i < 4; i++) {
+    const start = 0.05 + i * 0.2;
+    const prog = Math.min(1, Math.max(0, (t - start) / 0.18));
+    const e = 1 - Math.pow(1 - prog, 3);
+    const h = FINCHART_HEIGHTS[i]! * chartH * e;
+    if (h <= 0) continue;
+    const cx = centers[i]!;
+    const bx = cx - barW / 2;
+    const top = baseline - h;
+    // Soft shadow under the bar.
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(cx, baseline + 4 * u, barW * 0.7, 5 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Body: reference palette colour on top, fading to dark navy at the base.
+    const topColor = palette?.[i] ?? FINCHART_COLORS[i]![0];
+    const midColor = palette?.[i] ? shadeHex(palette[i]!, 0.55) : FINCHART_COLORS[i]![1];
+    const grad = ctx.createLinearGradient(0, top, 0, baseline);
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(0.55, midColor);
+    grad.addColorStop(1, "#0a1322");
+    ctx.save();
+    ctx.shadowColor = topColor;
+    ctx.shadowBlur = 14 * u;
+    rrTop(ctx, bx, top, barW, h, barW * 0.14);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.restore();
+    // Thin light edge on the left side, like the reference.
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.lineWidth = Math.max(1, 1.5 * u);
+    ctx.beginPath();
+    ctx.moveTo(bx + Math.max(2, barW * 0.06), top + barW * 0.14);
+    ctx.lineTo(bx + Math.max(2, barW * 0.06), baseline - 2 * u);
+    ctx.stroke();
+  }
+
+  // Baseline, ticks and Q1–Q4 labels.
+  const axisX0 = cardX0 + cardW * 0.1;
+  const axisX1 = cardX0 + cardW * 0.88;
+  ctx.strokeStyle = "rgba(203,213,225,0.55)";
+  ctx.lineWidth = Math.max(1, 1.5 * u);
+  ctx.beginPath();
+  ctx.moveTo(axisX0, baseline);
+  ctx.lineTo(axisX1, baseline);
+  ctx.stroke();
+  ctx.font = `600 ${Math.max(9 * u, cardW * 0.016).toFixed(1)}px ${FINCHART_FONT}`;
+  ctx.fillStyle = "#94a3b8";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  centers.forEach((cx, i) => {
+    ctx.strokeStyle = "rgba(203,213,225,0.55)";
+    ctx.lineWidth = Math.max(1, 1.5 * u);
+    ctx.beginPath();
+    ctx.moveTo(cx, baseline);
+    ctx.lineTo(cx, baseline + 6 * u);
+    ctx.stroke();
+    ctx.fillText(FINCHART_LABELS[i]!, cx, baseline + 10 * u);
+  });
+  ctx.textAlign = "left";
+
+  // Glowing cyan trend line, drawn across the bar tops as they rise.
+  const topPts = centers.map((cx, i) => ({
+    x: cx,
+    y: baseline - FINCHART_HEIGHTS[i]! * chartH - H * 0.015,
+  }));
+  const startPt = {
+    x: centers[0]! - spacing * 0.55,
+    y: baseline - FINCHART_HEIGHTS[0]! * chartH * 0.42,
+  };
+  const ctrl = [startPt, ...topPts];
+  const linePts: { x: number; y: number }[] = [];
+  const SEG_PER = 24;
+  for (let s = 0; s < ctrl.length - 1; s++) {
+    const p0 = ctrl[Math.max(0, s - 1)]!;
+    const p1 = ctrl[s]!;
+    const p2 = ctrl[s + 1]!;
+    const p3 = ctrl[Math.min(ctrl.length - 1, s + 2)]!;
+    for (let k = 0; k < SEG_PER; k++) {
+      const f = k / SEG_PER;
+      linePts.push({
+        x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * f + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * f * f + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * f * f * f),
+        y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * f + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * f * f + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * f * f * f),
+      });
+    }
+  }
+  linePts.push(ctrl[ctrl.length - 1]!);
+  const lineT = Math.min(1, Math.max(0, (t - 0.18) / 0.72));
+  const total = linePts.length - 1;
+  const drawn = lineT * total;
+  if (drawn > 0) {
+    const trace = (width: number, style: string) => {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i < total; i++) {
+        if (i > drawn) break;
+        const a = linePts[i]!;
+        const b = linePts[i + 1]!;
+        const f = Math.min(1, drawn - i);
+        const ex = a.x + (b.x - a.x) * f;
+        const ey = a.y + (b.y - a.y) * f;
+        if (i === 0) ctx.moveTo(a.x, a.y);
+        ctx.lineTo(ex, ey);
+      }
+      ctx.stroke();
+    };
+    trace(11 * u, "rgba(0,173,241,0.18)");
+    trace(4.5 * u, "rgba(0,173,241,0.55)");
+    trace(2 * u, "rgba(255,255,255,0.95)");
+    // Arrowhead at the moving head of the line.
+    const hi = Math.min(total, Math.floor(drawn));
+    const head = linePts[hi]!;
+    const prev = linePts[Math.max(0, hi - 1)]!;
+    const ang = Math.atan2(head.y - prev.y, head.x - prev.x);
+    const pulse = lineT >= 1 ? 1 + 0.05 * Math.sin(t * Math.PI * 4) : 1;
+    const arrowLen = Math.min(W, H) * 0.042 * pulse;
+    const arrowHalf = arrowLen * 0.31;
+    const sprite = getGlowSprite();
+    const gs = arrowLen * 3.2;
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(sprite, head.x - gs / 2, head.y - gs / 2, gs, gs);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "rgba(0,173,241,0.55)";
+    ctx.lineWidth = Math.max(1, 1.2 * u);
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, arrowLen * 0.95, 0, Math.PI * 2);
+    ctx.stroke();
+    const bx = head.x - Math.cos(ang) * arrowLen;
+    const by = head.y - Math.sin(ang) * arrowLen;
+    const px = -Math.sin(ang);
+    const py = Math.cos(ang);
+    ctx.fillStyle = "#00adf1";
+    ctx.beginPath();
+    ctx.moveTo(head.x, head.y);
+    ctx.lineTo(bx + px * arrowHalf, by + py * arrowHalf);
+    ctx.lineTo(bx - px * arrowHalf, by - py * arrowHalf);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // "TOTAL GROWTH +284.5%" badge, drawn last so it sits over the Q4 bar like the reference.
+  const badgeAlpha = Math.min(1, t / 0.05);
+  if (badgeAlpha > 0) {
+    ctx.save();
+    ctx.globalAlpha = badgeAlpha;
+    const badgeW = cardW * 0.2;
+    const badgeH = badgeW * 0.32;
+    const badgeX1 = cardX1 - cardW * 0.035;
+    const badgeX0 = badgeX1 - badgeW;
+    const badgeY0 = cardY0 + headerH + chartH * 0.22;
+    rr(ctx, badgeX0, badgeY0, badgeW, badgeH, badgeH * 0.28);
+    ctx.fillStyle = "#141d2e";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148,163,184,0.35)";
+    ctx.lineWidth = Math.max(1, 1.2 * u);
+    ctx.stroke();
+    const ccx = badgeX0 + badgeH * 0.42;
+    const ccy = badgeY0 + badgeH / 2;
+    const cr = badgeH * 0.27;
+    ctx.fillStyle = "#10b981";
+    ctx.beginPath();
+    ctx.arc(ccx, ccy, cr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1, 1.6 * u);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(ccx - cr * 0.55, ccy + cr * 0.25);
+    ctx.lineTo(ccx - cr * 0.15, ccy - cr * 0.05);
+    ctx.lineTo(ccx + cr * 0.1, ccy + cr * 0.15);
+    ctx.lineTo(ccx + cr * 0.55, ccy - cr * 0.3);
+    ctx.stroke();
+    const tx = ccx + cr + badgeH * 0.16;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = `600 ${(badgeH * 0.17).toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.fillText("TOTAL GROWTH", tx, badgeY0 + badgeH * 0.34);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `700 ${(badgeH * 0.3).toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.fillText("+284.5%", tx, badgeY0 + badgeH * 0.7);
+    ctx.restore();
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+/** Ease-out-back overshoot for pop-in text (p is 0..1). */
+function easeOutBack(p: number) {
+  const c = 1.70158;
+  const q = p - 1;
+  return 1 + (c + 1) * q * q * q + c * q * q;
+}
+
+/** Small floating accent diamonds for the Sale banner (fraction coords). */
+const SALE_SPARKLES: { x: number; y: number; s: number; phase: number; speed: number }[] = (() => {
+  const rnd = mulberry32(20261203);
+  const out: { x: number; y: number; s: number; phase: number; speed: number }[] = [];
+  for (let i = 0; i < 22; i++) {
+    out.push({ x: rnd(), y: rnd(), s: 0.004 + rnd() * 0.008, phase: rnd() * Math.PI * 2, speed: 0.5 + rnd() * 1.2 });
+  }
+  return out;
+})();
+
+/**
+ * Procedural "Sale Banner" — a bold promotional banner, brand colours only:
+ * dark navy backdrop with diagonal cyan accent stripes sweeping in, a big
+ * "SALE" headline popping in with a cyan glow, a sweeping underline, a
+ * "SPECIAL OFFER" subline and a pulsing "LIMITED TIME" badge. No discount
+ * figure is shown — the wording stays generic. `t` is 0..1 across the clip.
+ * Drawn with no photo.
+ */
+function drawSaleFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const u = Math.min(W, H) / 1080;
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0c2247");
+  bg.addColorStop(0.55, "#08276a");
+  bg.addColorStop(1, "#04081a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Diagonal cyan accent stripes sweeping in from the left.
+  const stripeProg = Math.min(1, Math.max(0, t / 0.3));
+  ctx.save();
+  ctx.translate(-W * 0.35 * (1 - stripeProg), 0);
+  ctx.fillStyle = "rgba(0,173,241,0.16)";
+  const stripeW = W * 0.045;
+  for (let i = 0; i < 3; i++) {
+    const x0 = W * (0.08 + i * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(x0, -H * 0.1);
+    ctx.lineTo(x0 + stripeW, -H * 0.1);
+    ctx.lineTo(x0 + stripeW - H * 0.35, H * 1.1);
+    ctx.lineTo(x0 - H * 0.35, H * 1.1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Floating accent diamonds, drifting up and twinkling.
+  const unit = Math.min(W, H);
+  for (const s of SALE_SPARKLES) {
+    const y = (((s.y - t * 0.12 * s.speed) % 1) + 1) % 1;
+    const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.phase + t * Math.PI * 2 * s.speed));
+    const x = s.x * W;
+    const yy = y * H;
+    const r = s.s * unit;
+    ctx.save();
+    ctx.globalAlpha = tw * 0.9;
+    ctx.fillStyle = "#00adf1";
+    ctx.translate(x, yy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-r / 2, -r / 2, r, r);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // Big "SALE" headline, popping in.
+  const saleProg = Math.min(1, Math.max(0, (t - 0.05) / 0.3));
+  if (saleProg > 0) {
+    const pop = easeOutBack(saleProg);
+    const cx = W / 2;
+    const cy = H * 0.42;
+    let fontPx = Math.min(W, H) * 0.3;
+    ctx.font = `800 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+    while (fontPx > 10 * u && ctx.measureText("SALE").width > W * 0.72) {
+      fontPx *= 0.94;
+      ctx.font = `800 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pop, pop);
+    ctx.globalAlpha = Math.min(1, saleProg * 3);
+    ctx.shadowColor = "#00adf1";
+    ctx.shadowBlur = 34 * u;
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SALE", 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    // Cyan underline sweeping out under the headline.
+    const lineProg = Math.min(1, Math.max(0, (t - 0.28) / 0.2));
+    if (lineProg > 0) {
+      const lineW = W * 0.44 * lineProg;
+      const lineY = cy + fontPx * 0.62;
+      const grad = ctx.createLinearGradient(cx - lineW / 2, 0, cx + lineW / 2, 0);
+      grad.addColorStop(0, "rgba(0,173,241,0)");
+      grad.addColorStop(0.5, "#00adf1");
+      grad.addColorStop(1, "rgba(0,173,241,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - lineW / 2, lineY, lineW, Math.max(2, 5 * u));
+    }
+  }
+
+  // "SPECIAL OFFER" subline, fading in with wide letter spacing.
+  const subProg = Math.min(1, Math.max(0, (t - 0.38) / 0.2));
+  if (subProg > 0) {
+    const subPx = Math.min(W, H) * 0.052;
+    ctx.save();
+    ctx.globalAlpha = subProg;
+    ctx.fillStyle = "#bfe9ff";
+    ctx.font = `600 ${subPx.toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("S P E C I A L   O F F E R", W / 2, H * 0.62);
+    ctx.restore();
+  }
+
+  // "LIMITED TIME" badge, popping in below, with a slow pulsing ring.
+  const badgeProg = Math.min(1, Math.max(0, (t - 0.55) / 0.15));
+  if (badgeProg > 0) {
+    const pop = easeOutBack(badgeProg);
+    const bw = W * 0.3;
+    const bh = Math.min(W, H) * 0.075;
+    const bx = W / 2 - bw / 2;
+    const by = H * 0.72;
+    ctx.save();
+    ctx.translate(W / 2, by + bh / 2);
+    ctx.scale(pop, pop);
+    ctx.translate(-W / 2, -(by + bh / 2));
+    const pulse = 1 + 0.06 * Math.sin(t * Math.PI * 6);
+    ctx.fillStyle = "#00adf1";
+    ctx.shadowColor = "#00adf1";
+    ctx.shadowBlur = 22 * u * pulse;
+    rr(ctx, bx, by, bw, bh, bh / 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#08276a";
+    ctx.font = `700 ${(bh * 0.42).toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("LIMITED TIME", W / 2, by + bh / 2 + bh * 0.02);
+    ctx.restore();
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+/**
+ * Procedural "Eid Mubarak" — a night-sky greeting, brand colours only:
+ * deep navy backdrop, twinkling stars, a glowing white crescent moon that
+ * rises in, and an "Eid Mubarak" greeting fading up with a cyan divider
+ * and a small blessing line. `t` is 0..1 across the clip. Drawn with no photo.
+ */
+function drawEidFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const u = Math.min(W, H) / 1080;
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.3, 0, W * 0.5, H * 0.3, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0e2a55");
+  bg.addColorStop(0.55, "#0a1e42");
+  bg.addColorStop(1, "#04081a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Twinkling 4-point stars (same deterministic field as the starfield).
+  const sprite = getGlowSprite();
+  const unit = Math.min(W, H);
+  for (const s of STARFIELD_STARS) {
+    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(s.phase + t * Math.PI * 2 * s.speed));
+    const x = s.x * W;
+    const y = s.y * H;
+    const arm = s.size * unit;
+    const halo = arm * 3.4;
+    ctx.globalAlpha = tw * 0.85;
+    ctx.drawImage(sprite, x - halo / 2, y - halo / 2, halo, halo);
+    ctx.globalAlpha = tw;
+    ctx.strokeStyle = "#eaf6ff";
+    ctx.lineWidth = Math.max(1, arm * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y);
+    ctx.lineTo(x + arm, y);
+    ctx.moveTo(x, y - arm);
+    ctx.lineTo(x, y + arm);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Crescent moon: white disc minus an offset disc (even-odd), glowing.
+  const moonProg = Math.min(1, Math.max(0, t / 0.25));
+  if (moonProg > 0) {
+    const cx = W * 0.5;
+    const cy = H * 0.3 - H * 0.04 * (1 - moonProg);
+    const R = Math.min(W, H) * 0.13;
+    const pulse = 1 + 0.02 * Math.sin(t * Math.PI * 4);
+    const glowR = R * 3.4 * pulse;
+    ctx.save();
+    ctx.globalAlpha = 0.75 * moonProg;
+    ctx.drawImage(sprite, cx - glowR / 2, cy - glowR / 2, glowR, glowR);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = moonProg;
+    const moonGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+    moonGrad.addColorStop(0, "#ffffff");
+    moonGrad.addColorStop(1, "#bfe9ff");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.arc(cx + R * 0.52, cy - R * 0.12, R * 0.84, 0, Math.PI * 2);
+    ctx.fill("evenodd");
+    ctx.restore();
+  }
+
+  // "Eid Mubarak" greeting, rising and fading in.
+  const greetProg = Math.min(1, Math.max(0, (t - 0.3) / 0.25));
+  if (greetProg > 0) {
+    let fontPx = Math.min(W, H) * 0.115;
+    ctx.font = `700 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+    while (fontPx > 10 * u && ctx.measureText("Eid Mubarak").width > W * 0.8) {
+      fontPx *= 0.94;
+      ctx.font = `700 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+    }
+    const gy = H * 0.62 + H * 0.03 * (1 - greetProg);
+    ctx.save();
+    ctx.globalAlpha = greetProg;
+    ctx.shadowColor = "#00adf1";
+    ctx.shadowBlur = 20 * u;
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Eid Mubarak", W / 2, gy);
+    ctx.restore();
+
+    // Cyan divider drawing out under the greeting.
+    const divProg = Math.min(1, Math.max(0, (t - 0.5) / 0.15));
+    if (divProg > 0) {
+      const dw = W * 0.3 * divProg;
+      ctx.fillStyle = "#00adf1";
+      ctx.fillRect(W / 2 - dw / 2, gy + fontPx * 0.75, dw, Math.max(2, 3 * u));
+      // Small diamond at the centre of the divider.
+      const dr = Math.max(3, 6 * u);
+      ctx.save();
+      ctx.translate(W / 2, gy + fontPx * 0.75 + Math.max(2, 3 * u) / 2);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-dr / 2, -dr / 2, dr, dr);
+      ctx.restore();
+    }
+
+    // Blessing line.
+    const blessProg = Math.min(1, Math.max(0, (t - 0.6) / 0.2));
+    if (blessProg > 0) {
+      const subPx = Math.min(W, H) * 0.038;
+      ctx.save();
+      ctx.globalAlpha = blessProg;
+      ctx.fillStyle = "#bfe9ff";
+      ctx.font = `500 ${subPx.toFixed(1)}px ${FINCHART_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Joy, peace and blessings to you and your family", W / 2, gy + fontPx * 1.15);
+      ctx.restore();
+    }
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+type NewYearBurst = { x: number; y: number; parts: { ang: number; speed: number; size: number; cyan: boolean }[] };
+/** Firework bursts (fraction coords, deterministic) for the New Year finale. */
+const NEWYEAR_BURSTS: NewYearBurst[] = (() => {
+  const rnd = mulberry32(20261204);
+  const bursts: NewYearBurst[] = [];
+  const spots: [number, number][] = [
+    [0.22, 0.24],
+    [0.78, 0.22],
+    [0.5, 0.16],
+    [0.32, 0.38],
+    [0.68, 0.36],
+  ];
+  for (const [x, y] of spots) {
+    const parts: NewYearBurst["parts"] = [];
+    for (let i = 0; i < 22; i++) {
+      parts.push({
+        ang: (i / 22) * Math.PI * 2 + (rnd() - 0.5) * 0.35,
+        speed: 0.1 + rnd() * 0.14,
+        size: 0.002 + rnd() * 0.003,
+        cyan: rnd() < 0.55,
+      });
+    }
+    bursts.push({ x, y, parts });
+  }
+  return bursts;
+})();
+
+/**
+ * Procedural "New Year Countdown" — brand colours only: dark navy backdrop
+ * with a faint grid, big numbers 3, 2, 1 popping in one by one, then a
+ * "Happy New Year" greeting with deterministic firework sparkles bursting
+ * in cyan and white. `t` is 0..1 across the clip. Drawn with no photo.
+ */
+function drawNewYearFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const u = Math.min(W, H) / 1080;
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0c2247");
+  bg.addColorStop(0.55, "#081226");
+  bg.addColorStop(1, "#04081a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(120,160,220,0.06)";
+  ctx.lineWidth = 1;
+  const stepX = W * 0.055;
+  const stepY = H * 0.055;
+  ctx.beginPath();
+  for (let x = stepX; x < W; x += stepX) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+  }
+  for (let y = stepY; y < H; y += stepY) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+
+  const unit = Math.min(W, H);
+  const sprite = getGlowSprite();
+
+  // Countdown: 3, 2, 1 — each pops in, holds, then fades out.
+  if (t < 0.6) {
+    const idx = Math.min(2, Math.floor(t / 0.2));
+    const local = (t - idx * 0.2) / 0.2;
+    const num = String(3 - idx);
+    const pop = easeOutBack(Math.min(1, local / 0.45));
+    const fade = local > 0.75 ? Math.max(0, 1 - (local - 0.75) / 0.25) : 1;
+    const fontPx = unit * 0.42;
+    ctx.save();
+    ctx.translate(W / 2, H * 0.48);
+    ctx.scale(pop, pop);
+    ctx.globalAlpha = fade;
+    ctx.shadowColor = "#00adf1";
+    ctx.shadowBlur = 40 * u;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(num, 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  // Finale: greeting + firework bursts.
+  if (t >= 0.6) {
+    const q = Math.min(1, (t - 0.6) / 0.4);
+    // Fireworks first, so the greeting sits on top.
+    for (const b of NEWYEAR_BURSTS) {
+      const bx = b.x * W;
+      const by = b.y * H;
+      const glowR = unit * 0.12 * Math.min(1, q * 3);
+      if (glowR > 0) {
+        ctx.save();
+        ctx.globalAlpha = (1 - q) * 0.6;
+        ctx.drawImage(sprite, bx - glowR / 2, by - glowR / 2, glowR, glowR);
+        ctx.restore();
+      }
+      for (const p of b.parts) {
+        const ease = 1 - Math.pow(1 - q, 2);
+        const r = p.speed * unit * ease;
+        const px = bx + Math.cos(p.ang) * r;
+        const py = by + Math.sin(p.ang) * r + unit * 0.03 * q * q; // slight gravity fall
+        const pr = p.size * unit * (1 - q * 0.5);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - q);
+        ctx.fillStyle = p.cyan ? "#00adf1" : "#ffffff";
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(1, pr), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    const greetProg = Math.min(1, q / 0.35);
+    if (greetProg > 0) {
+      const pop = easeOutBack(greetProg);
+      let fontPx = unit * 0.115;
+      ctx.font = `800 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+      while (fontPx > 10 * u && ctx.measureText("Happy New Year").width > W * 0.86) {
+        fontPx *= 0.94;
+        ctx.font = `800 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
+      }
+      ctx.save();
+      ctx.translate(W / 2, H * 0.5);
+      ctx.scale(pop, pop);
+      ctx.shadowColor = "#00adf1";
+      ctx.shadowBlur = 26 * u;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Happy New Year", 0, 0);
+      ctx.restore();
+      // Cyan underline sweeping out under the greeting.
+      const lineProg = Math.min(1, Math.max(0, (greetProg - 0.5) / 0.5));
+      if (lineProg > 0) {
+        const lineW = W * 0.4 * lineProg;
+        const grad = ctx.createLinearGradient(W / 2 - lineW / 2, 0, W / 2 + lineW / 2, 0);
+        grad.addColorStop(0, "rgba(0,173,241,0)");
+        grad.addColorStop(0.5, "#00adf1");
+        grad.addColorStop(1, "rgba(0,173,241,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(W / 2 - lineW / 2, H * 0.5 + fontPx * 0.7, lineW, Math.max(2, 4 * u));
+      }
+    }
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
 /**
  * Draws the user's image centred over a procedural background with a slow
  * zoom and a slight vertical drift, so the animated backdrop stays visible
@@ -483,14 +1271,15 @@ function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageEl
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
-/** Draws one frame of the motion effect onto a canvas context. */
+/** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). */
 function drawMotionFrame(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   W: number,
   H: number,
   style: MotionStyle,
-  t: number
+  t: number,
+  palette?: string[]
 ) {
   // Procedural animated backgrounds — drawn with no photo, or with the
   // user's photo placed over the background (the backdrop stays visible).
@@ -502,6 +1291,32 @@ function drawMotionFrame(
   if (style === "bargraph") {
     drawBarGraphFrame(ctx, W, H, t);
     if (img) drawImageOverBackground(ctx, img, W, H, t);
+    return;
+  }
+  if (style === "finchart") {
+    // The chart fills the frame and is drawn procedurally. A supplied
+    // reference image is not overlaid: its flat pixels cannot be split
+    // into moving elements, so the look is recreated by the template
+    // (with the reference's bar colours when Gemini matched them).
+    drawFinChartFrame(ctx, W, H, t, palette);
+    return;
+  }
+  if (style === "sale") {
+    // The banner fills the frame and is drawn procedurally; a supplied
+    // reference image is not overlaid.
+    drawSaleFrame(ctx, W, H, t);
+    return;
+  }
+  if (style === "eid") {
+    // The greeting fills the frame and is drawn procedurally; a supplied
+    // reference image is not overlaid.
+    drawEidFrame(ctx, W, H, t);
+    return;
+  }
+  if (style === "newyear") {
+    // The countdown fills the frame and is drawn procedurally; a supplied
+    // reference image is not overlaid.
+    drawNewYearFrame(ctx, W, H, t);
     return;
   }
   if (!img) return;
@@ -571,7 +1386,7 @@ export default function MotionStudio() {
   const [style, setStyle] = useState<MotionStyle>("zoom-in");
   const [duration, setDuration] = useState(10);
   const [fps, setFps] = useState<30 | 60>(30);
-  const [resolution, setResolution] = useState<Resolution>("4k");
+  const [resolution, setResolution] = useState<Resolution>("1080p");
   const [qualityMbps, setQualityMbps] = useState(8);
   const [ratio, setRatio] = useState<Ratio>("16:9");
   const [previewZoom, setPreviewZoom] = useState(100);
@@ -580,6 +1395,23 @@ export default function MotionStudio() {
   const [error, setError] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [suggestion, setSuggestion] = useState("");
+  /** Reference matching: Gemini observes the uploaded reference image and
+      picks the template + parameters that recreate its look. */
+  const [referenceLook, setReferenceLook] = useState<ReferenceLook | null>(null);
+  const [matching, setMatching] = useState(false);
+  const [matchNote, setMatchNote] = useState("");
+  /** Bar palette from the last reference match, read by the canvas draw
+      calls (refs stay fresh inside the preview/render callbacks). */
+  const paletteRef = useRef<string[]>([]);
+  const lastMatchedUrlRef = useRef("");
+  const matchSeqRef = useRef(0);
+
+  /** The contributor picked a template by hand — the reference match no longer applies. */
+  const clearReferenceLook = useCallback(() => {
+    setReferenceLook(null);
+    paletteRef.current = [];
+    setMatchNote("");
+  }, []);
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -626,6 +1458,14 @@ export default function MotionStudio() {
   // Procedural backgrounds are drawn at any size, so 4K is always available for them.
   const can4k = isProceduralStyle(style) || (sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080);
 
+  // Never sit on a disabled resolution: if 4K stops being available
+  // (small source, or no image and not a procedural style), fall back to
+  // 1080p, so the select and the export summary always show the real
+  // output size instead of a 4K the export cannot honour.
+  useEffect(() => {
+    if (resolution === "4k" && !can4k) setResolution("1080p");
+  }, [can4k, resolution]);
+
   const drawPreview = useCallback(
     (t: number) => {
       const canvas = canvasRef.current;
@@ -639,7 +1479,7 @@ export default function MotionStudio() {
         ctx.fillRect(0, 0, previewDims.w, previewDims.h);
         return;
       }
-      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t);
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current);
     },
     [previewDims, style]
   );
@@ -796,7 +1636,7 @@ export default function MotionStudio() {
       const image = await prepareForApi(imageDataUrl);
       const instruction = [
         "You are a stock-video editor. Look at this still image and choose the best camera motion to turn it into a short stock video clip.",
-        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift, starfield, bargraph. (starfield and bargraph are animated backgrounds — the image is placed over the background.)",
+        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift, starfield, bargraph, finchart, sale, eid, newyear. (starfield, bargraph, finchart, sale, eid and newyear are animated backgrounds that need no photo — starfield and bargraph place the image over the background, finchart draws its own financial chart and ignores the image, and sale, eid and newyear draw their own seasonal scene and ignore the image.)",
         "Available durations in seconds: 5, 10, 15, 30.",
         "Reply in exactly this format and nothing else:",
         "Style: <one style id>",
@@ -804,7 +1644,7 @@ export default function MotionStudio() {
         "Reason: <one short sentence>",
       ].join("\n");
       const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
-      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift|starfield|bargraph)/i);
+      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift|starfield|bargraph|finchart|sale|eid|newyear)/i);
       const durationMatch = result.text.match(/Duration:\s*(\d+)/);
       const reasonMatch = result.text.match(/Reason:\s*(.+)/i);
       const pickedStyle = styleMatch?.[1]?.toLowerCase() as MotionStyle | undefined;
@@ -813,6 +1653,7 @@ export default function MotionStudio() {
         setStyle(pickedStyle);
         setDuration(pickedDuration);
         setProgress(0);
+        clearReferenceLook();
         drawPreview(0);
         setSuggestion(
           `Gemini suggests ${TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle}, ${pickedDuration}s` +
@@ -835,6 +1676,98 @@ export default function MotionStudio() {
     }
   };
 
+  /**
+   * Reference matching — Gemini OBSERVES the uploaded reference image and
+   * describes it; the motion engine then recreates that look with the
+   * best-matching template. This is not AI video generation: no model here
+   * makes video, and the flat pixels of the image cannot be split into
+   * separate moving elements. Gemini only looks; the canvas draws.
+   */
+  const observeReference = useCallback(
+    async (dataUrl: string) => {
+      if (!gemini.keySaved) {
+        setMatchNote(
+          "Reference matching needs your own Gemini key — save one with “Set Gemini key” above. Until then, pick any template below — the video is still drawn by the motion engine."
+        );
+        return;
+      }
+      const seq = ++matchSeqRef.current;
+      setMatching(true);
+      setMatchNote("");
+      try {
+        const image = await prepareForApi(dataUrl);
+        const instruction = [
+          "You are a stock-video art director. Look at this reference image and describe what it looks like, so a procedural motion engine can recreate the same look.",
+          "Reply in exactly this format and nothing else:",
+          "Subject: <exactly one of: financial-chart, bar-graph, starfield, product, landscape, portrait, other>",
+          "Colours: <up to 4 dominant colours as #rrggbb hex values, comma-separated, most dominant first>",
+          "Direction: <exactly one of: left, right, none — which way the subject faces or the empty space lies>",
+          "Pace: <exactly one of: slow, normal, fast — how calm or energetic the image feels>",
+          "Summary: <one short sentence describing the image: subject, colours, layout, mood>",
+          "financial-chart means a bar/line chart or graph. starfield means a dark night sky with stars. product means a single product or object. landscape means scenery or a wide view. portrait means a person or animal close-up.",
+        ].join("\n");
+        const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
+        if (seq !== matchSeqRef.current) return; // a newer reference superseded this one
+        const text = result.text;
+        const subjectMatch = text.match(/Subject:\s*(financial-chart|bar-graph|starfield|product|landscape|portrait|other)/i);
+        const coloursMatch = text.match(/Colours:\s*([^\n]+)/i);
+        const directionMatch = text.match(/Direction:\s*(left|right|none)/i);
+        const paceMatch = text.match(/Pace:\s*(slow|normal|fast)/i);
+        const summaryMatch = text.match(/Summary:\s*(.+)/i);
+        const subject = subjectMatch?.[1]?.toLowerCase() ?? "other";
+        const palette = (coloursMatch?.[1] ?? "")
+          .split(",")
+          .map((c) => c.trim())
+          .filter((c) => /^#[0-9a-fA-F]{6}$/.test(c))
+          .slice(0, 4);
+        const direction = directionMatch?.[1]?.toLowerCase() ?? "none";
+        const pace = (paceMatch?.[1]?.toLowerCase() ?? "normal") as "slow" | "normal" | "fast";
+        const summary = summaryMatch?.[1]?.trim() || "A reference image.";
+        // Map the observed subject to the template that recreates its look.
+        let nextStyle: MotionStyle = "zoom-in";
+        if (subject === "financial-chart") nextStyle = "finchart";
+        else if (subject === "bar-graph") nextStyle = "bargraph";
+        else if (subject === "starfield") nextStyle = "starfield";
+        else if (subject === "portrait") nextStyle = "drift";
+        else if (subject === "landscape")
+          nextStyle = direction === "left" ? "pan-left" : direction === "right" ? "pan-right" : "zoom-pan";
+        else if (subject === "product") nextStyle = "zoom-in";
+        const nextDuration = pace === "slow" ? 15 : pace === "fast" ? 5 : 10;
+        setReferenceLook({
+          subject,
+          summary,
+          palette,
+          direction: direction === "none" ? null : (direction as "left" | "right"),
+          pace,
+        });
+        paletteRef.current = nextStyle === "finchart" ? palette : [];
+        setStyle(nextStyle);
+        setDuration(nextDuration);
+        setProgress(0);
+        drawPreview(0);
+      } catch (e) {
+        if (seq === matchSeqRef.current && !(e instanceof DOMException && e.name === "AbortError")) {
+          setMatchNote("Could not read this reference — pick a template below. (The video is still drawn by the motion engine.)");
+        }
+      } finally {
+        if (seq === matchSeqRef.current) setMatching(false);
+      }
+    },
+    [gemini, drawPreview]
+  );
+
+  // When a new reference image is loaded, Gemini observes it automatically
+  // and the matching template is applied. Each image is matched once.
+  useEffect(() => {
+    if (!hasImage || !imageDataUrl) return;
+    if (lastMatchedUrlRef.current === imageDataUrl) return;
+    lastMatchedUrlRef.current = imageDataUrl;
+    setReferenceLook(null);
+    paletteRef.current = [];
+    setMatchNote("");
+    void observeReference(imageDataUrl);
+  }, [hasImage, imageDataUrl, observeReference]);
+
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) {
@@ -856,6 +1789,7 @@ export default function MotionStudio() {
     setFps(p.fps);
     setResolution(p.resolution);
     setProgress(0);
+    clearReferenceLook();
     setPresetMsg(`Applied preset "${p.name}".`);
     drawPreview(0);
   };
@@ -963,14 +1897,16 @@ export default function MotionStudio() {
         const stopped = new Promise<void>((resolve) => {
           recorder.onstop = () => resolve();
         });
+        // Reference-matched palette, snapshotted for this render.
+        const palette = paletteRef.current;
         recorder.start();
         await new Promise<void>((resolve) => {
           const start = performance.now();
           const tick = (now: number) => {
             const t = Math.min((now - start) / (s.duration * 1000), 1);
-            drawMotionFrame(octx, img, s.w, s.h, s.style, t);
+            drawMotionFrame(octx, img, s.w, s.h, s.style, t, palette);
             if (pctx && previewCanvas) {
-              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t);
+              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t, palette);
             }
             setJob({ progress: t });
             if (t < 1) {
@@ -1054,6 +1990,7 @@ export default function MotionStudio() {
         tone="dark"
         columns="lg:grid-cols-[360px_minmax(0,1fr)]"
         titles={["Upload, Keys & Templates", "Live Preview & Export"]}
+        hideHeaderFor={["Upload, Keys & Templates", "Live Preview & Export"]}
       >
         {/* ---------- LEFT: upload, key pool, templates ---------- */}
         <div>
@@ -1113,6 +2050,42 @@ export default function MotionStudio() {
               Random Image
             </button>
           </div>
+
+          {/* Reference match — what Gemini saw in the uploaded image */}
+          {hasImage && (
+            <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
+              {matching ? (
+                <p className="text-sm font-semibold text-slate-200">✦ Matching your reference…</p>
+              ) : referenceLook ? (
+                <>
+                  <p className="text-sm font-semibold text-slate-200">✦ Reference match</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    Reference looks like {referenceLook.subject === "other" ? "a photo" : `a ${referenceLook.subject.replace("-", " ")}`} —{" "}
+                    {referenceLook.summary}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    Using: {TEMPLATES.find((t) => t.id === style)?.name ?? style} • {duration}s
+                    {referenceLook.palette.length > 0 && style === "finchart" ? " • bar colours taken from your reference" : ""}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                    Gemini only observes the reference — the video itself is drawn by the motion engine.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={clearReferenceLook}
+                    className="mt-2 rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+                  >
+                    Clear match — use my own template choice
+                  </button>
+                </>
+              ) : (
+                <p className="text-xs leading-relaxed text-slate-400">
+                  {matchNote ||
+                    "Upload a reference image and Gemini will observe it and pick the template that matches its look."}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Gemini Key Pool — shared with the Metadata page */}
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
@@ -1185,6 +2158,7 @@ export default function MotionStudio() {
                   const random = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)]!;
                   setStyle(random.id);
                   setProgress(0);
+                  clearReferenceLook();
                   drawPreview(0);
                 }}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
@@ -1202,6 +2176,7 @@ export default function MotionStudio() {
                     onClick={() => {
                       setStyle(t.id);
                       setProgress(0);
+                      clearReferenceLook();
                       drawPreview(0);
                     }}
                     aria-pressed={style === t.id}
@@ -1405,6 +2380,9 @@ export default function MotionStudio() {
                   {!can4k && hasImage && sourceSize
                     ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
                     : ""}
+                  {!can4k && !hasImage && !isProceduralStyle(style)
+                    ? " — 4K unlocks with a source of at least 1920 × 1080, or a procedural background."
+                    : ""}
                 </p>
               </div>
 
@@ -1544,13 +2522,25 @@ export default function MotionStudio() {
                       )}
                       {job.error && <p className="mt-1 text-xs font-medium text-red-300">{job.error}</p>}
                       {job.status === "done" && job.downloadUrl && (
-                        <a
-                          href={job.downloadUrl}
-                          download={job.settings.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
-                          className="mt-2 inline-block rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
-                        >
-                          Download video ({job.settings.format === "mp4" ? ".mp4" : ".webm"}) ↓
-                        </a>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <a
+                            href={job.downloadUrl}
+                            download={job.settings.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
+                            className="inline-block rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                          >
+                            Download video ({job.settings.format === "mp4" ? ".mp4" : ".webm"}) ↓
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (job.downloadUrl) URL.revokeObjectURL(job.downloadUrl);
+                              setJobs((prev) => prev.filter((j) => j.id !== job.id));
+                            }}
+                            className="rounded-lg border border-red-900/60 bg-red-950/60 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-900/60"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       )}
                     </li>
                   ))}

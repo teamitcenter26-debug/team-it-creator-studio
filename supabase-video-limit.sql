@@ -40,13 +40,18 @@ drop policy if exists "Users can view own monthly usage" on public.user_monthly_
 create policy "Users can view own monthly usage"
   on public.user_monthly_usage for select using (auth.uid() = user_id);
 
+-- N3 fix (2026-12-02, supabase-quota-enforcement.sql): the direct
+-- INSERT / UPDATE policies are GONE on purpose. The counter is written
+-- only by the SECURITY DEFINER RPCs check_quota / record_quota_use.
+-- Do NOT re-add an insert/update policy here.
 drop policy if exists "Users can insert own monthly usage" on public.user_monthly_usage;
-create policy "Users can insert own monthly usage"
-  on public.user_monthly_usage for insert with check (auth.uid() = user_id);
-
 drop policy if exists "Users can update own monthly usage" on public.user_monthly_usage;
-create policy "Users can update own monthly usage"
-  on public.user_monthly_usage for update using (auth.uid() = user_id);
+
+-- The original file never granted anything on this table, so the
+-- website's own read of the monthly count was denied (the counter
+-- silently never enforced). SELECT here makes the display work; only
+-- the RPCs can write.
+grant select on public.user_monthly_usage to authenticated;
 
 drop policy if exists "Owner can view all monthly usage" on public.user_monthly_usage;
 create policy "Owner can view all monthly usage"

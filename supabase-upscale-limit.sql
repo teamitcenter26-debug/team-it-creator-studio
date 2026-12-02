@@ -17,6 +17,13 @@
 --     (default 10 when unreadable).
 -- One row per user (user_id primary key) — the count never resets.
 --
+-- N3 NOTE (2026-12-02, supabase-quota-enforcement.sql): the server-side
+-- RPC record_upscale_use() now exists for this counter (atomic +1,
+-- refused at 10, never resettable). The direct INSERT / UPDATE policies
+-- below STAY until the desktop app migrates to that RPC — removing them
+-- first would break the desktop app's counting. See SECTION C of
+-- supabase-quota-enforcement.sql before touching these policies.
+--
 -- NOTE: an earlier draft of this file added a daily `upscales` column
 -- to public.user_daily_usage. That shape was WRONG for a lifetime
 -- allowance and was never run live. If it was ever run by mistake,

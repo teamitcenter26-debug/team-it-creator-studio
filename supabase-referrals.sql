@@ -308,13 +308,13 @@ drop policy if exists "Users can view own daily usage" on public.user_daily_usag
 create policy "Users can view own daily usage"
   on public.user_daily_usage for select using (auth.uid() = user_id);
 
+-- N3 fix (2026-12-02, supabase-quota-enforcement.sql): the direct
+-- INSERT / UPDATE policies are GONE on purpose. The counter is written
+-- only by the SECURITY DEFINER RPCs check_quota / record_quota_use
+-- (atomic +1, refused at the limit, never resettable by the user).
+-- Do NOT re-add an insert/update policy here.
 drop policy if exists "Users can insert own daily usage" on public.user_daily_usage;
-create policy "Users can insert own daily usage"
-  on public.user_daily_usage for insert with check (auth.uid() = user_id);
-
 drop policy if exists "Users can update own daily usage" on public.user_daily_usage;
-create policy "Users can update own daily usage"
-  on public.user_daily_usage for update using (auth.uid() = user_id);
 
 drop policy if exists "Owner can view all daily usage" on public.user_daily_usage;
 create policy "Owner can view all daily usage"
@@ -374,10 +374,24 @@ create table if not exists public.app_config (
 alter table public.app_config enable row level security;
 
 -- Public config reads (e.g. the Free daily limit) must work for
--- signed-out visitors too, so anon can SELECT.
+-- signed-out visitors too, so anon can SELECT — EXCEPT the two secret
+-- tracker keys (N2 fix, 2026-12-02, supabase-tracker-keys-lockdown.sql):
+-- adobe_api_key / shutterstock_api_token are readable ONLY by the
+-- owner; everyone else reads every other key. The tracker searches
+-- run through the tracker-search Edge Function, which reads the keys
+-- with the service-role key and never sends them to a browser.
 drop policy if exists "Anyone can view app config" on public.app_config;
-create policy "Anyone can view app config"
-  on public.app_config for select using (true);
+create policy "Anyone can view public app config"
+  on public.app_config for select
+  using (key not in ('adobe_api_key', 'shutterstock_api_token'));
+
+drop policy if exists "Owner can view tracker keys" on public.app_config;
+create policy "Owner can view tracker keys"
+  on public.app_config for select
+  using (
+    key in ('adobe_api_key', 'shutterstock_api_token')
+    and (auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com'
+  );
 
 drop policy if exists "Owner can update app config" on public.app_config;
 create policy "Owner can update app config"
@@ -694,7 +708,7 @@ grant update on public.referral_commissions to authenticated;
 grant select on public.commission_ledger to authenticated;
 grant select, insert on public.withdrawal_requests to authenticated;
 grant update on public.withdrawal_requests to authenticated;
-grant select, insert, update on public.user_daily_usage to authenticated;
+grant select on public.user_daily_usage to authenticated;
 grant select, insert on public.referral_clicks to anon, authenticated;
 grant select on public.app_config to anon, authenticated;
 grant update on public.app_config to authenticated;

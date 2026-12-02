@@ -41,7 +41,7 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} — home`}>
-          <Image src="/team-it-centre-logo.png" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
+          <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
             <span className="block text-xs text-slate-500">A product of Team IT Center</span>
@@ -51,7 +51,11 @@ export default function Header() {
           {VISIBLE_LINKS.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</Link>
           ))}
-          <Link href="/login" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Login</Link>
+          {loggedIn ? (
+            <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Dashboard</Link>
+          ) : (
+            <Link href="/login" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Login</Link>
+          )}
         </nav>
         <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium lg:hidden" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
           {open ? "Close menu" : "Menu"}
@@ -63,7 +67,13 @@ export default function Header() {
             {VISIBLE_LINKS.map((l) => (
               <li key={l.href}><Link href={l.href} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</Link></li>
             ))}
-            <li><Link href="/login" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Login</Link></li>
+            <li>
+              {loggedIn ? (
+                <Link href="/dashboard" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Dashboard</Link>
+              ) : (
+                <Link href="/login" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Login</Link>
+              )}
+            </li>
           </ul>
         </nav>
       )}

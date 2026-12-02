@@ -2,12 +2,15 @@
 
 /**
  * DownloadCard — the Windows download section of /image-upscaler.
- * G5 SAFE DEFAULT (owner, 2026-12-02): the v1.0.0 installer is built
- * and verified locally but not yet published, so the download button
- * is hidden and no download link is exposed anywhere. Re-enable only
- * when the release exists and is separately approved (Gate G9).
+ * LIVE (owner, 2026-12-02): v1.0.5 is verified and published — the
+ * installer is hosted on the owner's Google Drive (the GitHub Releases
+ * asset can only be uploaded from his PC, so Drive is the live source
+ * for now). Version 1.0.5, Windows 10/11 64-bit, about 146 MB.
  * Rendered only inside ToolGate (active plan required).
  */
+export const DESKTOP_APP_DOWNLOAD_URL =
+  "https://drive.google.com/file/d/1PJQ0mAzWF5nfT4BLabFyfOFYcnt4560d/view?usp=drivesdk";
+
 export default function DownloadCard() {
   return (
     <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
@@ -15,19 +18,21 @@ export default function DownloadCard() {
         <div>
           <h2 className="text-2xl font-bold text-navy">Download the desktop app</h2>
           <p className="mt-2 max-w-2xl text-slate-600">
-            Version 1.0.0 for Windows 11 (64-bit). About 143 MB. Once the download opens, install it, then log in
+            Version 1.0.5 for Windows 10 and 11 (64-bit). About 146 MB. Once the download opens, install it, then log in
             with the same email and password you use on this website — an active plan is required.
           </p>
           <p className="mt-2 text-sm text-slate-500">
-            System: Windows 11, 8 GB RAM or more, SSD recommended.
+            System: Windows 10 or 11, 8 GB RAM or more, SSD recommended.
           </p>
         </div>
-        <span
-          aria-disabled="true"
-          className="inline-flex shrink-0 cursor-not-allowed items-center gap-2 rounded-full bg-slate-300 px-8 py-4 text-lg font-bold text-slate-600"
+        <a
+          href={DESKTOP_APP_DOWNLOAD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan px-8 py-4 text-lg font-bold text-white shadow-sm transition hover:bg-navy"
         >
-          Download coming soon
-        </span>
+          Download for Windows
+        </a>
       </div>
       <ol className="mt-8 grid gap-4 text-slate-600 md:grid-cols-3">
         <li className="rounded-xl bg-bg p-4"><strong className="text-navy">1. Download &amp; install</strong><br />When the download opens, run the installer and follow the steps. It adds a Start menu and desktop shortcut.</li>

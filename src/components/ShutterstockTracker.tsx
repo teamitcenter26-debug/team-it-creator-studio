@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import ToolGate from "@/components/ToolGate";
 import { useDailyQuota } from "@/lib/dailyLimit";
+import { getSupabase } from "@/lib/supabase/client";
+import { getTrackerComingSoonShown } from "@/lib/trackerKeys";
+import {
+  trackerContributorPortfolio,
+  trackerKeyStatus,
+  trackerSearch,
+} from "@/lib/trackerSearch";
 import {
   callGeminiWithPool,
   maskKey,
@@ -12,8 +19,8 @@ import {
 
 /**
  * Shutterstock Tracker — search Shutterstock by keyword or by a
- * contributor's Shutterstock ID, straight from the browser. Built
- * in the same way as the Adobe Stock Tracker, one panel below it.
+ * contributor's Shutterstock ID. Built in the same way as the
+ * Adobe Stock Tracker, one panel below it.
  *
  * Data comes ONLY from the official Shutterstock API
  * (https://api.shutterstock.com/v2 — GET /images/search and GET
@@ -21,17 +28,24 @@ import {
  * demo or invented: if the API does not return a field, it is not
  * shown.
  *
- * TWO KEYS (owner fix, 2026-12-02 — the old "one Gemini key
- * for everything" was wrong and Shutterstock rejects the
- * Gemini key as a Bearer token with 401/403): the
- * Shutterstock SEARCH needs its own Shutterstock API token
- * (from a Shutterstock developer application, localStorage
- * itcs_shutterstock_token), sent as Authorization: Bearer.
+ * TWO KEYS (owner, 2026-12-02 — FINAL split):
+ * the Shutterstock SEARCH runs on ONE shared Shutterstock
+ * API token (from a Shutterstock developer application),
+ * set once by the owner in the Admin panel
+ * (public.app_config key `shutterstock_api_token`).
+ * N2 FIX (2026-12-02): the search no longer calls
+ * Shutterstock from this browser — it goes through the
+ * tracker-search Edge Function, which holds the token
+ * server-side. The token NEVER reaches a contributor's
+ * browser, and this file never reads it. The Gemini key is not a
+ * Shutterstock token and Shutterstock rejects it with
+ * 401/403 (owner fix, 2026-12-02). The token box was
+ * REMOVED from the contributor panel; contributors never
+ * enter a Shutterstock token.
  * The Gemini key (Google AI Studio, localStorage
  * itcs_tracker_api_key, shared with the Adobe Stock Tracker)
- * is ONLY for Generate Prompt. Both live in AI Prompt
- * Settings, are stored in this browser only, and are never
- * sent to our servers.
+ * is ONLY for Generate Prompt. It is the only key box in
+ * the contributor panel, stored in this browser only.
  *
  * Verified from Shutterstock's own docs (official JS SDK docs +
  * API reference summaries, 2026-12-01):
@@ -77,10 +91,7 @@ import {
  *  - Undiscovered → random (no undiscovered value exists; random
  *    surfaces non-top content, the closest available)
  */
-
-const SHUTTERSTOCK_API_URL = "https://api.shutterstock.com/v2";
 const TRACKER_KEY_STORAGE = "itcs_tracker_api_key";
-const SHUTTERSTOCK_TOKEN_STORAGE = "itcs_shutterstock_token";
 const PAGE_SIZE = 24;
 
 type SortId = "relevance" | "creation" | "featured" | "undiscovered";
@@ -241,19 +252,6 @@ function readTrackerKey(): string | null {
   }
 }
 
-// The Shutterstock API token (localStorage
-// itcs_shutterstock_token) — the ONLY credential the
-// Shutterstock search accepts (owner fix, 2026-12-02: the
-// Gemini key sent as Bearer got 401/403).
-function readShutterstockToken(): string | null {
-  try {
-    const raw = window.localStorage.getItem(SHUTTERSTOCK_TOKEN_STORAGE);
-    return raw && raw.trim() ? raw.trim() : null;
-  } catch {
-    return null;
-  }
-}
-
 async function fetchImageDataUrl(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Shutterstock's image server returned ${res.status}.`);
@@ -322,15 +320,18 @@ export default function ShutterstockTracker() {
   const [showSettingsKey, setShowSettingsKey] = useState(false);
   const [settingsNote, setSettingsNote] = useState("");
 
-  // Shutterstock API token — the ONLY credential the Shutterstock
-  // search accepts (owner fix, 2026-12-02: the Gemini key sent as
-  // Bearer got 401/403).
-  const [shutterstockToken, setShutterstockToken] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : readShutterstockToken()
-  );
-  const [shutterstockTokenInput, setShutterstockTokenInput] = useState("");
-  const [showShutterstockToken, setShowShutterstockToken] = useState(false);
-  const [shutterstockNote, setShutterstockNote] = useState("");
+  // Shared Shutterstock API token — set once by the owner in the
+  // Admin panel (owner, 2026-12-02 — FINAL). Contributors never
+  // enter a Shutterstock token; search uses this shared token for
+  // everyone. N2 FIX: the token is held server-side by the
+  // tracker-search Edge Function — this file only learns WHETHER a
+  // token is set (for the notice + Search button), never the token
+  // itself. null = status not known yet.
+  const [sharedTokenSet, setSharedTokenSet] = useState<boolean | null>(null);
+
+  // Small inline "Coming Soon" notice (owner, 2026-12-02): shown by
+  // default; the owner hides it from the Admin panel.
+  const [comingSoonShown, setComingSoonShown] = useState(true);
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("relevance");
@@ -360,11 +361,23 @@ export default function ShutterstockTracker() {
 
   // Re-read the shared key whenever this panel opens, so a key
   // saved in the other tracker (or another tab) is picked up
-  // without a reload.
+  // without a reload. Also load the shared Shutterstock token
+  // status the owner set in the Admin panel.
   useEffect(() => {
     if (expanded) {
       const fresh = readTrackerKey();
       if (fresh !== trackerKey) setTrackerKey(fresh);
+      const supabase = getSupabase();
+      if (!supabase) {
+        // No client — the search reports the problem when tried.
+      } else {
+        void trackerKeyStatus(supabase).then((status) => {
+          if (status) setSharedTokenSet(status.shutterstockTokenSet);
+        });
+        void getTrackerComingSoonShown(supabase).then((shown) => {
+          setComingSoonShown(shown);
+        });
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded]);
@@ -397,34 +410,6 @@ export default function ShutterstockTracker() {
     setSettingsNote("Gemini API key removed from this browser.");
   };
 
-  const saveShutterstockToken = () => {
-    const value = shutterstockTokenInput.trim();
-    if (!value) {
-      setShutterstockNote("Paste your Shutterstock API token first.");
-      return;
-    }
-    try {
-      window.localStorage.setItem(SHUTTERSTOCK_TOKEN_STORAGE, value);
-    } catch {
-      setShutterstockNote("This browser would not save the token — the Tracker will not work here.");
-      return;
-    }
-    setShutterstockToken(value);
-    setShutterstockTokenInput("");
-    setShutterstockNote("Shutterstock API token saved in this browser only.");
-  };
-
-  const clearShutterstockToken = () => {
-    try {
-      window.localStorage.removeItem(SHUTTERSTOCK_TOKEN_STORAGE);
-    } catch {
-      // Storage unavailable — forget it for this session.
-    }
-    setShutterstockToken(null);
-    setShutterstockTokenInput("");
-    setShutterstockNote("Shutterstock API token removed from this browser.");
-  };
-
   const runSearch = async (nextPage: number, opts?: { sort?: SortId; type?: TypeId; filters?: Filters }) => {
     const q = query.trim();
     const useSort = opts?.sort ?? sort;
@@ -434,16 +419,10 @@ export default function ShutterstockTracker() {
       setSearchError("Type a keyword or a contributor ID first.");
       return;
     }
-    // Fresh read: the token may have been saved just now.
-    // Owner fix, 2026-12-02: the search is gated on the SHUTTERSTOCK
-    // token — the Gemini key is not a Shutterstock token and
-    // Shutterstock rejects it (401/403).
-    const token = shutterstockToken ?? readShutterstockToken();
-    if (!token) {
-      setSearchError("No Shutterstock API token saved yet — add your token in AI Prompt Settings above to search.");
-      return;
-    }
-    if (token !== shutterstockToken) setShutterstockToken(token);
+    // N2 FIX: search runs through the tracker-search Edge Function,
+    // which holds the shared Shutterstock token server-side. The
+    // browser never sees the token. The Gemini key is not a
+    // Shutterstock token and Shutterstock rejects it (401/403).
     setLoading(true);
     setSearchError("");
     const isCreator = /^\d+$/.test(q);
@@ -458,30 +437,24 @@ export default function ShutterstockTracker() {
     params.set("safe", useFilters.safe);
     if (useFilters.orientation !== "all") params.set("orientation", useFilters.orientation);
     const isVideo = useType === "video";
-    const endpoint = isVideo ? "/videos/search" : "/images/search";
     if (!isVideo && useType !== "all") params.set("image_type", useType);
     try {
-      const res = await fetch(`${SHUTTERSTOCK_API_URL}${endpoint}?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        let detail = "";
-        try {
-          const body = (await res.json()) as { message?: string; error?: string };
-          detail = body.message ?? body.error ?? "";
-        } catch {
-          // Error body is not JSON — keep the status only.
-        }
-        if (res.status === 429) {
-          throw new Error("Shutterstock rate-limited this search (HTTP 429). Wait a little and try again.");
-        }
-        if ((res.status === 401 || res.status === 403) && !detail) {
-          detail =
-            "Shutterstock rejected the API token — check that the Shutterstock API token saved in AI Prompt Settings is valid.";
-        }
-        throw new Error(`Shutterstock returned an error (HTTP ${res.status}). ${detail}`.trim());
+      const result = await trackerSearch(
+        getSupabase(),
+        "shutterstock",
+        params.toString(),
+        isVideo,
+      );
+      if (!result.ok) {
+        // Keep the notice/button state honest: a key_not_set answer
+        // means the owner has not set a token; any other answer
+        // means a token exists (even if this search failed).
+        if (result.code === "key_not_set") setSharedTokenSet(false);
+        else setSharedTokenSet(true);
+        throw new Error(result.message);
       }
-      const data = (await res.json()) as {
+      setSharedTokenSet(true);
+      const data = result.data as {
         total_count?: number;
         data?: (RawImage | RawVideo)[];
       };
@@ -492,13 +465,9 @@ export default function ShutterstockTracker() {
       setSearchedQuery(q);
       setSearchMode(isCreator ? "creator" : "words");
     } catch (e) {
-      if (e instanceof TypeError) {
-        setSearchError(
-          "Could not reach api.shutterstock.com from this browser. Check your connection and try again."
-        );
-      } else {
-        setSearchError(e instanceof Error ? e.message : "Search failed. Try again.");
-      }
+      // The proxy library already turns a failed call into a plain
+      // message ("Could not reach the Shutterstock search service…").
+      setSearchError(e instanceof Error ? e.message : "Search failed. Try again.");
       setResults([]);
       setNbResults(0);
     } finally {
@@ -549,19 +518,13 @@ export default function ShutterstockTracker() {
       return;
     }
     if (cached?.status === "loading") return;
-    const token = shutterstockToken ?? readShutterstockToken();
-    if (!token) {
-      setPortfolios((prev) => ({ ...prev, [cid]: { status: "error", url: "" } }));
-      return;
-    }
+    // N2 FIX: the contributor lookup goes through the tracker-search
+    // Edge Function too — the token never reaches this browser.
     setPortfolios((prev) => ({ ...prev, [cid]: { status: "loading", url: "" } }));
     try {
-      const res = await fetch(
-        `${SHUTTERSTOCK_API_URL}/contributors/${encodeURIComponent(cid)}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!res.ok) throw new Error(`Shutterstock returned HTTP ${res.status}.`);
-      const data = (await res.json()) as { portfolio_url?: string };
+      const result = await trackerContributorPortfolio(getSupabase(), cid);
+      if (!result.ok) throw new Error(result.message);
+      const data = result.data as { portfolio_url?: string };
       const portfolioUrl = data.portfolio_url;
       if (!portfolioUrl) throw new Error("No portfolio link returned.");
       setPortfolios((prev) => ({ ...prev, [cid]: { status: "done", url: portfolioUrl } }));
@@ -586,10 +549,10 @@ export default function ShutterstockTracker() {
         );
       }
       if (quota.isFree && quota.userId) {
-        const fresh = await quota.refreshUsage();
-        if (fresh !== null && fresh >= quota.limit) {
+        const check = await quota.checkLimit();
+        if (!check.allowed) {
           throw new Error(
-            `You have reached today's limit of ${quota.limit} metadata generations. It resets tomorrow.`
+            `You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`
           );
         }
       }
@@ -665,19 +628,13 @@ export default function ShutterstockTracker() {
             write its image prompt with your saved Gemini API key.
           </p>
 
-          {/* No Shutterstock token yet — honest notice, pointing to AI Prompt Settings. */}
-          {!shutterstockToken && (
+          {/* No shared Shutterstock token yet — honest notice. The owner
+              sets the token once in the Admin panel; contributors never
+              enter a Shutterstock token (owner, 2026-12-02 — FINAL). */}
+          {sharedTokenSet === false && (
             <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
-              No Shutterstock API token saved yet — the Tracker cannot search without one. Add
-              your token in{" "}
-              <button
-                type="button"
-                onClick={() => setAiSettingsOpen(true)}
-                className="font-semibold underline underline-offset-2"
-              >
-                AI Prompt Settings
-              </button>{" "}
-              below. Your key is stored in this browser only and is never sent to our servers.
+              No Shutterstock API token set yet — the Tracker cannot search without one. Ask the
+              owner to set the Shutterstock API token in the Admin panel.
             </p>
           )}
 
@@ -699,8 +656,8 @@ export default function ShutterstockTracker() {
             />
             <button
               type="submit"
-              disabled={loading || !shutterstockToken}
-              title={!shutterstockToken ? "Add your Shutterstock API token in AI Prompt Settings first" : undefined}
+              disabled={loading || sharedTokenSet === false}
+              title={sharedTokenSet === false ? "The owner needs to set the Shutterstock API token in the Admin panel first" : undefined}
               className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               <SearchIcon />
@@ -782,68 +739,28 @@ export default function ShutterstockTracker() {
             </div>
           </div>
 
-          {/* AI Prompt Settings — two keys: Shutterstock (search) + Gemini (Generate Prompt). */}
+          {/* AI Prompt Settings — Gemini only (owner, 2026-12-02 — FINAL):
+              the Shutterstock token box was removed from the contributor
+              panel. The token for search is set once by the owner in the
+              Admin panel; the Gemini key here runs Generate Prompt. */}
           {aiSettingsOpen && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
               <p className="font-semibold text-slate">AI Prompt Settings</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                Two keys, two jobs — both stored in this browser only and never sent to our servers.
-                The Shutterstock API token runs the search; the Gemini API key runs Generate Prompt.
+                Your Gemini API key — stored in this browser only and never sent to our servers.
+                It runs Generate Prompt. The Shutterstock API token for search is set once by
+                the owner in the Admin panel.
               </p>
-              {/* Shutterstock API token — the search credential (owner fix, 2026-12-02). */}
-              <p className="mt-4 font-semibold text-slate">Shutterstock API token — for search</p>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                Get it free from your Shutterstock account: create an application at
-                shutterstock.com/account/developers/apps, then Generate token on the application page
-                and copy the token it shows you.
-              </p>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <input
-                  type={showShutterstockToken ? "text" : "password"}
-                  value={shutterstockTokenInput}
-                  onChange={(e) => setShutterstockTokenInput(e.target.value)}
-                  placeholder="Paste your Shutterstock API token"
-                  aria-label="Shutterstock API token"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowShutterstockToken((v) => !v)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400"
-                >
-                  {showShutterstockToken ? "Hide" : "Show"}
-                </button>
-                <button
-                  type="button"
-                  onClick={saveShutterstockToken}
-                  className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
-                >
-                  Save token
-                </button>
-                {/* Owner, 2026-12-02: button beside Save — opens the Shutterstock
-                    developer apps page in a new tab so contributors can get their token. */}
-                <a
-                  href="https://www.shutterstock.com/account/developers/apps"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400"
-                >
-                  Get a Shutterstock API token
-                </a>
-                {shutterstockToken && (
-                  <button
-                    type="button"
-                    onClick={clearShutterstockToken}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:border-red-300"
-                  >
-                    Remove token
-                  </button>
-                )}
-              </div>
-              <p className="mt-2 text-sm text-slate-600">
-                {shutterstockToken ? `Token saved: ${maskKey(shutterstockToken)}` : "No token saved yet."}
-              </p>
-              {shutterstockNote && <p className="mt-1 text-sm text-slate-600">{shutterstockNote}</p>}
+              {/* Small inline "Coming Soon" notice (owner, 2026-12-02):
+                  sits where the Shutterstock token box was removed —
+                  NOT a big navy board like Remove Background.
+                  Shown/hidden from the Admin panel. */}
+              {comingSoonShown && (
+                <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  <span className="font-semibold">Coming Soon</span> — the Shutterstock API token
+                  is now set by the owner in the Admin panel.
+                </p>
+              )}
               <p className="mt-4 font-semibold text-slate">Gemini API key — for Generate Prompt</p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <input

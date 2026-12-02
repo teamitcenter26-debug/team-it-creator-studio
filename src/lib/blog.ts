@@ -6,6 +6,10 @@
 // wording on the owner's voice instruction (copyright — the originals were
 // transcribed exactly from the reference). Same facts, structure, headings,
 // FAQs, dates, read times, categories and tags; wording rewritten fresh.
+// 2026-12-02: ALL 28 dates set to 2026-12-02 (the day we rewrote the articles) on the
+// owner's voice instruction - the Feb-Apr 2026 dates were the reference site's, not ours.
+// The two newest posts (Illustrator Script Library, AI Motion Video Studio) moved to the
+// top so the list is genuinely newest-first.
 // Article bodies are NOT written here — the owner dictates them step by
 // step after the page is finished. Each article view shows the supplied
 // title, category, date, tags and description only.
@@ -21,9 +25,10 @@ export type BlogPost = {
   readTime?: string;
   /** Full article text, REGENERATED 2026-12-02 in fresh wording (owner
       instruction, copyright); originally transcribed exactly from the
-      reference page the owner supplied. "lines" renders each string as its own plain text
-      line — that is how the reference shows its markdown table and its
-      ```csv code block. Posts without a body show the "coming soon" note. */
+      reference page the owner supplied. "table" renders a markdown table
+      as a real formatted table; "lines" renders each string as its own
+      plain text line — that is how the reference shows its ```csv code
+      block. Posts without a body show the "coming soon" note. */
   body?: ArticleBlock[];
 };
 
@@ -31,6 +36,7 @@ export type ArticleBlock =
   | { type: "p"; text: string }
   | { type: "h2"; text: string }
   | { type: "lines"; lines: string[] }
+  | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "faq"; items: { q: string; a: string }[] }
   | { type: "lead"; lead: string; text: string };
 
@@ -45,17 +51,16 @@ const SHUTTERSTOCK_CSV_BODY: ArticleBlock[] = [
   { type: "h2", text: "The exact Shutterstock CSV template" },
   { type: "p", text: "There are seven columns, in this sequence. The first four are compulsory. The final three are optional switches, and you can drop them altogether when they do not apply." },
   {
-    type: "lines",
-    lines: [
-      "| Column | Required? | What goes in it |",
-      "| --- | --- | --- |",
-      "| Filename | Yes | The exact name of the uploaded file, extension included |",
-      "| Description | Yes | One factual sentence in English, 5 words minimum, 2,048 characters maximum |",
-      "| Keywords | Yes | Comma-separated, minimum 7, maximum 50 |",
-      "| Categories | Yes | 1 or 2 categories from the official list, comma-separated |",
-      "| Editorial | No | Yes or No |",
-      "| Mature content | No | Yes or No |",
-      "| Illustration | No | Yes or No |",
+    type: "table",
+    headers: ["Column", "Required?", "What goes in it"],
+    rows: [
+      ["Filename", "Yes", "The exact name of the uploaded file, extension included"],
+      ["Description", "Yes", "One factual sentence in English, 5 words minimum, 2,048 characters maximum"],
+      ["Keywords", "Yes", "Comma-separated, minimum 7, maximum 50"],
+      ["Categories", "Yes", "1 or 2 categories from the official list, comma-separated"],
+      ["Editorial", "No", "Yes or No"],
+      ["Mature content", "No", "Yes or No"],
+      ["Illustration", "No", "Yes or No"],
     ],
   },
   { type: "p", text: "Here is what a genuine row looks like:" },
@@ -1971,299 +1976,13 @@ const BRAND = "Team IT Creator Studio";
 
 export const BLOG_POSTS: BlogPost[] = [
   {
-    slug: "shutterstock-csv-format-explained",
-    category: "SHUTTERSTOCK CSV FORMAT",
-    title: "Shutterstock CSV Format Explained (With Template)",
-    description:
-      "Shutterstock's CSV resembles Adobe's for roughly half a minute, then it catches you out: no title field, categories written as names, and keywords where the order carries no weight. Here is the exact template, the order to upload in, and the five checks that stop a batch from bouncing.",
-    tags: ["shutterstock csv format", "shutterstock csv upload", "shutterstock metadata", "stock photo csv", BRAND],
-    date: "2026-12-01",
-    readTime: "7 min read",
-    body: SHUTTERSTOCK_CSV_BODY,
-  },
-  {
-    slug: "adobe-stock-keyword-order-first-10-keywords",
-    category: "ADOBE STOCK KEYWORD ORDER",
-    title: "Adobe Stock Keyword Order: Why Your First 10 Keywords Matter Most",
-    description:
-      "Two photos can share the identical keyword set and only one of them sells. Adobe Stock gives your first 10 keywords far more weight than the rest, so here is how to arrange them, what belongs after them, and the errors that bury good files.",
-    tags: ["adobe stock keyword order", "adobe stock keywords", "stock photo keywords", "adobe stock seo", BRAND],
-    date: "2026-11-28",
-    readTime: "6 min read",
-    body: ADOBE_KEYWORD_ORDER_BODY,
-  },
-  {
-    slug: "microstock-metadata-generator-ai-keywording",
-    category: "MICROSTOCK METADATA GENERATOR",
-    title: "Microstock Metadata Generator: How AI Keywording Really Works",
-    description:
-      "AI keywording promises to handle your metadata for you. Here is how it genuinely works, where it goes wrong, and how Team IT Creator Studio, MetaForge, PhotoTag.ai and StockSubmitter compare on the workflow that matters.",
-    tags: ["microstock metadata generator", "ai keywording", "ai metadata generator", "stock photo keywords", BRAND],
-    date: "2026-11-26",
-    readTime: "6 min read",
-    body: MICROSTOCK_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "eps-to-jpg-converter-for-stock-contributors",
-    category: "EPS TO JPG CONVERTER",
-    title: "EPS to JPG Converter for Stock Contributors (Free)",
-    description:
-      "An EPS file is a vector, and most apps cannot even open one. Here is how to turn it into a JPG properly and free — in Illustrator, Inkscape, GIMP, online, or from the command line — plus the mistakes that cost contributors sales.",
-    tags: ["eps to jpg converter", "eps to jpg", "convert eps to jpg", "eps converter", BRAND],
-    date: "2026-11-24",
-    readTime: "5 min read",
-    body: EPS_TO_JPG_CONVERTER_BODY,
-  },
-  {
-    slug: "image-to-prompt-generator",
-    category: "IMAGE TO PROMPT GENERATOR",
-    title: "Image to Prompt Generator: Turn Any Picture Into an AI Prompt",
-    description:
-      "An image to prompt generator turns a picture back into the words that would recreate it. Here is how to read any image into a working prompt, the free tools that handle it for you, and the limits nobody mentions.",
-    tags: ["image to prompt generator", "image to prompt", "reverse image prompt", "ai image prompt generator", BRAND],
-    date: "2026-11-21",
-    readTime: "5 min read",
-    body: IMAGE_TO_PROMPT_GENERATOR_BODY,
-  },
-  {
-    slug: "how-to-write-adobe-stock-titles",
-    category: "ADOBE STOCK TITLE",
-    title: "How to Write Adobe Stock Titles That Actually Get Found",
-    description:
-      "A title does more than describe your image — it feeds Adobe's search as well. Here is the formula for titles buyers can actually find, plus the three mistakes that get files refused.",
-    tags: ["adobe stock title", "stock photo title generator", "adobe stock titles", "adobe stock keywords", BRAND],
-    date: "2026-11-19",
-    readTime: "5 min read",
-    body: ADOBE_STOCK_TITLES_BODY,
-  },
-  {
-    slug: "adobe-stock-csv-template",
-    category: "ADOBE STOCK CSV TEMPLATE",
-    title: "Adobe Stock CSV Template: The Exact Format That Gets Accepted",
-    description:
-      "The exact five-column Adobe Stock CSV format, the 21 category numbers, and the errors that get a whole batch rejected in seconds.",
-    tags: ["adobe stock csv template", "adobe stock csv format", "adobe stock csv upload", "stock csv template", BRAND],
-    date: "2026-11-17",
-    readTime: "6 min read",
-    body: ADOBE_STOCK_CSV_TEMPLATE_BODY,
-  },
-  {
-    slug: "adobe-stock-portfolio-tracker",
-    category: "ADOBE STOCK PORTFOLIO TRACKER",
-    title: "Adobe Stock Portfolio Tracker: How to Track Sales, Best-Selling Assets, and Contributor Earnings (2026 Guide)",
-    description:
-      "Master microstock portfolio analytics. Learn to track Adobe Stock downloads, watch your top-selling assets, work out your sell-through rate, and turn sales data into higher contributor earnings.",
-    tags: ["adobe stock portfolio tracker", "adobe tracker", "track adobe stock sales", "microstock analytics", "stock contributor earnings", BRAND],
-    date: "2026-04-06",
-    readTime: "11 min read",
-    body: ADOBE_STOCK_PORTFOLIO_TRACKER_BODY,
-  },
-  {
-    slug: "prepare-upload-eps-ai-vectors-adobe-stock-freepik",
-    category: "EPS AI VECTOR METADATA GENERATOR",
-    title: "How to Prepare and Upload EPS & AI Vectors to Adobe Stock and Freepik: Complete Technical & Metadata Guide",
-    description:
-      "A complete technical guide for stock vector artists: Illustrator EPS 10 settings, RGB colour modes, font outlining, artboard limits, and instant CSV metadata generation with Team IT Creator Studio.",
-    tags: ["eps ai vector metadata generator", "vector metadata converter", "adobe stock vector requirements", "freepik vector upload", "illustrator eps 10", BRAND],
-    date: "2026-04-06",
-    readTime: "12 min read",
-    body: EPS_AI_VECTORS_BODY,
-  },
-  {
-    slug: "top-stock-photo-rejection-reasons",
-    category: "TOP STOCK PHOTO REJECTION REASONS",
-    title: "Top Stock Photo Rejection Reasons & How to Avoid Them: Technical, Non-Compliance, and Metadata Fixes",
-    description:
-      "Stop wasting submissions. Learn the official Adobe Stock and Shutterstock rejection reasons — from noise and focus problems to keyword spamming and trademark violations — with practical fixes.",
-    tags: ["stock photo rejection reasons", "adobe stock technical issues", "non compliant metadata adobe stock", "avoid stock rejections", "shutterstock rejection", BRAND],
-    date: "2026-04-06",
-    readTime: "13 min read",
-    body: TOP_STOCK_PHOTO_REJECTION_REASONS_BODY,
-  },
-  {
-    slug: "adobe-stock-generative-ai-guidelines-2026",
-    category: "ADOBE STOCK GENERATIVE AI GUIDELINES 2026",
-    title: "Adobe Stock Generative AI Guidelines (2026): Rules, Quality Standards, and Metadata Best Practices",
-    description:
-      "Full 2026 guidance for selling AI-generated images on Adobe Stock: official labelling rules, property release details, quality checks, and prompt metadata workflows with Team IT Creator Studio.",
-    tags: ["adobe stock generative ai guidelines 2026", "how to submit ai images to adobe stock", "adobe stock ai keywords", "generative ai contributor rules", "ai prompt metadata", BRAND],
-    date: "2026-04-06",
-    readTime: "14 min read",
-    body: ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY,
-  },
-  {
-    slug: "ai-image-upscaler-for-stock-contributors",
-    category: "AI IMAGE UPSCALER",
-    title: "AI Image Upscaler for Stock Contributors: Sharper Previews, Cleaner Delivery, Better Workflow",
-    description:
-      "A thorough guide to using an AI image upscaler in stock contributor workflows, covering when to upscale, how to keep detail intact, and how Team IT Creator Studio fits into delivery prep.",
-    tags: ["ai image upscaler", "image upscale software", "photo upscaler", "stock image upscaler", "4x image upscale", BRAND],
-    date: "2026-04-01",
-    readTime: "9 min read",
-    body: AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY,
-  },
-  {
-    slug: "ai-background-remover-for-stock-images",
-    category: "AI BACKGROUND REMOVER FOR STOCK IMAGES",
-    title: "AI Background Remover for Stock Images: Clean Cutouts, Transparent PNG Workflow, and SEO Benefits for Contributors",
-    description:
-      "A thorough guide to using an AI background remover for stock images, product cutouts, isolated objects, and transparent PNG workflows without losing hours to manual masking.",
-    tags: ["ai background remover for stock images", "background remover", "transparent PNG workflow", "stock image cutout", "remove background online", "product photo background remover", BRAND],
-    date: "2026-03-17",
-    readTime: "12 min read",
-    body: AI_BACKGROUND_REMOVER_FOR_STOCK_IMAGES_BODY,
-  },
-  {
-    slug: "stock-event-calendar-for-contributors",
-    category: "STOCK EVENT CALENDAR FOR CONTRIBUTORS",
-    title: "Stock Event Calendar for Contributors: Plan Seasonal Content, Shoot Earlier, and Upload at the Right Time",
-    description:
-      "A thorough SEO guide to using a stock event calendar for seasonal planning, keyword timing, shoot scheduling, and earlier uploads that line up with buyer demand windows.",
-    tags: ["stock event calendar for contributors", "stock content calendar", "seasonal content planning", "stock photography calendar", "event calendar for stock contributors", "upload timing for stock images", BRAND],
-    date: "2026-03-17",
-    readTime: "13 min read",
-    body: STOCK_EVENT_CALENDAR_FOR_CONTRIBUTORS_BODY,
-  },
-  {
-    slug: "ai-prompt-engine-for-stock-images",
-    category: "AI PROMPT ENGINE FOR STOCK IMAGES",
-    title: "AI Prompt Engine for Stock Images: How Contributors Generate Better Prompts for Commercial, Isolated, and Concept Visuals",
-    description:
-      "A long-form guide to using an AI prompt engine for stock images, building concepts, isolated objects, and prompt variation workflows that help contributors produce more usable stock visuals.",
-    tags: ["ai prompt engine for stock images", "stock image prompt generator", "ai prompt engine", "prompt generator for stock contributors", "commercial image prompts", "prompt workflow for stock images", BRAND],
-    date: "2026-03-17",
-    readTime: "14 min read",
-    body: AI_PROMPT_ENGINE_FOR_STOCK_IMAGES_BODY,
-  },
-  {
-    slug: "adobe-stock-metadata-generator-ai-tool",
-    category: "ADOBE STOCK METADATA GENERATOR",
-    title: "Adobe Stock Metadata Generator – AI Tool to Generate Titles, Keywords and CSV Instantly",
-    description:
-      "Create Adobe Stock titles, descriptions and 40–50 keywords with AI automatically, then export upload-ready CSV metadata in seconds with Team IT Creator Studio.",
-    tags: ["adobe stock metadata generator", "ai metadata generator for stock images", "adobe stock CSV Generator", "stock keyword generator", BRAND],
-    date: "2026-03-05",
-    readTime: "9 min read",
-    body: ADOBE_STOCK_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "free-adobe-stock-metadata-generator",
-    category: "FREE ADOBE STOCK METADATA GENERATOR",
-    title: "Free Adobe Stock Metadata Generator – Generate Titles and 50 Keywords Using AI",
-    description:
-      "See how a free AI metadata generator creates Adobe Stock titles and keywords automatically and exports upload-ready CSV metadata.",
-    tags: ["free adobe stock metadata generator", "adobe stock keywords", "ai metadata generator", "adobe stock CSV Generator", BRAND],
-    date: "2026-03-05",
-    readTime: "9 min read",
-    body: FREE_ADOBE_STOCK_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "team-it-creator-studio-ai-metadata-generator",
-    category: "TEAM IT CREATOR STUDIO",
-    title: "Team IT Creator Studio – AI Metadata Generator for Adobe Stock Titles, Keywords and CSV Files",
-    description:
-      "Team IT Creator Studio is an AI metadata generator that creates Adobe Stock titles, descriptions and keywords automatically and exports CSV metadata ready to use.",
-    tags: [BRAND, "adobe stock metadata generator", "csv metadata generator", "ai metadata generator for stock images"],
-    date: "2026-03-05",
-    readTime: "9 min read",
-    body: TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "ai-metadata-generator-images",
-    category: "AI METADATA GENERATOR",
-    title: "AI Metadata Generator – Automatically Create Titles, Descriptions and Keywords for Images",
-    description:
-      "Create titles, descriptions and keywords automatically with an AI metadata generator. Upload images and export CSV metadata for stock platforms and digital assets.",
-    tags: ["ai metadata generator", "image metadata generator", "metadata CSV Generator", "stock image metadata generator", BRAND],
-    date: "2026-03-05",
-    readTime: "8 min read",
-    body: AI_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "eps-metadata-generator",
-    category: "EPS METADATA GENERATOR",
-    title: "EPS Metadata Generator – Automatically Create Titles and Keywords for EPS Files",
-    description:
-      "Create metadata automatically for EPS vector files. Make titles, descriptions and keyword tags for EPS images with AI and export CSV metadata instantly.",
-    tags: ["eps metadata generator", "vector metadata", "ai metadata generator", "csv metadata generator", BRAND],
-    date: "2026-03-05",
-    readTime: "7 min read",
-    body: EPS_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "automatic-image-metadata-embedding",
-    category: "IMAGE METADATA EMBEDDING",
-    title: "Automatic Image Metadata Embedding – Add Titles, Keywords and Descriptions to Images",
-    description:
-      "Write titles, descriptions and keywords straight into image files automatically. Keep images organised and easier to find with automated metadata embedding.",
-    tags: ["image metadata embedding", "exif metadata", "iptc metadata", "xmp metadata"],
-    date: "2026-03-05",
-    readTime: "7 min read",
-    body: AUTOMATIC_IMAGE_METADATA_EMBEDDING_BODY,
-  },
-  {
-    slug: "best-ai-csv-metadata-generator-adobe-stock-shutterstock-freepik",
-    category: "CSV METADATA GENERATOR",
-    title: "Team IT Creator Studio: The Best AI CSV Metadata Generator for Adobe Stock, Shutterstock, and Freepik (2026 Guide)",
-    description:
-      "Team IT Creator Studio is an AI CSV metadata generator that builds SEO-friendly titles, descriptions and keywords, then exports CSV files ready to upload to major stock platforms.",
-    tags: ["csv metadata generator", "adobe stock CSV Generator", "shutterstock metadata generator", "ai keyword generator", "stock image metadata generator", BRAND],
-    date: "2026-02-16",
-    readTime: "10 min read",
-    body: BEST_AI_CSV_METADATA_GENERATOR_BODY,
-  },
-  {
-    slug: "adobe-stock-csv-workflow",
-    category: "ADOBE STOCK CSV WORKFLOW",
-    title: "Adobe Stock CSV Workflow: Faster Metadata for Contributors",
-    description:
-      "A step-by-step Adobe Stock CSV routine for creating stronger titles and keyword sets more quickly, without stuffing keywords.",
-    tags: ["adobe stock keywords", "stock metadata generator", "csv workflow", BRAND],
-    date: "2026-02-16",
-    readTime: "6 min read",
-    body: ADOBE_STOCK_CSV_WORKFLOW_BODY,
-  },
-  {
-    slug: "shutterstock-keyword-generator-guide",
-    category: "SHUTTERSTOCK KEYWORD GENERATOR",
-    title: "Shutterstock Keyword Generator Guide for Better Discoverability",
-    description:
-      "Build Shutterstock-ready titles and keyword sets of 7 to 50 terms that fit contributor standards and match what buyers look for.",
-    tags: ["shutterstock contributor", "stock photo keywords", "keyword strategy", BRAND],
-    date: "2026-02-16",
-    readTime: "7 min read",
-    body: SHUTTERSTOCK_KEYWORD_GENERATOR_BODY,
-  },
-  {
-    slug: "freepik-metadata-best-practices",
-    category: "FREEPIK METADATA",
-    title: "Freepik Metadata Best Practices for AI and Stock Contributors",
-    description:
-      "A hands-on metadata routine for Freepik uploads, covering title clarity, keyword grouping and steady batch quality.",
-    tags: ["freepik keywords", "ai metadata generator", "image metadata", BRAND],
-    date: "2026-02-16",
-    readTime: "5 min read",
-    body: FREEPIK_METADATA_BEST_PRACTICES_BODY,
-  },
-  {
-    slug: "stock-photo-keyword-strategy-2026",
-    category: "STOCK PHOTO KEYWORD STRATEGY",
-    title: "Stock Photo Keyword Strategy in 2026: What Still Works",
-    description:
-      "A hands-on 2026 keyword approach for stock contributors built on intent matching, keyword grouping and metadata quality checks.",
-    tags: ["stock photo keywords", "keyword clusters", "metadata seo", BRAND],
-    date: "2026-02-16",
-    readTime: "8 min read",
-    body: STOCK_PHOTO_KEYWORD_STRATEGY_2026_BODY,
-  },
-  {
     slug: "adobe-illustrator-script-library",
     category: "ADOBE ILLUSTRATOR AUTOMATION",
     title: "Adobe Illustrator Script Library: Essential Scripts to Automate Your Design Workflow",
     description:
       "An Adobe Illustrator Script Library is a collection of automation tools designed to make graphic design workflows faster, easier, and more efficient. Whether you are creating vector illustrations, icons, logos, typography, or large design collections, the right scripts can significantly reduce repetitive manual work.",
     tags: ["Adobe Illustrator Scripts", "Illustrator Automation", "Vector Design Tools", "Graphic Design Workflow", "JSX Scripts", "Illustrator Productivity", "Design Automation"],
-    date: "2026-12-01",
+    date: "2026-12-02",
     readTime: "7 min read",
     body: ADOBE_ILLUSTRATOR_SCRIPT_LIBRARY_BODY,
   },
@@ -2274,9 +1993,295 @@ export const BLOG_POSTS: BlogPost[] = [
     description:
       "AI Motion Video Studio is changing the way creators produce digital video content. By combining artificial intelligence with advanced animation technology, creators can transform static images, illustrations, and visual concepts into engaging animated videos without requiring complex editing skills.",
     tags: [],
-    date: "2026-12-01",
+    date: "2026-12-02",
     readTime: "7 min read",
     body: AI_MOTION_VIDEO_STUDIO_BODY,
+  },
+  {
+    slug: "shutterstock-csv-format-explained",
+    category: "SHUTTERSTOCK CSV FORMAT",
+    title: "Shutterstock CSV Format Explained (With Template)",
+    description:
+      "Shutterstock's CSV resembles Adobe's for roughly half a minute, then it catches you out: no title field, categories written as names, and keywords where the order carries no weight. Here is the exact template, the order to upload in, and the five checks that stop a batch from bouncing.",
+    tags: ["shutterstock csv format", "shutterstock csv upload", "shutterstock metadata", "stock photo csv", BRAND],
+    date: "2026-12-02",
+    readTime: "7 min read",
+    body: SHUTTERSTOCK_CSV_BODY,
+  },
+  {
+    slug: "adobe-stock-keyword-order-first-10-keywords",
+    category: "ADOBE STOCK KEYWORD ORDER",
+    title: "Adobe Stock Keyword Order: Why Your First 10 Keywords Matter Most",
+    description:
+      "Two photos can share the identical keyword set and only one of them sells. Adobe Stock gives your first 10 keywords far more weight than the rest, so here is how to arrange them, what belongs after them, and the errors that bury good files.",
+    tags: ["adobe stock keyword order", "adobe stock keywords", "stock photo keywords", "adobe stock seo", BRAND],
+    date: "2026-12-02",
+    readTime: "6 min read",
+    body: ADOBE_KEYWORD_ORDER_BODY,
+  },
+  {
+    slug: "microstock-metadata-generator-ai-keywording",
+    category: "MICROSTOCK METADATA GENERATOR",
+    title: "Microstock Metadata Generator: How AI Keywording Really Works",
+    description:
+      "AI keywording promises to handle your metadata for you. Here is how it genuinely works, where it goes wrong, and how Team IT Creator Studio, MetaForge, PhotoTag.ai and StockSubmitter compare on the workflow that matters.",
+    tags: ["microstock metadata generator", "ai keywording", "ai metadata generator", "stock photo keywords", BRAND],
+    date: "2026-12-02",
+    readTime: "6 min read",
+    body: MICROSTOCK_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "eps-to-jpg-converter-for-stock-contributors",
+    category: "EPS TO JPG CONVERTER",
+    title: "EPS to JPG Converter for Stock Contributors (Free)",
+    description:
+      "An EPS file is a vector, and most apps cannot even open one. Here is how to turn it into a JPG properly and free — in Illustrator, Inkscape, GIMP, online, or from the command line — plus the mistakes that cost contributors sales.",
+    tags: ["eps to jpg converter", "eps to jpg", "convert eps to jpg", "eps converter", BRAND],
+    date: "2026-12-02",
+    readTime: "5 min read",
+    body: EPS_TO_JPG_CONVERTER_BODY,
+  },
+  {
+    slug: "image-to-prompt-generator",
+    category: "IMAGE TO PROMPT GENERATOR",
+    title: "Image to Prompt Generator: Turn Any Picture Into an AI Prompt",
+    description:
+      "An image to prompt generator turns a picture back into the words that would recreate it. Here is how to read any image into a working prompt, the free tools that handle it for you, and the limits nobody mentions.",
+    tags: ["image to prompt generator", "image to prompt", "reverse image prompt", "ai image prompt generator", BRAND],
+    date: "2026-12-02",
+    readTime: "5 min read",
+    body: IMAGE_TO_PROMPT_GENERATOR_BODY,
+  },
+  {
+    slug: "how-to-write-adobe-stock-titles",
+    category: "ADOBE STOCK TITLE",
+    title: "How to Write Adobe Stock Titles That Actually Get Found",
+    description:
+      "A title does more than describe your image — it feeds Adobe's search as well. Here is the formula for titles buyers can actually find, plus the three mistakes that get files refused.",
+    tags: ["adobe stock title", "stock photo title generator", "adobe stock titles", "adobe stock keywords", BRAND],
+    date: "2026-12-02",
+    readTime: "5 min read",
+    body: ADOBE_STOCK_TITLES_BODY,
+  },
+  {
+    slug: "adobe-stock-csv-template",
+    category: "ADOBE STOCK CSV TEMPLATE",
+    title: "Adobe Stock CSV Template: The Exact Format That Gets Accepted",
+    description:
+      "The exact five-column Adobe Stock CSV format, the 21 category numbers, and the errors that get a whole batch rejected in seconds.",
+    tags: ["adobe stock csv template", "adobe stock csv format", "adobe stock csv upload", "stock csv template", BRAND],
+    date: "2026-12-02",
+    readTime: "6 min read",
+    body: ADOBE_STOCK_CSV_TEMPLATE_BODY,
+  },
+  {
+    slug: "adobe-stock-portfolio-tracker",
+    category: "ADOBE STOCK PORTFOLIO TRACKER",
+    title: "Adobe Stock Portfolio Tracker: How to Track Sales, Best-Selling Assets, and Contributor Earnings (2026 Guide)",
+    description:
+      "Master microstock portfolio analytics. Learn to track Adobe Stock downloads, watch your top-selling assets, work out your sell-through rate, and turn sales data into higher contributor earnings.",
+    tags: ["adobe stock portfolio tracker", "adobe tracker", "track adobe stock sales", "microstock analytics", "stock contributor earnings", BRAND],
+    date: "2026-12-02",
+    readTime: "11 min read",
+    body: ADOBE_STOCK_PORTFOLIO_TRACKER_BODY,
+  },
+  {
+    slug: "prepare-upload-eps-ai-vectors-adobe-stock-freepik",
+    category: "EPS AI VECTOR METADATA GENERATOR",
+    title: "How to Prepare and Upload EPS & AI Vectors to Adobe Stock and Freepik: Complete Technical & Metadata Guide",
+    description:
+      "A complete technical guide for stock vector artists: Illustrator EPS 10 settings, RGB colour modes, font outlining, artboard limits, and instant CSV metadata generation with Team IT Creator Studio.",
+    tags: ["eps ai vector metadata generator", "vector metadata converter", "adobe stock vector requirements", "freepik vector upload", "illustrator eps 10", BRAND],
+    date: "2026-12-02",
+    readTime: "12 min read",
+    body: EPS_AI_VECTORS_BODY,
+  },
+  {
+    slug: "top-stock-photo-rejection-reasons",
+    category: "TOP STOCK PHOTO REJECTION REASONS",
+    title: "Top Stock Photo Rejection Reasons & How to Avoid Them: Technical, Non-Compliance, and Metadata Fixes",
+    description:
+      "Stop wasting submissions. Learn the official Adobe Stock and Shutterstock rejection reasons — from noise and focus problems to keyword spamming and trademark violations — with practical fixes.",
+    tags: ["stock photo rejection reasons", "adobe stock technical issues", "non compliant metadata adobe stock", "avoid stock rejections", "shutterstock rejection", BRAND],
+    date: "2026-12-02",
+    readTime: "13 min read",
+    body: TOP_STOCK_PHOTO_REJECTION_REASONS_BODY,
+  },
+  {
+    slug: "adobe-stock-generative-ai-guidelines-2026",
+    category: "ADOBE STOCK GENERATIVE AI GUIDELINES 2026",
+    title: "Adobe Stock Generative AI Guidelines (2026): Rules, Quality Standards, and Metadata Best Practices",
+    description:
+      "Full 2026 guidance for selling AI-generated images on Adobe Stock: official labelling rules, property release details, quality checks, and prompt metadata workflows with Team IT Creator Studio.",
+    tags: ["adobe stock generative ai guidelines 2026", "how to submit ai images to adobe stock", "adobe stock ai keywords", "generative ai contributor rules", "ai prompt metadata", BRAND],
+    date: "2026-12-02",
+    readTime: "14 min read",
+    body: ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY,
+  },
+  {
+    slug: "ai-image-upscaler-for-stock-contributors",
+    category: "AI IMAGE UPSCALER",
+    title: "AI Image Upscaler for Stock Contributors: Sharper Previews, Cleaner Delivery, Better Workflow",
+    description:
+      "A thorough guide to using an AI image upscaler in stock contributor workflows, covering when to upscale, how to keep detail intact, and how Team IT Creator Studio fits into delivery prep.",
+    tags: ["ai image upscaler", "image upscale software", "photo upscaler", "stock image upscaler", "4x image upscale", BRAND],
+    date: "2026-12-02",
+    readTime: "9 min read",
+    body: AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY,
+  },
+  {
+    slug: "ai-background-remover-for-stock-images",
+    category: "AI BACKGROUND REMOVER FOR STOCK IMAGES",
+    title: "AI Background Remover for Stock Images: Clean Cutouts, Transparent PNG Workflow, and SEO Benefits for Contributors",
+    description:
+      "A thorough guide to using an AI background remover for stock images, product cutouts, isolated objects, and transparent PNG workflows without losing hours to manual masking.",
+    tags: ["ai background remover for stock images", "background remover", "transparent PNG workflow", "stock image cutout", "remove background online", "product photo background remover", BRAND],
+    date: "2026-12-02",
+    readTime: "12 min read",
+    body: AI_BACKGROUND_REMOVER_FOR_STOCK_IMAGES_BODY,
+  },
+  {
+    slug: "stock-event-calendar-for-contributors",
+    category: "STOCK EVENT CALENDAR FOR CONTRIBUTORS",
+    title: "Stock Event Calendar for Contributors: Plan Seasonal Content, Shoot Earlier, and Upload at the Right Time",
+    description:
+      "A thorough SEO guide to using a stock event calendar for seasonal planning, keyword timing, shoot scheduling, and earlier uploads that line up with buyer demand windows.",
+    tags: ["stock event calendar for contributors", "stock content calendar", "seasonal content planning", "stock photography calendar", "event calendar for stock contributors", "upload timing for stock images", BRAND],
+    date: "2026-12-02",
+    readTime: "13 min read",
+    body: STOCK_EVENT_CALENDAR_FOR_CONTRIBUTORS_BODY,
+  },
+  {
+    slug: "ai-prompt-engine-for-stock-images",
+    category: "AI PROMPT ENGINE FOR STOCK IMAGES",
+    title: "AI Prompt Engine for Stock Images: How Contributors Generate Better Prompts for Commercial, Isolated, and Concept Visuals",
+    description:
+      "A long-form guide to using an AI prompt engine for stock images, building concepts, isolated objects, and prompt variation workflows that help contributors produce more usable stock visuals.",
+    tags: ["ai prompt engine for stock images", "stock image prompt generator", "ai prompt engine", "prompt generator for stock contributors", "commercial image prompts", "prompt workflow for stock images", BRAND],
+    date: "2026-12-02",
+    readTime: "14 min read",
+    body: AI_PROMPT_ENGINE_FOR_STOCK_IMAGES_BODY,
+  },
+  {
+    slug: "adobe-stock-metadata-generator-ai-tool",
+    category: "ADOBE STOCK METADATA GENERATOR",
+    title: "Adobe Stock Metadata Generator – AI Tool to Generate Titles, Keywords and CSV Instantly",
+    description:
+      "Create Adobe Stock titles, descriptions and 40–50 keywords with AI automatically, then export upload-ready CSV metadata in seconds with Team IT Creator Studio.",
+    tags: ["adobe stock metadata generator", "ai metadata generator for stock images", "adobe stock CSV Generator", "stock keyword generator", BRAND],
+    date: "2026-12-02",
+    readTime: "9 min read",
+    body: ADOBE_STOCK_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "free-adobe-stock-metadata-generator",
+    category: "FREE ADOBE STOCK METADATA GENERATOR",
+    title: "Free Adobe Stock Metadata Generator – Generate Titles and 50 Keywords Using AI",
+    description:
+      "See how a free AI metadata generator creates Adobe Stock titles and keywords automatically and exports upload-ready CSV metadata.",
+    tags: ["free adobe stock metadata generator", "adobe stock keywords", "ai metadata generator", "adobe stock CSV Generator", BRAND],
+    date: "2026-12-02",
+    readTime: "9 min read",
+    body: FREE_ADOBE_STOCK_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "team-it-creator-studio-ai-metadata-generator",
+    category: "TEAM IT CREATOR STUDIO",
+    title: "AI Metadata Generator for Adobe Stock Titles, Keywords and CSV Files",
+    description:
+      "Team IT Creator Studio is an AI metadata generator that creates Adobe Stock titles, descriptions and keywords automatically and exports CSV metadata ready to use.",
+    tags: [BRAND, "adobe stock metadata generator", "csv metadata generator", "ai metadata generator for stock images"],
+    date: "2026-12-02",
+    readTime: "9 min read",
+    body: TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "ai-metadata-generator-images",
+    category: "AI METADATA GENERATOR",
+    title: "AI Metadata Generator – Automatically Create Titles, Descriptions and Keywords for Images",
+    description:
+      "Create titles, descriptions and keywords automatically with an AI metadata generator. Upload images and export CSV metadata for stock platforms and digital assets.",
+    tags: ["ai metadata generator", "image metadata generator", "metadata CSV Generator", "stock image metadata generator", BRAND],
+    date: "2026-12-02",
+    readTime: "8 min read",
+    body: AI_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "eps-metadata-generator",
+    category: "EPS METADATA GENERATOR",
+    title: "EPS Metadata Generator – Automatically Create Titles and Keywords for EPS Files",
+    description:
+      "Create metadata automatically for EPS vector files. Make titles, descriptions and keyword tags for EPS images with AI and export CSV metadata instantly.",
+    tags: ["eps metadata generator", "vector metadata", "ai metadata generator", "csv metadata generator", BRAND],
+    date: "2026-12-02",
+    readTime: "7 min read",
+    body: EPS_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "automatic-image-metadata-embedding",
+    category: "IMAGE METADATA EMBEDDING",
+    title: "Automatic Image Metadata Embedding – Add Titles, Keywords and Descriptions to Images",
+    description:
+      "Write titles, descriptions and keywords straight into image files automatically. Keep images organised and easier to find with automated metadata embedding.",
+    tags: ["image metadata embedding", "exif metadata", "iptc metadata", "xmp metadata"],
+    date: "2026-12-02",
+    readTime: "7 min read",
+    body: AUTOMATIC_IMAGE_METADATA_EMBEDDING_BODY,
+  },
+  {
+    slug: "best-ai-csv-metadata-generator-adobe-stock-shutterstock-freepik",
+    category: "CSV METADATA GENERATOR",
+    title: "The Best AI CSV Metadata Generator for Adobe Stock, Shutterstock, and Freepik (2026 Guide)",
+    description:
+      "Team IT Creator Studio is an AI CSV metadata generator that builds SEO-friendly titles, descriptions and keywords, then exports CSV files ready to upload to major stock platforms.",
+    tags: ["csv metadata generator", "adobe stock CSV Generator", "shutterstock metadata generator", "ai keyword generator", "stock image metadata generator", BRAND],
+    date: "2026-12-02",
+    readTime: "10 min read",
+    body: BEST_AI_CSV_METADATA_GENERATOR_BODY,
+  },
+  {
+    slug: "adobe-stock-csv-workflow",
+    category: "ADOBE STOCK CSV WORKFLOW",
+    title: "Adobe Stock CSV Workflow: Faster Metadata for Contributors",
+    description:
+      "A step-by-step Adobe Stock CSV routine for creating stronger titles and keyword sets more quickly, without stuffing keywords.",
+    tags: ["adobe stock keywords", "stock metadata generator", "csv workflow", BRAND],
+    date: "2026-12-02",
+    readTime: "6 min read",
+    body: ADOBE_STOCK_CSV_WORKFLOW_BODY,
+  },
+  {
+    slug: "shutterstock-keyword-generator-guide",
+    category: "SHUTTERSTOCK KEYWORD GENERATOR",
+    title: "Shutterstock Keyword Generator Guide for Better Discoverability",
+    description:
+      "Build Shutterstock-ready titles and keyword sets of 7 to 50 terms that fit contributor standards and match what buyers look for.",
+    tags: ["shutterstock contributor", "stock photo keywords", "keyword strategy", BRAND],
+    date: "2026-12-02",
+    readTime: "7 min read",
+    body: SHUTTERSTOCK_KEYWORD_GENERATOR_BODY,
+  },
+  {
+    slug: "freepik-metadata-best-practices",
+    category: "FREEPIK METADATA",
+    title: "Freepik Metadata Best Practices for AI and Stock Contributors",
+    description:
+      "A hands-on metadata routine for Freepik uploads, covering title clarity, keyword grouping and steady batch quality.",
+    tags: ["freepik keywords", "ai metadata generator", "image metadata", BRAND],
+    date: "2026-12-02",
+    readTime: "5 min read",
+    body: FREEPIK_METADATA_BEST_PRACTICES_BODY,
+  },
+  {
+    slug: "stock-photo-keyword-strategy-2026",
+    category: "STOCK PHOTO KEYWORD STRATEGY",
+    title: "Stock Photo Keyword Strategy in 2026: What Still Works",
+    description:
+      "A hands-on 2026 keyword approach for stock contributors built on intent matching, keyword grouping and metadata quality checks.",
+    tags: ["stock photo keywords", "keyword clusters", "metadata seo", BRAND],
+    date: "2026-12-02",
+    readTime: "8 min read",
+    body: STOCK_PHOTO_KEYWORD_STRATEGY_2026_BODY,
   },
 ];
 

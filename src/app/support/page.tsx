@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Support", description: "Support for 
 
 const TOPICS = [
   { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
-  { t: "Image Upscaler", d: "The Windows desktop app, system notes, and why there is no download yet.", href: "/image-upscaler" },
+  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.5) and system notes.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
   { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
   { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place.", href: "/all-stock-tracker" },
@@ -21,7 +21,7 @@ export default function SupportPage() {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Support" title="How can we help?" description="Browse help topics, check the FAQ, or send a message. There is no live chat yet — the form below is a demonstration." />
+        <SectionHeading align="left" eyebrow="Support" title="How can we help?" description="Browse help topics, check the FAQ, or send a message. There is no live chat yet — the form below sends your message to the team." />
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {TOPICS.map((t) => (<article key={t.t} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy">{t.t}</h2><p className="mt-2 text-sm text-slate-600">{t.d}</p><Link href={t.href} className="mt-3 inline-block text-sm font-semibold text-cyan-dark hover:underline">Learn more →</Link></article>))}
         </div>

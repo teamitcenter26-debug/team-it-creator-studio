@@ -69,9 +69,19 @@ export default function PricingWithStudentCode() {
 
   return (
     <>
-      <div className="mx-auto mt-12 max-w-3xl rounded-xl border border-slate-200 bg-white p-6">
+      {/* Admission-exam student offer (owner, 2026-12-02): admission-exam
+          students get the student discount through the EXISTING student
+          code system — the same 50%-off, single-use, one-code-per-student
+          codes the admin creates in the admin panel. No new discount,
+          price or plan: the student just enters their code below. */}
+      <div className="mx-auto mt-12 max-w-3xl rounded-xl border-2 border-navy bg-white p-6">
+        <p className="inline-block rounded-full bg-navy px-3 py-1 text-xs font-semibold text-white">Admission-exam student offer</p>
+        <h2 className="mt-3 text-lg font-bold text-navy">Took the Team IT Centre Admission &amp; Scholarship Exam?</h2>
+        <p className="mt-1 text-sm text-slate-600">Admission-exam students get 50% off one paid plan with their own student code — the same single-use student code as other Team IT Centre students. Enter your code in the box below and the paid-plan prices halve. One code works for one paid-plan purchase only.</p>
+      </div>
+      <div className="mx-auto mt-6 max-w-3xl rounded-xl border border-slate-200 bg-white p-6">
         <h2 className="text-lg font-bold text-navy">Have a student code?</h2>
-        <p className="mt-1 text-sm text-slate-600">Team IT Center students get 50% off any paid plan with their own student code. Enter it here — paid-plan prices below are halved.</p>
+        <p className="mt-1 text-sm text-slate-600">Team IT Center students — including admission-exam students — get 50% off any paid plan with their own student code. Enter it here — paid-plan prices below are halved.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <input
             type="text"

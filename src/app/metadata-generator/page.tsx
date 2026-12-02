@@ -10,6 +10,24 @@ export default function MetadataGeneratorPage() {
   return (
     <>
       <section className="w-full px-0 py-2">
+        {/* Brand watermark — interface only (owner, 2026-12-02). Large, faint
+            "Team IT Creator Studio" text, fixed so it stays visible while the
+            long page scrolls. pointer-events-none + aria-hidden: it can never
+            intercept a click, drag, or file drop, and screen readers ignore
+            it. 5% navy keeps every label, button, input and result card
+            fully readable. Text (not the JPG logo) is used on purpose: the
+            JPG has a solid blue background, which would show as a faint blue
+            square at watermark opacity. It touches no output — never the
+            images, CSVs or downloaded files. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 flex select-none items-center justify-center overflow-hidden"
+        >
+          <p className="rotate-[-12deg] text-center text-[clamp(2.75rem,9vw,7rem)] font-black leading-[0.95] tracking-tight text-navy/[0.05]">
+            TEAM IT
+            <span className="block">CREATOR STUDIO</span>
+          </p>
+        </div>
         <div>
           <PanelWorkspace
             id="metadata-page"

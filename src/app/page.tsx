@@ -4,14 +4,14 @@ import Hero from "@/components/Hero";
 import MotionDemoLazy from "@/components/MotionDemoLazy";
 import UpscalerDemo from "@/components/UpscalerDemo";
 import SectionHeading from "@/components/SectionHeading";
-import PricingCard from "@/components/PricingCard";
+import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
-import { FAQS, FREE_PLAN, PRICING_PLANS } from "@/lib/site";
+import { FAQS } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators",
+  title: "Video, Image, Metadata & Vector Tools for Creators",
   description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with CSV export and IP Risk Checker, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — from Team IT Center.",
   alternates: { canonical: "/" },
   openGraph: { url: "/", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
@@ -54,10 +54,7 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="pricing-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow="Pricing" title="Simple plans" description="Pricing in Bangladeshi Taka (BDT). Payment and sign-up are open." />
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            <PricingCard plan={FREE_PLAN} />
-            {PRICING_PLANS.map((p) => <PricingCard key={p.name} plan={p} />)}
-          </div>
+          <PricingWithStudentCode />
           <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
         </div>
       </section>

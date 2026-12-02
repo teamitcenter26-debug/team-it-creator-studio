@@ -48,8 +48,17 @@ export default function LoginPage() {
   const [next, setNext] = useState("");
 
   useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
-  }, []);
+    const rawNext = safeNext(new URLSearchParams(window.location.search).get("next"));
+    setNext(rawNext);
+    // Already signed in: this form has nothing to do — go to the
+    // dashboard (or the requested safe destination) instead of
+    // showing the login form again.
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) router.replace(rawNext || "/dashboard");
+    });
+  }, [router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

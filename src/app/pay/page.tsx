@@ -221,6 +221,11 @@ export default function PayPage() {
         {codeParam && codeValid === false && codeMessage && (
           <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{codeMessage}</p>
         )}
+        {!codeParam && (
+          <p className="mt-4 rounded-md bg-white px-4 py-3 text-sm font-medium text-slate-600 ring-1 ring-slate-200">
+            Took the Team IT Centre Admission &amp; Scholarship Exam? Admission-exam students get 50% off one paid plan with their student code — enter it in the student-code box on the <Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">pricing page</Link> first, then come back here to pay the halved amount.
+          </p>
+        )}
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Payment setup is still in progress — please try again very soon.</p>
         )}

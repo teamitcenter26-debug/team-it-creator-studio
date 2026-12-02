@@ -1,0 +1,26 @@
+{
+  "version": "5",
+  "remote": {
+    "https://esm.sh/@supabase/supabase-js@2.119.2": "e7729dec88af13b1d17953717407c06705450383f619c26efa6d542b8f73f8c3"
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@supabase/supabase-js@^2.119.2",
+        "npm:@types/node@20.14.12",
+        "npm:@types/piexifjs@1",
+        "npm:@types/react-dom@18.3.0",
+        "npm:@types/react@18.3.3",
+        "npm:autoprefixer@10.4.19",
+        "npm:jszip@^3.10.2",
+        "npm:next@^14.2.35",
+        "npm:piexifjs@^1.0.6",
+        "npm:postcss@8.4.40",
+        "npm:react-dom@18.3.1",
+        "npm:react@18.3.1",
+        "npm:tailwindcss@3.4.10",
+        "npm:typescript@5.5.4"
+      ]
+    }
+  }
+}

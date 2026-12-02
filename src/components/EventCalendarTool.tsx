@@ -72,6 +72,22 @@ function csvEscape(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
+/**
+ * Event → Prompt link (owner, 2026-12-02): build the Prompt
+ * Engineering URL carrying this event — its title, keyword stack
+ * and category as search params. The prompt tool reads them on
+ * mount and pre-fills Additional Directions (and the category when
+ * it matches a prompt category).
+ */
+function promptHref(ev: CalendarEvent): string {
+  const params = new URLSearchParams({
+    event: ev.title,
+    keywords: ev.keywords.join(", "),
+    category: ev.category,
+  });
+  return `/prompt-engineering?${params.toString()}`;
+}
+
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -95,10 +111,9 @@ export default function EventCalendarTool() {
   const [today] = useState(() => new Date());
   const [limitError, setLimitError] = useState("");
   /** Free-plan daily quota (owner, 2026-12-02): 10 downloads per day
-      for Free users; paid plans and the owner are unlimited. `used`
-      is null while the user_daily_tool_usage table is missing
-      (supabase-tool-quotas.sql not run yet) — the gate then stays
-      open rather than blocking on a guess. */
+      for Free users; paid plans and the owner are unlimited. The gate
+      reads through the server-side check_quota RPC (N3) — when the
+      check cannot be read, a Free user is BLOCKED (fail closed). */
   const quota = useToolDailyQuota("event-calendar");
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -443,6 +458,16 @@ export default function EventCalendarTool() {
               {filtered.map((ev) => {
                 const status = getEventStatus(ev, today);
                 const copied = copiedId === ev.id;
+                // The region code badge already shows the code — when the
+                // title itself starts with the same code ("US Independence
+                // Day"), showing both reads as a doubled name ("US US
+                // Independence Day"), so the displayed title drops the
+                // leading code. Stored titles and codes are untouched.
+                const displayTitle = ev.title
+                  .toUpperCase()
+                  .startsWith(`${ev.code.toUpperCase()} `)
+                  ? ev.title.slice(ev.code.length + 1)
+                  : ev.title;
                 return (
                   <article key={ev.id} className="rounded-xl border border-slate-800 bg-slate/70 p-4">
                     <div className="flex items-start gap-3">
@@ -457,7 +482,7 @@ export default function EventCalendarTool() {
                           <span className="mr-2 rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-bold text-cyan-300">
                             {ev.code}
                           </span>
-                          <span className="font-bold text-white">{ev.title}</span>
+                          <span className="font-bold text-white">{displayTitle}</span>
                         </p>
                         <p className="mt-0.5 text-xs text-slate-400">{ev.dateLabel}</p>
                       </div>
@@ -510,17 +535,25 @@ export default function EventCalendarTool() {
 
                     <div className="mt-4 flex items-center justify-between gap-2">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Best keyword stack</p>
-                      <button
-                        type="button"
-                        onClick={() => copyKeywords(ev)}
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
-                          copied
-                            ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/50"
-                            : "bg-cyan/15 text-cyan-300 ring-cyan/40 hover:bg-cyan/25"
-                        }`}
-                      >
-                        {copied ? "Copied ✓" : "Copy keywords"}
-                      </button>
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => copyKeywords(ev)}
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
+                            copied
+                              ? "bg-emerald-500/20 text-emerald-300 ring-emerald-400/50"
+                              : "bg-cyan/15 text-cyan-300 ring-cyan/40 hover:bg-cyan/25"
+                          }`}
+                        >
+                          {copied ? "Copied ✓" : "Copy keywords"}
+                        </button>
+                        <Link
+                          href={promptHref(ev)}
+                          className="shrink-0 rounded-full bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
+                        >
+                          ✨ Generate prompts
+                        </Link>
+                      </div>
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {ev.keywords.map((k) => (

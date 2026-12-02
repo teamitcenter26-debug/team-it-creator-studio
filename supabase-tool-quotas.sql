@@ -58,20 +58,19 @@ drop policy if exists "Users can view own daily tool usage" on public.user_daily
 create policy "Users can view own daily tool usage"
   on public.user_daily_tool_usage for select using (auth.uid() = user_id);
 
+-- N3 fix (2026-12-02, supabase-quota-enforcement.sql): the direct
+-- INSERT / UPDATE policies are GONE on purpose. The counter is written
+-- only by the SECURITY DEFINER RPCs check_quota / record_quota_use.
+-- Do NOT re-add an insert/update policy here.
 drop policy if exists "Users can insert own daily tool usage" on public.user_daily_tool_usage;
-create policy "Users can insert own daily tool usage"
-  on public.user_daily_tool_usage for insert with check (auth.uid() = user_id);
-
 drop policy if exists "Users can update own daily tool usage" on public.user_daily_tool_usage;
-create policy "Users can update own daily tool usage"
-  on public.user_daily_tool_usage for update using (auth.uid() = user_id);
 
 drop policy if exists "Owner can view all daily tool usage" on public.user_daily_tool_usage;
 create policy "Owner can view all daily tool usage"
   on public.user_daily_tool_usage for select
   using ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com');
 
-grant select, insert, update on public.user_daily_tool_usage to authenticated;
+grant select on public.user_daily_tool_usage to authenticated;
 
 comment on table public.user_daily_tool_usage is 'Free-plan daily per-tool counter, keyed by (user_id, day, tool). Event Calendar downloads and Prompt Engineering generations, 10/day each.';
 

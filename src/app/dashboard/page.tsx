@@ -251,6 +251,7 @@ export default function DashboardPage() {
           referralColumnMissing={referralColumnMissing}
           bkashNumber={profile?.bkash_number ?? null}
           referralSuspended={profile?.referral_suspended ?? null}
+          isOwner={isOwner}
         />
       </div>
     </section>

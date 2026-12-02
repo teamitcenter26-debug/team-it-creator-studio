@@ -109,6 +109,15 @@ $$;
 -- and unused); false when it was already used, inactive or missing.
 -- The single UPDATE ... WHERE used_by IS NULL is the whole claim —
 -- two simultaneous claims cannot both succeed.
+--
+-- OPTION B FIX (live 2026-12-02; written back into this file
+-- 2026-12-02 so re-running this file can never reopen the hole —
+-- N4): only the signed-in student themself can redeem a code, and
+-- only for their own account. An anonymous caller cannot burn a
+-- code, and a signed-in user cannot burn a code for somebody
+-- else's id. The anon EXECUTE grant below is revoked for the same
+-- reason; authenticated keeps it (the /pay page calls this as the
+-- signed-in buyer).
 -- =====================================================================
 create or replace function public.redeem_discount_code(p_code text, p_user_id uuid)
 returns boolean
@@ -119,6 +128,12 @@ as $$
 declare
   v_claimed boolean := false;
 begin
+  if auth.uid() is null then
+    return false;
+  end if;
+  if auth.uid() <> p_user_id then
+    return false;
+  end if;
   update public.discount_codes
   set used_by = p_user_id, used_at = now()
   where upper(code) = upper(trim(p_code))
@@ -130,4 +145,6 @@ end;
 $$;
 
 grant execute on function public.validate_discount_code(text) to anon, authenticated;
-grant execute on function public.redeem_discount_code(text, uuid) to anon, authenticated;
+-- Option B (N4): redeem is authenticated-only — anon cannot burn codes.
+revoke execute on function public.redeem_discount_code(text, uuid) from anon;
+grant execute on function public.redeem_discount_code(text, uuid) to authenticated;

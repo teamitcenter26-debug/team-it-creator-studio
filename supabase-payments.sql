@@ -21,9 +21,16 @@ create table if not exists public.payments (
 
 alter table public.payments enable row level security;
 
+-- N1 FIX 2026-12-02 (owner-approved): a contributor could insert a payment
+-- row with status='approved' and the INSERT trigger credited referral
+-- commission instantly, before any owner review. Inserts are now forced
+-- to 'pending' — commission credits only when the owner updates the row
+-- to 'approved' (payments_credit_referral_commission UPDATE trigger).
+-- The real client (/pay) already inserts status='pending', so nothing
+-- legitimate changes.
 drop policy if exists "Users can insert own payment" on public.payments;
 create policy "Users can insert own payment"
-  on public.payments for insert with check (auth.uid() = user_id);
+  on public.payments for insert with check (auth.uid() = user_id and status = 'pending');
 
 drop policy if exists "Users can view own payments" on public.payments;
 create policy "Users can view own payments"

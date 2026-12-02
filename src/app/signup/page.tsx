@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
@@ -40,6 +41,7 @@ function safeNext(raw: string | null): string {
  * not run), signup continues normally with a plain note.
  */
 export default function SignupPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,11 +54,20 @@ export default function SignupPage() {
   const [next, setNext] = useState("");
 
   useEffect(() => {
-    setNext(safeNext(new URLSearchParams(window.location.search).get("next")));
+    const rawNext = safeNext(new URLSearchParams(window.location.search).get("next"));
+    setNext(rawNext);
     // Prefill the referral code from the stored ?ref= code (first wins).
     const stored = captureReferralFromUrl();
     if (stored) setReferralCode(stored);
-  }, []);
+    // Already signed in: this form has nothing to do — go to the
+    // dashboard (or the requested safe destination) instead of
+    // showing the sign-up form again.
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) router.replace(rawNext || "/dashboard");
+    });
+  }, [router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
