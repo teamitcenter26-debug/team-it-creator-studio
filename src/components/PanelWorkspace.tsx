@@ -42,6 +42,11 @@ export default function PanelWorkspace({
   // Owner (2026-11-30): hide the header line (⋮⋮ grip, title, ←/→)
   // for the named panels only — the panel content below stays.
   hideHeaderFor = [],
+  // Owner (2026-12-02, Prompt Engineering): this page's panel title
+  // is big and bold like the page title ("Stock Image Prompt
+  // Generator"), not the usual small header text. Other pages keep
+  // the default.
+  titleClassName = "text-sm font-semibold",
   children,
 }: {
   id: string;
@@ -51,6 +56,7 @@ export default function PanelWorkspace({
   wide?: boolean[];
   bleed?: boolean;
   hideHeaderFor?: string[];
+  titleClassName?: string;
   children: ReactNode;
 }) {
   const items = Children.toArray(children);
@@ -187,7 +193,7 @@ export default function PanelWorkspace({
                 >
                   ⋮⋮
                 </span>
-                <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${dark ? "text-white" : "text-navy"}`}>
+                <span className={`min-w-0 flex-1 truncate ${titleClassName} ${dark ? "text-white" : "text-navy"}`}>
                   {title}
                 </span>
                 <span className="flex shrink-0 gap-1">

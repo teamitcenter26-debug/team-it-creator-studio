@@ -19,14 +19,17 @@ import {
  * x-Product + x-api-key). Nothing here is demo or invented: if the
  * API does not return a field, it is not shown.
  *
- * ONE SHARED GEMINI API KEY (owner, 2026-12-01): the owner's
- * Gemini key (Google AI Studio, his Gmail/Google account) is
- * the one key for everything. It lives in AI Prompt Settings,
- * is stored in this browser only (localStorage
- * itcs_tracker_api_key), and is never sent to our servers.
- * Both the keyword/creator search AND Generate Prompt use this
- * same key, and the same key is shared with the Shutterstock
- * Tracker — saving it in either panel saves it for both.
+ * TWO KEYS (owner fix, 2026-12-02 — the old "one Gemini key
+ * for everything" was wrong and Adobe answered HTTP 403):
+ * the Adobe Stock SEARCH needs its own Adobe API key
+ * (Adobe Developer Console, localStorage
+ * itcs_adobe_api_key), sent as the x-api-key header — a
+ * Gemini key is not an Adobe key and Adobe rejects it.
+ * The Gemini key (Google AI Studio, localStorage
+ * itcs_tracker_api_key, shared with the Shutterstock
+ * Tracker) is ONLY for Generate Prompt. Both keys live in
+ * AI Prompt Settings, are stored in this browser only, and
+ * are never sent to our servers.
  *
  * The API returns NO per-asset download count and NO upload /
  * creation date, so the results show neither. The reference
@@ -36,15 +39,15 @@ import {
 
 const ADOBE_API_URL = "https://stock.adobe.io/Rest/Media/1/Search/Files";
 const TRACKER_KEY_STORAGE = "itcs_tracker_api_key";
+const ADOBE_KEY_STORAGE = "itcs_adobe_api_key";
 const X_PRODUCT = "TeamITCreatorStudio/1.0";
 const PAGE_SIZE = 24;
 
-type SortId = "relevance" | "nb_downloads" | "creation" | "featured" | "undiscovered";
+type SortId = "relevance" | "creation" | "featured" | "undiscovered";
 type TypeId = "all" | "photo" | "vector" | "illustration" | "video";
 
 const SORTS: { id: SortId; label: string }[] = [
   { id: "relevance", label: "Relevance" },
-  { id: "nb_downloads", label: "Most Downloaded" },
   { id: "creation", label: "Newest" },
   { id: "featured", label: "Featured" },
   { id: "undiscovered", label: "Undiscovered" },
@@ -147,6 +150,18 @@ function readTrackerKey(): string | null {
   }
 }
 
+// The Adobe API key (localStorage itcs_adobe_api_key) — the
+// ONLY key the Adobe Stock search accepts (owner fix,
+// 2026-12-02: the Gemini key sent as x-api-key got HTTP 403).
+function readAdobeKey(): string | null {
+  try {
+    const raw = window.localStorage.getItem(ADOBE_KEY_STORAGE);
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchImageDataUrl(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Adobe's image server returned ${res.status}.`);
@@ -215,6 +230,15 @@ export default function AdobeStockTracker() {
   const [showSettingsKey, setShowSettingsKey] = useState(false);
   const [settingsNote, setSettingsNote] = useState("");
 
+  // Adobe API key — the ONLY key the Adobe search accepts (owner fix,
+  // 2026-12-02: sending the Gemini key as x-api-key got HTTP 403).
+  const [adobeKey, setAdobeKey] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : readAdobeKey()
+  );
+  const [adobeKeyInput, setAdobeKeyInput] = useState("");
+  const [showAdobeKey, setShowAdobeKey] = useState(false);
+  const [adobeNote, setAdobeNote] = useState("");
+
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("relevance");
   const [type, setType] = useState<TypeId>("all");
@@ -266,6 +290,34 @@ export default function AdobeStockTracker() {
     setSettingsNote("Gemini API key removed from this browser.");
   };
 
+  const saveAdobeKey = () => {
+    const value = adobeKeyInput.trim();
+    if (!value) {
+      setAdobeNote("Paste your Adobe API key first.");
+      return;
+    }
+    try {
+      window.localStorage.setItem(ADOBE_KEY_STORAGE, value);
+    } catch {
+      setAdobeNote("This browser would not save the key — the Tracker will not work here.");
+      return;
+    }
+    setAdobeKey(value);
+    setAdobeKeyInput("");
+    setAdobeNote("Adobe API key saved in this browser only.");
+  };
+
+  const clearAdobeKey = () => {
+    try {
+      window.localStorage.removeItem(ADOBE_KEY_STORAGE);
+    } catch {
+      // Storage unavailable — forget it for this session.
+    }
+    setAdobeKey(null);
+    setAdobeKeyInput("");
+    setAdobeNote("Adobe API key removed from this browser.");
+  };
+
   const runSearch = async (nextPage: number, opts?: { sort?: SortId; type?: TypeId; filters?: Filters }) => {
     const q = query.trim();
     const useSort = opts?.sort ?? sort;
@@ -275,10 +327,15 @@ export default function AdobeStockTracker() {
       setSearchError("Type a keyword or a contributor ID first.");
       return;
     }
-    if (!trackerKey) {
-      setSearchError("No Gemini API key saved yet — add your key in AI Prompt Settings above to search.");
+    // Fresh read: the Adobe key may have been saved just now.
+    // Owner fix, 2026-12-02: the search is gated on the ADOBE key —
+    // the Gemini key is not an Adobe key and Adobe answered HTTP 403.
+    const adobe = adobeKey ?? readAdobeKey();
+    if (!adobe) {
+      setSearchError("No Adobe API key saved yet — add your key in AI Prompt Settings above to search.");
       return;
     }
+    if (adobe !== adobeKey) setAdobeKey(adobe);
     setLoading(true);
     setSearchError("");
     const isCreator = /^\d+$/.test(q);
@@ -301,7 +358,7 @@ export default function AdobeStockTracker() {
     for (const col of RESULT_COLUMNS) params.append("result_columns[]", col);
     try {
       const res = await fetch(`${ADOBE_API_URL}?${params.toString()}`, {
-        headers: { "x-Product": X_PRODUCT, "x-api-key": trackerKey },
+        headers: { "x-Product": X_PRODUCT, "x-api-key": adobe },
       });
       if (!res.ok) {
         let detail = "";
@@ -310,6 +367,10 @@ export default function AdobeStockTracker() {
           detail = body.error ?? "";
         } catch {
           // Error body is not JSON — keep the status only.
+        }
+        if (res.status === 403 && !detail) {
+          detail =
+            "Adobe rejected the API key — check that the Adobe API key saved in AI Prompt Settings is valid.";
         }
         throw new Error(`Adobe returned an error (HTTP ${res.status}). ${detail}`.trim());
       }
@@ -454,10 +515,10 @@ export default function AdobeStockTracker() {
             write its image prompt with your saved Gemini API key.
           </p>
 
-          {/* No key yet — honest notice, pointing to AI Prompt Settings. */}
-          {!trackerKey && (
+          {/* No Adobe key yet — honest notice, pointing to AI Prompt Settings. */}
+          {!adobeKey && (
             <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
-              No Gemini API key saved yet — the Tracker cannot search or generate prompts without one. Add
+              No Adobe API key saved yet — the Tracker cannot search without one. Add
               your key in{" "}
               <button
                 type="button"
@@ -488,8 +549,8 @@ export default function AdobeStockTracker() {
             />
             <button
               type="submit"
-              disabled={loading || !trackerKey}
-              title={!trackerKey ? "Add your Gemini API key in AI Prompt Settings first" : undefined}
+              disabled={loading || !adobeKey}
+              title={!adobeKey ? "Add your Adobe API key in AI Prompt Settings first" : undefined}
               className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               <SearchIcon />
@@ -497,7 +558,7 @@ export default function AdobeStockTracker() {
             </button>
           </form>
 
-          {/* Sort + Type pills — same labels as the reference. */}
+          {/* Sort + Type pills on one line (owner, 2026-12-02). */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-sm text-slate-500">Sort:</span>
             {SORTS.map((s) => (
@@ -511,8 +572,7 @@ export default function AdobeStockTracker() {
                 {s.label}
               </button>
             ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-slate-300" />
             <span className="text-sm text-slate-500">Type:</span>
             {TYPES.map((t) => (
               <button
@@ -566,16 +626,93 @@ export default function AdobeStockTracker() {
             </div>
           </div>
 
-          {/* AI Prompt Settings — the one shared Gemini API key. */}
+          {/* AI Prompt Settings — two keys: Adobe (search) + Gemini (Generate Prompt). */}
           {aiSettingsOpen && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-bg p-4">
-              <p className="text-sm font-semibold text-navy">AI Prompt Settings — Gemini API key</p>
+              <p className="text-sm font-semibold text-navy">AI Prompt Settings</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                This is your Gemini API key (Google AI Studio, your Gmail/Google account) — the one
-                key you work with. It runs the whole Tracker: Generate Prompt and the Adobe Stock
-                search both use this same key. Your key is stored in this browser only and is never
-                sent to our servers.
+                Two keys, two jobs — both stored in this browser only and never sent to our servers.
+                The Adobe API key runs the search; the Gemini API key runs Generate Prompt.
               </p>
+              {/* Adobe API key — the search key (owner fix, 2026-12-02). */}
+              <p className="mt-4 text-sm font-semibold text-navy">Adobe API key — for search</p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Get it free from the Adobe Developer Console: create a project, add the Adobe Stock
+                API, and copy the API key it gives you.
+              </p>
+              {adobeKey ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
+                    {maskKey(adobeKey)}
+                  </span>
+                  <span className="text-sm text-emerald-700">Saved in this browser only.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdobeKey(null);
+                      setAdobeKeyInput(adobeKey);
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearAdobeKey}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+                  >
+                    Clear
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input
+                    type={showAdobeKey ? "text" : "password"}
+                    value={adobeKeyInput}
+                    onChange={(e) => setAdobeKeyInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveAdobeKey();
+                    }}
+                    placeholder="Paste your Adobe API key"
+                    aria-label="Adobe API key for the Adobe Stock Tracker"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdobeKey((v) => !v)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    {showAdobeKey ? "Hide" : "Show"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveAdobeKey}
+                    className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark"
+                  >
+                    Save key
+                  </button>
+                  {/* Owner, 2026-12-02: button beside Save key — opens the Adobe Developer
+                      Console in a new tab so contributors can get their Adobe API key. */}
+                  <a
+                    href="https://developer.adobe.com/console"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Get an Adobe API key
+                  </a>
+                </div>
+              )}
+              {adobeNote && <p className="mt-2 text-sm text-slate-600">{adobeNote}</p>}
+              <p className="mt-3 text-sm text-slate-600">
+                Adobe API key status:{" "}
+                {adobeKey ? (
+                  <span className="font-semibold text-emerald-700">Saved ✓</span>
+                ) : (
+                  <span className="font-semibold text-amber-700">No key saved yet</span>
+                )}
+              </p>
+              <p className="mt-4 text-sm font-semibold text-navy">Gemini API key — for Generate Prompt</p>
               {trackerKey ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
@@ -627,6 +764,16 @@ export default function AdobeStockTracker() {
                   >
                     Save key
                   </button>
+                  {/* Owner, 2026-12-02: button beside Save key — opens Google AI Studio
+                      in a new tab so contributors can get their Gemini key and bring it back. */}
+                  <a
+                    href="https://aistudio.google.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Get a Gemini key
+                  </a>
                 </div>
               )}
               {settingsNote && <p className="mt-2 text-sm text-slate-600">{settingsNote}</p>}

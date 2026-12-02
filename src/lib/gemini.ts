@@ -122,9 +122,10 @@ export class GeminiOverloadError extends Error {}
  */
 export const API_TIMEOUT_MS = 60000;
 
-/** Primary model. When it answers 503 (overloaded), the same key is retried with the fallback — a 503 is per-model capacity, and the older model usually still has room. */
+/** Primary model. When it answers 503 (overloaded), the same key is retried with the fallback — a 503 is per-model capacity, and the other model usually still has room. */
 export const GEMINI_MODEL = "gemini-3.8-flash";
-export const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+/** Fallback model. Google retired gemini-2.5-flash for new users (404 from 2026-12-01) and recommends gemini-3.5-flash-lite as its replacement. */
+export const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
 export async function callGeminiText(
   key: string,
@@ -266,7 +267,7 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
  * Google answers 429 (quota/rate limit), 503 (overload) or the call times
  * out, it tries the next saved key, and so on. On a 503 from the primary
  * model it first retries the SAME key with the fallback model
- * (gemini-2.5-flash), because a 503 is per-model capacity — the older model
+ * (gemini-3.5-flash-lite), because a 503 is per-model capacity — the other model
  * usually still has room — and only then moves to the next key. Other
  * errors (bad key, forbidden, network) and a user Cancel stop immediately.
  * Returns the reply plus which key was actually used, so the UI can say

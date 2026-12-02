@@ -9,14 +9,15 @@ export const metadata: Metadata = { title: "Prompt Engineering — Stock Image P
 export default function PromptEngineeringPage() {
   return (
     <>
-      <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
+      <section className="w-full px-4 pb-8 pt-0 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow="PROMPT ENGINE" title="Stock Image Prompt Generator" />
 
-        <div className="mt-10">
+        <div className="mt-4">
           <PanelWorkspace
             id="prompt-engineering-page"
             columns="lg:grid-cols-1"
             titles={["Prompt Engineering"]}
+            titleClassName="text-3xl font-bold tracking-tight sm:text-4xl"
           >
             <div className="p-4 sm:p-5">
               {/*

@@ -4,7 +4,7 @@ import Link from "next/link";
 export default function CtaSection({ title = "Start creating with Team IT Creator Studio", subtitle = "Explore the eight studio products and the plans. No account or payment is needed to browse." }: { title?: string; subtitle?: string }) {
   return (
     <section className="bg-navy text-white" aria-labelledby="cta-title">
-      <div className="mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1600px] px-4 py-14 text-center sm:px-6 lg:px-8">
         <h2 id="cta-title" className="text-3xl font-bold">{title}</h2>
         <p className="mx-auto mt-3 max-w-2xl text-white/85">{subtitle}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">

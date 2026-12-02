@@ -8,13 +8,14 @@ export const metadata: Metadata = { title: "Video Studio — AI Motion Video Stu
 export default function VideoStudioPage() {
   return (
     <>
-      <section className="w-full px-0 py-2">
+      <section className="w-full px-0 pb-2 pt-0">
         <div>
           <PanelWorkspace
             id="video-studio-page"
             columns="lg:grid-cols-2"
             bleed
             wide={[true, false, false]}
+            hideHeaderFor={["AI Motion Video Studio", "How it works", "About this tool"]}
             titles={["AI Motion Video Studio", "How it works", "About this tool"]}
           >
             <ToolGate tool="Video Studio" next="/video-studio">

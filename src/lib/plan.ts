@@ -93,6 +93,29 @@ export function formatPaidUntil(iso: string | null | undefined): string {
   });
 }
 
+/**
+ * Time left until a paid plan ends, for the dashboard countdown.
+ * Returns null when there is no expiry or it has already passed.
+ * Days are whole days; under a day it reports hours.
+ */
+export function getPlanTimeLeft(
+  iso: string | null | undefined,
+  nowMs: number = Date.now(),
+): { days: number; hours: number; text: string } | null {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return null;
+  const diff = t - nowMs;
+  if (diff <= 0) return null;
+  const days = Math.floor(diff / 86400000);
+  const hours = Math.floor((diff % 86400000) / 3600000);
+  const text =
+    days > 0
+      ? `${days} day${days === 1 ? "" : "s"} left`
+      : `${hours} hour${hours === 1 ? "" : "s"} left`;
+  return { days, hours, text };
+}
+
 /** The plan columns every gate reads (plan + active flag + expiry). */
 export type PlanColumns = {
   plan: string | null;

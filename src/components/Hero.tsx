@@ -12,7 +12,7 @@ type Slide = { eyebrow: string; title: string; subtitle: string; buttons: SlideB
  * Homepage hero slider — Motion Hero style, in OUR brand colours only (navy /
  * cyan / indigo / white). The lightweight canvas (slow glowing orbiting rings
  * + drifting particles) stays as the shared background behind every slide.
- * Slide 1 is exactly the previous hero. Slides 2–5 are four of the eight
+ * Slide 1 is exactly the previous hero. Slides 2–7 are six of the eight
  * products, with short lines taken from the site's own product
  * descriptions — no invented claims, no fake stats, no third-party
  * words or badges.
@@ -34,7 +34,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         { label: primaryLabel, href: primaryHref, primary: true },
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
-      footnote: "Video Studio · Windows Image Upscaler · Stock Metadata Generator · Script Collection · All Stock Tracker · Remove Background",
+      footnote: "Video Studio · Windows Image Upscaler · Stock Metadata Generator · Script Collection · All Stock Tracker · Remove Background · Event Calendar · Prompt Engineering",
     },
     {
       eyebrow: "Video",
@@ -59,6 +59,18 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       title: "Script Collection",
       subtitle: "Useful Vector and Photoshop scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer.",
       buttons: [{ label: "Browse the Script Collection", href: "/vector-scripts", primary: true }],
+    },
+    {
+      eyebrow: "Calendar",
+      title: "Event Calendar",
+      subtitle: "A 2026–2030 master event map for stock contributors — plan uploads, spot major commercial peaks, and copy the best keyword stack for every event.",
+      buttons: [{ label: "Open Event Calendar", href: "/event-calendar", primary: true }],
+    },
+    {
+      eyebrow: "Prompts",
+      title: "Prompt Engineering",
+      subtitle: "Generate stock image prompts with the local prompt engine — pick a category and type, set style, lighting and camera angle, and generate ready-to-use prompts. No API key needed.",
+      buttons: [{ label: "Open Prompt Engineering", href: "/prompt-engineering", primary: true }],
     },
   ];
 
@@ -257,7 +269,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         ›
       </button>
 
-      <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+      <div className="relative mx-auto max-w-[1600px] px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="grid">
           {slides.map((slide, i) => {
             const active = i === index;

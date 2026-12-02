@@ -377,7 +377,7 @@ export default function PromptEngineeringTool() {
         </div>
 
         {!hasPrompts ? (
-          <div className="mt-5 flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 px-6 py-10 text-center">
+          <div className="mt-5 flex min-h-[560px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 px-6 py-10 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00ADF1]/40 bg-[#00ADF1]/10 text-xl text-[#00ADF1]">
               ✨
             </div>

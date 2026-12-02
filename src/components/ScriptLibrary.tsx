@@ -15,37 +15,10 @@ export type ScriptEntry = {
   category: ScriptCategory;
 };
 
-const BUILTIN_SCRIPTS: ScriptEntry[] = [
-  {
-    id: "count-selected",
-    title: "Count Selected Objects",
-    description:
-      "Counts how many objects you have selected in the active Illustrator document and shows the number in a message. Handy before a bulk edit, so you know exactly what you are about to change.",
-    language: "ExtendScript (.jsx)",
-    category: "vector",
-    code: `// Count selected objects — Adobe Illustrator (ExtendScript)
-// Open in Illustrator: File > Scripts > Other Script, then paste or run.
-var doc = app.activeDocument;
-var sel = doc.selection;
-alert("Selected: " + sel.length + " object(s)");`,
-  },
-  {
-    id: "rename-artboards",
-    title: "Rename Artboards with a Prefix",
-    description:
-      "Renames every artboard in the document with a prefix and a number (for example TI-1, TI-2, TI-3), so exported files stay in order. Review the code before running it on a real file.",
-    language: "ExtendScript (.jsx)",
-    category: "vector",
-    code: `// Rename artboards with a prefix — Adobe Illustrator
-// Review the code before running it on a real file.
-var doc = app.activeDocument;
-var prefix = "TI-";
-for (var i = 0; i < doc.artboards.length; i++) {
-  doc.artboards[i].name = prefix + (i + 1);
-}
-alert("Renamed " + doc.artboards.length + " artboard(s).");`,
-  },
-];
+// Built-in scripts REMOVED by the owner (2026-12-02): the two vector
+// scripts are gone from the contributor panel. The array stays (empty)
+// so admin-panel uploads keep working and the empty state renders.
+const BUILTIN_SCRIPTS: ScriptEntry[] = [];
 
 function fileNameFor(title: string): string {
   const slug = title
@@ -108,7 +81,7 @@ export default function ScriptLibrary() {
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-xl font-bold text-navy">Script Collection</h2>
         <span className="shrink-0 text-sm font-semibold text-slate-500">
-          {scripts.length} script{scripts.length === 1 ? "" : "s"}
+          {visibleScripts.length} script{visibleScripts.length === 1 ? "" : "s"}
         </span>
       </div>
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Script categories">

@@ -24,7 +24,7 @@ export default function VectorScriptsPage() {
             </div>
             <div className="p-6">
               <h2 className="text-2xl font-bold text-navy">How to use a script</h2>
-              <ol className="mt-4 list-decimal space-y-2 pl-6 text-slate-600"><li>Read the description, then view the code in the Code Viewer.</li><li>Download the .jsx file, or copy the code with the Copy Code button and save it as a <code>.jsx</code> file on your computer.</li><li>In Illustrator, use File &gt; Scripts &gt; Other Script and choose the file.</li><li>Save your artwork first — scripts change the document.</li></ol>
+              <ol className="mt-4 list-decimal space-y-2 pl-6 text-slate-600"><li>Read the description, then view the code in the Code Viewer.</li><li>Download the .jsx file, or copy the code with the Copy Code button and save it as a <code>.jsx</code> file on your computer.</li><li>In Illustrator, use File &gt; Scripts &gt; Other Script — in Photoshop, use File &gt; Scripts &gt; Browse — and choose the file.</li><li>Save your artwork first — scripts change the document.</li></ol>
             </div>
           </PanelWorkspace>
         </div>

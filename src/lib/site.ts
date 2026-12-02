@@ -22,7 +22,7 @@ export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
 export const CONTACT_PHONES = ["+8801778742446"];
 export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
 export const SITE_DESCRIPTION =
-  "Team IT Creator Studio — AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator, Script Collection, All Stock Tracker and Remove Background for creators.";
+  "Team IT Creator Studio — AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering for creators.";
 
 export const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -85,7 +85,7 @@ export const PRICING_PLANS: PricingPlan[] = [
 ];
 
 export const FAQS = [
-  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: an AI Motion Video Studio, a Windows desktop AI Image Upscaler, a Stock Metadata Generator, a Script Collection, All Stock Tracker and Remove Background — built for stock contributors and designers." },
+  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: an AI Motion Video Studio, a Windows desktop AI Image Upscaler, a Stock Metadata Generator, a Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — built for stock contributors and designers." },
   { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 10 successful metadata generations per day, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
   { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. The installer is built and will be available to download here after the website goes live — it is not downloadable yet." },
   { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },

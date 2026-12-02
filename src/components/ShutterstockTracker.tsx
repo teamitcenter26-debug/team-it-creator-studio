@@ -21,14 +21,17 @@ import {
  * demo or invented: if the API does not return a field, it is not
  * shown.
  *
- * ONE SHARED GEMINI API KEY (owner, 2026-12-01): the owner's
- * Gemini key (Google AI Studio, his Gmail/Google account) is
- * the one key for everything. It lives in AI Prompt Settings,
- * is stored in this browser only (localStorage
- * itcs_tracker_api_key), and is never sent to our servers.
- * Both the keyword/contributor search AND Generate Prompt use
- * this same key, and the same key is shared with the Adobe
- * Stock Tracker — saving it in either panel saves it for both.
+ * TWO KEYS (owner fix, 2026-12-02 — the old "one Gemini key
+ * for everything" was wrong and Shutterstock rejects the
+ * Gemini key as a Bearer token with 401/403): the
+ * Shutterstock SEARCH needs its own Shutterstock API token
+ * (from a Shutterstock developer application, localStorage
+ * itcs_shutterstock_token), sent as Authorization: Bearer.
+ * The Gemini key (Google AI Studio, localStorage
+ * itcs_tracker_api_key, shared with the Adobe Stock Tracker)
+ * is ONLY for Generate Prompt. Both live in AI Prompt
+ * Settings, are stored in this browser only, and are never
+ * sent to our servers.
  *
  * Verified from Shutterstock's own docs (official JS SDK docs +
  * API reference summaries, 2026-12-01):
@@ -66,8 +69,9 @@ import {
  *
  * Sort approximations (no invented values — each pill maps to the
  * closest REAL sort value, and the approximation is noted):
- *  - Most Downloaded → popular (no download-count sort exists;
- *    popular is the closest real value)
+ *  - "Most Downloaded" was REMOVED (owner, 2026-12-02): no
+ *    download-count sort exists and the label promised what the
+ *    results cannot show.
  *  - Featured → popular (no featured sort exists; popular is the
  *    closest proxy)
  *  - Undiscovered → random (no undiscovered value exists; random
@@ -76,15 +80,15 @@ import {
 
 const SHUTTERSTOCK_API_URL = "https://api.shutterstock.com/v2";
 const TRACKER_KEY_STORAGE = "itcs_tracker_api_key";
+const SHUTTERSTOCK_TOKEN_STORAGE = "itcs_shutterstock_token";
 const PAGE_SIZE = 24;
 
-type SortId = "relevance" | "nb_downloads" | "creation" | "featured" | "undiscovered";
+type SortId = "relevance" | "creation" | "featured" | "undiscovered";
 type TypeId = "all" | "photo" | "vector" | "illustration" | "video";
 
 /** Each pill maps to a REAL Shutterstock sort value (see header note). */
 const SORTS: { id: SortId; label: string; apiValue: string }[] = [
   { id: "relevance", label: "Relevance", apiValue: "relevance" },
-  { id: "nb_downloads", label: "Most Downloaded", apiValue: "popular" },
   { id: "creation", label: "Newest", apiValue: "newest" },
   { id: "featured", label: "Featured", apiValue: "popular" },
   { id: "undiscovered", label: "Undiscovered", apiValue: "random" },
@@ -237,6 +241,19 @@ function readTrackerKey(): string | null {
   }
 }
 
+// The Shutterstock API token (localStorage
+// itcs_shutterstock_token) — the ONLY credential the
+// Shutterstock search accepts (owner fix, 2026-12-02: the
+// Gemini key sent as Bearer got 401/403).
+function readShutterstockToken(): string | null {
+  try {
+    const raw = window.localStorage.getItem(SHUTTERSTOCK_TOKEN_STORAGE);
+    return raw && raw.trim() ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchImageDataUrl(url: string): Promise<string> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Shutterstock's image server returned ${res.status}.`);
@@ -305,6 +322,16 @@ export default function ShutterstockTracker() {
   const [showSettingsKey, setShowSettingsKey] = useState(false);
   const [settingsNote, setSettingsNote] = useState("");
 
+  // Shutterstock API token — the ONLY credential the Shutterstock
+  // search accepts (owner fix, 2026-12-02: the Gemini key sent as
+  // Bearer got 401/403).
+  const [shutterstockToken, setShutterstockToken] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : readShutterstockToken()
+  );
+  const [shutterstockTokenInput, setShutterstockTokenInput] = useState("");
+  const [showShutterstockToken, setShowShutterstockToken] = useState(false);
+  const [shutterstockNote, setShutterstockNote] = useState("");
+
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("relevance");
   const [type, setType] = useState<TypeId>("all");
@@ -370,6 +397,34 @@ export default function ShutterstockTracker() {
     setSettingsNote("Gemini API key removed from this browser.");
   };
 
+  const saveShutterstockToken = () => {
+    const value = shutterstockTokenInput.trim();
+    if (!value) {
+      setShutterstockNote("Paste your Shutterstock API token first.");
+      return;
+    }
+    try {
+      window.localStorage.setItem(SHUTTERSTOCK_TOKEN_STORAGE, value);
+    } catch {
+      setShutterstockNote("This browser would not save the token — the Tracker will not work here.");
+      return;
+    }
+    setShutterstockToken(value);
+    setShutterstockTokenInput("");
+    setShutterstockNote("Shutterstock API token saved in this browser only.");
+  };
+
+  const clearShutterstockToken = () => {
+    try {
+      window.localStorage.removeItem(SHUTTERSTOCK_TOKEN_STORAGE);
+    } catch {
+      // Storage unavailable — forget it for this session.
+    }
+    setShutterstockToken(null);
+    setShutterstockTokenInput("");
+    setShutterstockNote("Shutterstock API token removed from this browser.");
+  };
+
   const runSearch = async (nextPage: number, opts?: { sort?: SortId; type?: TypeId; filters?: Filters }) => {
     const q = query.trim();
     const useSort = opts?.sort ?? sort;
@@ -379,13 +434,16 @@ export default function ShutterstockTracker() {
       setSearchError("Type a keyword or a contributor ID first.");
       return;
     }
-    // Fresh read: the key may have been saved in the other panel.
-    const key = trackerKey ?? readTrackerKey();
-    if (!key) {
-      setSearchError("No Gemini API key saved yet — add your key in AI Prompt Settings above to search.");
+    // Fresh read: the token may have been saved just now.
+    // Owner fix, 2026-12-02: the search is gated on the SHUTTERSTOCK
+    // token — the Gemini key is not a Shutterstock token and
+    // Shutterstock rejects it (401/403).
+    const token = shutterstockToken ?? readShutterstockToken();
+    if (!token) {
+      setSearchError("No Shutterstock API token saved yet — add your token in AI Prompt Settings above to search.");
       return;
     }
-    if (key !== trackerKey) setTrackerKey(key);
+    if (token !== shutterstockToken) setShutterstockToken(token);
     setLoading(true);
     setSearchError("");
     const isCreator = /^\d+$/.test(q);
@@ -404,7 +462,7 @@ export default function ShutterstockTracker() {
     if (!isVideo && useType !== "all") params.set("image_type", useType);
     try {
       const res = await fetch(`${SHUTTERSTOCK_API_URL}${endpoint}?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${key}` },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) {
         let detail = "";
@@ -416,6 +474,10 @@ export default function ShutterstockTracker() {
         }
         if (res.status === 429) {
           throw new Error("Shutterstock rate-limited this search (HTTP 429). Wait a little and try again.");
+        }
+        if ((res.status === 401 || res.status === 403) && !detail) {
+          detail =
+            "Shutterstock rejected the API token — check that the Shutterstock API token saved in AI Prompt Settings is valid.";
         }
         throw new Error(`Shutterstock returned an error (HTTP ${res.status}). ${detail}`.trim());
       }
@@ -487,8 +549,8 @@ export default function ShutterstockTracker() {
       return;
     }
     if (cached?.status === "loading") return;
-    const key = trackerKey ?? readTrackerKey();
-    if (!key) {
+    const token = shutterstockToken ?? readShutterstockToken();
+    if (!token) {
       setPortfolios((prev) => ({ ...prev, [cid]: { status: "error", url: "" } }));
       return;
     }
@@ -496,7 +558,7 @@ export default function ShutterstockTracker() {
     try {
       const res = await fetch(
         `${SHUTTERSTOCK_API_URL}/contributors/${encodeURIComponent(cid)}`,
-        { headers: { Authorization: `Bearer ${key}` } }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       if (!res.ok) throw new Error(`Shutterstock returned HTTP ${res.status}.`);
       const data = (await res.json()) as { portfolio_url?: string };
@@ -603,11 +665,11 @@ export default function ShutterstockTracker() {
             write its image prompt with your saved Gemini API key.
           </p>
 
-          {/* No key yet — honest notice, pointing to AI Prompt Settings. */}
-          {!trackerKey && (
+          {/* No Shutterstock token yet — honest notice, pointing to AI Prompt Settings. */}
+          {!shutterstockToken && (
             <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800">
-              No Gemini API key saved yet — the Tracker cannot search or generate prompts without one. Add
-              your key in{" "}
+              No Shutterstock API token saved yet — the Tracker cannot search without one. Add
+              your token in{" "}
               <button
                 type="button"
                 onClick={() => setAiSettingsOpen(true)}
@@ -637,8 +699,8 @@ export default function ShutterstockTracker() {
             />
             <button
               type="submit"
-              disabled={loading || !trackerKey}
-              title={!trackerKey ? "Add your Gemini API key in AI Prompt Settings first" : undefined}
+              disabled={loading || !shutterstockToken}
+              title={!shutterstockToken ? "Add your Shutterstock API token in AI Prompt Settings first" : undefined}
               className="flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
               <SearchIcon />
@@ -646,7 +708,7 @@ export default function ShutterstockTracker() {
             </button>
           </form>
 
-          {/* Sort + Type pills — same labels as the Adobe tracker. */}
+          {/* Sort + Type pills on one line (owner, 2026-12-02). */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-sm text-slate-500">Sort:</span>
             {SORTS.map((s) => (
@@ -660,8 +722,7 @@ export default function ShutterstockTracker() {
                 {s.label}
               </button>
             ))}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-slate-300" />
             <span className="text-sm text-slate-500">Type:</span>
             {TYPES.map((t) => (
               <button
@@ -721,16 +782,69 @@ export default function ShutterstockTracker() {
             </div>
           </div>
 
-          {/* AI Prompt Settings — the one shared Gemini API key. */}
+          {/* AI Prompt Settings — two keys: Shutterstock (search) + Gemini (Generate Prompt). */}
           {aiSettingsOpen && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="font-semibold text-slate">AI Prompt Settings — Gemini API key</p>
+              <p className="font-semibold text-slate">AI Prompt Settings</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                This is your Gemini API key (Google AI Studio, your Gmail/Google account) — the one key
-                you work with. It runs the whole Tracker: Generate Prompt and the Shutterstock search
-                both use this same key. Your key is stored in this browser only and is never sent to our
-                servers.
+                Two keys, two jobs — both stored in this browser only and never sent to our servers.
+                The Shutterstock API token runs the search; the Gemini API key runs Generate Prompt.
               </p>
+              {/* Shutterstock API token — the search credential (owner fix, 2026-12-02). */}
+              <p className="mt-4 font-semibold text-slate">Shutterstock API token — for search</p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Get it free from your Shutterstock account: create an application at
+                shutterstock.com/account/developers/apps, then Generate token on the application page
+                and copy the token it shows you.
+              </p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type={showShutterstockToken ? "text" : "password"}
+                  value={shutterstockTokenInput}
+                  onChange={(e) => setShutterstockTokenInput(e.target.value)}
+                  placeholder="Paste your Shutterstock API token"
+                  aria-label="Shutterstock API token"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowShutterstockToken((v) => !v)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400"
+                >
+                  {showShutterstockToken ? "Hide" : "Show"}
+                </button>
+                <button
+                  type="button"
+                  onClick={saveShutterstockToken}
+                  className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                >
+                  Save token
+                </button>
+                {/* Owner, 2026-12-02: button beside Save — opens the Shutterstock
+                    developer apps page in a new tab so contributors can get their token. */}
+                <a
+                  href="https://www.shutterstock.com/account/developers/apps"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400"
+                >
+                  Get a Shutterstock API token
+                </a>
+                {shutterstockToken && (
+                  <button
+                    type="button"
+                    onClick={clearShutterstockToken}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:border-red-300"
+                  >
+                    Remove token
+                  </button>
+                )}
+              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                {shutterstockToken ? `Token saved: ${maskKey(shutterstockToken)}` : "No token saved yet."}
+              </p>
+              {shutterstockNote && <p className="mt-1 text-sm text-slate-600">{shutterstockNote}</p>}
+              <p className="mt-4 font-semibold text-slate">Gemini API key — for Generate Prompt</p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <input
                   type={showSettingsKey ? "text" : "password"}
@@ -754,6 +868,16 @@ export default function ShutterstockTracker() {
                 >
                   Save key
                 </button>
+                {/* Owner, 2026-12-02: button beside Save key — opens Google AI Studio
+                    in a new tab so contributors can get their Gemini key and bring it back. */}
+                <a
+                  href="https://aistudio.google.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-400"
+                >
+                  Get a Gemini key
+                </a>
                 {trackerKey && (
                   <button
                     type="button"
@@ -819,10 +943,10 @@ export default function ShutterstockTracker() {
 
           <p className="mt-4 text-xs leading-relaxed text-slate-500">
             Shutterstock&apos;s API does not return per-asset download counts, so those are not shown.
-            Upload dates are shown from the added date each asset returns. Sort labels &ldquo;Most
-            Downloaded&rdquo;, &ldquo;Featured&rdquo; and &ldquo;Undiscovered&rdquo; are mapped to the
-            closest real Shutterstock sorts (popular / popular / random) — Shutterstock has no
-            download-count, featured or undiscovered sort value.
+            Upload dates are shown from the added date each asset returns. Sort labels
+            &ldquo;Featured&rdquo; and &ldquo;Undiscovered&rdquo; are mapped to the closest real
+            Shutterstock sorts (popular / random) — Shutterstock has no featured or undiscovered
+            sort value.
           </p>
 
           {loading && <p className="mt-6 text-slate-600">Searching Shutterstock…</p>}

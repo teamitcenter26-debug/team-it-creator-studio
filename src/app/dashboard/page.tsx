@@ -7,7 +7,7 @@ import SectionHeading from "@/components/SectionHeading";
 import ReferralSection from "@/components/ReferralSection";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
-import { formatPaidUntil, getEffectivePlan, isPaidPlanName, isPlanExpired } from "@/lib/plan";
+import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 
 /**
  * Dashboard — only for signed-in contributors WITH an active plan.
@@ -44,6 +44,12 @@ export default function DashboardPage() {
   const [totalUpscales, setTotalUpscales] = useState<number | null>(null);
   /** This month's videos for Free users; null = unknown (no table yet). Paid users and the owner are unlimited. */
   const [todayVideos, setTodayVideos] = useState<number | null>(null);
+  /** Ticks every minute so the plan countdown below stays fresh without a reload. */
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -191,6 +197,8 @@ export default function DashboardPage() {
   const effectivePlan = getEffectivePlan(profile ?? { plan: null, plan_expires_at: null });
   const isFree = effectivePlan === "Free";
   const expiredPaid = isPaidPlanName(profile?.plan) && isPlanExpired(profile?.plan_expires_at);
+  /** Countdown for paid users: days/hours left until plan_expires_at. Null for Free / expired / no expiry. */
+  const planTimeLeft = !isFree ? getPlanTimeLeft(profile?.plan_expires_at, nowMs) : null;
   const isOwner = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
   const planLabel = isFree ? "Contributor Free Plan — ৳0" : profile?.plan || "Active plan";
 
@@ -214,6 +222,18 @@ export default function DashboardPage() {
           )}
           {!isFree && profile?.plan_expires_at && (
             <p className="text-sm text-slate-600">Paid until {formatPaidUntil(profile.plan_expires_at)}</p>
+          )}
+          {planTimeLeft && (
+            <p
+              className={`text-sm font-semibold ${planTimeLeft.days <= 3 ? "text-red-600" : planTimeLeft.days <= 7 ? "text-amber-600" : "text-slate-600"}`}
+            >
+              {planTimeLeft.text}
+            </p>
+          )}
+          {planTimeLeft && planTimeLeft.days <= 7 && (
+            <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">
+              Renew your plan →
+            </Link>
           )}
           {expiredPaid && (
             <p className="text-sm text-slate-600">Your {profile?.plan} plan expired on {formatPaidUntil(profile?.plan_expires_at)} — you are on the Free Plan now.</p>
