@@ -119,7 +119,7 @@ export default function LoginPage() {
           <GoogleSignIn next={next} showOneTap />
         </form>
         <p className="mt-4 text-center text-sm text-slate-500">
-          The tools work without login for now: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Scripts</a>.
+          The tools need login and an active plan: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.
         </p>
       </div>
     </section>

@@ -140,7 +140,7 @@ export default function ResetPasswordPage() {
         )}
         {status === "ready" && (
           <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm text-slate-600">Resetting the password for <span className="font-semibold text-slate-800">{accountEmail}</span>.</p>
+            <p className="text-sm text-slate-600">Resetting the password for <span className="font-semibold text-slate">{accountEmail}</span>.</p>
             {needsRecoveryEmail && (
               <>
                 <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="reset-recovery-email">Recovery email</label>

@@ -4,13 +4,13 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ScriptLibrary from "@/components/ScriptLibrary";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Vector Scripts — Adobe Illustrator Script Library", description: "Adobe Illustrator Script Library: view the code, copy it, or download the .jsx file and save it on your computer. The owner adds new scripts with a title and description.", openGraph: { title: "Vector Scripts | Team IT Creator Studio", description: "Illustrator scripts, copy-ready and downloadable." } };
+export const metadata: Metadata = { title: "Script Collection — Vector & Photoshop Scripts", description: "Script Collection: Vector and Photoshop scripts — view the code, copy it, or download the .jsx file and save it on your computer. The owner adds new scripts with a title and description.", alternates: { canonical: "/vector-scripts" }, openGraph: { url: "/vector-scripts", type: "website", siteName: "Team IT Creator Studio", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts, copy-ready and downloadable." } };
 
 export default function VectorScriptsPage() {
   return (
     <>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Vector Scripts" title="Adobe Illustrator Script Library" description="Ready-to-review Illustrator scripts, each with a description. View the code, copy it, or download the .jsx file and save it on your computer." />
+        <SectionHeading align="left" eyebrow="Script Collection" title="Script Collection" description="Ready-to-review Vector and Photoshop scripts, each with a description. View the code, copy it, or download the .jsx file and save it on your computer." />
         <div className="mt-10">
           <PanelWorkspace
             id="vector-scripts-page"
@@ -18,7 +18,7 @@ export default function VectorScriptsPage() {
             titles={["Script Library", "How to use a script"]}
           >
             <div className="p-6">
-              <ToolGate tool="Vector Scripts" next="/vector-scripts" paidOnly>
+              <ToolGate tool="Script Collection" next="/vector-scripts" paidOnly>
                 <ScriptLibrary />
               </ToolGate>
             </div>

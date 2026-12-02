@@ -4,7 +4,7 @@ import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import { FAQS } from "@/lib/site";
 
-export const metadata: Metadata = { title: "FAQ — Frequently Asked Questions", description: "Frequently asked questions about Team IT Creator Studio: products, pricing, IP Risk Checker, Image Upscaler and Vector Scripts.", openGraph: { title: "FAQ | Team IT Creator Studio", description: "Answers about the Studio." } };
+export const metadata: Metadata = { title: "FAQ — Frequently Asked Questions", description: "Frequently asked questions about Team IT Creator Studio: products, pricing, IP Risk Checker, Image Upscaler and Script Collection.", alternates: { canonical: "/faq" }, openGraph: { url: "/faq", type: "website", siteName: "Team IT Creator Studio", title: "FAQ | Team IT Creator Studio", description: "Answers about the Studio." } };
 
 export default function FaqPage() {
   return (

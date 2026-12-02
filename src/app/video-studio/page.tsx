@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
-import SectionHeading from "@/components/SectionHeading";
 import MotionStudio from "@/components/MotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "Video & Image AI Hub: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", openGraph: { title: "Video Studio | Team IT Creator Studio", description: "Video & Image AI Hub for creators." } };
+export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "AI Motion Video Studio: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", alternates: { canonical: "/video-studio" }, openGraph: { url: "/video-studio", type: "website", siteName: "Team IT Creator Studio", title: "Video Studio | Team IT Creator Studio", description: "AI Motion Video Studio for creators." } };
 
 export default function VideoStudioPage() {
   return (
     <>
-      <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Video Studio" title="AI Motion Video Studio" description="Turn still images into motion video — for stock portfolios and social content." />
-        <div className="mt-10">
+      <section className="w-full px-0 py-2">
+        <div>
           <PanelWorkspace
             id="video-studio-page"
             columns="lg:grid-cols-2"
+            bleed
             wide={[true, false, false]}
             titles={["AI Motion Video Studio", "How it works", "About this tool"]}
           >

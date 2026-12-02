@@ -8,16 +8,17 @@ import PricingCard from "@/components/PricingCard";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
-import { FAQS, PRICING_PLANS } from "@/lib/site";
+import { FAQS, FREE_PLAN, PRICING_PLANS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators",
-  description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with CSV export and IP Risk Checker, and Adobe Illustrator Script Library — from Team IT Center.",
-  openGraph: { title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
+  description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with CSV export and IP Risk Checker, Script Collection, All Stock Tracker and Remove Background — from Team IT Center.",
+  alternates: { canonical: "/" },
+  openGraph: { url: "/", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
 };
 
 const HOW_IT_WORKS = [
-  { n: "1", t: "Pick a product", d: "Choose Video Studio, Image Upscaler, Metadata Generator or Vector Scripts." },
+  { n: "1", t: "Pick a product", d: "Choose Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker or Remove Background." },
   { n: "2", t: "Create and review", d: "Prepare your work, check metadata and the IP risk warning, and review every suggestion." },
   { n: "3", t: "Submit with confidence", d: "Use the reviewed titles, keywords and scripts in your own workflow — you stay in control." },
 ];
@@ -27,11 +28,11 @@ export default function HomePage() {
     <>
       <Hero
         title="Create faster. Submit smarter."
-        subtitle="Team IT Creator Studio brings video, image upscaling, stock metadata and Illustrator scripts together for creators and stock contributors — from Team IT Center."
+        subtitle="Team IT Creator Studio brings video, image upscaling, stock metadata and Vector and Photoshop scripts together for creators and stock contributors — from Team IT Center."
         primaryHref="/pricing" primaryLabel="See Pricing" secondaryHref="/features" secondaryLabel="Explore Features"
       />
 
-      {/* Video Studio Overview (the "One studio, four creator tools" product-cards
+      {/* Video Studio Overview (the "One studio, eight creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated
           the /features page, so the homepage now starts with the tool overviews) */}
       <section className="bg-white" aria-labelledby="video-title">
@@ -46,6 +47,18 @@ export default function HomePage() {
             <MotionDemoLazy />
             <p className="mt-3 text-sm text-slate-600">Motion demo — made with Video Studio. Upload an image, pick a motion style, preview it and export a real video file — in your browser.</p>
           </div>
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section className="bg-white" aria-labelledby="pricing-title">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Pricing" title="Simple plans" description="Pricing in Bangladeshi Taka (BDT). Payment and sign-up are open." />
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <PricingCard plan={FREE_PLAN} />
+            {PRICING_PLANS.map((p) => <PricingCard key={p.name} plan={p} />)}
+          </div>
+          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
         </div>
       </section>
 
@@ -82,11 +95,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Vector Script Library Overview */}
+      {/* Script Collection Overview */}
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Vector" title="Adobe Illustrator Script Library" description="Useful Illustrator scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer." />
-          <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Library →</Link>
+          <SectionHeading eyebrow="Scripts" title="Script Collection" description="Useful Vector and Photoshop scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer." />
+          <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Collection →</Link>
         </div>
       </section>
 
@@ -99,7 +112,7 @@ export default function HomePage() {
               { t: "Built for stock", d: "Every product is shaped around stock contributor workflows." },
               { t: "Clear warnings", d: "The IP Risk Checker flags concerns early — never as a guarantee." },
               { t: "Simple and fast", d: "Clean, mobile-first pages that stay light on an 8 GB PC." },
-              { t: "From Team IT Center", d: "Made by a training centre that teaches creators every day." },
+              { t: "From Team IT Center", d: "Made by a training center that teaches creators every day." },
             ].map((b) => (
               <article key={b.t} className="rounded-xl border border-slate-200 bg-bg p-6"><h3 className="font-semibold text-navy">{b.t}</h3><p className="mt-2 text-sm text-slate-600">{b.d}</p></article>
             ))}
@@ -116,17 +129,6 @@ export default function HomePage() {
               <article key={s.n} className="rounded-xl border border-slate-200 bg-white p-6"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">{s.n}</span><h3 className="mt-4 font-semibold text-navy">{s.t}</h3><p className="mt-2 text-sm text-slate-600">{s.d}</p></article>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="bg-white" aria-labelledby="pricing-title">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in BDT. Payment and sign-up open in a later phase." />
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {PRICING_PLANS.map((p) => <PricingCard key={p.name} plan={p} />)}
-          </div>
-          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
         </div>
       </section>
 

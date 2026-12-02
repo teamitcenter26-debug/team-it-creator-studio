@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
         {sent ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-sm font-semibold text-navy">Check your email ✓</p>
-            <p className="mt-2 text-sm text-slate-600">We sent a password reset link to <span className="font-semibold text-slate-800">{email}</span>. Open it to set a new password. If you do not see it, check your spam folder.</p>
+            <p className="mt-2 text-sm text-slate-600">We sent a password reset link to <span className="font-semibold text-slate">{email}</span>. Open it to set a new password. If you do not see it, check your spam folder.</p>
             <p className="mt-3 text-sm text-slate-600"><Link className="font-semibold text-cyan-dark hover:underline" href="/login">Back to login →</Link></p>
           </div>
         ) : (

@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -10,8 +12,12 @@ const PANEL_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/video-studio", label: "Video Studio" },
   { href: "/metadata-generator", label: "Metadata Generator" },
-  { href: "/vector-scripts", label: "Vector Scripts" },
+  { href: "/event-calendar", label: "Event Calendar" },
+  { href: "/prompt-engineering", label: "Prompt Engineering" },
+  { href: "/vector-scripts", label: "Script Collection" },
   { href: "/image-upscaler", label: "Image Upscaler" },
+  { href: "/all-stock-tracker", label: "All Stock Tracker" },
+  { href: "/remove-background", label: "Remove Background" },
 ];
 
 /**
@@ -23,11 +29,11 @@ const PANEL_LINKS = [
  * chrome is a minimal bar with just the brand — and the brand
  * links to /admin, never to the public homepage.
  * The owner (2026-11-30) wants the same for the contributor panel:
- * once a contributor is inside /dashboard or one of the four tools,
+ * once a contributor is inside /dashboard or one of the eight tools,
  * nothing must ever take them outside the panel. So those routes
  * get a minimal panel bar instead of the public header/footer:
  * brand links to /dashboard (never the public homepage), navigation
- * only to the dashboard and the four tools, and Sign out goes to
+ * only to the dashboard and the eight tools, and Sign out goes to
  * /login. The locked screen (no session / no active plan) renders
  * inside this panel chrome too.
  */
@@ -40,8 +46,30 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     pathname.startsWith("/dashboard/") ||
     pathname === "/video-studio" ||
     pathname === "/metadata-generator" ||
+    pathname === "/event-calendar" ||
+    pathname === "/prompt-engineering" ||
+    pathname === "/all-stock-tracker" ||
+    pathname === "/remove-background" ||
     pathname === "/vector-scripts" ||
     pathname === "/image-upscaler";
+
+  // Owner (2026-12-02, voice call): the Sign out button shows ONLY when
+  // a session exists — a signed-out visitor on a tool page (locked screen)
+  // must never see it. Same session pattern as Header.tsx; default false
+  // (signed-out) until a session is confirmed. Supabase not configured
+  // (getSupabase() null) also means signed-out.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSignedIn(Boolean(data.session?.user));
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(Boolean(session?.user));
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
   // Owner (2026-11-29): a Sign out option inside the admin panel.
   // Signs out via Supabase, then goes to /login (never the public homepage).
@@ -58,15 +86,17 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
             <Link href="/admin" className="flex items-center gap-2" aria-label="Team IT Creator Studio — admin dashboard">
-              <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
+              <Image src="/team-it-centre-logo.png" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
                 <span className="block text-xs text-slate-500">Admin</span>
               </span>
             </Link>
-            <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
-              Sign out
-            </button>
+            {signedIn && (
+              <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                Sign out
+              </button>
+            )}
           </div>
         </header>
         <main className="flex-1">{children}</main>
@@ -80,7 +110,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200 bg-white">
           <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Creator Studio — contributor dashboard">
-              <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
+              <Image src="/team-it-centre-logo.png" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
                 <span className="block text-xs text-slate-500">Contributor Panel</span>
@@ -98,9 +128,11 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
                 </Link>
               ))}
             </nav>
-            <button type="button" onClick={signOut} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
-              Sign out
-            </button>
+            {signedIn && (
+              <button type="button" onClick={signOut} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                Sign out
+              </button>
+            )}
           </div>
           <nav aria-label="Contributor panel" className="border-t border-slate-200 bg-white px-4 py-2 lg:hidden">
             <div className="flex flex-wrap gap-1">

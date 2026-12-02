@@ -17,7 +17,8 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * locked screen with Login (returns here via ?next=) and pricing links.
  *
  * paidOnly (owner, 2026-11-30): for tools that are on paid plans
- * only — currently Vector Scripts. Opens only when the profile has
+ * only — currently Script Collection and Remove Background
+ * (Remove Background paid-only, owner 2026-12-02). Opens only when the profile has
  * plan_active = true AND plan != 'Free'. The owner account is exempt
  * (his own profile plan is 'Free', but he must be able to open his
  * own tools). A signed-in Free user sees a locked screen saying the

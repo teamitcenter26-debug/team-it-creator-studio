@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * Code viewer for the Vector Script Library.
+ * Code viewer for the Script Collection.
  * Copy Code and Download .jsx — contributors can download the script
  * and save it on their own computer (per the owner's instruction,
  * 2026-11-29: download is allowed; this supersedes the Phase 1

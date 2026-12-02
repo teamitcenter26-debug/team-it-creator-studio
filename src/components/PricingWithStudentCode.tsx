@@ -7,7 +7,7 @@ import { FREE_PLAN, PRICING_PLANS } from "@/lib/site";
 
 /**
  * Student discount code box + plan grid (owner, 2026-11-30).
- * Team IT Centre students get 50% off ONE paid-plan purchase with
+ * Team IT Center students get 50% off ONE paid-plan purchase with
  * their own code (each code is single-use). Entering a code here
  * checks it with the validate_discount_code RPC — the code list is
  * never readable from the client; the RPC only answers valid +
@@ -71,7 +71,7 @@ export default function PricingWithStudentCode() {
     <>
       <div className="mx-auto mt-12 max-w-3xl rounded-xl border border-slate-200 bg-white p-6">
         <h2 className="text-lg font-bold text-navy">Have a student code?</h2>
-        <p className="mt-1 text-sm text-slate-600">Team IT Centre students get 50% off any paid plan with their own student code. Enter it here — paid-plan prices below are halved.</p>
+        <p className="mt-1 text-sm text-slate-600">Team IT Center students get 50% off any paid plan with their own student code. Enter it here — paid-plan prices below are halved.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <input
             type="text"
