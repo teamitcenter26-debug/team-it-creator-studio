@@ -74,6 +74,7 @@ export default function PricingCard({ plan, discount }: { plan: PricingPlan; dis
         <li>✓ Unlimited image upscales</li>
         <li>✓ Stock metadata for 4 marketplaces</li>
         <li>✓ Adobe Stock IP Risk Checker</li>
+        <li>✓ Adobe Stock Tracker &amp; Shutterstock Tracker</li>
         <li>✓ Illustrator script library</li>
         <li>✓ Support included</li>
       </ul>
