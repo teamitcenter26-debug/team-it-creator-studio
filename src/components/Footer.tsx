@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
 
@@ -7,7 +8,10 @@ export default function Footer() {
     <footer className="bg-navy text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
-          <p className="text-lg font-bold">{SITE_NAME}</p>
+          <div className="flex items-center gap-2">
+            <Image src="/team-it-centre-logo.png" alt="Team IT Centre" width={36} height={36} className="h-9 w-9" />
+            <p className="text-lg font-bold">{SITE_NAME}</p>
+          </div>
           <p className="mt-2 text-sm text-white/80">Creator tools for stock contributors and designers — video, image, metadata and vector scripts, in one studio.</p>
           <p className="mt-3 text-sm text-white/70">A product of {SITE_PARENT}.</p>
         </div>

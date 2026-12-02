@@ -305,7 +305,9 @@ export default function ImageToPrompt({
           }
           const message =
             e instanceof TypeError
-              ? "Could not reach Google — check your internet connection and try again."
+              ? provider === "mistral"
+                ? "Could not reach Mistral — check your internet connection and try again."
+                : "Could not reach Google — check your internet connection and try again."
               : e instanceof Error
                 ? e.message
                 : "Something went wrong. Please try again.";
@@ -371,7 +373,9 @@ export default function ImageToPrompt({
       } else {
         const message =
           e instanceof TypeError
-            ? "Could not reach Google — check your internet connection and try again."
+            ? provider === "mistral"
+              ? "Could not reach Mistral — check your internet connection and try again."
+              : "Could not reach Google — check your internet connection and try again."
             : e instanceof Error
               ? e.message
               : "Something went wrong. Please try again.";
@@ -811,7 +815,7 @@ export default function ImageToPrompt({
                       {f.name}
                     </p>
                     <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">
-                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Could not be read" : "Pending"}
+                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
                     </span>
                     {!busy && (
                       <button

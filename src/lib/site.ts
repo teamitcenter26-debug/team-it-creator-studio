@@ -1,6 +1,8 @@
 // Shared site data — Team IT Creator Studio (Phase 1)
 // No secrets, no API keys, no auth/payment data here.
 
+import { BLOG_POSTS } from "./blog";
+
 export const SITE_NAME = "Team IT Creator Studio";
 export const SITE_PARENT = "Team IT Center";
 export const SITE_URL = "https://creator.teamitcenter.org";
@@ -31,7 +33,7 @@ export const NAV_LINKS = [
   { label: "Metadata Generator", href: "/metadata-generator" },
   { label: "Vector Scripts", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
-  { label: "Contact", href: "/contact" },
+  { label: "Creator Blog", href: "/blog" },
 ];
 
 export const FOOTER_LINKS = [
@@ -97,4 +99,5 @@ export const ALL_ROUTES = [
   "metadata-generator", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "login", "signup", "dashboard",
+  "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),
 ];

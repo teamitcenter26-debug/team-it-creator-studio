@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Header from "@/components/Header";
@@ -58,7 +59,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
             <Link href="/admin" className="flex items-center gap-2" aria-label="Team IT Creator Studio — admin dashboard">
-              <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
+              <Image src="/team-it-centre-logo.png" alt="Team IT Centre" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
                 <span className="block text-xs text-slate-500">Admin</span>
@@ -80,7 +81,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200 bg-white">
           <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Creator Studio — contributor dashboard">
-              <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy text-lg font-bold text-white">T</span>
+              <Image src="/team-it-centre-logo.png" alt="Team IT Centre" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
                 <span className="block text-xs text-slate-500">Contributor Panel</span>

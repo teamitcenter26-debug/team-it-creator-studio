@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
-import PanelWorkspace from "@/components/PanelWorkspace";
 import ReferralSection from "@/components/ReferralSection";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
@@ -233,26 +232,6 @@ export default function DashboardPage() {
           bkashNumber={profile?.bkash_number ?? null}
           referralSuspended={profile?.referral_suspended ?? null}
         />
-        <div className="mt-8">
-          <PanelWorkspace
-            id="dashboard"
-            columns="sm:grid-cols-2 xl:grid-cols-4"
-            titles={["Video Studio", "Image Upscaler", "Metadata Generator", "Vector Scripts"]}
-          >
-            {[
-              { t: "Video Studio", d: "Make motion videos from your images.", href: "/video-studio" },
-              { t: "Image Upscaler", d: "Enlarge your images in the browser.", href: "/image-upscaler" },
-              { t: "Metadata Generator", d: "Titles, descriptions and keywords.", href: "/metadata-generator" },
-              { t: "Vector Scripts", d: "Download Illustrator scripts.", href: "/vector-scripts" },
-            ].map((c) => (
-              <Link key={c.href} href={c.href} className="block p-6 hover:bg-bg">
-                <p className="font-semibold text-navy">{c.t}</p>
-                <p className="mt-1 text-sm text-slate-600">{c.d}</p>
-              </Link>
-            ))}
-          </PanelWorkspace>
-        </div>
-        <button type="button" onClick={logout} className="mt-8 text-sm font-semibold text-slate-600 hover:underline">Log out</button>
       </div>
     </section>
   );

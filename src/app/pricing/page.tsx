@@ -16,7 +16,7 @@ export default function PricingPage({ searchParams }: { searchParams?: { noplan?
             You do not have an active plan yet — book the Contributor Free Plan (৳0) below with one click, or buy a paid plan, then continue.
           </p>
         )}
-        <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in Bangladeshi Taka (BDT). These prices may change before launch. Payment is open: pay with bKash Send Money, then submit your transaction ID — we activate your account after approval." />
+        <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in Bangladeshi Taka (BDT). These prices may change at any time. Payment is open: pay with bKash Send Money, then submit your transaction ID — we activate your account after approval." />
         <PricingWithStudentCode />
         <div className="mx-auto mt-12 max-w-3xl rounded-xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-bold text-navy">How to pay (paid plans)</h2>
@@ -35,7 +35,7 @@ export default function PricingPage({ searchParams }: { searchParams?: { noplan?
         </div>
         <div className="mx-auto mt-10 max-w-3xl">
           <h2 className="text-center text-2xl font-bold text-navy">Pricing questions</h2>
-          <div className="mt-6"><FaqAccordion items={[{ q: "Are these prices final?", a: "No. All prices on this page are proposed / provisional and may change before payment opens." }, { q: "Can I pay now?", a: "Yes. Choose a plan and click Buy this plan, send the plan amount via bKash Send Money to our personal bKash number 01778742446, then enter your own bKash number and the Transaction ID. We check the payment and activate your account after approval." }, { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 10 successful metadata generations per day, 10 free image upscales (one-time) and 10 videos per month, CSV export. Sign up and it is active on your account right away — no payment needed." }, { q: "Which plan is best value?", a: "The 12 Months plan at BDT 2,999 works out to BDT 250 per month — the lowest monthly cost of the paid plans." }]} /></div>
+          <div className="mt-6"><FaqAccordion items={[{ q: "Are these prices final?", a: "No. All prices on this page are proposed / provisional and may change at any time." }, { q: "Can I pay now?", a: "Yes. Choose a plan and click Buy this plan, send the plan amount via bKash Send Money to our personal bKash number 01778742446, then enter your own bKash number and the Transaction ID. We check the payment and activate your account after approval." }, { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 10 successful metadata generations per day, 10 free image upscales (one-time) and 10 videos per month, CSV export. Sign up and it is active on your account right away — no payment needed." }, { q: "Which plan is best value?", a: "The 12 Months plan at BDT 2,999 works out to BDT 250 per month — the lowest monthly cost of the paid plans." }]} /></div>
         </div>
       </section>
       <CtaSection />

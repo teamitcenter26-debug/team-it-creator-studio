@@ -1,13 +1,13 @@
 "use client";
 
-const DOWNLOAD_URL =
-  "https://github.com/teamitcenter26-debug/team-it-creator-studio/releases/download/v1.0.0/Team-IT-Creator-Studio-Upscaler-Setup-1.0.0.exe";
-
 /**
  * DownloadCard — the Windows download section of /image-upscaler.
- * Client component on purpose: the release URL and button text live
- * in the JS bundle only, so they never appear in the public page
- * HTML. Rendered only inside ToolGate (active plan required).
+ * G5 SAFE DEFAULT (owner, 2026-12-02): the v1.0.0 installer is not
+ * yet verified or released (0 GitHub releases; the release URL
+ * returns 404), so the download button is hidden and no download
+ * link is exposed anywhere. Re-enable only when the release exists
+ * and is separately approved (Gate G9). Rendered only inside
+ * ToolGate (active plan required).
  */
 export default function DownloadCard() {
   return (
@@ -23,12 +23,12 @@ export default function DownloadCard() {
             System: Windows 11, 8 GB RAM or more, SSD recommended.
           </p>
         </div>
-        <a
-          href={DOWNLOAD_URL}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan px-8 py-4 text-lg font-bold text-white shadow-lg transition hover:bg-cyan-dark"
+        <span
+          aria-disabled="true"
+          className="inline-flex shrink-0 cursor-not-allowed items-center gap-2 rounded-full bg-slate-300 px-8 py-4 text-lg font-bold text-slate-600"
         >
-          ↓ Download for Windows
-        </a>
+          Download coming soon
+        </span>
       </div>
       <ol className="mt-8 grid gap-4 text-slate-600 md:grid-cols-3">
         <li className="rounded-xl bg-bg p-4"><strong className="text-navy">1. Download &amp; install</strong><br />Run the installer and follow the steps. It adds a Start menu and desktop shortcut.</li>

@@ -3,6 +3,8 @@ import { MetadataToolTabs } from "@/components/ImageToPrompt";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import IpRiskDemo from "@/components/IpRiskDemo";
+import AdobeStockTracker from "@/components/AdobeStockTracker";
+import ShutterstockTracker from "@/components/ShutterstockTracker";
 
 export const metadata: Metadata = { title: "Metadata Generator — Stock Metadata Generator", description: "Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export and an IP Risk Checker warning system. Works in your browser — never a guarantee of IP clearance or acceptance.", keywords: ["CSV", "CSVGen Pro", "stock metadata generator", "CSV export", "Adobe Stock metadata", "Shutterstock keywords"], openGraph: { title: "Metadata Generator | Team IT Creator Studio", description: "Metadata for four stock marketplaces, with CSV export and IP risk warnings." } };
 
@@ -15,9 +17,9 @@ export default function MetadataGeneratorPage() {
             id="metadata-page"
             columns="lg:grid-cols-2"
             bleed
-            wide={[true, false, false]}
-            titles={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
-            hideHeaderFor={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "AI Disclaimer — please read"]}
+            wide={[true, false, false, true, true]}
+            titles={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "Adobe Stock Tracker", "Shutterstock Tracker", "AI Disclaimer — please read"]}
+            hideHeaderFor={["Metadata & Prompts Studio", "Adobe Stock — IP Risk Checker", "Adobe Stock Tracker", "Shutterstock Tracker", "AI Disclaimer — please read"]}
           >
             <div className="p-4 sm:p-5">
               <ToolGate tool="Metadata Generator" next="/metadata-generator">
@@ -34,6 +36,10 @@ export default function MetadataGeneratorPage() {
                 </ToolGate>
               </div>
             </div>
+
+            <AdobeStockTracker />
+
+            <ShutterstockTracker />
 
             <div className="p-6">
               <h3 className="text-lg font-bold text-navy">AI Disclaimer — please read</h3>

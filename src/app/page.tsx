@@ -8,7 +8,7 @@ import PricingCard from "@/components/PricingCard";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
-import { FAQS, PRICING_PLANS } from "@/lib/site";
+import { FAQS, FREE_PLAN, PRICING_PLANS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators",
@@ -46,6 +46,18 @@ export default function HomePage() {
             <MotionDemoLazy />
             <p className="mt-3 text-sm text-slate-600">Motion demo — made with Video Studio. Upload an image, pick a motion style, preview it and export a real video file — in your browser.</p>
           </div>
+        </div>
+      </section>
+
+      {/* Pricing */}
+      <section className="bg-white" aria-labelledby="pricing-title">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in BDT. Payment and sign-up are open." />
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <PricingCard plan={FREE_PLAN} />
+            {PRICING_PLANS.map((p) => <PricingCard key={p.name} plan={p} />)}
+          </div>
+          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
         </div>
       </section>
 
@@ -116,17 +128,6 @@ export default function HomePage() {
               <article key={s.n} className="rounded-xl border border-slate-200 bg-white p-6"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">{s.n}</span><h3 className="mt-4 font-semibold text-navy">{s.t}</h3><p className="mt-2 text-sm text-slate-600">{s.d}</p></article>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="bg-white" aria-labelledby="pricing-title">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Pricing" title="Simple, proposed plans" description="Proposed / provisional pricing in BDT. Payment and sign-up open in a later phase." />
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {PRICING_PLANS.map((p) => <PricingCard key={p.name} plan={p} />)}
-          </div>
-          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
         </div>
       </section>
 

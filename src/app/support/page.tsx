@@ -7,12 +7,12 @@ import CtaSection from "@/components/CtaSection";
 export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Vector Scripts, pricing and accounts.", openGraph: { title: "Support | Team IT Creator Studio", description: "Help topics and contact form." } };
 
 const TOPICS = [
-  { t: "Video Studio", d: "How motion video previews work, and what arrives in a later phase.", href: "/video-studio" },
+  { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
   { t: "Image Upscaler", d: "The Windows desktop app, system notes, and why there is no download yet.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
   { t: "Vector Scripts", d: "Viewing and copying Illustrator scripts, and running them safely.", href: "/vector-scripts" },
   { t: "Pricing and plans", d: "Proposed BDT pricing and what each plan includes.", href: "/pricing" },
-  { t: "Accounts and payment", d: "Accounts and payment are not part of Phase 1. They open in a later phase.", href: "/faq" },
+  { t: "Accounts and payment", d: "Accounts and payment are live — sign up, choose a plan and pay with bKash.", href: "/faq" },
 ];
 
 export default function SupportPage() {

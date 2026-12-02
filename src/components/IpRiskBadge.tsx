@@ -1,9 +1,11 @@
 export type IpRiskLevel = "green" | "yellow" | "red";
 
 const LABELS: Record<IpRiskLevel, { label: string; text: string; cls: string }> = {
-  green: { label: "GREEN — No obvious IP indicators detected", text: "No obvious IP indicators detected in this demo example. This is not IP clearance.", cls: "border-green-600 bg-green-50 text-green-800" },
-  yellow: { label: "YELLOW — Manual Review Required", text: "Something in this demo example needs a human review before you submit it anywhere.", cls: "border-yellow-600 bg-yellow-50 text-yellow-800" },
-  red: { label: "RED — Potential IP Issue", text: "This demo example shows a potential IP issue. Do not submit it without resolving the concern.", cls: "border-red-600 bg-red-50 text-red-800" },
+  // Phase 1 fix (owner 2026-11-30): no "demo example" wording — this is
+  // the real checker. Never claim clearance or acceptance.
+  green: { label: "GREEN — No obvious IP indicators detected", text: "No obvious IP indicators detected in this check. This is not IP clearance — review the rights yourself.", cls: "border-green-600 bg-green-50 text-green-800" },
+  yellow: { label: "YELLOW — Manual Review Required", text: "Something here needs a human review before you submit it anywhere.", cls: "border-yellow-600 bg-yellow-50 text-yellow-800" },
+  red: { label: "RED — Potential IP Issue", text: "This check found a potential IP issue. Do not submit it without resolving the concern.", cls: "border-red-600 bg-red-50 text-red-800" },
 };
 
 /** IP Risk Checker badge — a warning aid only, never a clearance. */

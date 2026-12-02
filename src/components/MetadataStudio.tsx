@@ -11,6 +11,12 @@ import {
   type ApiImage,
 } from "@/lib/gemini";
 import { callWithProvider, type AiProvider } from "@/lib/mistral";
+import {
+  cleanKeywordList,
+  parseMetadata,
+  validateMetadata,
+  PRIMARY_KEYWORD_COUNT,
+} from "@/lib/metadataParse";
 import { embedMetadataFile } from "@/lib/embedMetadata";
 import { useDailyQuota } from "@/lib/dailyLimit";
 import PanelWorkspace from "@/components/PanelWorkspace";
@@ -27,12 +33,6 @@ import {
 type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
 const MEDIA_TYPES: MediaType[] = ["None / Auto-detect", "Photo", "Video", "Vector", "Illustration", "Transparent PNG"];
 
-const STOPWORDS = new Set([
-  "a", "an", "the", "of", "in", "on", "at", "to", "and", "or", "with", "for",
-  "is", "are", "was", "were", "by", "from", "as", "it", "its", "this", "that",
-  "be", "has", "have", "had", "over", "under", "into", "up", "down",
-]);
-
 type MetaFile = {
   id: string;
   name: string;
@@ -45,6 +45,10 @@ type MetaFile = {
   keywords: string[];
   negativeKeywords: string[];
   dropped: string[];
+  /** Words dropped while cleaning the keywords — shown on the card, never silently discarded. */
+  removedKeywords: string[];
+  /** Non-fatal notes from parsing/validation (e.g. fewer keywords than requested, no description). */
+  warning: string;
   error: string;
 };
 
@@ -62,7 +66,10 @@ type MetaControls = {
 };
 
 const DEFAULT_META_CONTROLS: MetaControls = {
-  singleWord: true,
+  // Phrases preserved by default (Phase 1 fix, owner 2026-11-30):
+  // single-word mode splits real phrases ("golden hour" → "golden"+"hour"),
+  // so it is OFF unless the contributor turns it on.
+  singleWord: false,
   mediaType: "None / Auto-detect",
   prefixOn: false,
   prefixText: "",
@@ -91,10 +98,14 @@ function buildMetaInstruction(
     lines.push('The image is AI-generated — the title must start with the words "AI Generated".');
   }
   lines.push("Description: one or two sentences describing the image for a stock buyer.");
+  // Phase 1 fix (owner 2026-11-30): ask for AT LEAST the requested count,
+  // not "up to" — the old wording let the model return 8 keywords for a
+  // 30-keyword request with no warning. Filler is explicitly banned so
+  // the model does not pad the list with irrelevant words to hit the count.
   lines.push(
-    `Keywords: up to ${keywordsCount} keywords, ${
+    `Keywords: at least ${keywordsCount} relevant keywords, ${
       c.singleWord ? "each a single word" : "single words or short two-word phrases"
-    }, separated by commas, no duplicates, all lower case.`
+    }, separated by commas, no duplicates, all lower case. Only include keywords that really describe this image — do not add filler words just to reach the count.`
   );
   if (c.negativeTitleOn && c.negativeTitleWords.trim()) {
     lines.push(`Do not use these words in the title: ${c.negativeTitleWords.trim()}.`);
@@ -122,48 +133,6 @@ function buildMetaInstruction(
       (c.negativeKeywords ? ', and "Negative keywords: ..." on one line.' : ".")
   );
   return lines.join(" ");
-}
-
-function parseMetadata(text: string): {
-  title: string;
-  description: string;
-  keywords: string[];
-  negativeKeywords: string[];
-} {
-  const line = (label: string) => {
-    const m = text.match(new RegExp(`^${label}:\\s*(.*)$`, "im"));
-    return (m?.[1] ?? "").trim();
-  };
-  const splitList = (value: string) =>
-    value
-      .split(",")
-      .map((k) => k.trim())
-      .filter(Boolean);
-  return {
-    title: line("Title"),
-    description: line("Description"),
-    keywords: splitList(line("Keywords")),
-    negativeKeywords: splitList(line("Negative keywords")),
-  };
-}
-
-function cleanKeywordList(raw: string[], singleWord: boolean): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    const cleaned = item.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").trim();
-    if (!cleaned) continue;
-    const parts = singleWord ? cleaned.split(/[\s-]+/) : [cleaned];
-    for (const w of parts) {
-      const k = w.trim();
-      if (!k) continue;
-      if (singleWord && (k.length < 3 || STOPWORDS.has(k))) continue;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      out.push(k);
-    }
-  }
-  return out;
 }
 
 /**
@@ -227,6 +196,9 @@ export default function MetadataStudio({
   const [showHowTo, setShowHowTo] = useState(false);
   const [editing, setEditing] = useState<{ id: string; field: "title" | "keywords" } | null>(null);
   const [editDraft, setEditDraft] = useState("");
+  // CSV EXPORT AS dropdown: only "Original" is known (from the CSVGen demo).
+  // More options can be added only when the owner supplies them — never invent.
+  const [csvExportAs, setCsvExportAs] = useState("");
 
   const p = getPlatform(platform);
   const setControl = <K extends keyof MetaControls>(key: K, value: MetaControls[K]) =>
@@ -246,7 +218,7 @@ export default function MetadataStudio({
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setFiles((prev) => [
       ...prev,
-      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" },
+      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" },
     ]);
     void prepareForApi(dataUrl)
       .then((prepared) => updateFile(id, { apiImage: prepared }))
@@ -299,9 +271,22 @@ export default function MetadataStudio({
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
     const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
+    // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
+    // VALIDATE before anything is shown as a success. A reply with no
+    // title or no keywords is an error, never a "Done" card.
     const parsed = parseMetadata(result.text);
-    if (!parsed.title && parsed.keywords.length === 0) {
-      throw new Error(`${provider === "mistral" ? "Mistral" : "Gemini"} returned no usable metadata. Try the image again.`);
+    // Phase 1.1 fix (F6): clean FIRST, then validate against the FINAL
+    // keyword count (after cleaning, dedup and the platform cap) — a
+    // reply of 30 duplicate keywords that cleans down to 1 must warn
+    // "Only 1 of 30", not stay silent because the raw count was 30.
+    const { keywords: cleaned, removed } = cleanKeywordList(parsed.keywords, controls.singleWord);
+    const cap = Math.min(keywordsCount, p.keywordCap);
+    const finalKeywords = cleaned.slice(0, cap);
+    const validation = validateMetadata(parsed, keywordsCount, finalKeywords.length);
+    if (!validation.valid) {
+      throw new Error(
+        `${provider === "mistral" ? "Mistral" : "Gemini"} returned an incomplete result — ${validation.errors.join(" ")} Try the image again.`
+      );
     }
     // Title: AI Generated prefix + affixes, then cut to the platform's title length.
     const aiPrefix = platform === "freepik" && aiGenerated ? "AI Generated " : "";
@@ -311,15 +296,20 @@ export default function MetadataStudio({
     const core = truncateAtWord(parsed.title || "Untitled image", maxCore);
     let title = `${aiPrefix}${pre}${core}${suf}`;
     if (title.length > titleLength) title = truncateAtWord(title, titleLength);
-    const cleaned = cleanKeywordList(parsed.keywords, controls.singleWord);
-    const cap = Math.min(keywordsCount, p.keywordCap);
-    const negative = cleanKeywordList(parsed.negativeKeywords, true).slice(0, 20);
+    // Phase 1 fix: cleaning now reports what it dropped (removed) instead
+    // of silently discarding words, and phrases survive unless the
+    // contributor explicitly chose single-word mode.
+    const { keywords: negative } = cleanKeywordList(parsed.negativeKeywords, true);
     return {
       title,
-      description: parsed.description || `${title}.`,
-      keywords: cleaned.slice(0, cap),
+      // Phase 1 fix: never fabricate a description from the title —
+      // a missing description stays missing and is flagged as a warning.
+      description: parsed.description,
+      keywords: finalKeywords,
       dropped: cleaned.slice(cap),
-      negativeKeywords: negative,
+      removedKeywords: removed,
+      warning: validation.warnings.join(" "),
+      negativeKeywords: negative.slice(0, 20),
       usedKeyMasked: result.usedKeyMasked,
       rotated: result.rotated,
       rotatedFromMasked: result.rotatedFromMasked,
@@ -384,7 +374,7 @@ export default function MetadataStudio({
             break;
           }
         }
-        updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" });
+        updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
           if (result.rotated) {
@@ -404,7 +394,9 @@ export default function MetadataStudio({
           }
           const message =
             e instanceof TypeError
-              ? "Could not reach Google — check your internet connection and try again."
+              ? provider === "mistral"
+                ? "Could not reach Mistral — check your internet connection and try again."
+                : "Could not reach Google — check your internet connection and try again."
               : e instanceof Error
                 ? e.message
                 : "Something went wrong. Please try again.";
@@ -454,7 +446,7 @@ export default function MetadataStudio({
     stopRef.current = false;
     busyRef.current = true;
     setBusy(true);
-    updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], error: "" });
+    updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
     try {
       const result = await generateOne(file, instruction, controller.signal);
       if (result.rotated) {
@@ -470,7 +462,9 @@ export default function MetadataStudio({
       } else {
         const message =
           e instanceof TypeError
-            ? "Could not reach Google — check your internet connection and try again."
+            ? provider === "mistral"
+              ? "Could not reach Mistral — check your internet connection and try again."
+              : "Could not reach Google — check your internet connection and try again."
             : e instanceof Error
               ? e.message
               : "Something went wrong. Please try again.";
@@ -495,9 +489,9 @@ export default function MetadataStudio({
     if (editing.field === "title") {
       updateFile(f.id, { title: truncateAtWord(editDraft.trim() || "Untitled image", titleLength) });
     } else {
-      const cleaned = cleanKeywordList(editDraft.split(","), controls.singleWord);
+      const { keywords: cleaned, removed } = cleanKeywordList(editDraft.split(","), controls.singleWord);
       const cap = Math.min(keywordsCount, p.keywordCap);
-      updateFile(f.id, { keywords: cleaned.slice(0, cap), dropped: cleaned.slice(cap) });
+      updateFile(f.id, { keywords: cleaned.slice(0, cap), dropped: cleaned.slice(cap), removedKeywords: removed });
     }
     setEditing(null);
   };
@@ -821,6 +815,26 @@ export default function MetadataStudio({
             >
               Download CSV
             </button>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+              CSV EXPORT AS:
+              <select
+                value={csvExportAs}
+                disabled={generatedCount === 0}
+                onChange={(e) => {
+                  if (e.target.value === "Original") {
+                    exportCsv();
+                    setCsvExportAs("");
+                  }
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                title="CSV EXPORT AS"
+              >
+                <option value="" disabled>
+                  Select…
+                </option>
+                <option value="Original">Original</option>
+              </select>
+            </label>
             <button
               type="button"
               onClick={() => void downloadEmbedded(doneFiles)}
@@ -963,7 +977,9 @@ export default function MetadataStudio({
                         {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
                       </button>
                     </div>
-                    <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">{f.description}</p>
+                    <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">
+                      {f.description || "No description was returned — regenerate to try again."}
+                    </p>
                   </div>
 
                   <div className="mt-3">
@@ -1014,13 +1030,40 @@ export default function MetadataStudio({
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {f.keywords.map((k) => (
-                          <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
-                            {k}
-                          </span>
-                        ))}
+                      <div className="mt-2">
+                        {/* Primary keywords first (the ones marketplaces
+                            weigh most), then the secondary keywords. */}
+                        <p className="text-xs font-semibold text-slate-400">
+                          Primary keywords (first {Math.min(PRIMARY_KEYWORD_COUNT, f.keywords.length)})
+                        </p>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {f.keywords.slice(0, PRIMARY_KEYWORD_COUNT).map((k) => (
+                            <span key={k} className="rounded-full border border-cyan/50 bg-cyan/10 px-3 py-1 text-xs text-cyan-100">
+                              {k}
+                            </span>
+                          ))}
+                        </div>
+                        {f.keywords.length > PRIMARY_KEYWORD_COUNT && (
+                          <>
+                            <p className="mt-2 text-xs font-semibold text-slate-400">Secondary keywords</p>
+                            <div className="mt-1 flex flex-wrap gap-2">
+                              {f.keywords.slice(PRIMARY_KEYWORD_COUNT).map((k) => (
+                                <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
+                                  {k}
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        )}
                       </div>
+                    )}
+                    {f.warning && (
+                      <p className="mt-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300">⚠ {f.warning}</p>
+                    )}
+                    {f.removedKeywords.length > 0 && (
+                      <p className="mt-2 text-xs text-slate-400">
+                        Removed while cleaning: {f.removedKeywords.join(", ")}
+                      </p>
                     )}
                     {f.dropped.length > 0 && (
                       <p className="mt-2 text-xs text-amber-300">
@@ -1066,7 +1109,7 @@ export default function MetadataStudio({
                       {f.name}
                     </p>
                     <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">
-                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Could not be read" : "Pending"}
+                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
                     </span>
                     {!busy && (
                       <button

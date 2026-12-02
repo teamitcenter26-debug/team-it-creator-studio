@@ -12,7 +12,7 @@ import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift";
+type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph";
 type Ratio = "16:9" | "9:16" | "1:1";
 type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
@@ -24,6 +24,8 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "pan-right", name: "Pan Right", desc: "Slow horizontal move to the right across the image." },
   { id: "zoom-pan", name: "Zoom + Pan", desc: "Pushes in while drifting sideways — a cinematic combo." },
   { id: "drift", name: "Gentle Drift", desc: "Slow push-in with a soft vertical drift." },
+  { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
+  { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
 ];
 
 const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
@@ -79,15 +81,430 @@ type RenderJob = {
   imageName: string;
 };
 
+/** Deterministic PRNG so the procedural backgrounds look identical on every render. */
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** True for the procedural animated backgrounds, which need no uploaded image. */
+function isProceduralStyle(style: MotionStyle) {
+  return style === "starfield" || style === "bargraph";
+}
+
+/** Soft radial glow sprite, pre-rendered once and reused for stars and glows. */
+let glowSprite: HTMLCanvasElement | null = null;
+function getGlowSprite() {
+  if (glowSprite) return glowSprite;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.25, "rgba(190,225,255,0.55)");
+    grad.addColorStop(0.6, "rgba(120,180,255,0.14)");
+    grad.addColorStop(1, "rgba(120,180,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  glowSprite = c;
+  return c;
+}
+
+/** Small integer hash in [0, 1) — picks the few brighter halftone dots, stably. */
+function hash2(x: number, y: number) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (((h ^ (h >>> 16)) >>> 0) % 1000) / 1000;
+}
+
+type StarfieldStar = { x: number; y: number; size: number; phase: number; speed: number };
+/** Twinkling 4-point stars (fraction coords, size as a fraction of the short side). */
+const STARFIELD_STARS: StarfieldStar[] = (() => {
+  const rnd = mulberry32(20261201);
+  const stars: StarfieldStar[] = [];
+  for (let i = 0; i < 64; i++) {
+    stars.push({
+      x: rnd(),
+      y: rnd(),
+      size: 0.006 + rnd() * rnd() * 0.03,
+      phase: rnd() * Math.PI * 2,
+      speed: 0.4 + rnd() * 1.1,
+    });
+  }
+  return stars;
+})();
+
+/**
+ * Procedural "Glowing Stars Background" — matches the owner's reference:
+ * deep navy gradient, halftone square-dot grid, twinkling 4-point stars,
+ * and a diagonal wave sweeping left -> right that flares the dots bright
+ * cyan as it passes. `t` is 0..1 across the clip.
+ */
+function drawStarfieldFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const bg = ctx.createRadialGradient(W * 0.42, H * 0.38, 0, W * 0.42, H * 0.38, Math.max(W, H) * 0.75);
+  bg.addColorStop(0, "#0e2a55");
+  bg.addColorStop(0.55, "#0a1e42");
+  bg.addColorStop(1, "#050d1f");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Halftone dot grid (square dots, like the reference).
+  const spacing = W / 132;
+  const cols = Math.ceil(W / spacing);
+  const rows = Math.ceil(H / spacing);
+  const dot = spacing * 0.27;
+  ctx.fillStyle = "rgba(96,150,225,0.5)";
+  for (let r = 0; r < rows; r++) {
+    const y = (r + 0.5) * spacing;
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) * spacing;
+      ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+    }
+  }
+  // A few dots are brighter even away from the wave.
+  ctx.fillStyle = "rgba(190,220,255,0.85)";
+  for (let r = 0; r < rows; r++) {
+    const y = (r + 0.5) * spacing;
+    for (let c = 0; c < cols; c++) {
+      if (hash2(c, r) < 0.008) {
+        const x = (c + 0.5) * spacing;
+        ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+      }
+    }
+  }
+  // Diagonal wave sweeping left -> right: dots near the front flare cyan.
+  const front = -0.05 + t * 1.35;
+  for (let r = 0; r < rows; r++) {
+    const y = (r + 0.5) * spacing;
+    const yf = y / H;
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) * spacing;
+      const u = x / W + 0.32 * yf;
+      const d = u - front;
+      let boost = 0;
+      if (d >= 0 && d < 0.03) boost = 1 - d / 0.03;
+      else if (d < 0 && d >= -0.12) boost = 0.35 * (1 + d / 0.12);
+      if (boost <= 0.05) continue;
+      const s = dot * (1 + boost * 0.9);
+      ctx.fillStyle = `rgba(90,215,255,${(0.25 + 0.75 * boost).toFixed(3)})`;
+      ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    }
+  }
+
+  // Twinkling 4-point stars.
+  const sprite = getGlowSprite();
+  const unit = Math.min(W, H);
+  for (const s of STARFIELD_STARS) {
+    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(s.phase + t * Math.PI * 2 * s.speed));
+    const x = s.x * W;
+    const y = s.y * H;
+    const arm = s.size * unit;
+    const halo = arm * 3.4;
+    ctx.globalAlpha = tw * 0.85;
+    ctx.drawImage(sprite, x - halo / 2, y - halo / 2, halo, halo);
+    ctx.globalAlpha = tw;
+    ctx.strokeStyle = "#eaf6ff";
+    ctx.lineWidth = Math.max(1, arm * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(x - arm, y);
+    ctx.lineTo(x + arm, y);
+    ctx.moveTo(x, y - arm);
+    ctx.lineTo(x, y + arm);
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, arm * 0.1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Bar colours left -> right (blue -> teal -> green -> yellow-green -> gold). */
+const BAR_COLORS = ["#3b82f6", "#2ea8c9", "#22b893", "#22c55e", "#4ade80", "#7cc24a", "#a3e635", "#c8d94a", "#d4b13c", "#d9a521"];
+/** Bar heights as a fraction of H above the baseline, rising left -> right. */
+const BAR_HEIGHTS = [0.1, 0.13, 0.16, 0.2, 0.24, 0.28, 0.32, 0.37, 0.42, 0.47];
+
+type BarGraphParticle = { x: number; y: number; r: number; speed: number; phase: number; gold: boolean };
+const BARGRAPH_PARTICLES: BarGraphParticle[] = (() => {
+  const rnd = mulberry32(20261202);
+  const ps: BarGraphParticle[] = [];
+  for (let i = 0; i < 36; i++) {
+    ps.push({ x: rnd(), y: rnd(), r: 0.001 + rnd() * 0.0025, speed: 0.02 + rnd() * 0.05, phase: rnd() * Math.PI * 2, gold: rnd() < 0.25 });
+  }
+  return ps;
+})();
+
+/**
+ * Procedural "Rising Bar Graph" — matches the owner's second reference:
+ * dark navy background with a faint grid and floating particles, ten bars
+ * rising left -> right (blue -> green -> gold), a glowing cyan trend curve
+ * sweeping up to a pulsing target ring, a dashed line across the bars, and
+ * a thin white line chart continuing to the right. `t` is 0..1 across the clip.
+ */
+function drawBarGraphFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const u = Math.min(W, H) / 1080; // scale unit: 1 at 1080p, 2 at 4K
+  const bg = ctx.createRadialGradient(W * 0.72, H * 0.25, 0, W * 0.72, H * 0.25, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0c2247");
+  bg.addColorStop(0.55, "#081226");
+  bg.addColorStop(1, "#050b1c");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Faint grid.
+  ctx.strokeStyle = "rgba(120,160,220,0.07)";
+  ctx.lineWidth = 1;
+  const stepX = W * 0.055;
+  const stepY = H * 0.055;
+  ctx.beginPath();
+  for (let x = stepX; x < W; x += stepX) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+  }
+  for (let y = stepY; y < H; y += stepY) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+
+  // Soft bokeh blobs.
+  const sprite = getGlowSprite();
+  const bokehRnd = mulberry32(4242);
+  for (let i = 0; i < 12; i++) {
+    const bx = bokehRnd() * W;
+    const by = bokehRnd() * H;
+    const bs = (0.05 + bokehRnd() * 0.07) * W;
+    ctx.globalAlpha = 0.05;
+    ctx.drawImage(sprite, bx - bs / 2, by - bs / 2, bs, bs);
+  }
+  ctx.globalAlpha = 1;
+
+  // Floating particles drifting slowly upward.
+  for (const p of BARGRAPH_PARTICLES) {
+    const py = (((p.y - t * p.speed) % 1) + 1) % 1;
+    const a = 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(p.phase + t * Math.PI * 2));
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.gold ? "#ffd97a" : "#bfe3ff";
+    ctx.beginPath();
+    ctx.arc(p.x * W, py * H, Math.max(1, p.r * Math.min(W, H)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Bars.
+  const baseline = H * 0.87;
+  const x0 = W * 0.115;
+  const x1 = W * 0.685;
+  const gap = W * 0.011;
+  const barW = (x1 - x0 - 9 * gap) / 10;
+  const barCenters: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    const bx = x0 + i * (barW + gap);
+    barCenters.push(bx + barW / 2);
+    const prog = Math.min(1, Math.max(0, (t * 1.1 - i * 0.055) / 0.5));
+    const e = 1 - Math.pow(1 - prog, 3);
+    const h = BAR_HEIGHTS[i]! * H * e;
+    if (h <= 0) continue;
+    const grad = ctx.createLinearGradient(0, baseline - h, 0, baseline);
+    grad.addColorStop(0, BAR_COLORS[i]!);
+    grad.addColorStop(1, "#0a1a2e");
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx, baseline - h, barW, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = Math.max(1, W * 0.0006);
+    ctx.strokeRect(bx, baseline - h, barW, h);
+  }
+
+  // Dashed line across the bars, rising gently.
+  const dashPts = barCenters.map((cx, i) => ({ x: cx, y: baseline - BAR_HEIGHTS[i]! * H * 0.62 }));
+  const dashReveal = Math.min(1, Math.max(0, (t - 0.15) / 0.7));
+  const dashCount = dashPts.length - 1;
+  const dashDrawn = dashReveal * dashCount;
+  ctx.strokeStyle = "rgba(180,220,255,0.8)";
+  ctx.lineWidth = Math.max(1, 1.4 * u);
+  ctx.setLineDash([7 * u, 6 * u]);
+  ctx.beginPath();
+  for (let i = 0; i < dashCount; i++) {
+    if (i > dashDrawn) break;
+    const a = dashPts[i]!;
+    const b = dashPts[i + 1]!;
+    const f = Math.min(1, dashDrawn - i);
+    const ex = a.x + (b.x - a.x) * f;
+    const ey = a.y + (b.y - a.y) * f;
+    if (i === 0) ctx.moveTo(a.x, a.y);
+    ctx.lineTo(ex, ey);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#dff1ff";
+  for (let i = 0; i < dashPts.length; i++) {
+    if (i > dashDrawn + 0.001) break;
+    const p = dashPts[i]!;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1.5, 3 * u), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Glowing cyan trend curve sweeping up to the target.
+  const p0 = { x: x0 + barW * 0.2, y: baseline - BAR_HEIGHTS[0]! * H * 0.75 };
+  const pc = { x: W * 0.4, y: H * 0.74 };
+  const p1 = { x: W * 0.7, y: H * 0.27 };
+  const curveReveal = Math.min(1, t / 0.85);
+  const SEG = 64;
+  const curvePts: { x: number; y: number }[] = [];
+  for (let i = 0; i <= SEG; i++) {
+    const s = i / SEG;
+    const q = 1 - s;
+    curvePts.push({
+      x: q * q * p0.x + 2 * q * s * pc.x + s * s * p1.x,
+      y: q * q * p0.y + 2 * q * s * pc.y + s * s * p1.y,
+    });
+  }
+  const drawn = curveReveal * SEG;
+  const trace = (width: number, style: string) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let i = 0; i < SEG; i++) {
+      if (i > drawn) break;
+      const a = curvePts[i]!;
+      const b = curvePts[i + 1]!;
+      const f = Math.min(1, drawn - i);
+      const ex = a.x + (b.x - a.x) * f;
+      const ey = a.y + (b.y - a.y) * f;
+      if (i === 0) ctx.moveTo(a.x, a.y);
+      ctx.lineTo(ex, ey);
+    }
+    ctx.stroke();
+  };
+  trace(12 * u, "rgba(34,211,238,0.16)");
+  trace(5 * u, "rgba(34,211,238,0.55)");
+  trace(2.2 * u, "rgba(255,255,255,0.95)");
+  // Glowing head at the current end of the curve.
+  const headIdx = Math.min(SEG, Math.floor(drawn));
+  const head = curvePts[headIdx]!;
+  const headSize = 26 * u;
+  ctx.globalAlpha = 0.9;
+  ctx.drawImage(sprite, head.x - headSize / 2, head.y - headSize / 2, headSize, headSize);
+  ctx.globalAlpha = 1;
+
+  // Target ring + starburst at the curve's end, with a warm glow behind it.
+  if (curveReveal >= 0.99) {
+    const pulse = 1 + 0.04 * Math.sin(t * Math.PI * 4);
+    const glowR = W * 0.09;
+    const warm = ctx.createRadialGradient(p1.x, p1.y, 0, p1.x, p1.y, glowR);
+    warm.addColorStop(0, "rgba(255,180,60,0.14)");
+    warm.addColorStop(1, "rgba(255,180,60,0)");
+    ctx.fillStyle = warm;
+    ctx.fillRect(p1.x - glowR, p1.y - glowR, glowR * 2, glowR * 2);
+    ctx.strokeStyle = "rgba(80,200,255,0.8)";
+    ctx.lineWidth = Math.max(1, 2 * u);
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, W * 0.045 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = Math.max(1, 1.6 * u);
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, W * 0.022 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = Math.max(1, 1.5 * u);
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      const r0 = W * 0.008;
+      const r1 = W * 0.02;
+      ctx.moveTo(p1.x + Math.cos(a) * r0, p1.y + Math.sin(a) * r0);
+      ctx.lineTo(p1.x + Math.cos(a) * r1, p1.y + Math.sin(a) * r1);
+    }
+    ctx.stroke();
+  }
+
+  // Thin white line chart continuing to the right of the target.
+  const zig: { x: number; y: number }[] = [
+    { x: 0.7, y: 0.27 },
+    { x: 0.79, y: 0.42 },
+    { x: 0.855, y: 0.33 },
+    { x: 0.895, y: 0.49 },
+    { x: 0.965, y: 0.25 },
+  ].map((p) => ({ x: p.x * W, y: p.y * H }));
+  const zigReveal = Math.min(1, Math.max(0, (t - 0.8) / 0.2));
+  const zigDrawn = zigReveal * (zig.length - 1);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineWidth = Math.max(1, 1.6 * u);
+  ctx.beginPath();
+  for (let i = 0; i < zig.length - 1; i++) {
+    if (i > zigDrawn) break;
+    const a = zig[i]!;
+    const b = zig[i + 1]!;
+    const f = Math.min(1, zigDrawn - i);
+    const ex = a.x + (b.x - a.x) * f;
+    const ey = a.y + (b.y - a.y) * f;
+    if (i === 0) ctx.moveTo(a.x, a.y);
+    ctx.lineTo(ex, ey);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < zig.length; i++) {
+    if (i > zigDrawn + 0.001) break;
+    const p = zig[i]!;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1.5, 3.5 * u), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draws the user's image centred over a procedural background with a slow
+ * zoom and a slight vertical drift, so the animated backdrop stays visible
+ * as a frame around it.
+ */
+function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, t: number) {
+  const maxW = W * 0.74;
+  const maxH = H * 0.74;
+  const base = Math.min(maxW / img.width, maxH / img.height);
+  const scale = base * (1.0 + 0.07 * t);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  const dx = (W - dw) / 2;
+  const dy = (H - dh) / 2 + (t - 0.5) * H * 0.02;
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(dx + W * 0.008, dy + H * 0.012, dw, dh);
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
 /** Draws one frame of the motion effect onto a canvas context. */
 function drawMotionFrame(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | null,
   W: number,
   H: number,
   style: MotionStyle,
   t: number
 ) {
+  // Procedural animated backgrounds — drawn with no photo, or with the
+  // user's photo placed over the background (the backdrop stays visible).
+  if (style === "starfield") {
+    drawStarfieldFrame(ctx, W, H, t);
+    if (img) drawImageOverBackground(ctx, img, W, H, t);
+    return;
+  }
+  if (style === "bargraph") {
+    drawBarGraphFrame(ctx, W, H, t);
+    if (img) drawImageOverBackground(ctx, img, W, H, t);
+    return;
+  }
+  if (!img) return;
   ctx.fillStyle = "#08276a";
   ctx.fillRect(0, 0, W, H);
   const base = Math.max(W / img.width, H / img.height);
@@ -206,15 +623,22 @@ export default function MotionStudio() {
 
   const previewDims = RATIO_DIMS[ratio];
   const res = getResolution(resolution);
-  const can4k = sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080;
+  // Procedural backgrounds are drawn at any size, so 4K is always available for them.
+  const can4k = isProceduralStyle(style) || (sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080);
 
   const drawPreview = useCallback(
     (t: number) => {
       const canvas = canvasRef.current;
+      if (!canvas) return;
       const img = imgRef.current;
-      if (!canvas || !img) return;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      if (!img && !isProceduralStyle(style)) {
+        // No photo and no procedural background — clear the preview.
+        ctx.fillStyle = "#08276a";
+        ctx.fillRect(0, 0, previewDims.w, previewDims.h);
+        return;
+      }
       drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t);
     },
     [previewDims, style]
@@ -230,7 +654,8 @@ export default function MotionStudio() {
   const playLoop = useCallback(() => {
     stopLoop();
     const canvas = canvasRef.current;
-    if (!canvas || !imgRef.current) return;
+    if (!canvas) return;
+    if (!imgRef.current && !isProceduralStyle(style)) return;
     startRef.current = performance.now() - progress * PREVIEW_LOOP_S * 1000;
     setPlaying(true);
     const tick = (now: number) => {
@@ -371,7 +796,7 @@ export default function MotionStudio() {
       const image = await prepareForApi(imageDataUrl);
       const instruction = [
         "You are a stock-video editor. Look at this still image and choose the best camera motion to turn it into a short stock video clip.",
-        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift.",
+        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift, starfield, bargraph. (starfield and bargraph are animated backgrounds — the image is placed over the background.)",
         "Available durations in seconds: 5, 10, 15, 30.",
         "Reply in exactly this format and nothing else:",
         "Style: <one style id>",
@@ -379,7 +804,7 @@ export default function MotionStudio() {
         "Reason: <one short sentence>",
       ].join("\n");
       const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
-      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift)/i);
+      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift|starfield|bargraph)/i);
       const durationMatch = result.text.match(/Duration:\s*(\d+)/);
       const reasonMatch = result.text.match(/Reason:\s*(.+)/i);
       const pickedStyle = styleMatch?.[1]?.toLowerCase() as MotionStyle | undefined;
@@ -437,7 +862,8 @@ export default function MotionStudio() {
 
   /** Queues a render of the current image + settings. Renders run one at a time. */
   const enqueueRender = async () => {
-    if (!hasImage || !imageDataUrl) return;
+    // Procedural backgrounds need no photo; camera styles still do.
+    if ((!hasImage || !imageDataUrl) && !isProceduralStyle(style)) return;
     // Free-plan monthly limit: check fresh from the DB before queuing.
     // Paid users and the owner skip the gate entirely. When the usage
     // table is missing the gate stays open — the limit cannot work
@@ -487,12 +913,18 @@ export default function MotionStudio() {
           return;
         }
         setJob({ status: "rendering", progress: 0 });
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => reject(new Error("The queued image could not be read."));
-          im.src = job.imageDataUrl;
-        });
+        // Procedural backgrounds render with no image; camera styles need one.
+        const img: HTMLImageElement | null = job.imageDataUrl
+          ? await new Promise<HTMLImageElement>((resolve, reject) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = () => reject(new Error("The queued image could not be read."));
+              im.src = job.imageDataUrl;
+            })
+          : null;
+        if (!img && !isProceduralStyle(job.settings.style)) {
+          throw new Error("The queued image could not be read.");
+        }
         const s = job.settings;
         const off = document.createElement("canvas");
         off.width = s.w;
@@ -603,7 +1035,7 @@ export default function MotionStudio() {
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:px-6">
         <div>
-          <p className="text-sm font-bold text-white">Video &amp; Image AI Hub</p>
+          <p className="text-sm font-bold text-white">AI Motion Video Studio</p>
           <p className="mt-0.5 text-xs text-slate-400">
             Runs entirely in your browser. Your image is never uploaded — and the video is made by the motion engine, not AI.
           </p>
@@ -873,15 +1305,20 @@ export default function MotionStudio() {
               aria-label="Motion video preview"
             />
           </div>
-          {!hasImage && (
+          {!hasImage && !isProceduralStyle(style) && (
             <p className="mt-2 text-sm text-slate-400">Choose an image, paste one, or try a random image to see your motion preview here.</p>
+          )}
+          {!hasImage && isProceduralStyle(style) && (
+            <p className="mt-2 text-sm text-slate-400">
+              No photo needed — this background is drawn by the motion engine. Add a photo to place it over the background.
+            </p>
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => (playing ? stopLoop() : playLoop())}
-              disabled={!hasImage || isRendering}
+              disabled={(!hasImage && !isProceduralStyle(style)) || isRendering}
               className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
             >
               {playing ? "Pause preview" : "Play preview"}
@@ -1040,7 +1477,7 @@ export default function MotionStudio() {
             <button
               type="button"
               onClick={enqueueRender}
-              disabled={!hasImage}
+              disabled={!hasImage && !isProceduralStyle(style)}
               className="mt-5 w-full rounded-xl bg-cyan px-5 py-4 text-base font-bold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
               ▶  Start Render

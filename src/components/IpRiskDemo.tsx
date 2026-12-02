@@ -5,6 +5,7 @@ import Link from "next/link";
 import IpRiskBadge, { type IpRiskLevel } from "./IpRiskBadge";
 import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "./StudioControls";
 import { callGeminiWithPool, prepareForApi, readKeyPool, ACCEPTED_TYPES } from "@/lib/gemini";
+import { reconcileIpResults, scanIpText, type GeminiIpCheck, type IpScanResult } from "@/lib/ipScan";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
@@ -24,10 +25,13 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  *    people. The image is sent to Gemini only for that check, from
  *    your browser, with your own key.
  *
- * Both show GREEN / YELLOW / RED. Both are a warning aid only — neither
- * clears intellectual property rights, and neither guarantees that
- * Adobe Stock or any marketplace will accept a file. Always review
- * rights yourself before submitting.
+ * The local scan is word-boundary-aware (see src/lib/ipScan.ts): it no
+ * longer flags "pineapple" for "apple" or "flagship" for "flag", and a
+ * brand word used only as a style hint ("nike style") is YELLOW, not
+ * RED. Each check surface (pasted words / uploaded image) shows ONE
+ * unified verdict — the local scan and the Gemini check are reconciled,
+ * and when they disagree the verdict is YELLOW with a manual-review
+ * note, never two conflicting badges.
  *
  * PAID ONLY (owner, 2026-11-30): this checker is on paid plans only.
  * Free-plan users see a locked notice instead of the checker UI
@@ -36,23 +40,6 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * be able to use his own checker. The Metadata Generator itself
  * stays free (10/day); only this section is gated.
  */
-const RED_TERMS = [
-  "nike", "adidas", "apple", "samsung", "coca-cola", "coke", "pepsi",
-  "mcdonald", "disney", "mickey mouse", "marvel", "batman", "superman",
-  "spider-man", "spiderman", "star wars", "lego", "ferrari", "bmw",
-  "mercedes", "toyota", "google", "facebook", "instagram", "youtube",
-  "netflix", "amazon", "iphone", "microsoft", "windows", "nintendo",
-  "pokemon", "hello kitty", "barbie", "fifa", "olympic", "red cross",
-  "red crescent", "united nations", "world health", "who logo",
-  "playstation", "xbox", "harry potter", "lord of the rings",
-];
-
-const YELLOW_TERMS = [
-  "logo", "brand", "celebrity", "famous", "cartoon character",
-  "movie star", "singer", "footballer", "trademark", "flag",
-  "emblem", "mascot", "superhero", "fictional character",
-];
-
 const GEMINI_IP_PROMPT = (text: string) =>
   `You check stock-photo titles and keywords for intellectual-property risk. Flag anything that could be a trademarked brand, a famous logo, an international-organisation emblem (WHO, United Nations, Red Cross, Red Crescent), a government or national emblem, a national flag, a protected fictional character, a celebrity, or another protected work. Also flag words that only hint at a brand or character (for example "nike style").
 
@@ -103,9 +90,8 @@ export default function IpRiskDemo() {
   const mistral = useMistralKey();
   const { provider, setProvider } = useActiveProvider();
   const [text, setText] = useState("");
-  const [level, setLevel] = useState<IpRiskLevel | null>(null);
-  const [matchedRed, setMatchedRed] = useState<string[]>([]);
-  const [matchedYellow, setMatchedYellow] = useState<string[]>([]);
+  /** Local scan of the pasted words (word-boundary-aware — see ipScan.ts). */
+  const [textScan, setTextScan] = useState<IpScanResult | null>(null);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [checkingGemini, setCheckingGemini] = useState(false);
   const [geminiLevel, setGeminiLevel] = useState<IpRiskLevel | null>(null);
@@ -119,9 +105,8 @@ export default function IpRiskDemo() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [imageName, setImageName] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
-  const [imageLevel, setImageLevel] = useState<IpRiskLevel | null>(null);
-  const [imageRed, setImageRed] = useState<string[]>([]);
-  const [imageYellow, setImageYellow] = useState<string[]>([]);
+  /** Local scan of the uploaded file name. */
+  const [imageScan, setImageScan] = useState<IpScanResult | null>(null);
   const [imageChecking, setImageChecking] = useState(false);
   const [imageGeminiLevel, setImageGeminiLevel] = useState<IpRiskLevel | null>(null);
   const [imageGeminiTerms, setImageGeminiTerms] = useState<string[]>([]);
@@ -175,12 +160,7 @@ export default function IpRiskDemo() {
     setImageGeminiReason("");
     setImageName(file.name);
     // Local scan: the file name itself often carries the brand/character.
-    const lower = ` ${file.name.toLowerCase()} `;
-    const red = RED_TERMS.filter((t) => lower.includes(t));
-    const yellow = YELLOW_TERMS.filter((t) => lower.includes(t));
-    setImageRed(red);
-    setImageYellow(yellow);
-    setImageLevel(red.length > 0 ? "red" : yellow.length > 0 ? "yellow" : "green");
+    setImageScan(scanIpText(file.name));
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result ?? ""));
@@ -219,9 +199,7 @@ export default function IpRiskDemo() {
   const clearImage = () => {
     setImageName("");
     setImageDataUrl("");
-    setImageLevel(null);
-    setImageRed([]);
-    setImageYellow([]);
+    setImageScan(null);
     setImageChecking(false);
     setImageGeminiLevel(null);
     setImageGeminiTerms([]);
@@ -230,14 +208,7 @@ export default function IpRiskDemo() {
   };
 
   const check = () => {
-    const lower = ` ${text.toLowerCase()} `;
-    const red = RED_TERMS.filter((t) => lower.includes(t));
-    const yellow = YELLOW_TERMS.filter((t) => lower.includes(t));
-    setMatchedRed(red);
-    setMatchedYellow(yellow);
-    if (red.length > 0) setLevel("red");
-    else if (yellow.length > 0) setLevel("yellow");
-    else setLevel("green");
+    setTextScan(scanIpText(text));
   };
 
   const checkWithGemini = async () => {
@@ -268,6 +239,19 @@ export default function IpRiskDemo() {
       setCheckingGemini(false);
     }
   };
+
+  // Phase 1 fix (owner 2026-11-30): ONE unified verdict per check surface.
+  // The local scan and the Gemini result are reconciled into a single
+  // GREEN/YELLOW/RED; when they disagree the verdict is YELLOW with a
+  // manual-review note — never two conflicting badges.
+  const textGeminiCheck: GeminiIpCheck | null = geminiLevel
+    ? { level: geminiLevel, terms: geminiTerms, reason: geminiReason }
+    : null;
+  const textVerdict = textScan ? reconcileIpResults(textScan, textGeminiCheck) : null;
+  const imageGeminiCheck: GeminiIpCheck | null = imageGeminiLevel
+    ? { level: imageGeminiLevel, terms: imageGeminiTerms, reason: imageGeminiReason }
+    : null;
+  const imageVerdict = imageScan ? reconcileIpResults(imageScan, imageGeminiCheck) : null;
 
   // Locked state for Free-plan users: the interactive checker
   // (upload/scan, Check with Gemini, results) is hidden; the
@@ -346,17 +330,31 @@ export default function IpRiskDemo() {
             </div>
           </div>
         )}
-        {imageLevel && (
+        {imageVerdict && (
           <div className="mt-3">
-            <IpRiskBadge level={imageLevel} />
-            {imageRed.length > 0 && (
-              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the file name:</strong> {imageRed.join(", ")}</p>
+            <IpRiskBadge level={imageVerdict.level} />
+            <p className="mt-2 text-sm text-slate-600">{imageVerdict.explanation}</p>
+            {imageScan && imageScan.red.length > 0 && (
+              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the file name:</strong> {imageScan.red.map((m) => m.term).join(", ")}</p>
             )}
-            {imageRed.length === 0 && imageYellow.length > 0 && (
-              <p className="mt-2 text-sm text-amber-700"><strong>Unclear in the file name:</strong> {imageYellow.join(", ")}</p>
+            {imageScan && imageScan.red.length === 0 && imageScan.yellow.length > 0 && (
+              <p className="mt-2 text-sm text-amber-700">
+                <strong>Unclear in the file name:</strong>{" "}
+                {imageScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} — review these by hand before submitting.
+              </p>
             )}
-            {imageRed.length === 0 && imageYellow.length === 0 && (
-              <p className="mt-2 text-sm text-slate-600">No obvious IP indicators in the file name — the image itself is checked below.</p>
+            {imageScan && imageScan.red.length === 0 && imageScan.yellow.length === 0 && (
+              <p className="mt-2 text-sm text-slate-600">
+                {gemini.keySaved
+                  ? "No obvious IP indicators in the file name — the image itself is checked below."
+                  : "No obvious IP indicators in the file name. The image itself has not been checked — add a Gemini key to check it."}
+              </p>
+            )}
+            {imageGeminiCheck && imageGeminiCheck.terms.length > 0 && (
+              <p className="mt-2 text-sm text-red-700"><strong>Flagged by Gemini in the image:</strong> {imageGeminiCheck.terms.join(", ")}</p>
+            )}
+            {imageGeminiCheck && imageGeminiCheck.level === "green" && imageGeminiCheck.terms.length === 0 && (
+              <p className="mt-2 text-sm text-slate-600">Gemini saw no obvious IP risk in this image. This is not a clearance — review the rights yourself.</p>
             )}
           </div>
         )}
@@ -370,21 +368,6 @@ export default function IpRiskDemo() {
         )}
         {imageGeminiError && (
           <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{imageGeminiError}</p>
-        )}
-        {imageGeminiLevel && (
-          <div className="mt-3">
-            <p className="text-sm font-semibold text-navy">Gemini image check</p>
-            <div className="mt-2">
-              <IpRiskBadge level={imageGeminiLevel} />
-            </div>
-            {imageGeminiTerms.length > 0 && (
-              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the image:</strong> {imageGeminiTerms.join(", ")}</p>
-            )}
-            {imageGeminiReason && <p className="mt-2 text-sm text-slate-600">{imageGeminiReason}</p>}
-            {imageGeminiLevel === "green" && imageGeminiTerms.length === 0 && (
-              <p className="mt-2 text-sm text-slate-600">Gemini saw no obvious IP risk in this image. This is not a clearance — review the rights yourself.</p>
-            )}
-          </div>
         )}
       </div>
 
@@ -422,39 +405,34 @@ export default function IpRiskDemo() {
       )}
       <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyModalOpen} onClose={() => setKeyModalOpen(false)} />
 
-      {level && (
+      {textVerdict && (
         <div className="mt-4">
-          <IpRiskBadge level={level} />
-          {matchedRed.length > 0 && (
-            <p className="mt-3 text-sm text-red-700"><strong>Flagged:</strong> {matchedRed.join(", ")} — these look like protected brands or characters. Remove them or do not submit work containing them.</p>
+          <IpRiskBadge level={textVerdict.level} />
+          <p className="mt-2 text-sm text-slate-600">{textVerdict.explanation}</p>
+          {textScan && textScan.red.length > 0 && (
+            <p className="mt-3 text-sm text-red-700"><strong>Flagged:</strong> {textScan.red.map((m) => m.term).join(", ")} — these look like protected brands or characters. Remove them or do not submit work containing them.</p>
           )}
-          {matchedRed.length === 0 && matchedYellow.length > 0 && (
-            <p className="mt-3 text-sm text-amber-700"><strong>Unclear words:</strong> {matchedYellow.join(", ")} — review these by hand before submitting.</p>
+          {textScan && textScan.red.length === 0 && textScan.yellow.length > 0 && (
+            <p className="mt-3 text-sm text-amber-700">
+              <strong>Unclear words:</strong>{" "}
+              {textScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} — review these by hand before submitting.
+            </p>
           )}
-          {matchedRed.length === 0 && matchedYellow.length === 0 && (
+          {textScan && textScan.red.length === 0 && textScan.yellow.length === 0 && (
             <p className="mt-3 text-sm text-slate-600">No obvious IP indicators were found in the words you pasted. This is not a clearance — check the image itself too.</p>
           )}
+          {textGeminiCheck && textGeminiCheck.terms.length > 0 && (
+            <p className="mt-3 text-sm text-red-700"><strong>Flagged by Gemini:</strong> {textGeminiCheck.terms.join(", ")}</p>
+          )}
+          {textGeminiCheck && textGeminiCheck.level === "green" && textGeminiCheck.terms.length === 0 && (
+            <p className="mt-2 text-sm text-slate-600">Gemini found no obvious IP risk in these words. This is not a clearance — check the image itself too.</p>
+          )}
+          {geminiUsed && <p className="mt-2 text-xs text-slate-500">{geminiUsed}</p>}
         </div>
       )}
 
       {geminiError && (
         <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{geminiError}</p>
-      )}
-      {geminiLevel && (
-        <div className="mt-4">
-          <p className="text-sm font-semibold text-navy">Gemini check</p>
-          <div className="mt-2">
-            <IpRiskBadge level={geminiLevel} />
-          </div>
-          {geminiTerms.length > 0 && (
-            <p className="mt-3 text-sm text-red-700"><strong>Flagged by Gemini:</strong> {geminiTerms.join(", ")}</p>
-          )}
-          {geminiReason && <p className="mt-2 text-sm text-slate-600">{geminiReason}</p>}
-          {geminiLevel === "green" && geminiTerms.length === 0 && (
-            <p className="mt-2 text-sm text-slate-600">Gemini found no obvious IP risk in these words. This is not a clearance — check the image itself too.</p>
-          )}
-          {geminiUsed && <p className="mt-2 text-xs text-slate-500">{geminiUsed}</p>}
-        </div>
       )}
 
       <p className="mt-4 text-sm text-slate-600"><strong>Important:</strong> This checker is a warning aid only. It does not clear intellectual property rights and does not guarantee that Adobe Stock or any other marketplace will accept a file. Always review rights yourself before submitting.</p>
