@@ -96,7 +96,7 @@ export const FAQS = [
 
 export const ALL_ROUTES = [
   "", "about", "features", "video-studio", "image-upscaler",
-  "metadata-generator", "vector-scripts", "pricing", "faq", "contact",
+  "metadata-generator", "all-stock-tracker", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "login", "signup", "dashboard",
   "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),

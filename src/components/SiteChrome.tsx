@@ -13,6 +13,7 @@ const PANEL_LINKS = [
   { href: "/metadata-generator", label: "Metadata Generator" },
   { href: "/vector-scripts", label: "Vector Scripts" },
   { href: "/image-upscaler", label: "Image Upscaler" },
+  { href: "/all-stock-tracker", label: "All Stock Tracker" },
 ];
 
 /**
@@ -41,6 +42,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     pathname.startsWith("/dashboard/") ||
     pathname === "/video-studio" ||
     pathname === "/metadata-generator" ||
+    pathname === "/all-stock-tracker" ||
     pathname === "/vector-scripts" ||
     pathname === "/image-upscaler";
 
