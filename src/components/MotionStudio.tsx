@@ -1032,7 +1032,7 @@ export default function MotionStudio() {
     }`;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate text-slate-100 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:px-6">
         <div>
           <p className="text-sm font-bold text-white">AI Motion Video Studio</p>
@@ -1072,7 +1072,7 @@ export default function MotionStudio() {
               if (f) loadFile(f);
             }}
             onPaste={onPaste}
-            className="mt-2 cursor-pointer rounded-xl border border-dashed border-slate-600 bg-slate-950 px-4 py-8 text-center hover:border-cyan"
+            className="mt-2 cursor-pointer rounded-xl border border-dashed border-slate-600 bg-slate px-4 py-8 text-center hover:border-cyan"
           >
             <p className="text-sm font-semibold text-slate-200">Drag image here, or click to browse</p>
             <p className="mt-1 text-xs text-slate-500">
@@ -1115,7 +1115,7 @@ export default function MotionStudio() {
           </div>
 
           {/* Gemini Key Pool — shared with the Metadata page */}
-          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-slate-200">
                 Gemini Key Pool ({gemini.keys.length} {gemini.keys.length === 1 ? "Key" : "Keys"})
@@ -1143,7 +1143,7 @@ export default function MotionStudio() {
           <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyOpen} onClose={() => setKeyOpen(false)} />
 
           {/* AI Motion Suggestion */}
-          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
             <button
               type="button"
               onClick={suggestMotion}
@@ -1156,7 +1156,7 @@ export default function MotionStudio() {
               Gemini looks at your image and suggests the best motion style and length. The video itself is still made by the
               motion engine — Gemini only suggests. Uses your own key from the pool above.
             </p>
-            {suggestion && <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-xs leading-relaxed text-slate-300">{suggestion}</p>}
+            {suggestion && <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-xs leading-relaxed text-slate-300">{suggestion}</p>}
           </div>
 
           {/* Animation Templates */}
@@ -1171,7 +1171,7 @@ export default function MotionStudio() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search templates by name or style…"
               aria-label="Search templates"
-              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
             />
             <div className="mt-2 flex gap-2">
               {(["all", "canvas", "presets"] as Filter[]).map((f) => (
@@ -1206,7 +1206,7 @@ export default function MotionStudio() {
                     }}
                     aria-pressed={style === t.id}
                     className={`rounded-xl border p-3 text-left ${
-                      style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate-950 hover:border-slate-600"
+                      style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate hover:border-slate-600"
                     }`}
                   >
                     <p className="text-sm font-semibold text-white">{t.name}</p>
@@ -1232,7 +1232,7 @@ export default function MotionStudio() {
                     onChange={(e) => setPresetName(e.target.value)}
                     placeholder="Preset name, e.g. Slow product zoom"
                     aria-label="Preset name"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                   />
                   <button
                     type="button"
@@ -1250,7 +1250,7 @@ export default function MotionStudio() {
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {presets.map((p) => (
-                      <li key={p.id} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+                      <li key={p.id} className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate px-3 py-2">
                         <button type="button" onClick={() => applyPreset(p)} className="min-w-0 flex-1 text-left">
                           <span className="block truncate text-sm font-semibold text-slate-100">{p.name}</span>
                           <span className="block text-xs text-slate-500">
@@ -1285,7 +1285,7 @@ export default function MotionStudio() {
             </p>
             <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">3s loop</span>
             {selectedTemplate && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{selectedTemplate.name}</span>}
-            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 p-1" aria-label="Frame ratio">
+            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate p-1" aria-label="Frame ratio">
               <span className="px-2 text-xs font-semibold text-slate-400">Frame</span>
               {(["16:9", "9:16", "1:1"] as Ratio[]).map((r) => (
                 <button key={r} type="button" onClick={() => setRatio(r)} aria-pressed={ratio === r} className={chip(ratio === r)}>
@@ -1348,7 +1348,7 @@ export default function MotionStudio() {
           </div>
 
           {/* Export to Video */}
-          <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 p-4 sm:p-5">
+          <div className="mt-6 rounded-xl border border-slate-800 bg-slate p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-white">Export to Video</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
@@ -1380,7 +1380,7 @@ export default function MotionStudio() {
                       if (!Number.isNaN(v)) setDuration(Math.min(60, Math.max(5, v)));
                     }}
                     aria-label="Custom duration in seconds"
-                    className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-sm text-slate-100"
+                    className="w-20 rounded-lg border border-slate-700 bg-slate px-2 py-1 text-sm text-slate-100"
                   />
                   seconds
                 </label>
@@ -1392,7 +1392,7 @@ export default function MotionStudio() {
                   value={resolution}
                   onChange={(e) => setResolution(e.target.value as Resolution)}
                   aria-label="Export resolution"
-                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+                  className="mt-2 w-full rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100"
                 >
                   {RESOLUTIONS.map((r) => (
                     <option key={r.id} value={r.id} disabled={r.id === "4k" && !can4k}>
@@ -1502,7 +1502,7 @@ export default function MotionStudio() {
             )}
 
             {/* Render Queue System (Sequential) */}
-            <div className="mt-5 rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <div className="mt-5 rounded-xl border border-slate-800 bg-slate p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-300">Render Queue System (Sequential)</p>
                 <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
@@ -1514,7 +1514,7 @@ export default function MotionStudio() {
               ) : (
                 <ul className="mt-3 space-y-2">
                   {jobs.map((job) => (
-                    <li key={job.id} className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2">
+                    <li key={job.id} className="rounded-lg border border-slate-800 bg-slate px-3 py-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{job.label}</span>
                         <span
@@ -1547,7 +1547,7 @@ export default function MotionStudio() {
                         <a
                           href={job.downloadUrl}
                           download={job.settings.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
-                          className="mt-2 inline-block rounded-lg bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-900 hover:opacity-90"
+                          className="mt-2 inline-block rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
                         >
                           Download video ({job.settings.format === "mp4" ? ".mp4" : ".webm"}) ↓
                         </a>

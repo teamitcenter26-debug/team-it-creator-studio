@@ -3,7 +3,7 @@ import MotionStudio from "@/components/MotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "AI Motion Video Studio: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", openGraph: { title: "Video Studio | Team IT Creator Studio", description: "AI Motion Video Studio for creators." } };
+export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "AI Motion Video Studio: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", alternates: { canonical: "/video-studio" }, openGraph: { url: "/video-studio", type: "website", siteName: "Team IT Creator Studio", title: "Video Studio | Team IT Creator Studio", description: "AI Motion Video Studio for creators." } };
 
 export default function VideoStudioPage() {
   return (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Cookie Policy", description: "Cookie Policy for Team IT Creator Studio: which cookies this site uses and how to control them.", openGraph: { title: "Cookie Policy | Team IT Creator Studio", description: "Cookies on this site." } };
+export const metadata: Metadata = { title: "Cookie Policy", description: "Cookie Policy for Team IT Creator Studio: which cookies this site uses and how to control them.", alternates: { canonical: "/cookie-policy" }, openGraph: { url: "/cookie-policy", type: "website", siteName: "Team IT Creator Studio", title: "Cookie Policy | Team IT Creator Studio", description: "Cookies on this site." } };
 
 export default function CookiePolicyPage() {
   return (
@@ -9,7 +9,7 @@ export default function CookiePolicyPage() {
       <SectionHeading align="left" eyebrow="Legal" title="Cookie Policy" description="Last updated: 29 November 2026." />
       <div className="mt-8 space-y-6 text-slate-600 leading-relaxed">
         <section><h2 className="text-xl font-bold text-navy">1. What cookies are</h2><p className="mt-2">Cookies are small files stored on your device that help a website remember preferences and work correctly.</p></section>
-        <section><h2 className="text-xl font-bold text-navy">2. Cookies on this site</h2><p className="mt-2">Phase 1 uses only strictly necessary, lightweight cookies or local storage needed for the site to function (for example, remembering that a mobile menu was opened). We do not use advertising cookies in Phase 1, and we do not sell cookie data.</p></section>
+        <section><h2 className="text-xl font-bold text-navy">2. Cookies on this site</h2><p className="mt-2">This site uses only strictly necessary, lightweight cookies or local storage needed for the site to function (for example, remembering that a mobile menu was opened). We do not use advertising cookies, and we do not sell cookie data.</p></section>
         <section><h2 className="text-xl font-bold text-navy">3. Later phases</h2><p className="mt-2">If analytics or account features are added later, this policy will be updated first, and we will explain the new cookies and your choices.</p></section>
         <section><h2 className="text-xl font-bold text-navy">4. Your choices</h2><p className="mt-2">You can block or delete cookies in your browser settings. Blocking strictly necessary cookies may make parts of the site work less well. See the <a className="font-semibold text-cyan-dark hover:underline" href="/privacy-policy">Privacy Policy</a> for more.</p></section>
       </div>

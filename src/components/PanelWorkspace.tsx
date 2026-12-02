@@ -155,14 +155,14 @@ export default function PanelWorkspace({
                 isDropTarget
                   ? "border-cyan ring-2 ring-cyan"
                   : dark
-                    ? "border-slate-800 bg-slate-900"
+                    ? "border-slate-800 bg-slate"
                     : "border-slate-200 bg-white"
               } ${dragged === pos ? "opacity-60" : ""}`}
             >
               {!hideHeaderFor.includes(title) && (
               <div
                 className={`flex items-center gap-2 border-b px-3 py-2 ${
-                  dark ? "border-slate-800 bg-slate-950" : "border-slate-200 bg-bg"
+                  dark ? "border-slate-800 bg-slate" : "border-slate-200 bg-bg"
                 }`}
               >
                 <span

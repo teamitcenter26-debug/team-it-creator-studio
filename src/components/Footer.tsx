@@ -9,7 +9,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <div className="flex items-center gap-2">
-            <Image src="/team-it-centre-logo.png" alt="Team IT Centre" width={36} height={36} className="h-9 w-9" />
+            <Image src="/team-it-centre-logo.png" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
             <p className="text-lg font-bold">{SITE_NAME}</p>
           </div>
           <p className="mt-2 text-sm text-white/80">Creator tools for stock contributors and designers — video, image, metadata and vector scripts, in one studio.</p>

@@ -4,7 +4,7 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import DownloadCard from "@/components/DownloadCard";
 
-export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "Download the Team IT Creator Studio Image Upscaler for Windows. AI super-resolution on your own computer — log in with your website email and password. Not a vector tool.", openGraph: { title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
+export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "The Team IT Creator Studio Image Upscaler for Windows — AI super-resolution on your own computer. The Windows download will be available soon; log in with your website email and password. Not a vector tool.", alternates: { canonical: "/image-upscaler" }, openGraph: { url: "/image-upscaler", type: "website", siteName: "Team IT Creator Studio", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
 
 export default function ImageUpscalerPage() {
   return (
@@ -36,7 +36,7 @@ export default function ImageUpscalerPage() {
               <li>✓ <strong>Auto-save</strong> — pick an output folder once; finished files go there automatically.</li>
             </ul>
             <h2 className="mt-8 text-2xl font-bold text-navy">What it is — and is not</h2>
-            <p className="mt-3 text-slate-600">It is an image upscaler for photos and raster artwork. It is <strong>not</strong> a vector tool and it does not edit Illustrator files — that is the job of the <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Vector Script Library</a>.</p>
+            <p className="mt-3 text-slate-600">It is an image upscaler for photos and raster artwork. It is <strong>not</strong> a vector tool and it does not edit Illustrator files — that is the job of the <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.</p>
             <p className="mt-4 text-slate-600">Your files stay on your PC — upscaling happens locally on your computer, and nothing is uploaded anywhere.</p>
           </div>
           <div className="p-6">

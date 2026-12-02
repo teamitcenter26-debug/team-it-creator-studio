@@ -5,7 +5,7 @@ import type { PricingPlan } from "@/lib/site";
 /** A validated student discount code (50% off one paid plan, owner 2026-11-30). */
 export type StudentDiscount = { code: string; percent: number };
 
-/** Single pricing plan card. Prices are provisional — see note on the page. */
+/** Single pricing plan card. */
 export default function PricingCard({ plan, discount }: { plan: PricingPlan; discount?: StudentDiscount | null }) {
   if (plan.isFree) {
     return (
@@ -22,6 +22,8 @@ export default function PricingCard({ plan, discount }: { plan: PricingPlan; dis
           <li>✓ 10 successful metadata generations per day</li>
           <li>✓ 10 free upscales, one-time (Windows desktop app)</li>
           <li>✓ 10 videos per month</li>
+          <li>✓ Event Calendar — 10 uses per day</li>
+          <li>✓ Prompt Engineering — 10 prompt generations per day</li>
           <li>✓ CSV export</li>
           <li>✓ Registration + login required</li>
         </ul>
@@ -69,13 +71,16 @@ export default function PricingCard({ plan, discount }: { plan: PricingPlan; dis
         )}
       </p>
       <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-600">
-        <li>✓ All four studio products</li>
+        <li>✓ All eight studio products</li>
         <li>✓ Unlimited videos</li>
         <li>✓ Unlimited image upscales</li>
         <li>✓ Stock metadata for 4 marketplaces</li>
         <li>✓ Adobe Stock IP Risk Checker</li>
-        <li>✓ Adobe Stock Tracker &amp; Shutterstock Tracker</li>
-        <li>✓ Illustrator script library</li>
+        <li>✓ All Stock Tracker</li>
+        <li>✓ Script Collection</li>
+        <li>✓ Remove Background</li>
+        <li>✓ Event Calendar</li>
+        <li>✓ Prompt Engineering</li>
         <li>✓ Support included</li>
       </ul>
       <Link href={buyHref} className="mt-5 rounded-lg bg-navy px-4 py-2 text-center text-sm font-semibold text-white hover:bg-navyDark">Buy this plan →</Link>

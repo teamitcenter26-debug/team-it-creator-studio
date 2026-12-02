@@ -425,7 +425,7 @@ export default function AdobeStockTracker() {
       active
         ? red
           ? "border-red-600 bg-red-600 text-white"
-          : "border-slate-900 bg-slate-900 text-white"
+          : "border-slate bg-slate text-white"
         : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"
     }`;
 
@@ -484,7 +484,7 @@ export default function AdobeStockTracker() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search keywords — e.g. festive decor"
               aria-label="Search Adobe Stock"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
             />
             <button
               type="submit"
@@ -611,7 +611,7 @@ export default function AdobeStockTracker() {
                     }}
                     placeholder="Paste your Gemini API key"
                     aria-label="Gemini API key for the Adobe Stock Tracker"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
                   />
                   <button
                     type="button"
@@ -748,7 +748,7 @@ export default function AdobeStockTracker() {
                       )}
                     </div>
                     <div className="p-4">
-                      <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-slate-900">
+                      <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug text-slate">
                         {file.title}
                       </h3>
                       <div className="mt-3 flex items-center justify-between gap-2">
@@ -756,7 +756,7 @@ export default function AdobeStockTracker() {
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
                             {(file.creator_name ?? "?").trim().charAt(0).toUpperCase() || "?"}
                           </span>
-                          <span className="truncate text-sm font-medium text-slate-800">
+                          <span className="truncate text-sm font-medium text-slate">
                             {file.creator_name}
                           </span>
                         </span>
@@ -818,7 +818,7 @@ export default function AdobeStockTracker() {
                           type="button"
                           onClick={() => void generatePromptFor(file)}
                           disabled={p.status === "generating"}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate hover:bg-slate-50 disabled:opacity-60"
                         >
                           {p.status === "generating" ? "Generating…" : "Generate Prompt"}
                         </button>

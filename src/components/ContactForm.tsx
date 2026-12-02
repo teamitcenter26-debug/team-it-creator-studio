@@ -6,7 +6,7 @@ import { useState } from "react";
 export default function ContactForm() {
   const [sent, setSent] = useState(false);
   if (sent) {
-    return <div role="status" className="rounded-xl border border-amber-600 bg-amber-50 p-6 text-amber-900"><p className="font-bold">Not sent — demo only.</p><p className="mt-1 text-sm">Your message was not sent anywhere. This form is a demonstration and does not send messages yet. Please email the team directly — the address is on the <a className="font-semibold underline underline-offset-2" href="/contact">Contact page</a>.</p></div>;
+    return <div role="status" className="rounded-xl border border-amber-600 bg-amber-50 p-6 text-amber-900"><p className="font-bold">Not sent — demo only.</p><p className="mt-1 text-sm">Your message was not sent anywhere. This form is a demonstration and does not send messages yet. Please reach the team directly — the phone number is on the <a className="font-semibold underline underline-offset-2" href="/contact">Contact page</a>.</p></div>;
   }
   return (
     <form className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm" onSubmit={(e) => { e.preventDefault(); setSent(true); }}>

@@ -12,9 +12,10 @@ type Slide = { eyebrow: string; title: string; subtitle: string; buttons: SlideB
  * Homepage hero slider — Motion Hero style, in OUR brand colours only (navy /
  * cyan / indigo / white). The lightweight canvas (slow glowing orbiting rings
  * + drifting particles) stays as the shared background behind every slide.
- * Slide 1 is exactly the previous hero. Slides 2–5 are the four products,
- * with short lines taken from the site's own product descriptions — no
- * invented claims, no fake stats, no third-party words or badges.
+ * Slide 1 is exactly the previous hero. Slides 2–5 are four of the eight
+ * products, with short lines taken from the site's own product
+ * descriptions — no invented claims, no fake stats, no third-party
+ * words or badges.
  * Auto-rotates every 6 seconds; pauses on hover and on focus; dots +
  * previous/next arrows; keyboard and touch swipe; with
  * prefers-reduced-motion there is no auto-rotation and the canvas draws one
@@ -33,7 +34,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         { label: primaryLabel, href: primaryHref, primary: true },
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
-      footnote: "Video Studio · Windows Image Upscaler · Stock Metadata Generator · Illustrator Script Library",
+      footnote: "Video Studio · Windows Image Upscaler · Stock Metadata Generator · Script Collection · All Stock Tracker · Remove Background",
     },
     {
       eyebrow: "Video",
@@ -54,10 +55,10 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       buttons: [{ label: "Open Metadata Generator", href: "/metadata-generator", primary: true }],
     },
     {
-      eyebrow: "Vector",
-      title: "Adobe Illustrator Script Library",
-      subtitle: "Useful Illustrator scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer.",
-      buttons: [{ label: "Browse the Script Library", href: "/vector-scripts", primary: true }],
+      eyebrow: "Scripts",
+      title: "Script Collection",
+      subtitle: "Useful Vector and Photoshop scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer.",
+      buttons: [{ label: "Browse the Script Collection", href: "/vector-scripts", primary: true }],
     },
   ];
 

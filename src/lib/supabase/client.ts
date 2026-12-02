@@ -41,12 +41,14 @@ export type Profile = {
   email: string | null;
 };
 
-/** One Illustrator script uploaded by the owner (public.scripts table). */
+/** One script uploaded by the owner (public.scripts table). */
 export type Script = {
   id: string;
   title: string;
   description: string | null;
   code: string;
+  /** 'vector' | 'photoshop' — supabase-scripts-category.sql. Null until that file is run; null means Vector. */
+  category: string | null;
   created_at: string;
 };
 

@@ -95,7 +95,7 @@ export default function UpscalerDemo() {
         )}
         <span
           className={`absolute left-3 top-3 rounded-md px-2 py-1 text-xs font-semibold text-white transition-colors ${
-            showingAfter ? "bg-slate-500/90" : "bg-slate-900/90 ring-2 ring-white"
+            showingAfter ? "bg-slate-500/90" : "bg-slate/90 ring-2 ring-white"
           }`}
         >
           Before

@@ -574,7 +574,7 @@ export default function ShutterstockTracker() {
       active
         ? red
           ? "border-red-600 bg-red-600 text-white"
-          : "border-slate-900 bg-slate-900 text-white"
+          : "border-slate bg-slate text-white"
         : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"
     }`;
 
@@ -633,7 +633,7 @@ export default function ShutterstockTracker() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search keywords — e.g. festive decor"
               aria-label="Search Shutterstock"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
             />
             <button
               type="submit"
@@ -683,7 +683,7 @@ export default function ShutterstockTracker() {
                 <>
                   {nbResults.toLocaleString()} results for &ldquo;{searchedQuery}&rdquo; — Page {page}
                   {searchMode === "creator" ? (
-                    <span className="ml-2 rounded-full bg-slate-900 px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="ml-2 rounded-full bg-slate px-2 py-0.5 text-xs font-semibold text-white">
                       Contributor ID
                     </span>
                   ) : (
@@ -724,7 +724,7 @@ export default function ShutterstockTracker() {
           {/* AI Prompt Settings — the one shared Gemini API key. */}
           {aiSettingsOpen && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="font-semibold text-slate-900">AI Prompt Settings — Gemini API key</p>
+              <p className="font-semibold text-slate">AI Prompt Settings — Gemini API key</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">
                 This is your Gemini API key (Google AI Studio, your Gmail/Google account) — the one key
                 you work with. It runs the whole Tracker: Generate Prompt and the Shutterstock search
@@ -738,7 +738,7 @@ export default function ShutterstockTracker() {
                   onChange={(e) => setSettingsKeyInput(e.target.value)}
                   placeholder="Paste your Gemini API key"
                   aria-label="Gemini API key"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
                 />
                 <button
                   type="button"
@@ -750,7 +750,7 @@ export default function ShutterstockTracker() {
                 <button
                   type="button"
                   onClick={saveTrackerKey}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+                  className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
                 >
                   Save key
                 </button>
@@ -774,7 +774,7 @@ export default function ShutterstockTracker() {
           {/* Filters — only real Shutterstock parameters. */}
           {showFilters && (
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <p className="font-semibold text-slate-900">Filter results</p>
+              <p className="font-semibold text-slate">Filter results</p>
               <div className="mt-3 flex flex-wrap gap-4">
                 <label className="text-sm text-slate-700">
                   <span className="mr-2">Orientation</span>
@@ -869,7 +869,7 @@ export default function ShutterstockTracker() {
                       )}
                     </div>
                     <div className="flex flex-1 flex-col gap-2 p-4">
-                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-slate-900">
+                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-slate">
                         {asset.title || `Shutterstock ${asset.kind} ${asset.id}`}
                       </h3>
                       <p className="text-xs text-slate-600">
@@ -952,7 +952,7 @@ export default function ShutterstockTracker() {
                           aria-label={savedCards[asset.id] ? "Remove bookmark" : "Bookmark this asset"}
                           className={`rounded-lg border p-1.5 ${
                             savedCards[asset.id]
-                              ? "border-slate-900 bg-slate-900 text-white"
+                              ? "border-slate bg-slate text-white"
                               : "border-slate-300 text-slate-600 hover:border-slate-400"
                           }`}
                         >

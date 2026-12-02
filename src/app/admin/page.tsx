@@ -11,6 +11,11 @@ function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
 }
 
+/** Display label for a script category. Null / anything else counts as Vector. */
+function scriptCategoryLabel(category: string | null | undefined): "Vector" | "Photoshop" {
+  return category === "photoshop" ? "Photoshop" : "Vector";
+}
+
 type DashboardProfile = {
   id: string;
   full_name: string | null;
@@ -47,11 +52,13 @@ export default function AdminDashboardPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [setupMissing, setSetupMissing] = useState(false);
-  // Vector Scripts uploaded from here (public.scripts, site-wide).
+  // Scripts uploaded from here (public.scripts, site-wide) — Vector
+  // and Photoshop, chosen per upload (public.scripts.category).
   const [scripts, setScripts] = useState<Script[]>([]);
   const [scriptsMissing, setScriptsMissing] = useState(false);
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
+  const [sCategory, setSCategory] = useState<"vector" | "photoshop">("vector");
   const [sCode, setSCode] = useState("");
   const [sFileName, setSFileName] = useState("");
   const [sError, setSError] = useState("");
@@ -127,9 +134,24 @@ export default function AdminDashboardPage() {
     }
     const { data: scriptData, error: scriptError } = await supabase
       .from("scripts")
-      .select("id, title, description, code, created_at")
+      .select("id, title, description, code, category, created_at")
       .order("created_at", { ascending: false });
-    if (scriptError) {
+    if (scriptError && /category|column/i.test(scriptError.message)) {
+      // category column not set up yet (supabase-scripts-category.sql
+      // not run) — fall back to the base columns; every script counts
+      // as Vector until the file is run.
+      const fallback = await supabase
+        .from("scripts")
+        .select("id, title, description, code, created_at")
+        .order("created_at", { ascending: false });
+      if (!fallback.error && fallback.data) {
+        setScripts((fallback.data as Script[]) || []);
+      } else if (fallback.error) {
+        if (isMissingTableError(fallback.error.message)) {
+          setScriptsMissing(true);
+        }
+      }
+    } else if (scriptError) {
       if (isMissingTableError(scriptError.message)) {
         setScriptsMissing(true);
       }
@@ -184,9 +206,20 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const { data, error: fetchError } = await supabase
       .from("scripts")
-      .select("id, title, description, code, created_at")
+      .select("id, title, description, code, category, created_at")
       .order("created_at", { ascending: false });
-    if (!fetchError && data) setScripts(data as Script[]);
+    if (!fetchError && data) {
+      setScripts(data as Script[]);
+      return;
+    }
+    if (fetchError && /category|column/i.test(fetchError.message)) {
+      // Category column not set up yet — retry without it.
+      const fallback = await supabase
+        .from("scripts")
+        .select("id, title, description, code, created_at")
+        .order("created_at", { ascending: false });
+      if (!fallback.error && fallback.data) setScripts(fallback.data as Script[]);
+    }
   };
 
   const onScriptFile = (file: File | undefined) => {
@@ -220,11 +253,35 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     setSBusy(true);
+    const categoryLabel = scriptCategoryLabel(sCategory);
     const { error: insertError } = await supabase.from("scripts").insert({
       title: sTitle.trim(),
       description: sDescription.trim(),
       code: sCode.trim(),
+      category: sCategory,
     });
+    if (insertError && /category|column/i.test(insertError.message)) {
+      // Category column not set up yet (supabase-scripts-category.sql
+      // not run) — save without it so the upload still works. The
+      // script shows under Vector Scripts until that file is run.
+      const retry = await supabase.from("scripts").insert({
+        title: sTitle.trim(),
+        description: sDescription.trim(),
+        code: sCode.trim(),
+      });
+      setSBusy(false);
+      if (retry.error) {
+        setSError(retry.error.message);
+        return;
+      }
+      setSSaved(`“${sTitle.trim()}” uploaded — it now shows in the Script Collection for all contributors. Note: it shows under Vector Scripts until supabase-scripts-category.sql is run in the Supabase dashboard; run it to enable the ${categoryLabel} category.`);
+      setSTitle("");
+      setSDescription("");
+      setSCode("");
+      setSFileName("");
+      await loadScriptsOnly();
+      return;
+    }
     setSBusy(false);
     if (insertError) {
       if (isMissingTableError(insertError.message)) {
@@ -235,7 +292,7 @@ export default function AdminDashboardPage() {
       }
       return;
     }
-    setSSaved(`“${sTitle.trim()}” uploaded — it now shows in the Vector Scripts library for all contributors.`);
+    setSSaved(`“${sTitle.trim()}” uploaded under ${categoryLabel} — it now shows in the ${categoryLabel} Scripts tab of the Script Collection for all contributors.`);
     setSTitle("");
     setSDescription("");
     setSCode("");
@@ -244,7 +301,7 @@ export default function AdminDashboardPage() {
   };
 
   const deleteScript = async (id: string, title: string) => {
-    if (!window.confirm(`Delete the script “${title}”? It will disappear from the Vector Scripts library for everyone.`)) return;
+    if (!window.confirm(`Delete the script “${title}”? It will disappear from the Script Collection for everyone.`)) return;
     const supabase = getSupabase();
     if (!supabase) return;
     setDeletingId(id);
@@ -432,7 +489,7 @@ export default function AdminDashboardPage() {
         )}
 
         <h2 className="mt-10 text-lg font-bold text-navy">Student discount codes</h2>
-        <p className="mt-1 text-sm text-slate-600">One code per Team IT Centre student — each code gives 50% off one paid-plan purchase, single use. Create a code here and give it to the student.</p>
+        <p className="mt-1 text-sm text-slate-600">One code per Team IT Center student — each code gives 50% off one paid-plan purchase, single use. Create a code here and give it to the student.</p>
         {codesMissing && (
           <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
             The discount-codes table is not set up yet. Run supabase-discount-codes.sql in the Supabase dashboard (SQL Editor), then reload this page.
@@ -567,8 +624,8 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        <h2 className="mt-10 text-lg font-bold text-navy">Vector Scripts</h2>
-        <p className="mt-1 text-sm text-slate-600">Upload an Illustrator script here and it appears in the Vector Scripts library for all contributors.</p>
+        <h2 className="mt-10 text-lg font-bold text-navy">Script Collection</h2>
+        <p className="mt-1 text-sm text-slate-600">Upload a script here and it appears in the Script Collection for all contributors — under Vector Scripts or Photoshop Scripts, whichever category you pick below.</p>
         {scriptsMissing && (
           <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
             The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then reload this page.
@@ -594,6 +651,39 @@ export default function AdminDashboardPage() {
             placeholder="Write a short description contributors will read before they download it."
             className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
           />
+
+          <fieldset className="mt-4">
+            <legend className="text-sm font-semibold text-navy">Category — where will this script appear?</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <label className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${sCategory === "vector" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
+                <input
+                  type="radio"
+                  name="admin-script-category"
+                  value="vector"
+                  checked={sCategory === "vector"}
+                  onChange={() => setSCategory("vector")}
+                  className="mr-2 accent-navy"
+                />
+                Vector
+              </label>
+              <label className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${sCategory === "photoshop" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
+                <input
+                  type="radio"
+                  name="admin-script-category"
+                  value="photoshop"
+                  checked={sCategory === "photoshop"}
+                  onChange={() => setSCategory("photoshop")}
+                  className="mr-2 accent-navy"
+                />
+                Photoshop
+              </label>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {sCategory === "vector"
+                ? "Shows under Vector Scripts in the Script Collection (Illustrator scripts)."
+                : "Shows under Photoshop Scripts in the Script Collection (Photoshop scripts)."}
+            </p>
+          </fieldset>
 
           <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-code">Script code</label>
           <textarea
@@ -629,7 +719,12 @@ export default function AdminDashboardPage() {
             {scripts.map((s) => (
               <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div>
-                  <p className="font-semibold text-navy">{s.title}</p>
+                  <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
+                    {s.title}
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.category === "photoshop" ? "bg-cyan/15 text-cyan-dark" : "bg-navy/10 text-navy"}`}>
+                      {scriptCategoryLabel(s.category)}
+                    </span>
+                  </p>
                   <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
                 </div>
                 <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">

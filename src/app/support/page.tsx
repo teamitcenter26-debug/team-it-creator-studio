@@ -4,14 +4,16 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Vector Scripts, pricing and accounts.", openGraph: { title: "Support | Team IT Creator Studio", description: "Help topics and contact form." } };
+export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics and contact form." } };
 
 const TOPICS = [
   { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
   { t: "Image Upscaler", d: "The Windows desktop app, system notes, and why there is no download yet.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
-  { t: "Vector Scripts", d: "Viewing and copying Illustrator scripts, and running them safely.", href: "/vector-scripts" },
-  { t: "Pricing and plans", d: "Proposed BDT pricing and what each plan includes.", href: "/pricing" },
+  { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
+  { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place.", href: "/all-stock-tracker" },
+  { t: "Remove Background", d: "Remove the background from any image and download the result at 4x. Paid plans only.", href: "/remove-background" },
+  { t: "Pricing and plans", d: "BDT pricing and what each plan includes.", href: "/pricing" },
   { t: "Accounts and payment", d: "Accounts and payment are live — sign up, choose a plan and pay with bKash.", href: "/faq" },
 ];
 
@@ -19,7 +21,7 @@ export default function SupportPage() {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Support" title="How can we help?" description="Browse help topics, check the FAQ, or send a message. Phase 1 has no live chat — the form below is a demonstration." />
+        <SectionHeading align="left" eyebrow="Support" title="How can we help?" description="Browse help topics, check the FAQ, or send a message. There is no live chat yet — the form below is a demonstration." />
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {TOPICS.map((t) => (<article key={t.t} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy">{t.t}</h2><p className="mt-2 text-sm text-slate-600">{t.d}</p><Link href={t.href} className="mt-3 inline-block text-sm font-semibold text-cyan-dark hover:underline">Learn more →</Link></article>))}
         </div>

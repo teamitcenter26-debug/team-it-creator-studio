@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /** Closing call-to-action band. */
-export default function CtaSection({ title = "Start creating with Team IT Creator Studio", subtitle = "Explore the four studio products and the proposed plans. No account or payment is needed to browse Phase 1." }: { title?: string; subtitle?: string }) {
+export default function CtaSection({ title = "Start creating with Team IT Creator Studio", subtitle = "Explore the eight studio products and the plans. No account or payment is needed to browse." }: { title?: string; subtitle?: string }) {
   return (
     <section className="bg-navy text-white" aria-labelledby="cta-title">
       <div className="mx-auto max-w-7xl px-4 py-14 text-center sm:px-6 lg:px-8">

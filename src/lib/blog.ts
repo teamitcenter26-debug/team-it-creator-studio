@@ -1,7 +1,7 @@
 // Blog posts — Team IT Creator Studio blog (owner, 2026-12-01).
 // Content copied from the reference blog page the owner supplied; the only
 // change is branding: every "CSVGen" / "CSVGen Pro" became
-// "Team IT Centre Creator Studio", as the owner instructed.
+// "Team IT Creator Studio", as the owner instructed.
 // 2026-12-02: ALL 28 article bodies + card descriptions REGENERATED in fresh
 // wording on the owner's voice instruction (copyright — the originals were
 // transcribed exactly from the reference). Same facts, structure, headings,
@@ -37,7 +37,7 @@ export type ArticleBlock =
 /** Full body of "Shutterstock CSV Format Explained (With Template)" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/59/59c28a5a1a6e7f54148707c0f529f2249a6a84e0083c4d40a0376f8c705ff7eb.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const SHUTTERSTOCK_CSV_BODY: ArticleBlock[] = [
   { type: "p", text: "Coming from Adobe Stock's CSV, Shutterstock's version will look reassuringly similar for roughly half a minute — and then it will catch you out. The two files resemble each other. Their rules do not." },
@@ -102,7 +102,7 @@ const SHUTTERSTOCK_CSV_BODY: ArticleBlock[] = [
   { type: "h2", text: "Before you submit: a five-point check" },
   { type: "p", text: "Read a single row of your CSV before you upload it, and check five things. Does the Filename match the uploaded file precisely, including the case of the extension? Is the Description a genuine sentence of at least five words, rather than a keyword list? Are there between 7 and 50 keywords, all in English, with no filler? Are the Categories exact official names from the right list for the media type? And if Editorial is Yes, does the description open with the place and the date?" },
   { type: "p", text: "If all five answers are yes, the batch will go through. If any answer is no, correct the CSV, not the files. The files are already up. The CSV is the only thing standing between them and review." },
-  { type: "p", text: "If you would rather not assemble the file by hand, Team IT Centre Creator Studio's metadata generator writes the description, keywords and category for each file and exports a CSV in Shutterstock's format, so the batch arrives in the layout Shutterstock accepts. Try the metadata generator free on team-it-creator-studio.vercel.app and run the five-point check on its output before you upload. If you also submit to Adobe Stock, the Adobe Stock CSV template guide covers the exact format that gets accepted there, and the keyword-order guide explains why your first ten keywords matter on Adobe in a way they do not on Shutterstock." },
+  { type: "p", text: "If you would rather not assemble the file by hand, Team IT Creator Studio's metadata generator writes the description, keywords and category for each file and exports a CSV in Shutterstock's format, so the batch arrives in the layout Shutterstock accepts. Try the metadata generator free on team-it-creator-studio.vercel.app and run the five-point check on its output before you upload. If you also submit to Adobe Stock, the Adobe Stock CSV template guide covers the exact format that gets accepted there, and the keyword-order guide explains why your first ten keywords matter on Adobe in a way they do not on Shutterstock." },
   {
     type: "faq",
     items: [
@@ -120,7 +120,7 @@ const SHUTTERSTOCK_CSV_BODY: ArticleBlock[] = [
 /** Full body of "Adobe Stock Keyword Order: Why Your First 10 Keywords Matter Most" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/ee/eea22781d7f8fce4780389a226d1ae61ff1113e78f26f44edf83e4fc7a0fcd72.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const ADOBE_KEYWORD_ORDER_BODY: ArticleBlock[] = [
   { type: "p", text: "Two images can carry the identical set of 40 keywords, yet one of them sells while the other stays invisible. The difference is not the words themselves. It is the sequence they sit in." },
@@ -156,7 +156,7 @@ const ADOBE_KEYWORD_ORDER_BODY: ArticleBlock[] = [
   { type: "h2", text: "A quick check before you submit" },
   { type: "p", text: "Read the first ten keywords on every file before it goes up. Not all forty-nine, just the first ten. Ask three questions: does the first keyword name the subject, would a buyer type these words to find this exact image, and are the title's important words in there? If the answer to all three is yes, the file is findable. If any answer is no, fix the order before you fix anything else." },
   { type: "p", text: "That check takes about ten seconds per file, and it is the highest-value ten seconds in the whole submission workflow. The keywords are already written. The order is what decides whether they work." },
-  { type: "p", text: "If you would like the ordering handled for you, Team IT Centre Creator Studio's metadata generator writes ranked keywords with the most specific words first and exports them in that order in the CSV, so the batch arrives on Adobe Stock already arranged the way Adobe's search reads it. Try the metadata generator free on team-it-creator-studio.vercel.app and run the ten-second check on its output before you upload." },
+  { type: "p", text: "If you would like the ordering handled for you, Team IT Creator Studio's metadata generator writes ranked keywords with the most specific words first and exports them in that order in the CSV, so the batch arrives on Adobe Stock already arranged the way Adobe's search reads it. Try the metadata generator free on team-it-creator-studio.vercel.app and run the ten-second check on its output before you upload." },
   {
     type: "faq",
     items: [
@@ -173,7 +173,7 @@ const ADOBE_KEYWORD_ORDER_BODY: ArticleBlock[] = [
 /** Full body of "Microstock Metadata Generator: How AI Keywording Really Works" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/a5/a5fe2add19378375ad664c81766afcdf407c9c1ab4c33b760912c761745b72c0.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app.
     Competitor names (MetaForge, PhotoTag.ai, StockSubmitter) kept as written. */
 const MICROSTOCK_METADATA_GENERATOR_BODY: ArticleBlock[] = [
@@ -200,16 +200,16 @@ const MICROSTOCK_METADATA_GENERATOR_BODY: ArticleBlock[] = [
   { type: "lead", lead: "It stuffs the list to hit the cap.", text: "Forty-nine keywords is a maximum, not a target. Tools that always fill all 49 slots are padding the back of the list with words that dilute the good ones at the front." },
   { type: "p", text: "None of this means AI keywording does not work. It means the first pass is a draft, not a finished submission, and the workflow that wins is AI first, human check second." },
   { type: "h2", text: "The workflow that actually saves time" },
-  { type: "p", text: "Here is the routine I would run on a batch of fifty files, and it is the routine most full-time contributors settle on once the novelty wears off." },
+  { type: "p", text: "Here is the routine that works on a batch of fifty files, and it is the routine most full-time contributors settle on once the novelty wears off." },
   { type: "lead", lead: "Batch similar files together.", text: "Run the generator on one subject group at a time, not on a mixed folder. The tool stays consistent, and you can spot a wrong pattern across the group instead of file by file." },
   { type: "lead", lead: "Read the first ten keywords on every file.", text: "Not all forty-nine, just the first ten. If those are right, the file will be found. If they are wrong, fix them before you touch anything else." },
   { type: "lead", lead: "Check the category and the title length.", text: "Category takes two seconds per file. Title length matters too: Adobe wants titles under about 70 characters, and a title that gets cut off mid-word looks careless to a buyer." },
   { type: "lead", lead: "Fix the series problem yourself.", text: "If five files share a subject, make sure each one carries at least two or three keywords that are unique to it: the angle, the colour, the detail that separates it from the other four." },
   { type: "lead", lead: "Export and spot-check the CSV before you upload.", text: "Open the file, check the headers match the agency's template, and confirm the category column holds numbers for Adobe, not names. That one check is what the Adobe Stock CSV template guide exists for, and it is the difference between a batch that uploads and a batch that bounces." },
   { type: "p", text: "Fifty files handled this way takes about an hour, most of it the two-minute check per file. Done fully by hand it takes an evening. That is the real saving, and it is the only honest way to describe it." },
-  { type: "h2", text: "Team IT Centre Creator Studio vs MetaForge vs PhotoTag.ai vs StockSubmitter" },
+  { type: "h2", text: "Team IT Creator Studio vs MetaForge vs PhotoTag.ai vs StockSubmitter" },
   { type: "p", text: "There are four tools contributors actually ask about, and they are not the same kind of tool, so choosing one is really choosing a workflow." },
-  { type: "lead", lead: "Team IT Centre Creator Studio is the one I built, so here is the honest version:", text: "it is free and runs in the browser, with nothing to install, and it carries the full chain through in one place. Upload photos, vectors or video, and it writes the title, description, ranked keywords and category, then exports a CSV in the format Adobe Stock, Shutterstock, Freepik, Vecteezy, Pond5 or 123RF expects. The free tier covers 10 metadata generations a day, and paid plans are unlimited. The part I built it around is the formatting: the CSV that comes out is the CSV the agency accepts, so the batch does not bounce on headers. If you upload in bulk and you want the keywording and the export done in the same pass, that is the case for it. Try the metadata generator free on team-it-creator-studio.vercel.app and see if the output survives your own two-minute check." },
+  { type: "lead", lead: "Team IT Creator Studio's metadata generator is the free, browser-based option — here is the honest version:", text: "it is free and runs in the browser, with nothing to install, and it carries the full chain through in one place. Upload photos, vectors or video, and it writes the title, description, ranked keywords and category, then exports a CSV in the format Adobe Stock, Shutterstock, Freepik, Vecteezy, Pond5 or 123RF expects. The free tier covers 10 metadata generations a day, and paid plans are unlimited. The part it is built around is the formatting: the CSV that comes out is the CSV the agency accepts, so the batch does not bounce on headers. If you upload in bulk and you want the keywording and the export done in the same pass, that is the case for it. Try the metadata generator free on team-it-creator-studio.vercel.app and see if the output survives your own two-minute check." },
   { type: "lead", lead: "MetaForge by TAS", text: "is a Chrome extension that lives inside your Adobe Stock contributor pages. It writes titles, up to 49 keywords and the category right where you submit, using Gemini, OpenAI or Groq. If Adobe Stock is the only agency you care about and you like working inside the contributor dashboard, it is a natural fit. It is Adobe-only, so a multi-agency contributor still needs another route for the rest." },
   { type: "lead", lead: "PhotoTag.ai", text: "is a pure metadata engine: pay-as-you-go credits, one credit per file, with a Lightroom Classic plug-in and an API. It is a strong fit if your editing already lives in Lightroom and you want keywords written there. It stops at metadata, so you still need your own upload route, and the free tier lets you view the keywords it generates but not export them." },
   { type: "lead", lead: "StockSubmitter", text: "is the old workhorse: a Windows desktop app that keywords and then uploads and submits to dozens of agencies at once. If maximum agency coverage from one program is the priority and you are comfortable with a dense interface, it is hard to beat on breadth. It is a paid subscription tiered by submissions, and it is Windows-first, so Mac contributors use its online version instead." },
@@ -223,8 +223,8 @@ const MICROSTOCK_METADATA_GENERATOR_BODY: ArticleBlock[] = [
       { q: "What is a microstock metadata generator?", a: "A tool that writes the title, keywords and category for a stock photo, illustration or video, then exports them in a format an agency such as Adobe Stock or Shutterstock accepts. You hand it the file, it analyses the image, and you receive submission-ready metadata instead of filling in every field by hand." },
       { q: "Does AI keywording really work for stock photos?", a: "Yes, as an opening pass. A capable vision model picks out the subject, setting and style accurately and orders the keywords so the most important ones come first. What it cannot do reliably is spot its own errors, so a brief human check of the first ten keywords and the category remains part of the job." },
       { q: "How many keywords should I use on Adobe Stock?", a: "Adobe Stock allows up to 49 keywords per file, and Adobe's own guidance says 15 to 35 accurate ones is often plenty. The first ten carry the most search weight, so place your strongest, most specific words there and resist padding the list to reach 49." },
-      { q: "Is Team IT Centre Creator Studio's metadata generator really free?", a: "Yes — you can try the metadata generator free, with 10 generations a day, and paid plans remove the cap. Titles, ranked keywords and categories can be generated and the CSV exported without paying, which is enough to test it on a real batch before deciding anything." },
-      { q: "Can AI keywording tools upload to agencies for me?", a: "Some can, most cannot. StockSubmitter uploads and submits to dozens of agencies. Team IT Centre Creator Studio and PhotoTag.ai produce the metadata and export the CSV, leaving you to upload the files yourself. MetaForge runs inside Adobe's contributor pages, so the upload happens there. Choose according to whether you want a generator or a full pipeline." },
+      { q: "Is Team IT Creator Studio's metadata generator really free?", a: "Yes — you can try the metadata generator free, with 10 generations a day, and paid plans remove the cap. Titles, ranked keywords and categories can be generated and the CSV exported without paying, which is enough to test it on a real batch before deciding anything." },
+      { q: "Can AI keywording tools upload to agencies for me?", a: "Some can, most cannot. StockSubmitter uploads and submits to dozens of agencies. Team IT Creator Studio and PhotoTag.ai produce the metadata and export the CSV, leaving you to upload the files yourself. MetaForge runs inside Adobe's contributor pages, so the upload happens there. Choose according to whether you want a generator or a full pipeline." },
     ],
   },
 ];
@@ -232,7 +232,7 @@ const MICROSTOCK_METADATA_GENERATOR_BODY: ArticleBlock[] = [
 /** Full body of "EPS to JPG Converter for Stock Contributors (Free)" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/23/23fdd80afd99519ed3e903c9d276a3c225cf8f37fcce9b55ec3e7145d5279c49.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const EPS_TO_JPG_CONVERTER_BODY: ArticleBlock[] = [
   { type: "p", text: "You finish a vector, and then someone asks for a JPG of it. A client wants to see it. An agency wants a preview. You want to post it somewhere that does not accept EPS files — which is most places. So you convert it." },
@@ -287,7 +287,7 @@ const EPS_TO_JPG_CONVERTER_BODY: ArticleBlock[] = [
   { type: "lead", lead: "Forgetting the fonts.", text: "Un-outlined fonts are the most common reason a converted JPG looks wrong, and it is a thirty-second fix in Illustrator." },
   { type: "h2", text: "From JPG to a sellable file" },
   { type: "p", text: "The JPG gets your artwork seen. It does not get it sold. A file still needs a title buyers can find, keywords in the right order, and the right category, and if you are uploading in bulk it needs all of that in a CSV with the exact headers Adobe expects." },
-  { type: "p", text: "Here is the part that saves you the conversion step entirely, at least for metadata. Team IT Centre Creator Studio's metadata generator takes EPS and AI files directly. It renders a JPG preview of each vector internally, reads the artwork from that preview, and writes the title, ranked keywords and category for it, then exports the CSV Adobe expects. You never have to convert the file yourself just to get it keyworded." },
+  { type: "p", text: "Here is the part that saves you the conversion step entirely, at least for metadata. Team IT Creator Studio's metadata generator takes EPS and AI files directly. It renders a JPG preview of each vector internally, reads the artwork from that preview, and writes the title, ranked keywords and category for it, then exports the CSV Adobe expects. You never have to convert the file yourself just to get it keyworded." },
   { type: "p", text: "Try the metadata generator free on team-it-creator-studio.vercel.app, and if you want the upload side explained too, the Adobe Stock CSV template guide walks through the exact format that gets accepted, and the titles guide covers writing titles buyers actually find. The site also has an earlier guide to its EPS metadata generator for vector files if you want the vector workflow in more detail." },
   {
     type: "faq",
@@ -305,7 +305,7 @@ const EPS_TO_JPG_CONVERTER_BODY: ArticleBlock[] = [
 /** Full body of "Image to Prompt Generator: Turn Any Picture Into an AI Prompt" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/e6/e6dcef50cb99d6862cb36d12d9db57c2e8fea10db4cff52efa23328032f9828a.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const IMAGE_TO_PROMPT_GENERATOR_BODY: ArticleBlock[] = [
   { type: "p", text: "You spot a photo on Adobe Stock and think: I could make something like that. The lighting is perfect, the composition is clean, the mood is exactly what buyers want. But when you sit down to write the prompt, you freeze. Where do you even start?" },
@@ -337,7 +337,7 @@ const IMAGE_TO_PROMPT_GENERATOR_BODY: ArticleBlock[] = [
   { type: "p", text: "And one rule if you generate images to sell: if AI made any part of the image, Adobe Stock requires you to tick the \"created using generative AI tools\" box when you submit. Forgetting that label is how files get refused." },
   { type: "h2", text: "From prompt to sellable file" },
   { type: "p", text: "A good prompt gets you the image. It does not get you the sale. The image still needs a title buyers can find, keywords in the right order, and the right category, and if you are uploading in bulk it needs all of that in a CSV with the exact headers Adobe expects." },
-  { type: "p", text: "That is the gap Team IT Centre Creator Studio's Prompt Engine fills on the front end. It does not read an uploaded image. It builds the prompt for you from the same five pieces above: pick a category, pick a style, lighting and camera angle, choose short, medium or detailed, and it generates a batch of ready-to-use prompts you can copy or export as CSV. Then, once your images are generated, the metadata generator on the same site writes the title, ranked keywords and category for each one, so the whole batch is ready to upload." },
+  { type: "p", text: "That is the gap Team IT Creator Studio's Prompt Engine fills on the front end. It does not read an uploaded image. It builds the prompt for you from the same five pieces above: pick a category, pick a style, lighting and camera angle, choose short, medium or detailed, and it generates a batch of ready-to-use prompts you can copy or export as CSV. Then, once your images are generated, the metadata generator on the same site writes the title, ranked keywords and category for each one, so the whole batch is ready to upload." },
   { type: "p", text: "Try the Prompt Engine free on team-it-creator-studio.vercel.app, and if you want the upload side explained too, the Adobe Stock CSV template guide walks through the exact format that gets accepted, and the titles guide covers writing titles buyers actually find." },
   {
     type: "faq",
@@ -346,7 +346,7 @@ const IMAGE_TO_PROMPT_GENERATOR_BODY: ArticleBlock[] = [
       { q: "Are image to prompt generators free?", a: "Yes — the most used ones cost nothing. CLIP Interrogator runs free on Hugging Face, Midjourney /describe comes with a Midjourney subscription, and the major chatbots can describe an image from an upload on their free plans." },
       { q: "Can I sell images made from a reverse-engineered prompt?", a: "You can sell AI-generated images on Adobe Stock provided you label them as created with generative AI tools and they pass review. Never reverse prompts for images of real people, logos, or trademarked characters, and never copy another contributor's image outright." },
       { q: "Why does my generated image never look like the reference?", a: "Usually one of the five pieces is missing — most often the camera angle or the lighting. Add those, keep the subject description specific, and generate three or four variations instead of judging the first one." },
-      { q: "What is the best prompt length for stock images?", a: "Short prompts bring variety, detailed prompts bring control. For stock work I start detailed, because a buyer needs a specific usable image, not a surprise. Team IT Centre Creator Studio's Prompt Engine lets you switch between short, medium and detailed for the same subject, so you can test both." },
+      { q: "What is the best prompt length for stock images?", a: "Short prompts bring variety, detailed prompts bring control. For stock work, start detailed, because a buyer needs a specific usable image, not a surprise. Team IT Creator Studio's Prompt Engine lets you switch between short, medium and detailed for the same subject, so you can test both." },
     ],
   },
 ];
@@ -354,7 +354,7 @@ const IMAGE_TO_PROMPT_GENERATOR_BODY: ArticleBlock[] = [
 /** Full body of "How to Write Adobe Stock Titles That Actually Get Found" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/de/deeeb928984f38d2ce5126232e34d6d357d859b8d770cb677efce41cc10afd54.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const ADOBE_STOCK_TITLES_BODY: ArticleBlock[] = [
   { type: "p", text: "Most contributors treat the title as an afterthought. They will happily spend twenty minutes polishing their keywords, then dash off something like \"nice sunset photo\" in the last few seconds before submitting. My first few hundred uploads went exactly that way, and the habit cost me sales. A buyer reads the title before anything else, and Adobe's search engine reads it too. Once you have a working formula, a solid title takes about thirty seconds per image." },
@@ -363,7 +363,7 @@ const ADOBE_STOCK_TITLES_BODY: ArticleBlock[] = [
   { type: "p", text: "Bad: `sunset`" },
   { type: "p", text: "Good: `Orange sunset over calm ocean waves at dusk`" },
   { type: "p", text: "The stronger version names the subject (sunset), the setting (ocean), and the mood (dusk). A buyer searching for any of those words can find it, and a person reading it knows exactly what they are about to get." },
-  { type: "h2", text: "The formula I use" },
+  { type: "h2", text: "The formula that works" },
   { type: "lead", lead: "Subject + what it is doing + where.", text: "That is the whole formula." },
   {
     type: "lines",
@@ -382,7 +382,7 @@ const ADOBE_STOCK_TITLES_BODY: ArticleBlock[] = [
   { type: "p", text: "Adobe explicitly recommends that the words in your title also show up in your keywords. It strengthens discoverability: the title tells the story, while the keywords catch the searches. So when you write a title, check that its key nouns appear somewhere in your first 10 keywords. That is also why keyword order matters, and why the CSV format guide covers getting the whole row right." },
   { type: "p", text: "And one administrative detail: your titles must be written in the language set on your contributor account. If your account is set to English, do not submit German titles. Adobe checks this." },
   { type: "h2", text: "Doing it for hundreds of images" },
-  { type: "p", text: "The formula works fine for ten images. For a hundred, writing a fresh title for every file is where batches stall. That is why Team IT Centre Creator Studio's metadata generator writes the title for you alongside the keywords and category, so every row of your CSV already follows this pattern: subject, action, setting, under 70 characters. You review the results, adjust the ones you care about, and export. Try it free from the metadata generator on team-it-creator-studio.vercel.app." },
+  { type: "p", text: "The formula works fine for ten images. For a hundred, writing a fresh title for every file is where batches stall. That is why Team IT Creator Studio's metadata generator writes the title for you alongside the keywords and category, so every row of your CSV already follows this pattern: subject, action, setting, under 70 characters. You review the results, adjust the ones you care about, and export. Try it free from the metadata generator on team-it-creator-studio.vercel.app." },
   {
     type: "faq",
     items: [
@@ -397,7 +397,7 @@ const ADOBE_STOCK_TITLES_BODY: ArticleBlock[] = [
 /** Full body of "Adobe Stock CSV Template: The Exact Format That Gets Accepted" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/ea/ea19fb2025071b5940bce550b95a9c0062bc0cd252db72a25dbb8ba2ffda7a70.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const ADOBE_STOCK_CSV_TEMPLATE_BODY: ArticleBlock[] = [
   { type: "p", text: "If you have ever uploaded a batch of images to Adobe Stock using a CSV file and watched the whole thing get rejected within seconds, you are not alone. I have been there. The frustrating part is that Adobe never explains the problem in plain language. It just fails." },
@@ -454,14 +454,14 @@ const ADOBE_STOCK_CSV_TEMPLATE_BODY: ArticleBlock[] = [
   { type: "lead", lead: "4. Keywords without quotes.", text: "Without quotes around the keyword cell, every comma inside it starts a new column and the rest of the row shifts out of place." },
   { type: "lead", lead: "5. A filename that does not match.", text: "The row must name the file exactly as uploaded, extension included. A file renamed after export gets no metadata at all." },
   { type: "h2", text: "Doing this for hundreds of files" },
-  { type: "p", text: "The template works fine for ten images. For a hundred, hand-writing titles and ordering keywords becomes the bottleneck. That is exactly why I built Team IT Centre Creator Studio's metadata generator: upload your images, get titles, ranked keywords and the right category number for each one, and export a CSV in Adobe's exact five-column format. No header mistakes, no rejected batches." },
+  { type: "p", text: "The template works fine for ten images. For a hundred, hand-writing titles and ordering keywords becomes the bottleneck. That is exactly why Team IT Creator Studio's metadata generator was built: upload your images, get titles, ranked keywords and the right category number for each one, and export a CSV in Adobe's exact five-column format. No header mistakes, no rejected batches." },
   { type: "p", text: "You can try it free from the metadata generator on team-it-creator-studio.vercel.app. Review the rows, fix the ones you care about, and export." },
   {
     type: "faq",
     items: [
       { q: "How many keywords should I use on Adobe Stock?", a: "Adobe's CSV allows up to 50. A good rule of thumb is 15 to 25 relevant ones. Never pad with irrelevant terms; Adobe rejects files with misleading keywords." },
       { q: "Does keyword order really matter?", a: "Yes. Adobe's own guidance says the first keywords carry the most weight in search, so put your subject and strongest terms first." },
-      { q: "Can I use the same CSV for Shutterstock?", a: "No. Shutterstock uses a different format, and so do Vecteezy and Dreamstime. Each agency needs its own CSV. I will cover Shutterstock's format in a separate guide." },
+      { q: "Can I use the same CSV for Shutterstock?", a: "No. Shutterstock uses a different format, and so do Vecteezy and Dreamstime. Each agency needs its own CSV. Shutterstock's format is covered in a separate guide." },
       { q: "What if my image has no people or private property in it?", a: "Leave Releases empty. Category is optional too, though filling in the right number helps Adobe place your file." },
     ],
   },
@@ -470,7 +470,7 @@ const ADOBE_STOCK_CSV_TEMPLATE_BODY: ArticleBlock[] = [
 /** Full body of "Adobe Stock Portfolio Tracker: How to Track Sales, Best-Selling Assets, and Contributor Earnings (2026 Guide)" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/16/166c0fd54cef18e6ca13604094d955482b0da91ec6cfeb38478c475443a5513b.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const ADOBE_STOCK_PORTFOLIO_TRACKER_BODY: ArticleBlock[] = [
   { type: "h2", text: "The Importance of Tracking Your Adobe Stock Portfolio" },
@@ -496,33 +496,33 @@ const ADOBE_STOCK_PORTFOLIO_TRACKER_BODY: ArticleBlock[] = [
   { type: "lead", lead: "3. Best-Selling Asset Velocity", text: "Spotting assets that sell repeatedly inside their first 30 days reveals emerging commercial trends before your competitors notice them." },
   { type: "lead", lead: "4. Seasonality Decay Rate", text: "Measuring how quickly sales fade after an event (like Christmas, Black Friday, or Ramadan) tells you when to shoot and when to upload for the following year." },
   { type: "h2", text: "Using the Adobe Tracker Integration" },
-  { type: "p", text: "To make portfolio monitoring simpler for creators everywhere, Team IT Centre Creator Studio includes direct access to the Adobe Tracker navigation tool." },
+  { type: "p", text: "To make portfolio monitoring simpler for creators everywhere, Team IT Creator Studio includes direct access to the Adobe Tracker navigation tool." },
   { type: "p", text: "By placing dedicated tracking workflows right next to metadata generation, contributors can study their best-selling files, spot keyword gaps, and immediately create optimised metadata for fresh follow-up shoots in one continuous pipeline." },
   { type: "h2", text: "How to Turn Tracking Insights Into Better Metadata" },
   { type: "p", text: "Data is only useful when you act on it. Here is a proven optimisation loop:" },
   { type: "lead", lead: "Identify top 10% performers:", text: "Filter your sales report for the assets producing 80% of your monthly royalties." },
   { type: "lead", lead: "Audit winning keywords:", text: "Look at the exact search queries buyers used to find those high-earning files." },
-  { type: "lead", lead: "Feed winning patterns into Team IT Centre Creator Studio:", text: "Use Team IT Centre Creator Studio to create variations, making sure high-priority keywords sit in the top 10 positions." },
+  { type: "lead", lead: "Feed winning patterns into Team IT Creator Studio:", text: "Use Team IT Creator Studio to create variations, making sure high-priority keywords sit in the top 10 positions." },
   { type: "lead", lead: "Prune non-performing keyword bloat:", text: "Remove generic terms that weaken ranking on lower-performing assets." },
   { type: "h2", text: "Actionable Routine for Weekly Portfolio Reviews" },
   { type: "lead", lead: "Every Monday:", text: "Review last week's download count and note the top 5 highest-earning asset IDs." },
   { type: "lead", lead: "Every Month:", text: "Work out your overall portfolio sell-through rate and find dead visual categories." },
-  { type: "lead", lead: "Quarterly:", text: "Check the Team IT Centre Creator Studio Event Calendar to line up upcoming shoots with proven seasonal revenue spikes." },
+  { type: "lead", lead: "Quarterly:", text: "Check the Team IT Creator Studio Event Calendar to line up upcoming shoots with proven seasonal revenue spikes." },
   { type: "h2", text: "Final Thoughts" },
   { type: "p", text: "Treating stock photography or illustration as a scalable business demands professional tracking tools." },
-  { type: "p", text: "By pairing regular sales monitoring through dedicated portfolio tracking with high-intent metadata generation in Team IT Centre Creator Studio, you make sure every uploaded asset is positioned for maximum commercial discoverability." },
+  { type: "p", text: "By pairing regular sales monitoring through dedicated portfolio tracking with high-intent metadata generation in Team IT Creator Studio, you make sure every uploaded asset is positioned for maximum commercial discoverability." },
 ];
 
 /** Full body of "How to Prepare and Upload EPS & AI Vectors to Adobe Stock and Freepik: Complete Technical & Metadata Guide" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/b3/b382c7e03357b09c364fbb78f8cd8e79b1bafb63806139972a1c3bbf8468435a.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const EPS_AI_VECTORS_BODY: ArticleBlock[] = [
   { type: "h2", text: "The Importance of Strict Technical Compliance for Stock Vectors" },
   { type: "p", text: "Vector files (EPS and AI) are among the highest-value, longest-lasting assets on microstock platforms. Designers and agencies license vectors because they scale without limits, keep editable layers, and adapt instantly to any layout." },
   { type: "p", text: "But marketplaces like Adobe Stock, Freepik, Shutterstock, and Vecteezy run strict automated validation checks. One stray anchor point, one font left un-outlined, or the wrong colour space will trigger an immediate technical rejection." },
-  { type: "p", text: "This guide walks through every technical requirement and shows how Team IT Centre Creator Studio can streamline vector preview rendering and metadata preparation." },
+  { type: "p", text: "This guide walks through every technical requirement and shows how Team IT Creator Studio can streamline vector preview rendering and metadata preparation." },
   { type: "h2", text: "Adobe Stock Vector Submission Standards" },
   { type: "p", text: "Adobe Stock accepts vector submissions either as standalone EPS files or as packaged Illustrator files. To keep customer compatibility smooth, follow these official guidelines:" },
   { type: "lead", lead: "1. File Format and Compatibility", text: "" },
@@ -585,8 +585,8 @@ const EPS_AI_VECTORS_BODY: ArticleBlock[] = [
       "• Suffer browser crashes when uploading 100+ heavy vector zip archives simultaneously.",
     ],
   },
-  { type: "h2", text: "How Team IT Centre Creator Studio Solves Vector Metadata" },
-  { type: "p", text: "Team IT Centre Creator Studio is built with a specialised EPS & AI Vector Metadata Converter:" },
+  { type: "h2", text: "How Team IT Creator Studio Solves Vector Metadata" },
+  { type: "p", text: "Team IT Creator Studio is built with a specialised EPS & AI Vector Metadata Converter:" },
   { type: "lead", lead: "Instant Local Thumbnail Rendering:", text: "It pulls the embedded XMP/8BIM previews straight from your browser memory in milliseconds, with no slow server upload waits." },
   { type: "lead", lead: "AI Visual Analysis:", text: "It studies the vector composition, graphic style (flat, isometric, gradient, 3D render, line art), and the design's intended use case." },
   { type: "lead", lead: "Platform-Ready CSV Export:", text: "It automatically maps filenames to clean titles, category tags, and prioritised keywords formatted for Adobe Stock, Freepik, and Shutterstock batch submission." },
@@ -599,18 +599,18 @@ const EPS_AI_VECTORS_BODY: ArticleBlock[] = [
       "• Artboard sized between 4MP and 100MP with graphics centered.",
       "• Unused swatches, brushes, and graphic styles purged.",
       "• Saved as Illustrator 10 EPS with 8-bit TIFF or embedded preview enabled.",
-      "• Exported CSV metadata generated and verified in Team IT Centre Creator Studio.",
+      "• Exported CSV metadata generated and verified in Team IT Creator Studio.",
     ],
   },
   { type: "h2", text: "Summary" },
   { type: "p", text: "Mastering vector submission standards removes technical rejections and sharply increases how fast your portfolio moves through review." },
-  { type: "p", text: "By combining clean Illustrator hygiene with Team IT Centre Creator Studio's instant vector analysis and CSV export, contributors can grow vector output from a few files a week to hundreds of upload-ready designs a day." },
+  { type: "p", text: "By combining clean Illustrator hygiene with Team IT Creator Studio's instant vector analysis and CSV export, contributors can grow vector output from a few files a week to hundreds of upload-ready designs a day." },
 ];
 
 /** Full body of "Top Stock Photo Rejection Reasons & How to Avoid Them: Technical, Non-Compliance, and Metadata Fixes" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/95/95e9b19ed902768a1bed146bab5155bc81c1243b6cd299e410eac3936bc7d4f5.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const TOP_STOCK_PHOTO_REJECTION_REASONS_BODY: ArticleBlock[] = [
   { type: "h2", text: "Why Stock Assets Get Rejected" },
@@ -623,7 +623,7 @@ const TOP_STOCK_PHOTO_REJECTION_REASONS_BODY: ArticleBlock[] = [
   { type: "lead", lead: "The Fix:", text: "Always zoom into the critical focal points (eyes in portraits, fine textures in products) at 100% magnification in Lightroom or Photoshop before exporting. If you shoot hand-held, keep your shutter speed at least double your focal length." },
   { type: "lead", lead: "Excessive Noise and Grain", text: "" },
   { type: "lead", lead: "The Problem:", text: "Visible luminance or colour noise in shadow areas, usually caused by high ISO settings or heavy shadow recovery in post-processing." },
-  { type: "lead", lead: "The Fix:", text: "Keep base ISO as low as possible while shooting. Use AI-based optical denoising, or use the Team IT Centre Creator Studio Upscale & Enhancement tool to clean up noisy edges before submission." },
+  { type: "lead", lead: "The Fix:", text: "Keep base ISO as low as possible while shooting. Use AI-based optical denoising, or use the Team IT Creator Studio Upscale & Enhancement tool to clean up noisy edges before submission." },
   { type: "lead", lead: "Chromatic Aberration and Color Fringing", text: "" },
   { type: "lead", lead: "The Problem:", text: "Purple, green, or magenta fringing along high-contrast edges (for example, tree branches against a bright sky, or metallic edges under studio lighting)." },
   { type: "lead", lead: "The Fix:", text: "Turn on lens profile corrections and apply manual defringing in Camera Raw / Lightroom before exporting." },
@@ -633,7 +633,7 @@ const TOP_STOCK_PHOTO_REJECTION_REASONS_BODY: ArticleBlock[] = [
   { type: "h2", text: "2. Metadata and Intellectual Property Rejections" },
   { type: "lead", lead: "'Non-Compliant Metadata' / Keyword Spamming", text: "" },
   { type: "lead", lead: "The Problem:", text: "Reviewers flag submissions packed with irrelevant keywords, popular buzzwords ('trending', 'viral', 'wallpaper', 'crypto' on a cat photo), or excessive keyword stuffing." },
-  { type: "lead", lead: "The Fix:", text: "Make sure every keyword relates strictly to the visual subject, the environment, the concept, or a practical commercial use case. Use Team IT Centre Creator Studio to automatically remove irrelevant keywords and rank the most important descriptors in the top 10 positions." },
+  { type: "lead", lead: "The Fix:", text: "Make sure every keyword relates strictly to the visual subject, the environment, the concept, or a practical commercial use case. Use Team IT Creator Studio to automatically remove irrelevant keywords and rank the most important descriptors in the top 10 positions." },
   { type: "lead", lead: "Unreleased Trademarks and Logos", text: "" },
   { type: "lead", lead: "The Problem:", text: "Branding caught unintentionally on clothing buttons, computer keyboards, sneaker soles, car steering wheels, or background signage." },
   { type: "lead", lead: "The Fix:", text: "Inspect images carefully for logos, brand names, and recognisable tech icons (for example, the Apple fruit, the Windows square, the BMW propeller, the Nike swoosh). Use content-aware fill to remove or disguise every commercial identifier." },
@@ -650,15 +650,15 @@ const TOP_STOCK_PHOTO_REJECTION_REASONS_BODY: ArticleBlock[] = [
   { type: "lead", lead: "Step 2 (Trademark Scan):", text: "Scan for hidden badges, labels, and copyrighted patterns." },
   { type: "lead", lead: "Step 3 (AI Flagging):", text: "Make sure AI-generated assets have the generative AI checkbox checked." },
   { type: "lead", lead: "Step 4 (Release Check):", text: "Confirm that model/property release forms are uploaded and signed." },
-  { type: "lead", lead: "Step 5 (Metadata Verification):", text: "Export clean, verified CSV metadata from Team IT Centre Creator Studio to remove duplicate and spam keywords." },
+  { type: "lead", lead: "Step 5 (Metadata Verification):", text: "Export clean, verified CSV metadata from Team IT Creator Studio to remove duplicate and spam keywords." },
   { type: "h2", text: "Conclusion" },
-  { type: "p", text: "A high acceptance rate is built on systematic quality control. By understanding exactly how agency inspection algorithms work and using Team IT Centre Creator Studio for compliant, clean metadata, you protect your contributor score and maximise file approvals." },
+  { type: "p", text: "A high acceptance rate is built on systematic quality control. By understanding exactly how agency inspection algorithms work and using Team IT Creator Studio for compliant, clean metadata, you protect your contributor score and maximise file approvals." },
 ];
 
 /** Full body of "Adobe Stock Generative AI Guidelines (2026): Rules, Quality Standards, and Metadata Best Practices" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/4e/4ea36f6d787a206df0990591e21bb483949d91c83b7fbe91a4bc4beca82ee4bf.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY: ArticleBlock[] = [
   { type: "h2", text: "Adobe Stock's Position on Generative AI Content" },
@@ -710,17 +710,17 @@ const ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY: ArticleBlock[] = [
     type: "lines",
     lines: [
       "• Fresh AI output usually arrives at 1024×1024 px or 1536 px, which is too small for premium licensing. Enlarge images cleanly to at least 4 Megapixels (for example, 3000 x 2000 px or larger) without introducing blur or stair-step edges.",
-      "• Team IT Centre Creator Studio's built-in Image Upscaler enlarges images up to 4× while preserving edges, which suits stock contributor asset preparation well.",
+      "• Team IT Creator Studio's built-in Image Upscaler enlarges images up to 4× while preserving edges, which suits stock contributor asset preparation well.",
     ],
   },
   { type: "h2", text: "4. Transparent PNG and Isolated Object Workflows" },
   { type: "p", text: "Isolated objects — cutout fruit, tools, 3D icons, packaging mockups, furniture — rank among the most profitable areas of generative AI stock." },
-  { type: "p", text: "Buyers value files they can drop straight onto a white website or a marketing banner. Passing raw AI images through Team IT Centre Creator Studio's AI Background Remover produces clean transparent PNGs that attract steady commercial downloads." },
-  { type: "h2", text: "5. Metadata Best Practices for AI Assets in Team IT Centre Creator Studio" },
+  { type: "p", text: "Buyers value files they can drop straight onto a white website or a marketing banner. Passing raw AI images through Team IT Creator Studio's AI Background Remover produces clean transparent PNGs that attract steady commercial downloads." },
+  { type: "h2", text: "5. Metadata Best Practices for AI Assets in Team IT Creator Studio" },
   { type: "p", text: "Writing metadata for AI images calls for a careful mix of wide discoverability and precise commercial focus:" },
   { type: "lead", lead: "Include Relevant AI Descriptors:", text: "Work terms such as 'generative ai', 'ai generated', and 'digital illustration' into your keywords naturally, without stuffing them in." },
   { type: "lead", lead: "Prioritize Core Subject Keywords:", text: "Adobe Stock gives the greatest weight to the first 10 keywords. Make sure keywords 1 through 10 cover who is in the image, what it shows, where it takes place, and the main business action." },
-  { type: "lead", lead: "Leverage Team IT Centre Creator Studio Batch Processing:", text: "Rather than writing 50 keywords by hand for every file, let Team IT Centre Creator Studio analyse your upscaled AI images and export a ready-to-upload CSV file using Adobe Stock's required column layout." },
+  { type: "lead", lead: "Leverage Team IT Creator Studio Batch Processing:", text: "Rather than writing 50 keywords by hand for every file, let Team IT Creator Studio analyse your upscaled AI images and export a ready-to-upload CSV file using Adobe Stock's required column layout." },
   { type: "h2", text: "Summary Contributor Checklist for 2026" },
   {
     type: "lines",
@@ -729,7 +729,7 @@ const ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY: ArticleBlock[] = [
       "• A full inspection at 100% zoom: no extra limbs, melted shapes, or blurred text.",
       "• Enlarged to 4MP or more with clean enhancement software.",
       "• No artist names, trademarks, or real celebrity likenesses anywhere in the metadata.",
-      "• Exported and uploaded with CSV metadata optimized for the platform in Team IT Centre Creator Studio.",
+      "• Exported and uploaded with CSV metadata optimized for the platform in Team IT Creator Studio.",
     ],
   },
   { type: "p", text: "Stick to these proven guidelines and you can grow a respected, high-volume AI stock portfolio that earns steady passive royalties on Adobe Stock." },
@@ -738,7 +738,7 @@ const ADOBE_STOCK_GENERATIVE_AI_GUIDELINES_BODY: ArticleBlock[] = [
 /** Full body of "AI Image Upscaler for Stock Contributors: Sharper Previews, Cleaner Delivery, Better Workflow" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
     (workspace/user/media_library/image/c0/c0ee30fc5ae95821b4dd3832967e7712db43a7ee164f8673fec5d85c2a505ec5.png).
-    Branding only: "CSVGen Pro" -> "Team IT Centre Creator Studio",
+    Branding only: "CSVGen Pro" -> "Team IT Creator Studio",
     "csvgen.pro" -> our live site team-it-creator-studio.vercel.app. */
 const AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY: ArticleBlock[] = [
   { type: "h2", text: "Why Stock Contributors Need an AI Image Upscaler" },
@@ -776,8 +776,8 @@ const AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY: ArticleBlock[] = [
   { type: "p", text: "Upscaling is not a cure-all for every weak image." },
   { type: "p", text: "When a source is heavily compressed, badly blurred, poorly exposed, or simply missing real detail, no upscaler can fully rebuild information that was never there." },
   { type: "p", text: "The sensible approach is to begin with the strongest source you have, and upscale only when it clearly improves the workflow." },
-  { type: "h2", text: "Team IT Centre Creator Studio Upscale Workflow" },
-  { type: "p", text: "Team IT Centre Creator Studio now offers a focused Upscale service built to keep the process simple and practical." },
+  { type: "h2", text: "Team IT Creator Studio Upscale Workflow" },
+  { type: "p", text: "Team IT Creator Studio now offers a focused Upscale service built to keep the process simple and practical." },
   { type: "p", text: "The interface follows a clean enhancement flow:" },
   {
     type: "lines",
@@ -790,7 +790,7 @@ const AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY: ArticleBlock[] = [
   },
   { type: "p", text: "That makes it handy for contributors who want a straightforward enhancement tool rather than a complex editing suite." },
   { type: "h2", text: "Free and Paid Access" },
-  { type: "p", text: "Free users of Team IT Centre Creator Studio receive 10 image upscale actions in total, one-time." },
+  { type: "p", text: "Free users of Team IT Creator Studio receive 10 image upscale actions in total, one-time." },
   { type: "p", text: "Paid plans offer unlimited image upscale together with unlimited metadata, unlimited AI or EPS workflow support, and unlimited Prompt Engine access." },
   { type: "p", text: "That setup works well for both trying the tool out and using it in production." },
   { type: "h2", text: "Best Practices for Better Upscale Results" },
@@ -804,8 +804,8 @@ const AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY: ArticleBlock[] = [
   { type: "p", text: "Once an image is upscaled, examine the critical detail areas closely instead of judging it only from a zoomed-out view." },
   { type: "lead", lead: "5. Keep your metadata workflow connected", text: "" },
   { type: "p", text: "When an image needs better presentation quality before export or client review, upscale first where it makes sense, then move on to metadata generation, prompt support, or background cleanup." },
-  { type: "h2", text: "How Upscale Fits the Larger Team IT Centre Creator Studio Toolkit" },
-  { type: "p", text: "Metadata stays the core of Team IT Centre Creator Studio, yet the supporting tools now form a more complete production system." },
+  { type: "h2", text: "How Upscale Fits the Larger Team IT Creator Studio Toolkit" },
+  { type: "p", text: "Metadata stays the core of Team IT Creator Studio, yet the supporting tools now form a more complete production system." },
   { type: "lead", lead: "Metadata Generator", text: "covers titles, descriptions, keywords, categories, and CSV export." },
   { type: "lead", lead: "Prompt Engine", text: "helps shape stronger visual prompt directions." },
   { type: "lead", lead: "BG Remover", text: "gets isolated assets ready faster." },
@@ -818,8 +818,8 @@ const AI_IMAGE_UPSCALER_FOR_STOCK_CONTRIBUTORS_BODY: ArticleBlock[] = [
   { type: "p", text: "For teams, that translates into fewer weak previews and a smoother route into final submission prep." },
   { type: "h2", text: "Final Thoughts" },
   { type: "p", text: "An AI image upscaler proves most valuable when it is fast, predictable, and easy to fit into a real workflow." },
-  { type: "p", text: "Team IT Centre Creator Studio adds that ability without drifting away from the main contributor pipeline." },
-  { type: "p", text: "If you already generate metadata, prompts, or background cleanup inside Team IT Centre Creator Studio, the new Upscale service adds one more practical step for preparing sharper image assets with less friction." },
+  { type: "p", text: "Team IT Creator Studio adds that ability without drifting away from the main contributor pipeline." },
+  { type: "p", text: "If you already generate metadata, prompts, or background cleanup inside Team IT Creator Studio, the new Upscale service adds one more practical step for preparing sharper image assets with less friction." },
 ];
 
 const AI_BACKGROUND_REMOVER_FOR_STOCK_IMAGES_BODY: ArticleBlock[] = [
@@ -967,9 +967,9 @@ const AI_BACKGROUND_REMOVER_FOR_STOCK_IMAGES_BODY: ArticleBlock[] = [
   { type: "p", text: "Use consistent naming and keep the isolated output ready for metadata and upload." },
   { type: "lead", lead: "Step 5: Add metadata that matches the asset type", text: "" },
   { type: "p", text: "When an asset is isolated, state that clearly in the title and keywords. Keep the metadata matched to the buyer's actual use." },
-  { type: "h2", text: "Why Team IT Centre Creator Studio Matters Here" },
-  { type: "p", text: "Team IT Centre Creator Studio is about more than metadata alone. It supports contributor work around the main metadata service with practical production tools. That matters because stock growth usually comes from combined speed gains, not from one isolated feature." },
-  { type: "p", text: "The BG Remover inside Team IT Centre Creator Studio helps contributors clean backgrounds and prepare transparent outputs faster, while the Metadata Generator stays the core publishing tool for titles, descriptions, keywords, and export-ready workflow." },
+  { type: "h2", text: "Why Team IT Creator Studio Matters Here" },
+  { type: "p", text: "Team IT Creator Studio is about more than metadata alone. It supports contributor work around the main metadata service with practical production tools. That matters because stock growth usually comes from combined speed gains, not from one isolated feature." },
+  { type: "p", text: "The BG Remover inside Team IT Creator Studio helps contributors clean backgrounds and prepare transparent outputs faster, while the Metadata Generator stays the core publishing tool for titles, descriptions, keywords, and export-ready workflow." },
   { type: "p", text: "That pairing works because a clean isolated asset and strong metadata are at their best together." },
   { type: "h2", text: "Final Thoughts" },
   { type: "p", text: "An AI background remover for stock images ranks among the most practical tools a contributor can add to a production workflow. It saves time, makes files more usable, supports transparent PNG creation, and helps turn ordinary object photos into more flexible commercial assets." },
@@ -1087,8 +1087,8 @@ const STOCK_EVENT_CALENDAR_FOR_CONTRIBUTORS_BODY: ArticleBlock[] = [
   { type: "p", text: "Experienced contributors often develop timing instincts over years. New contributors usually do not have that advantage yet." },
   { type: "p", text: "A structured calendar shortens the learning curve because it shows not only which event exists, but also how commercially important it may be and when preparation should begin." },
   { type: "p", text: "That is especially useful when you are trying to avoid wasting time on low-opportunity content while missing stronger demand windows." },
-  { type: "h2", text: "How Team IT Centre Creator Studio Fits This Workflow" },
-  { type: "p", text: "Team IT Centre Creator Studio treats metadata as the main service, while the Event Calendar acts as a powerful support tool for the same stock publishing system." },
+  { type: "h2", text: "How Team IT Creator Studio Fits This Workflow" },
+  { type: "p", text: "Team IT Creator Studio treats metadata as the main service, while the Event Calendar acts as a powerful support tool for the same stock publishing system." },
   { type: "p", text: "It helps contributors discover important events, estimate lead times, understand commercial value, and organize what to shoot and upload next." },
   { type: "p", text: "Then the Metadata Generator takes over the actual publishing workflow: titles, keywords, descriptions, prompts, and export-ready output." },
   { type: "p", text: "That is the practical benefit of using connected tools instead of treating planning and metadata as two separate, disconnected jobs." },
@@ -1244,8 +1244,8 @@ const AI_PROMPT_ENGINE_FOR_STOCK_IMAGES_BODY: ArticleBlock[] = [
   { type: "p", text: "Create several prompt versions so you end up with a batch of options instead of one image idea." },
   { type: "lead", lead: "Step 5: Generate metadata after the visual is selected", text: "" },
   { type: "p", text: "Once the strongest visual is ready, write or generate titles and keywords that match the actual output precisely." },
-  { type: "h2", text: "Why Team IT Centre Creator Studio Prompt Engine Helps" },
-  { type: "p", text: "Team IT Centre Creator Studio is built around metadata generation as the main service, but the Prompt Engine supports the same contributor workflow at an earlier stage." },
+  { type: "h2", text: "Why Team IT Creator Studio Prompt Engine Helps" },
+  { type: "p", text: "Team IT Creator Studio is built around metadata generation as the main service, but the Prompt Engine supports the same contributor workflow at an earlier stage." },
   { type: "p", text: "It helps users build more structured prompts for stock-friendly results, then the Metadata Generator can turn finished visuals into titles, keywords, descriptions, and export-ready output." },
   { type: "p", text: "That is valuable because prompt creation and metadata creation belong to the same production chain. Better prompts usually lead to better assets, and better assets usually lead to better metadata." },
   { type: "h2", text: "Who Should Use a Prompt Engine" },
@@ -1460,13 +1460,13 @@ const TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY: ArticleBlock[] =
   { type: "p", text: "Making the images is the creative side of the work, but preparing their metadata often eats up the most time." },
   { type: "p", text: "Each image needs a descriptive title, a description if one is added, and usually 40–50 keywords so buyers can track it down in search." },
   { type: "p", text: "Doing that writing by hand for hundreds of images can swallow many hours, sometimes whole days." },
-  { type: "p", text: "Team IT Centre Creator Studio was built to fix exactly that, using artificial intelligence to create metadata for stock images automatically." },
+  { type: "p", text: "Team IT Creator Studio was built to fix exactly that, using artificial intelligence to create metadata for stock images automatically." },
   { type: "p", text: "Rather than writing titles and keywords themselves, contributors can upload files and get optimized metadata ready for upload in an instant." },
-  { type: "h2", text: "What Is Team IT Centre Creator Studio?" },
-  { type: "p", text: "Team IT Centre Creator Studio is an AI-powered metadata generator made with stock contributors in mind." },
+  { type: "h2", text: "What Is Team IT Creator Studio?" },
+  { type: "p", text: "Team IT Creator Studio is an AI-powered metadata generator made with stock contributors in mind." },
   { type: "p", text: "It studies the images contributors upload and produces titles and keyword lists tuned for search, ready for the major stock platforms." },
   { type: "p", text: "That metadata can be saved as a CSV file, so contributors can attach it to large batches of images without delay." },
-  { type: "lead", lead: "Team IT Centre Creator Studio can create:", text: "" },
+  { type: "lead", lead: "Team IT Creator Studio can create:", text: "" },
   {
     type: "lines",
     lines: [
@@ -1491,8 +1491,8 @@ const TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY: ArticleBlock[] =
       "• Cut down on repetitive hand-written work",
     ],
   },
-  { type: "h2", text: "How Team IT Centre Creator Studio Generates Metadata Automatically" },
-  { type: "p", text: "Team IT Centre Creator Studio uses image analysis models to spot the objects, settings, and themes inside the pictures contributors upload." },
+  { type: "h2", text: "How Team IT Creator Studio Generates Metadata Automatically" },
+  { type: "p", text: "Team IT Creator Studio uses image analysis models to spot the objects, settings, and themes inside the pictures contributors upload." },
   { type: "p", text: "After studying the content, the system creates metadata shaped for stock platforms." },
   { type: "p", text: "In most cases that means a descriptive title plus a set of keywords drawn from what is actually visible in the image." },
   { type: "p", text: "The steps are straightforward:" },
@@ -1511,7 +1511,7 @@ const TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY: ArticleBlock[] =
   { type: "p", text: "That matters most when large batches of images are heading to stock platforms." },
   { type: "p", text: "Rather than filling in a metadata form for every image separately, contributors can upload one CSV file that holds all the metadata." },
   { type: "p", text: "For big portfolios, this workflow lifts productivity sharply." },
-  { type: "h2", text: "Key Features of Team IT Centre Creator Studio" },
+  { type: "h2", text: "Key Features of Team IT Creator Studio" },
   {
     type: "lines",
     lines: [
@@ -1542,7 +1542,7 @@ const TEAM_IT_CENTRE_CREATOR_STUDIO_AI_METADATA_GENERATOR_BODY: ArticleBlock[] =
   { type: "p", text: "Metadata creation is one of the areas where AI delivers the biggest efficiency gains." },
   { type: "p", text: "With titles and keywords automated, contributors can put more of their time into creating new content rather than repeating the same tasks." },
   { type: "h2", text: "Conclusion" },
-  { type: "p", text: "Team IT Centre Creator Studio gives stock contributors a fast way to create metadata without doing it by hand." },
+  { type: "p", text: "Team IT Creator Studio gives stock contributors a fast way to create metadata without doing it by hand." },
   { type: "p", text: "By letting AI write the titles and keywords, contributors can cut the preparation time for uploads by a large amount." },
   { type: "p", text: "As stock marketplaces keep growing, tools that automate metadata will become vital for contributors aiming to expand their portfolios efficiently." },
 ];
@@ -1747,35 +1747,35 @@ const AUTOMATIC_IMAGE_METADATA_EMBEDDING_BODY: ArticleBlock[] = [
 ];
 
 const BEST_AI_CSV_METADATA_GENERATOR_BODY: ArticleBlock[] = [
-  { type: "h2", text: "What Is Team IT Centre Creator Studio?" },
-  { type: "lead", lead: "Team IT Centre Creator Studio", text: "is an AI-driven CSV metadata tool built with stock image contributors in mind." },
+  { type: "h2", text: "What Is Team IT Creator Studio?" },
+  { type: "lead", lead: "Team IT Creator Studio", text: "is an AI-driven CSV metadata tool built with stock image contributors in mind." },
   { type: "p", text: "It produces search-friendly image titles, descriptions and keywords on its own, then packages them into CSV files that are ready to upload." },
   { type: "p", text: "Its workflows cover Adobe Stock, Shutterstock, Freepik, Dreamstime and iStock contributors." },
   { type: "h2", text: "Why Metadata Is Critical for Stock Image SEO" },
   { type: "p", text: "On stock platforms, metadata ranks among the strongest signals that decide where an image appears." },
   { type: "p", text: "Images carrying inaccurate metadata show up far less often in the searches that matter." },
   { type: "p", text: "Well-built metadata lifts visibility; weak metadata cuts reach and shrinks what you can earn." },
-  { type: "h2", text: "Problems Contributors Face Without Team IT Centre Creator Studio" },
+  { type: "h2", text: "Problems Contributors Face Without Team IT Creator Studio" },
   { type: "lead", lead: "Writing keywords by hand takes too long and wastes effort.", text: "" },
   { type: "lead", lead: "Weak SEO work drags down ranking chances.", text: "" },
   { type: "lead", lead: "Building CSV files by hand invites mistakes.", text: "" },
   { type: "lead", lead: "Poor visibility means fewer downloads and smaller earnings.", text: "" },
-  { type: "h2", text: "How Team IT Centre Creator Studio Works" },
+  { type: "h2", text: "How Team IT Creator Studio Works" },
   { type: "lead", lead: "Step 1: Upload your images", text: "" },
   { type: "p", text: "Add one file or several at once." },
   { type: "lead", lead: "Step 2: AI analyzes the image", text: "" },
   { type: "p", text: "The model picks out objects, setting and purpose." },
   { type: "lead", lead: "Step 3: Generate metadata", text: "" },
-  { type: "p", text: "Team IT Centre Creator Studio then drafts a search-friendly title, description and keyword set." },
+  { type: "p", text: "Team IT Creator Studio then drafts a search-friendly title, description and keyword set." },
   { type: "lead", lead: "Step 4: Export CSV file", text: "" },
   { type: "p", text: "Download upload-ready CSV files for stock platforms." },
-  { type: "h2", text: "Key Features of Team IT Centre Creator Studio" },
+  { type: "h2", text: "Key Features of Team IT Creator Studio" },
   { type: "lead", lead: "AI-powered metadata generation", text: "" },
   { type: "lead", lead: "Instant CSV export", text: "" },
   { type: "lead", lead: "SEO-optimized keywords", text: "" },
   { type: "lead", lead: "Batch processing support", text: "" },
   { type: "lead", lead: "Beginner-friendly workflow", text: "" },
-  { type: "h2", text: "Benefits of Using Team IT Centre Creator Studio" },
+  { type: "h2", text: "Benefits of Using Team IT Creator Studio" },
   {
     type: "lines",
     lines: [
@@ -1785,8 +1785,8 @@ const BEST_AI_CSV_METADATA_GENERATOR_BODY: ArticleBlock[] = [
       "• Raise earning potential with higher-quality metadata.",
     ],
   },
-  { type: "h2", text: "Why Team IT Centre Creator Studio Is Better Than Generic Tools" },
-  { type: "p", text: "Team IT Centre Creator Studio was made expressly for stock-platform SEO and contributor workflows." },
+  { type: "h2", text: "Why Team IT Creator Studio Is Better Than Generic Tools" },
+  { type: "p", text: "Team IT Creator Studio was made expressly for stock-platform SEO and contributor workflows." },
   { type: "p", text: "Its focus is on the ranking signals that matter in practice, a tidy export flow, and enough speed for everyday production." },
   { type: "h2", text: "Supported Stock Platforms" },
   {
@@ -1800,15 +1800,15 @@ const BEST_AI_CSV_METADATA_GENERATOR_BODY: ArticleBlock[] = [
       "• Alamy",
     ],
   },
-  { type: "h2", text: "Who Should Use Team IT Centre Creator Studio?" },
+  { type: "h2", text: "Who Should Use Team IT Creator Studio?" },
   { type: "p", text: "It suits Adobe Stock contributors, Shutterstock contributors, AI image creators, photographers, designers and stock content teams." },
-  { type: "h2", text: "Manual Metadata vs Team IT Centre Creator Studio" },
+  { type: "h2", text: "Manual Metadata vs Team IT Creator Studio" },
   { type: "lead", lead: "Manual process:", text: "slow, uneven, and full of mistakes." },
-  { type: "lead", lead: "Team IT Centre Creator Studio process:", text: "quick, search-tuned, and ready to export." },
+  { type: "lead", lead: "Team IT Creator Studio process:", text: "quick, search-tuned, and ready to export." },
   { type: "h2", text: "Conclusion" },
-  { type: "p", text: "Team IT Centre Creator Studio lets contributors build search-friendly metadata fast, save CSV files that are ready to go, and grow their stock publishing with far greater efficiency." },
+  { type: "p", text: "Team IT Creator Studio lets contributors build search-friendly metadata fast, save CSV files that are ready to go, and grow their stock publishing with far greater efficiency." },
   { type: "h2", text: "SEO Keywords" },
-  { type: "p", text: "CSV metadata generator, Adobe Stock CSV Generator, Shutterstock metadata generator, AI metadata generator, stock image keyword generator, Team IT Centre Creator Studio, team-it-creator-studio.vercel.app, stock keyword generator, AI keyword generator, Adobe Stock keyword tool, Shutterstock CSV upload, stock image SEO." },
+  { type: "p", text: "CSV metadata generator, Adobe Stock CSV Generator, Shutterstock metadata generator, AI metadata generator, stock image keyword generator, Team IT Creator Studio, team-it-creator-studio.vercel.app, stock keyword generator, AI keyword generator, Adobe Stock keyword tool, Shutterstock CSV upload, stock image SEO." },
 ];
 
 const ADOBE_STOCK_CSV_WORKFLOW_BODY: ArticleBlock[] = [
@@ -1967,7 +1967,7 @@ const AI_MOTION_VIDEO_STUDIO_BODY: ArticleBlock[] = [
   { type: "p", text: "Video creation is becoming more accessible, more flexible, and more inventive thanks to AI." },
 ];
 
-const BRAND = "Team IT Centre Creator Studio";
+const BRAND = "Team IT Creator Studio";
 
 export const BLOG_POSTS: BlogPost[] = [
   {
@@ -1997,7 +1997,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "MICROSTOCK METADATA GENERATOR",
     title: "Microstock Metadata Generator: How AI Keywording Really Works",
     description:
-      "AI keywording promises to handle your metadata for you. Here is how it genuinely works, where it goes wrong, and how Team IT Centre Creator Studio, MetaForge, PhotoTag.ai and StockSubmitter compare on the workflow that matters.",
+      "AI keywording promises to handle your metadata for you. Here is how it genuinely works, where it goes wrong, and how Team IT Creator Studio, MetaForge, PhotoTag.ai and StockSubmitter compare on the workflow that matters.",
     tags: ["microstock metadata generator", "ai keywording", "ai metadata generator", "stock photo keywords", BRAND],
     date: "2026-11-26",
     readTime: "6 min read",
@@ -2063,7 +2063,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "EPS AI VECTOR METADATA GENERATOR",
     title: "How to Prepare and Upload EPS & AI Vectors to Adobe Stock and Freepik: Complete Technical & Metadata Guide",
     description:
-      "A complete technical guide for stock vector artists: Illustrator EPS 10 settings, RGB colour modes, font outlining, artboard limits, and instant CSV metadata generation with Team IT Centre Creator Studio.",
+      "A complete technical guide for stock vector artists: Illustrator EPS 10 settings, RGB colour modes, font outlining, artboard limits, and instant CSV metadata generation with Team IT Creator Studio.",
     tags: ["eps ai vector metadata generator", "vector metadata converter", "adobe stock vector requirements", "freepik vector upload", "illustrator eps 10", BRAND],
     date: "2026-04-06",
     readTime: "12 min read",
@@ -2085,7 +2085,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "ADOBE STOCK GENERATIVE AI GUIDELINES 2026",
     title: "Adobe Stock Generative AI Guidelines (2026): Rules, Quality Standards, and Metadata Best Practices",
     description:
-      "Full 2026 guidance for selling AI-generated images on Adobe Stock: official labelling rules, property release details, quality checks, and prompt metadata workflows with Team IT Centre Creator Studio.",
+      "Full 2026 guidance for selling AI-generated images on Adobe Stock: official labelling rules, property release details, quality checks, and prompt metadata workflows with Team IT Creator Studio.",
     tags: ["adobe stock generative ai guidelines 2026", "how to submit ai images to adobe stock", "adobe stock ai keywords", "generative ai contributor rules", "ai prompt metadata", BRAND],
     date: "2026-04-06",
     readTime: "14 min read",
@@ -2096,7 +2096,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "AI IMAGE UPSCALER",
     title: "AI Image Upscaler for Stock Contributors: Sharper Previews, Cleaner Delivery, Better Workflow",
     description:
-      "A thorough guide to using an AI image upscaler in stock contributor workflows, covering when to upscale, how to keep detail intact, and how Team IT Centre Creator Studio fits into delivery prep.",
+      "A thorough guide to using an AI image upscaler in stock contributor workflows, covering when to upscale, how to keep detail intact, and how Team IT Creator Studio fits into delivery prep.",
     tags: ["ai image upscaler", "image upscale software", "photo upscaler", "stock image upscaler", "4x image upscale", BRAND],
     date: "2026-04-01",
     readTime: "9 min read",
@@ -2140,7 +2140,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "ADOBE STOCK METADATA GENERATOR",
     title: "Adobe Stock Metadata Generator – AI Tool to Generate Titles, Keywords and CSV Instantly",
     description:
-      "Create Adobe Stock titles, descriptions and 40–50 keywords with AI automatically, then export upload-ready CSV metadata in seconds with Team IT Centre Creator Studio.",
+      "Create Adobe Stock titles, descriptions and 40–50 keywords with AI automatically, then export upload-ready CSV metadata in seconds with Team IT Creator Studio.",
     tags: ["adobe stock metadata generator", "ai metadata generator for stock images", "adobe stock CSV Generator", "stock keyword generator", BRAND],
     date: "2026-03-05",
     readTime: "9 min read",
@@ -2158,11 +2158,11 @@ export const BLOG_POSTS: BlogPost[] = [
     body: FREE_ADOBE_STOCK_METADATA_GENERATOR_BODY,
   },
   {
-    slug: "team-it-centre-creator-studio-ai-metadata-generator",
-    category: "TEAM IT CENTRE CREATOR STUDIO",
-    title: "Team IT Centre Creator Studio – AI Metadata Generator for Adobe Stock Titles, Keywords and CSV Files",
+    slug: "team-it-creator-studio-ai-metadata-generator",
+    category: "TEAM IT CREATOR STUDIO",
+    title: "Team IT Creator Studio – AI Metadata Generator for Adobe Stock Titles, Keywords and CSV Files",
     description:
-      "Team IT Centre Creator Studio is an AI metadata generator that creates Adobe Stock titles, descriptions and keywords automatically and exports CSV metadata ready to use.",
+      "Team IT Creator Studio is an AI metadata generator that creates Adobe Stock titles, descriptions and keywords automatically and exports CSV metadata ready to use.",
     tags: [BRAND, "adobe stock metadata generator", "csv metadata generator", "ai metadata generator for stock images"],
     date: "2026-03-05",
     readTime: "9 min read",
@@ -2204,9 +2204,9 @@ export const BLOG_POSTS: BlogPost[] = [
   {
     slug: "best-ai-csv-metadata-generator-adobe-stock-shutterstock-freepik",
     category: "CSV METADATA GENERATOR",
-    title: "Team IT Centre Creator Studio: The Best AI CSV Metadata Generator for Adobe Stock, Shutterstock, and Freepik (2026 Guide)",
+    title: "Team IT Creator Studio: The Best AI CSV Metadata Generator for Adobe Stock, Shutterstock, and Freepik (2026 Guide)",
     description:
-      "Team IT Centre Creator Studio is an AI CSV metadata generator that builds SEO-friendly titles, descriptions and keywords, then exports CSV files ready to upload to major stock platforms.",
+      "Team IT Creator Studio is an AI CSV metadata generator that builds SEO-friendly titles, descriptions and keywords, then exports CSV files ready to upload to major stock platforms.",
     tags: ["csv metadata generator", "adobe stock CSV Generator", "shutterstock metadata generator", "ai keyword generator", "stock image metadata generator", BRAND],
     date: "2026-02-16",
     readTime: "10 min read",
@@ -2236,7 +2236,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "freepik-metadata-best-practices",
-    category: "FREEPICK METADATA",
+    category: "FREEPIK METADATA",
     title: "Freepik Metadata Best Practices for AI and Stock Contributors",
     description:
       "A hands-on metadata routine for Freepik uploads, covering title clarity, keyword grouping and steady batch quality.",

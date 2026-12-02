@@ -448,7 +448,7 @@ export default function ImageToPrompt({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate text-slate-100 shadow-sm">
       <PanelWorkspace
         id="prompt-studio"
         tone="dark"
@@ -457,7 +457,7 @@ export default function ImageToPrompt({
         hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
         {/* LEFT — Generation Controls */}
-        <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
+        <div className="border-b border-slate-800 bg-slate p-4 sm:p-5 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-white">Generation Controls</p>
             <button
@@ -473,7 +473,7 @@ export default function ImageToPrompt({
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
-          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-4">
             <Toggle label="White Background Image" checked={controls.whiteBackground} onChange={(v) => setControl("whiteBackground", v)} />
             <Toggle label="Camera Parameters" checked={controls.cameraParams} onChange={(v) => setControl("cameraParams", v)} />
 
@@ -627,7 +627,7 @@ export default function ImageToPrompt({
           </button>
 
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate px-4 py-3">
             <p className="mr-auto text-sm text-slate-400">
               {busy
                 ? `Generating prompts… ${doneTotal} of ${files.length} done`
@@ -690,7 +690,7 @@ export default function ImageToPrompt({
             </button>
           </div>
           {files.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm">
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate px-4 py-3 text-sm">
               <p className="font-semibold text-white">Summary:</p>
               <p className="font-medium text-emerald-400">✓ {doneTotal} done</p>
               <p className="font-medium text-amber-300">⏳ {pendingCount} pending</p>
@@ -707,7 +707,7 @@ export default function ImageToPrompt({
           {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}
 
           {files.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
+            <div className="mt-6 rounded-xl border border-slate-800 bg-slate px-4 py-12 text-center">
               <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
               <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Prompts&rdquo;.</p>
             </div>
@@ -715,7 +715,7 @@ export default function ImageToPrompt({
             <div className="mt-6 space-y-4">
               {files.map((f, i) => (
                 f.prompt ? (
-                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
                       {i + 1}
@@ -764,7 +764,7 @@ export default function ImageToPrompt({
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           rows={4}
-                          className="w-full rounded-lg border border-cyan/60 bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200"
+                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-sm leading-relaxed text-slate-200"
                         />
                         <div className="mt-2 flex gap-2">
                           <button
@@ -784,7 +784,7 @@ export default function ImageToPrompt({
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.prompt}</p>
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate px-3 py-2 text-sm leading-relaxed text-slate-200">{f.prompt}</p>
                     )}
                   </div>
                   {f.negative && (
@@ -799,14 +799,14 @@ export default function ImageToPrompt({
                           {copied === `negative-${f.id}` ? "Copied ✓" : "Copy negative prompt"}
                         </button>
                       </div>
-                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-sm leading-relaxed text-slate-200">{f.negative}</p>
+                      <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate px-3 py-2 text-sm leading-relaxed text-slate-200">{f.negative}</p>
                     </div>
                   )}
                     </div>
                   </div>
                 </article>
                 ) : (
-                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
                       {i + 1}
@@ -833,7 +833,7 @@ export default function ImageToPrompt({
                     <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Prompt</p>
-                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-500">
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-500">
                         {f.status === "error" ? f.error : "—"}
                       </p>
                     </div>
@@ -858,7 +858,7 @@ export default function ImageToPrompt({
             </button>
           </div>
           {showHowTo && (
-            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
               <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>
               <li>Adjust the Generation Controls — detail length, media type, white background, camera parameters, prefix/suffix and your own instruction.</li>

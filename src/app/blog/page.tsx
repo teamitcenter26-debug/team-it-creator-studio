@@ -8,15 +8,18 @@ export const metadata: Metadata = {
   description:
     "High-intent SEO guides for stock contributors. Learn practical keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows for cleaner stock delivery.",
   keywords: BLOG_KEYWORDS,
+  alternates: { canonical: "/blog" },
   openGraph: {
-    title: "Creator Blog | Team IT Centre Creator Studio",
+    title: "Creator Blog | Team IT Creator Studio",
     description:
       "High-intent SEO guides for stock contributors — keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows.",
     url: `${SITE_URL}/blog`,
+    type: "website",
+    siteName: "Team IT Creator Studio",
   },
 };
 
-/** Blog index — layout copied from the reference blog page the owner supplied (2026-12-01); branding is Team IT Centre Creator Studio throughout. */
+/** Blog index — layout copied from the reference blog page the owner supplied (2026-12-01); branding is Team IT Creator Studio throughout. */
 export default function BlogPage() {
   return (
     <div className="bg-slate text-white">

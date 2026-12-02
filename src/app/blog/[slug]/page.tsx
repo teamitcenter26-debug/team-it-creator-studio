@@ -10,15 +10,18 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const post = getBlogPost(params.slug);
-  if (!post) return { title: "Guide not found" };
+  if (!post) return { title: "Guide not found", robots: { index: false, follow: false } };
   return {
     title: post.title,
     description: post.description,
     keywords: post.tags,
+    alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
-      title: `${post.title} | Team IT Centre Creator Studio`,
+      title: `${post.title} | Team IT Creator Studio`,
       description: post.description,
       url: `${SITE_URL}/blog/${post.slug}`,
+      type: "article",
+      siteName: "Team IT Creator Studio",
     },
   };
 }

@@ -552,7 +552,7 @@ export default function MetadataStudio({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900 text-slate-100 shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate text-slate-100 shadow-sm">
       <PanelWorkspace
         id="metadata-studio"
         tone="dark"
@@ -561,7 +561,7 @@ export default function MetadataStudio({
         hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
         {/* LEFT — Generation Controls */}
-        <div className="border-b border-slate-800 bg-slate-950 p-4 sm:p-5 lg:border-b-0 lg:border-r">
+        <div className="border-b border-slate-800 bg-slate p-4 sm:p-5 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-white">Generation Controls</p>
             <button
@@ -577,7 +577,7 @@ export default function MetadataStudio({
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
-          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900 p-4">
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-4">
             <div className="py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-slate-200">Title Length (max)</span>
@@ -762,7 +762,7 @@ export default function MetadataStudio({
           </button>
 
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate px-4 py-3">
             <p className="mr-auto text-sm text-slate-400">
               {busy
                 ? `Generating metadata… ${doneTotal} of ${files.length} done`
@@ -826,7 +826,7 @@ export default function MetadataStudio({
                     setCsvExportAs("");
                   }
                 }}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
                 title="CSV EXPORT AS"
               >
                 <option value="" disabled>
@@ -845,7 +845,7 @@ export default function MetadataStudio({
             </button>
           </div>
           {files.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3 text-sm">
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate px-4 py-3 text-sm">
               <p className="font-semibold text-white">Summary:</p>
               <p className="font-medium text-emerald-400">✓ {doneTotal} done</p>
               <p className="font-medium text-amber-300">⏳ {pendingCount} pending</p>
@@ -861,7 +861,7 @@ export default function MetadataStudio({
           {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">{embedNote}</p>}
 
           {files.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950 px-4 py-12 text-center">
+            <div className="mt-6 rounded-xl border border-slate-800 bg-slate px-4 py-12 text-center">
               <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
               <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
             </div>
@@ -890,7 +890,7 @@ export default function MetadataStudio({
               </div>
               {files.map((f, i) => (
                 f.title ? (
-                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
                       {i + 1}
@@ -942,7 +942,7 @@ export default function MetadataStudio({
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           rows={2}
-                          className="w-full rounded-lg border border-cyan/60 bg-slate-900 px-3 py-2 text-sm text-slate-200"
+                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-sm text-slate-200"
                         />
                         <div className="mt-2 flex gap-2">
                           <button
@@ -962,7 +962,7 @@ export default function MetadataStudio({
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">{f.title}</p>
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-200">{f.title}</p>
                     )}
                   </div>
 
@@ -977,7 +977,7 @@ export default function MetadataStudio({
                         {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
                       </button>
                     </div>
-                    <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-200">
+                    <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-200">
                       {f.description || "No description was returned — regenerate to try again."}
                     </p>
                   </div>
@@ -1009,7 +1009,7 @@ export default function MetadataStudio({
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           rows={3}
-                          className="w-full rounded-lg border border-cyan/60 bg-slate-900 px-3 py-2 text-sm text-slate-200"
+                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-sm text-slate-200"
                         />
                         <p className="mt-1 text-xs text-slate-500">Separate keywords with commas.</p>
                         <div className="mt-2 flex gap-2">
@@ -1100,7 +1100,7 @@ export default function MetadataStudio({
                   </div>
                 </article>
                 ) : (
-                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex items-center gap-3">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
                       {i + 1}
@@ -1127,12 +1127,12 @@ export default function MetadataStudio({
                     <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Title</p>
-                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-500">
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-500">
                         {f.status === "error" ? f.error : "—"}
                       </p>
                       <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
                       <p className="mt-1 text-xs text-slate-500">0 keywords</p>
-                      <p className="mt-2 rounded-lg bg-slate-900 px-3 py-2 text-sm text-slate-500">—</p>
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-500">—</p>
                     </div>
                   </div>
                 </article>
@@ -1156,7 +1156,7 @@ export default function MetadataStudio({
             </button>
           </div>
           {showHowTo && (
-            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
               <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
               <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>

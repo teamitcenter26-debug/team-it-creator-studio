@@ -10,7 +10,7 @@ import { getSupabase } from "@/lib/supabase/client";
 export default function Header() {
   const [open, setOpen] = useState(false);
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
-  // Vector Scripts and Metadata Generator top-bar links are visible
+  // Script Collection and Metadata Generator top-bar links are visible
   // ONLY to logged-in customers/contributors — a signed-out visitor
   // never sees them. Signed-out visitors see only Home, About,
   // Creator Blog, plus the Login button and logo.
@@ -41,7 +41,7 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} — home`}>
-          <Image src="/team-it-centre-logo.png" alt="Team IT Centre" width={36} height={36} className="h-9 w-9" />
+          <Image src="/team-it-centre-logo.png" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
             <span className="block text-xs text-slate-500">A product of Team IT Center</span>

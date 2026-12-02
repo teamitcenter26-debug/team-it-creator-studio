@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Copyright & Intellectual Property Policy", description: "Copyright & Intellectual Property Policy for Team IT Creator Studio: respect for creators' rights, and how to report infringement.", openGraph: { title: "Copyright & IP Policy | Team IT Creator Studio", description: "How we handle copyright and IP." } };
+export const metadata: Metadata = { title: "Copyright & Intellectual Property Policy", description: "Copyright & Intellectual Property Policy for Team IT Creator Studio: respect for creators' rights, and how to report infringement.", alternates: { canonical: "/copyright-ip" }, openGraph: { url: "/copyright-ip", type: "website", siteName: "Team IT Creator Studio", title: "Copyright & IP Policy | Team IT Creator Studio", description: "How we handle copyright and IP." } };
 
 export default function CopyrightIpPage() {
   return (

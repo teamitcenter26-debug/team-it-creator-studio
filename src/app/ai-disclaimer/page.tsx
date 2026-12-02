@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "AI Disclaimer", description: "AI Disclaimer for Team IT Creator Studio: AI suggestions never guarantee IP clearance or stock acceptance.", openGraph: { title: "AI Disclaimer | Team IT Creator Studio", description: "What AI suggestions can and cannot do." } };
+export const metadata: Metadata = { title: "AI Disclaimer", description: "AI Disclaimer for Team IT Creator Studio: AI suggestions never guarantee IP clearance or stock acceptance.", alternates: { canonical: "/ai-disclaimer" }, openGraph: { url: "/ai-disclaimer", type: "website", siteName: "Team IT Creator Studio", title: "AI Disclaimer | Team IT Creator Studio", description: "What AI suggestions can and cannot do." } };
 
 export default function AiDisclaimerPage() {
   return (
     <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-      <SectionHeading align="left" eyebrow="Legal" title="AI Disclaimer" description="Last updated: 29 November 2026. Please read this before using any AI feature." />
+      <SectionHeading align="left" eyebrow="Legal" title="AI Disclaimer" description="Last updated: 2 December 2026. Please read this before using any AI feature." />
       <div className="mt-8 space-y-6 text-slate-600 leading-relaxed">
         <section><h2 className="text-xl font-bold text-navy">1. AI output is a suggestion, not a decision</h2><p className="mt-2">AI-generated titles, descriptions, keywords, video ideas and risk warnings are suggestions to help you work faster. They can be wrong, incomplete or out of date.</p></section>
         <section><h2 className="text-xl font-bold text-navy">2. No IP clearance is ever implied</h2><p className="mt-2">Nothing on this site — including a GREEN result from the IP Risk Checker — means a file is free of intellectual property issues, or that it is safe to submit or sell. A GREEN result means only that no obvious IP indicators were detected in the text or file name that was checked.</p></section>
         <section><h2 className="text-xl font-bold text-navy">3. No stock acceptance is guaranteed</h2><p className="mt-2">Adobe Stock, Shutterstock, Freepik, Dreamstime and every other marketplace make their own acceptance decisions. Using this Studio does not guarantee acceptance, downloads or earnings.</p></section>
         <section><h2 className="text-xl font-bold text-navy">4. You are responsible</h2><p className="mt-2">You are responsible for the rights to your work. Check trademarks, logos, brands, people, characters and protected designs yourself before submitting anything, and follow each marketplace&apos;s own rules. If you are unsure, get independent advice.</p></section>
-        <section><h2 className="text-xl font-bold text-navy">5. Phase 1 demos</h2><p className="mt-2">In Phase 1, AI previews on this site are nonfunctional demonstrations. No AI service is connected and no real analysis happens here.</p></section>
+        <section><h2 className="text-xl font-bold text-navy">5. Demos and real AI features</h2><p className="mt-2">Previews on the public pages — for example the motion demo, the upscaler before/after images and the IP-risk examples — are demonstrations and do not run a live analysis. Inside the tools, the AI features do real work, but only with your own API key: the Metadata Generator uses your own Gemini or Mistral key, the trackers use your own Gemini key, and Remove Background uses your own OpenAI key. Your key stays in your browser and is never sent to our server. The IP Risk Checker itself is a local text scan — a warning aid, never a guarantee.</p></section>
       </div>
     </section>
   );

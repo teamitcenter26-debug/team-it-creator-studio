@@ -283,7 +283,7 @@ export function GeminiKeyModal({
       aria-label="AI API setup"
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-end border-b border-slate-800 px-4 py-3">
@@ -298,7 +298,7 @@ export function GeminiKeyModal({
         </div>
 
         <div className="px-5 py-4">
-          <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate-950 p-1" role="tablist" aria-label="AI provider">
+          <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate p-1" role="tablist" aria-label="AI provider">
             <button
               type="button"
               role="tab"
@@ -329,7 +329,7 @@ export function GeminiKeyModal({
               <p className="mt-1 text-sm text-slate-400">Please set up 2 Mistral API keys to start generation.</p>
 
               {mistral.keys.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-slate-800 bg-slate-950 px-3 py-3 text-sm text-slate-400">
+                <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
                   No keys saved yet — add your first Mistral API key below.
                 </p>
               ) : (
@@ -343,7 +343,7 @@ export function GeminiKeyModal({
                         onClick={() => mistral.setActive(k.id)}
                         title="Click to make this key Active"
                         className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${
-                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate-950"
+                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate"
                         }`}
                       >
                         <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-200">
@@ -446,7 +446,7 @@ export function GeminiKeyModal({
                 </button>
               </div>
               {showHowTo && (
-                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
                   <li>Open Mistral Console and sign in with your Mistral account (create one free if you do not have one).</li>
                   <li>Go to API Keys and click “Create new key”, then copy the key.</li>
                   <li>Paste the key in the field above and press “Save key”.</li>
@@ -472,7 +472,7 @@ export function GeminiKeyModal({
               <p className="mt-1 text-sm text-slate-400">Please set up 2 Gemini API keys to start generation.</p>
 
               {gemini.keys.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-slate-800 bg-slate-950 px-3 py-3 text-sm text-slate-400">
+                <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
                   No keys saved yet — add your first Gemini API key below.
                 </p>
               ) : (
@@ -486,7 +486,7 @@ export function GeminiKeyModal({
                         onClick={() => gemini.setActive(k.id)}
                         title="Click to make this key Active"
                         className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${
-                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate-950"
+                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate"
                         }`}
                       >
                         <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-200">
@@ -589,7 +589,7 @@ export function GeminiKeyModal({
                 </button>
               </div>
               {showHowTo && (
-                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate-950 px-6 py-3 text-xs leading-relaxed text-slate-400">
+                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
                   <li>Open Google AI Studio and sign in with your Google account.</li>
                   <li>Click “Create API key” and copy the key.</li>
                   <li>Paste the key in the field above and press “Save key”.</li>
@@ -707,7 +707,7 @@ export function StudioTabs({
 function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "sparkle") {
     return (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="#22D3EE" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="#00ADF1" aria-hidden="true">
         <path d="M12 2.5 13.9 9.1 20.5 11 13.9 12.9 12 19.5 10.1 12.9 3.5 11 10.1 9.1Z" />
       </svg>
     );
@@ -771,14 +771,14 @@ export function PlatformSelector({
               aria-pressed={selected}
               className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 transition ${
                 selected
-                  ? "border-cyan-400"
+                  ? "border-cyan"
                   : p.id === "general"
                     ? "border-slate-700 hover:border-slate-500"
                     : "border-slate-200 hover:border-slate-400"
-              } ${p.id === "general" ? "bg-slate-900" : "bg-white shadow-sm"}`}
+              } ${p.id === "general" ? "bg-slate" : "bg-white shadow-sm"}`}
             >
               {selected && (
-                <span className="absolute -top-2 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-md bg-cyan-400 text-slate-900">
+                <span className="absolute -top-2 left-1/2 z-10 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-md bg-cyan text-slate">
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 12.5 9.5 18 20 6.5" />
                   </svg>
@@ -808,7 +808,7 @@ export function PlatformSettings({
 }) {
   const p = getPlatform(platform);
   return (
-    <div className="mt-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div className="mt-3 rounded-xl border border-slate-800 bg-slate p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{p.name} mode</p>
       <p className="mt-1 text-xs leading-relaxed text-slate-400">{p.note}</p>
       {platform === "freepik" && (
