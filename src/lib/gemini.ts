@@ -107,13 +107,173 @@ export function splitNegative(text: string): { prompt: string; negative: string 
  * errors. A call that runs past API_TIMEOUT_MS throws GeminiTimeoutError.
  * Network failures surface as TypeError for the caller to translate.
  */
-export class GeminiQuotaError extends Error {}
+/**
+ * A 429 from Google can mean two different things, and the pool must
+ * treat them differently:
+ * - "rate-limit": the per-minute rate limit. Transient — the bucket
+ *   refills in seconds, so waiting and retrying the same key works.
+ * - "daily-quota": the free daily quota is used up. No retry helps
+ *   until tomorrow — the key is parked and the pool moves on.
+ * Google's error details carry the distinction (QuotaFailure reason
+ * RATE_LIMIT_EXCEEDED vs QUOTA_EXCEEDED, quotaId ...PerMinute... vs
+ * ...PerDay...); the message text is only a fallback.
+ */
+export type GeminiQuotaKind = "rate-limit" | "daily-quota";
+
+export class GeminiQuotaError extends Error {
+  kind: GeminiQuotaKind;
+  /** How long Google asked us to wait (Retry-After / RetryInfo), in ms — null when Google gave none. */
+  retryAfterMs: number | null;
+  constructor(message: string, kind: GeminiQuotaKind, retryAfterMs: number | null = null) {
+    super(message);
+    this.name = "GeminiQuotaError";
+    this.kind = kind;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 /** Thrown when one attempt runs past the timeout — retryable: the pool tries the next key. */
 export class GeminiTimeoutError extends Error {}
 
 /** Thrown on HTTP 503 (model overloaded) — retryable: the pool tries the next key. */
-export class GeminiOverloadError extends Error {}
+export class GeminiOverloadError extends Error {
+  /** How long Google asked us to wait (RetryInfo), in ms — null when Google gave none. */
+  retryAfterMs: number | null;
+  constructor(message: string, retryAfterMs: number | null = null) {
+    super(message);
+    this.name = "GeminiOverloadError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Parses a Retry-After value ("30", "30s", "1.5s") into milliseconds, or null when it is missing/unparseable. */
+export function parseRetryAfterMs(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*s?\s*$/i.exec(value);
+  if (!m) return null;
+  const seconds = Number(m[1]);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.round(seconds * 1000);
+}
+
+/**
+ * Reads Google's 429 detail out of an error body: error.details holds
+ * QuotaFailure entries (reason RATE_LIMIT_EXCEEDED / QUOTA_EXCEEDED,
+ * metadata.quotaId like GenerateRequestsPerMinutePerProject or
+ * ...PerDayPerProject) and RetryInfo.retryDelay ("20s"). Falls back to
+ * the message text, and to "rate-limit" when nothing says otherwise —
+ * retrying a daily-quota error only costs a few seconds, while failing
+ * a rate-limit error kills the batch.
+ */
+export function parseGeminiQuotaDetail(errBody: unknown): { kind: GeminiQuotaKind; retryDelayMs: number | null } {
+  let kind: GeminiQuotaKind = "rate-limit";
+  let retryDelayMs: number | null = null;
+  const err = (errBody as { error?: { message?: string; details?: unknown[] } } | null)?.error;
+  const details = Array.isArray(err?.details) ? err.details : [];
+  for (const d of details) {
+    const det = d as {
+      reason?: string;
+      retryDelay?: string;
+      metadata?: { quotaId?: string };
+      violations?: { quotaId?: string }[];
+    };
+    if (typeof det?.retryDelay === "string") {
+      const parsed = parseRetryAfterMs(det.retryDelay);
+      if (parsed !== null) retryDelayMs = parsed;
+    }
+    // Google sends the quota id in two places: ErrorInfo carries it as
+    // metadata.quotaId (with reason RATE_LIMIT_EXCEEDED / QUOTA_EXCEEDED),
+    // QuotaFailure carries it inside violations[]. Check both.
+    const quotaIds = [
+      det?.metadata?.quotaId ?? "",
+      ...(Array.isArray(det?.violations) ? det.violations.map((v) => v?.quotaId ?? "") : []),
+    ];
+    const reason = det?.reason ?? "";
+    if (quotaIds.some((q) => /PerDay/i.test(q)) || reason === "QUOTA_EXCEEDED") kind = "daily-quota";
+    else if (quotaIds.some((q) => /PerMinute/i.test(q)) || reason === "RATE_LIMIT_EXCEEDED") kind = "rate-limit";
+  }
+  if (kind === "rate-limit") {
+    const msg = err?.message ?? "";
+    if (/per day|daily quota/i.test(msg) && !/per minute/i.test(msg)) kind = "daily-quota";
+  }
+  return { kind, retryDelayMs };
+}
+
+/** Reads a RetryInfo.retryDelay out of an error body (503s carry one too), in ms, or null. */
+export function parseGeminiRetryDelayMs(errBody: unknown): number | null {
+  const err = (errBody as { error?: { details?: unknown[] } } | null)?.error;
+  const details = Array.isArray(err?.details) ? err.details : [];
+  for (const d of details) {
+    const det = d as { retryDelay?: string };
+    if (typeof det?.retryDelay === "string") {
+      const parsed = parseRetryAfterMs(det.retryDelay);
+      if (parsed !== null) return parsed;
+    }
+  }
+  return null;
+}
+
+/** Retries per key+model after the first attempt. 3 retries with 2s/4s/8s backoff keep a batch moving without hammering Google. */
+export const GEMINI_MAX_RETRIES = 3;
+/** First backoff step (2s, then 4s, then 8s). */
+export const GEMINI_RETRY_BASE_MS = 2000;
+/** No single retry wait is longer than 30s — a longer Google ask still waits at most this per step. */
+export const GEMINI_RETRY_MAX_MS = 30000;
+
+/**
+ * Delay before retry attempt `attempt` (0-based): 2s, 4s, 8s… honouring
+ * Google's Retry-After when it asks for longer, capped at 30s.
+ */
+export function geminiRetryDelayMs(attempt: number, retryAfterMs: number | null): number {
+  const backoff = GEMINI_RETRY_BASE_MS * 2 ** attempt;
+  const wanted = Math.max(backoff, retryAfterMs ?? 0);
+  return Math.min(wanted, GEMINI_RETRY_MAX_MS);
+}
+
+/**
+ * Sleep that a user Cancel (AbortSignal) can interrupt — a retry wait
+ * must never trap the Stop button. Rejects with AbortError on cancel.
+ */
+export function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/**
+ * Per-key cooldowns, kept for the page session and keyed by
+ * "<provider>:<key id>": a key that just hit a rate limit is not tried
+ * again until its cooldown expires, so the pool rotates to a fresh key
+ * instead of hammering the limited one. A daily-exhausted key cools
+ * for hours (effectively the rest of the session). Cooldowns live only
+ * in memory — a page reload starts fresh.
+ */
+const keyCooldownUntilMs = new Map<string, number>();
+
+export function getKeyCooldownUntil(scopeKey: string): number {
+  return keyCooldownUntilMs.get(scopeKey) ?? 0;
+}
+
+export function setKeyCooldown(scopeKey: string, untilMs: number): void {
+  keyCooldownUntilMs.set(scopeKey, untilMs);
+}
+
+/** Test-only reset for the cooldown registry. */
+export function clearKeyCooldownsForTests(): void {
+  keyCooldownUntilMs.clear();
+}
 
 /**
  * A single AI call may run at most 60 seconds. Without a timeout a
@@ -166,9 +326,10 @@ export async function callGeminiText(
   }
   if (!res.ok) {
     let detail = "";
+    let errBody: unknown = null;
     try {
-      const errBody = (await res.json()) as { error?: { message?: string } };
-      detail = errBody?.error?.message ?? "";
+      errBody = await res.json();
+      detail = (errBody as { error?: { message?: string } })?.error?.message ?? "";
     } catch {
       detail = "";
     }
@@ -179,12 +340,30 @@ export async function callGeminiText(
       );
     }
     if (res.status === 429) {
-      throw new GeminiQuotaError("Google says the key has hit its quota or rate limit. Wait a little and try again, or use another key.");
+      // Per-minute rate limit vs daily quota are different problems with
+      // different fixes — the pool retries the first and parks the key
+      // for the second, so the kind travels with the error.
+      const { kind, retryDelayMs } = parseGeminiQuotaDetail(errBody);
+      const headerRetry = parseRetryAfterMs(res.headers.get("Retry-After"));
+      const retryAfterMs = headerRetry ?? retryDelayMs;
+      if (kind === "daily-quota") {
+        throw new GeminiQuotaError(
+          "This key has used up its free daily quota from Google. It resets tomorrow — add another Gemini key to keep generating today.",
+          "daily-quota",
+          null
+        );
+      }
+      throw new GeminiQuotaError(
+        "Google is limiting how fast this key can be used right now (per-minute rate limit). Wait about a minute and try again, or add another Gemini key.",
+        "rate-limit",
+        retryAfterMs
+      );
     }
     if (res.status === 503) {
       throw new GeminiOverloadError(
         "Google says this model is overloaded right now. Please wait a little and try again." +
-          (detail ? ` (${detail})` : "")
+          (detail ? ` (${detail})` : ""),
+        parseGeminiRetryDelayMs(errBody)
       );
     }
     if (res.status === 403) {
@@ -231,6 +410,10 @@ export type PoolResult = {
   usedKeyMasked: string;
   rotated: boolean;
   rotatedFromMasked: string | null;
+  /** True when the call only succeeded after a backoff retry — the UI slows the batch down after this so the next files do not hit the same limit. */
+  retried: boolean;
+  /** True when the reply came from the owner's admin key (fallback) instead of the contributor's own key. */
+  usedFallback: boolean;
 };
 
 /**
@@ -263,15 +446,23 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
 }
 
 /**
- * Calls Gemini with the contributor's key pool: the Active key first; if
- * Google answers 429 (quota/rate limit), 503 (overload) or the call times
- * out, it tries the next saved key, and so on. On a 503 from the primary
+ * Calls Gemini with the contributor's key pool: the Active key first.
+ * A per-minute 429 no longer fails the file outright — the same key is
+ * retried with exponential backoff (2s, 4s, 8s, honouring Google's
+ * Retry-After up to 30s a step), because a free key's per-minute bucket
+ * refills in seconds. Only when the key is still limited after those
+ * retries does it cool down and the pool rotate to the next key. A
+ * daily-quota 429 is never retried: the key is parked for the rest of
+ * the session and the pool moves on at once. On a 503 from the primary
  * model it first retries the SAME key with the fallback model
- * (gemini-3.5-flash-lite), because a 503 is per-model capacity — the other model
- * usually still has room — and only then moves to the next key. Other
- * errors (bad key, forbidden, network) and a user Cancel stop immediately.
- * Returns the reply plus which key was actually used, so the UI can say
- * so plainly. Pass image as null for a text-only call.
+ * (gemini-3.5-flash-lite), because a 503 is per-model capacity — the
+ * other model usually still has room — and only then moves to the next
+ * key. Timeouts move to the next key as before. If every key was
+ * already cooling down when the call started, the pool waits for the
+ * soonest cooldown to end (at most 60s) and tries once more instead of
+ * failing. Other errors (bad key, forbidden, network) and a user Cancel
+ * stop immediately. Returns the reply plus which key was actually used, so
+ * the UI can say so plainly. Pass image as null for a text-only call.
  */
 export async function callGeminiWithPool(
   keys: PoolKey[],
@@ -283,35 +474,171 @@ export async function callGeminiWithPool(
   const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
-  for (const k of ordered) {
-    // Primary model first, then its fallback with the same key.
-    for (const model of [GEMINI_MODEL, GEMINI_FALLBACK_MODEL]) {
-      try {
-        const text = await callGeminiText(k.key, instruction, image, signal, model);
-        return {
-          text,
-          usedKeyId: k.id,
-          usedKeyMasked: maskKey(k.key),
-          rotated: firstMasked !== null,
-          rotatedFromMasked: firstMasked,
-        };
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") throw e;
-        if (e instanceof GeminiQuotaError || e instanceof GeminiTimeoutError || e instanceof GeminiOverloadError) {
-          lastRetryableError = e;
-          // A 503 from the primary model is per-model overload: retry this
-          // key with the fallback model before moving to the next key.
-          // The fallback retry is the same key, so it is not a rotation —
-          // only record the "rotated from" key when actually moving on.
-          if (e instanceof GeminiOverloadError && model === GEMINI_MODEL) continue;
-          if (firstMasked === null) firstMasked = maskKey(k.key);
-          break;
+  let retried = false;
+  // Two passes: the first tries every key that is not cooling down; the
+  // second only runs when every key was cooling down from a rate limit,
+  // after waiting for the soonest cooldown to end.
+  for (let pass = 0; pass < 2; pass++) {
+    let triedAny = false;
+    for (const k of ordered) {
+      const scopeKey = `gemini:${k.id}`;
+      // A key that just hit a rate limit is skipped while it cools, so
+      // the pool rotates to a fresh key instead of hammering it.
+      if (getKeyCooldownUntil(scopeKey) > Date.now()) continue;
+      triedAny = true;
+      let model = GEMINI_MODEL;
+      let attempt = 0;
+      while (true) {
+        try {
+          const text = await callGeminiText(k.key, instruction, image, signal, model);
+          return {
+            text,
+            usedKeyId: k.id,
+            usedKeyMasked: maskKey(k.key),
+            rotated: firstMasked !== null,
+            rotatedFromMasked: firstMasked,
+            retried,
+            usedFallback: false,
+          };
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") throw e;
+          if (e instanceof GeminiQuotaError) {
+            if (e.kind === "daily-quota") {
+              // No retry helps until tomorrow — park this key for the
+              // rest of the session and move to the next key at once.
+              setKeyCooldown(scopeKey, Date.now() + 6 * 60 * 60 * 1000);
+              lastRetryableError = e;
+              if (firstMasked === null) firstMasked = maskKey(k.key);
+              break;
+            }
+            // Per-minute rate limit: wait and retry THIS key before
+            // giving up on it — the bucket refills in seconds, so the
+            // file usually succeeds on a retry.
+            if (attempt < GEMINI_MAX_RETRIES) {
+              const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
+              attempt++;
+              retried = true;
+              await sleepWithSignal(delay, signal);
+              continue;
+            }
+            // Still limited after retries: cool this key down and rotate.
+            setKeyCooldown(scopeKey, Date.now() + (e.retryAfterMs ?? GEMINI_RETRY_MAX_MS));
+            lastRetryableError = e;
+            if (firstMasked === null) firstMasked = maskKey(k.key);
+            break;
+          }
+          if (e instanceof GeminiOverloadError) {
+            // A 503 is per-model overload: retry this key with the
+            // fallback model before moving to the next key.
+            if (model === GEMINI_MODEL) {
+              model = GEMINI_FALLBACK_MODEL;
+              continue;
+            }
+            if (attempt < GEMINI_MAX_RETRIES) {
+              const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
+              attempt++;
+              retried = true;
+              await sleepWithSignal(delay, signal);
+              continue;
+            }
+            lastRetryableError = e;
+            if (firstMasked === null) firstMasked = maskKey(k.key);
+            break;
+          }
+          if (e instanceof GeminiTimeoutError) {
+            lastRetryableError = e;
+            if (firstMasked === null) firstMasked = maskKey(k.key);
+            break;
+          }
+          throw e;
         }
-        throw e;
       }
     }
+    if (pass === 0) {
+      // Every key was cooling down (or all failed): if the soonest
+      // cooldown ends soon and the failure was a rate limit — or
+      // nothing was even attempted because all keys were already
+      // cooling — wait for it and try once more instead of failing.
+      const waits = ordered
+        .map((k) => getKeyCooldownUntil(`gemini:${k.id}`) - Date.now())
+        .filter((w) => w > 0);
+      const soonest = waits.length > 0 ? Math.min(...waits) : null;
+      const rateLimited =
+        lastRetryableError === null ||
+        (lastRetryableError instanceof GeminiQuotaError && lastRetryableError.kind === "rate-limit");
+      // Only when NOTHING was attempted in this pass (every key was
+      // already cooling when the call started): wait for the soonest
+      // cooldown and try once more. Keys that were already retried to
+      // exhaustion in this pass do not get a second full round — that
+      // would double the wait on every failing file for no new
+      // information; the batch stops with a clear rate-limit message.
+      if (!triedAny && soonest !== null && soonest <= 60000 && rateLimited) {
+        await sleepWithSignal(soonest, signal);
+        continue;
+      }
+      if (!triedAny && waits.length > 0) {
+        // Every key is parked on a long (daily) cooldown — say so
+        // plainly instead of the misleading "no key saved".
+        throw new GeminiQuotaError(
+          "This key has used up its free daily quota from Google. It resets tomorrow — add another Gemini key to keep generating today.",
+          "daily-quota",
+          null
+        );
+      }
+    }
+    break;
   }
   throw lastRetryableError ?? new Error("No Gemini API key is saved.");
+}
+
+/** One fallback attempt through the owner's admin key (see src/lib/geminiFallback.ts). Implemented by the caller — kept as a callback so this module never imports the Supabase client and stays testable with a stub. */
+export type GeminiFallbackFn = () => Promise<{ text: string; model: string }>;
+
+/**
+ * Own key first, admin key second (owner decision 2026-12-03 ~18:06:
+ * FALLBACK). Runs the full pool — retries, backoff, rotation —
+ * exactly as callGeminiWithPool does. ONLY when every own key has
+ * failed does it call the fallback ONCE. A contributor with no own
+ * key saved never reaches the fallback: they must add their own key
+ * first (the admin key never replaces that step). A user Cancel is
+ * never followed by a fallback call. If the fallback also fails, the
+ * error names both failures honestly instead of hiding one of them.
+ */
+export async function callGeminiWithPoolAndFallback(
+  keys: PoolKey[],
+  activeId: string | null,
+  instruction: string,
+  image: ApiImage | null,
+  fallback: GeminiFallbackFn,
+  signal?: AbortSignal,
+): Promise<PoolResult> {
+  if (keys.length === 0) {
+    throw new Error("No Gemini API key is saved.");
+  }
+  let ownError: Error;
+  try {
+    const result = await callGeminiWithPool(keys, activeId, instruction, image, signal);
+    return { ...result, usedFallback: false };
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    ownError = e instanceof Error ? e : new Error("Your own key failed.");
+  }
+  try {
+    const fb = await fallback();
+    return {
+      text: fb.text,
+      usedKeyId: "admin-fallback",
+      usedKeyMasked: "Admin key",
+      rotated: false,
+      rotatedFromMasked: null,
+      retried: false,
+      usedFallback: true,
+    };
+  } catch (fbError) {
+    if (fbError instanceof DOMException && fbError.name === "AbortError") throw fbError;
+    const fbMessage = fbError instanceof Error ? fbError.message : "The admin key also failed.";
+    throw new Error(`Your own key failed: ${ownError.message} The admin key was tried too and also failed: ${fbMessage}`);
+  }
 }
 
 /** Cuts text to at most `max` characters, at a word boundary where possible. */

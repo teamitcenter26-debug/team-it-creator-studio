@@ -374,22 +374,24 @@ create table if not exists public.app_config (
 alter table public.app_config enable row level security;
 
 -- Public config reads (e.g. the Free daily limit) must work for
--- signed-out visitors too, so anon can SELECT — EXCEPT the two secret
--- tracker keys (N2 fix, 2026-12-02, supabase-tracker-keys-lockdown.sql):
--- adobe_api_key / shutterstock_api_token are readable ONLY by the
--- owner; everyone else reads every other key. The tracker searches
--- run through the tracker-search Edge Function, which reads the keys
--- with the service-role key and never sends them to a browser.
+-- signed-out visitors too, so anon can SELECT — EXCEPT the secret
+-- keys (N2 fix, 2026-12-02, supabase-tracker-keys-lockdown.sql; admin
+-- Gemini key added 2026-12-03, supabase-admin-gemini-key.sql):
+-- adobe_api_key / shutterstock_api_token / gemini_api_key are
+-- readable ONLY by the owner; everyone else reads every other key.
+-- The tracker searches run through the tracker-search Edge Function,
+-- which reads the keys with the service-role key and never sends them
+-- to a browser.
 drop policy if exists "Anyone can view app config" on public.app_config;
 create policy "Anyone can view public app config"
   on public.app_config for select
-  using (key not in ('adobe_api_key', 'shutterstock_api_token'));
+  using (key not in ('adobe_api_key', 'shutterstock_api_token', 'gemini_api_key'));
 
 drop policy if exists "Owner can view tracker keys" on public.app_config;
 create policy "Owner can view tracker keys"
   on public.app_config for select
   using (
-    key in ('adobe_api_key', 'shutterstock_api_token')
+    key in ('adobe_api_key', 'shutterstock_api_token', 'gemini_api_key')
     and (auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com'
   );
 

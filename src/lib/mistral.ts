@@ -16,8 +16,17 @@
 import {
   API_TIMEOUT_MS,
   callGeminiWithPool,
+  callGeminiWithPoolAndFallback,
+  geminiRetryDelayMs,
+  getKeyCooldownUntil,
   maskKey,
+  parseRetryAfterMs,
+  setKeyCooldown,
+  sleepWithSignal,
+  GEMINI_MAX_RETRIES,
   type ApiImage,
+  type GeminiFallbackFn,
+  type GeminiQuotaKind,
   type PoolKey,
   type PoolResult,
 } from "./gemini";
@@ -33,13 +42,32 @@ export const MISTRAL_KEYS_STORAGE = "itcs_mistral_api_keys";
 /** Vision-capable chat model (Mistral Medium 3). */
 export const MISTRAL_MODEL = "mistral-medium-3";
 
-export class MistralQuotaError extends Error {}
+export class MistralQuotaError extends Error {
+  /** Mistral's 429s do not reliably say per-minute vs per-day, so they are treated as the retryable rate limit (see callMistralWithPool). */
+  kind: GeminiQuotaKind;
+  /** How long Mistral asked us to wait (Retry-After), in ms — null when Mistral gave none. */
+  retryAfterMs: number | null;
+  constructor(message: string, kind: GeminiQuotaKind = "rate-limit", retryAfterMs: number | null = null) {
+    super(message);
+    this.name = "MistralQuotaError";
+    this.kind = kind;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 /** Thrown when one attempt runs past the timeout — retryable: the pool tries the next key. */
 export class MistralTimeoutError extends Error {}
 
 /** Thrown on HTTP 503 (service overloaded) — retryable: the pool tries the next key. */
-export class MistralOverloadError extends Error {}
+export class MistralOverloadError extends Error {
+  /** How long Mistral asked us to wait (Retry-After), in ms — null when Mistral gave none. */
+  retryAfterMs: number | null;
+  constructor(message: string, retryAfterMs: number | null = null) {
+    super(message);
+    this.name = "MistralOverloadError";
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 
 /**
  * Sends one instruction (+ optionally one image) to Mistral with the
@@ -119,13 +147,16 @@ export async function callMistralText(
     }
     if (res.status === 429) {
       throw new MistralQuotaError(
-        "Mistral says the key has hit its quota or rate limit. Wait a little and try again, or use another key.",
+        "Mistral is limiting how fast this key can be used right now (rate limit). Wait about a minute and try again, or use another key.",
+        "rate-limit",
+        parseRetryAfterMs(res.headers.get("Retry-After")),
       );
     }
     if (res.status === 503) {
       throw new MistralOverloadError(
         "Mistral says this service is overloaded right now. Please wait a little and try again." +
           (detail ? ` (${detail})` : ""),
+        parseRetryAfterMs(res.headers.get("Retry-After")),
       );
     }
     if (res.status === 402) {
@@ -181,11 +212,15 @@ export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null
 }
 
 /**
- * Calls Mistral with the contributor's key pool: the Active key
- * first; if Mistral answers 429 (quota/rate limit), 503 (overload)
- * or the call times out, it tries the next saved key, and so on.
- * Other errors (bad key, out of credits, network) and a user Cancel
- * stop immediately. Mirrors callGeminiWithPool.
+ * Calls Mistral with the contributor's key pool: the Active key first.
+ * Same resilience as callGeminiWithPool (see src/lib/gemini.ts): a 429
+ * is retried on the same key with exponential backoff (2s, 4s, 8s,
+ * honouring Retry-After up to 30s a step) before the key cools down
+ * and the pool rotates; a 503 is retried the same way; timeouts move
+ * to the next key. If every key was already cooling down when the call
+ * started, the pool waits for the soonest cooldown (at most 60s) and
+ * tries once more. Other errors (bad key, out of credits, network)
+ * and a user Cancel stop immediately. Mirrors callGeminiWithPool.
  */
 export async function callMistralWithPool(
   keys: PoolKey[],
@@ -197,25 +232,72 @@ export async function callMistralWithPool(
   const ordered = [...keys].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
-  for (const k of ordered) {
-    try {
-      const text = await callMistralText(k.key, instruction, image, signal);
-      return {
-        text,
-        usedKeyId: k.id,
-        usedKeyMasked: maskKey(k.key),
-        rotated: firstMasked !== null,
-        rotatedFromMasked: firstMasked,
-      };
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
-      if (e instanceof MistralQuotaError || e instanceof MistralTimeoutError || e instanceof MistralOverloadError) {
-        if (firstMasked === null) firstMasked = maskKey(k.key);
-        lastRetryableError = e;
+  let retried = false;
+  for (let pass = 0; pass < 2; pass++) {
+    let triedAny = false;
+    for (const k of ordered) {
+      const scopeKey = `mistral:${k.id}`;
+      if (getKeyCooldownUntil(scopeKey) > Date.now()) continue;
+      triedAny = true;
+      let attempt = 0;
+      while (true) {
+        try {
+          const text = await callMistralText(k.key, instruction, image, signal);
+          return {
+            text,
+            usedKeyId: k.id,
+            usedKeyMasked: maskKey(k.key),
+            rotated: firstMasked !== null,
+            rotatedFromMasked: firstMasked,
+            retried,
+            usedFallback: false,
+          };
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") throw e;
+          if (e instanceof MistralQuotaError || e instanceof MistralOverloadError) {
+            if (attempt < GEMINI_MAX_RETRIES) {
+              const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
+              attempt++;
+              retried = true;
+              await sleepWithSignal(delay, signal);
+              continue;
+            }
+            setKeyCooldown(scopeKey, Date.now() + (e.retryAfterMs ?? 30000));
+            lastRetryableError = e;
+            if (firstMasked === null) firstMasked = maskKey(k.key);
+            break;
+          }
+          if (e instanceof MistralTimeoutError) {
+            lastRetryableError = e;
+            if (firstMasked === null) firstMasked = maskKey(k.key);
+            break;
+          }
+          throw e;
+        }
+      }
+    }
+    if (pass === 0) {
+      const waits = ordered
+        .map((k) => getKeyCooldownUntil(`mistral:${k.id}`) - Date.now())
+        .filter((w) => w > 0);
+      const soonest = waits.length > 0 ? Math.min(...waits) : null;
+      // Only when NOTHING was attempted in this pass (every key was
+      // already cooling when the call started): wait for the soonest
+      // cooldown and try once more. Keys already retried to exhaustion
+      // in this pass do not get a second full round.
+      if (!triedAny && soonest !== null && soonest <= 60000) {
+        await sleepWithSignal(soonest, signal);
         continue;
       }
-      throw e;
+      if (!triedAny && waits.length > 0) {
+        throw new MistralQuotaError(
+          "Mistral is limiting how fast this key can be used right now (rate limit). Wait about a minute and try again, or use another key.",
+          "rate-limit",
+          null,
+        );
+      }
     }
+    break;
   }
   throw lastRetryableError ?? new Error("No Mistral API key is saved.");
 }
@@ -228,6 +310,12 @@ export type KeyPool = { keys: PoolKey[]; activeId: string | null };
  * which provider answered, so the UI can name it in the quota note.
  * Free daily limits count successful generations regardless of
  * provider — the quota logic is untouched by this dispatch.
+ *
+ * `geminiFallback` (optional) is the admin-key fallback for the
+ * Gemini path only (owner decision 2026-12-03 ~18:06): it is tried
+ * once, after the contributor's own Gemini key pool has failed
+ * entirely. The Mistral path has no fallback — the admin key is a
+ * Gemini key, so a Mistral caller keeps their own key only.
  */
 export async function callWithProvider(
   provider: AiProvider,
@@ -236,11 +324,14 @@ export async function callWithProvider(
   instruction: string,
   image: ApiImage | null,
   signal?: AbortSignal,
+  geminiFallback?: GeminiFallbackFn,
 ): Promise<PoolResult & { provider: AiProvider }> {
   if (provider === "mistral") {
     const result = await callMistralWithPool(mistral.keys, mistral.activeId, instruction, image, signal);
     return { ...result, provider: "mistral" };
   }
-  const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image, signal);
+  const result = geminiFallback
+    ? await callGeminiWithPoolAndFallback(gemini.keys, gemini.activeId, instruction, image, geminiFallback, signal)
+    : await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image, signal);
   return { ...result, provider: "gemini" };
 }

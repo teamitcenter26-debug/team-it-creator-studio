@@ -15,6 +15,14 @@ import {
   getTrackerComingSoonShown,
   setTrackerComingSoonShown,
 } from "@/lib/trackerKeys";
+import {
+  getAdminGeminiKey,
+  setAdminGeminiKey,
+  FALLBACK_CAP_DEFAULT,
+  getFallbackMonthlyCap,
+  setFallbackMonthlyCap,
+  getFallbackMonthlyUsage,
+} from "@/lib/adminGeminiKey";
 import { maskKey } from "@/lib/gemini";
 import JSZip from "jszip";
 
@@ -27,7 +35,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "contributors" | "plan" | "referrals" | "codes" | "comingSoon" | "trackerComingSoon" | "adobeKey" | "shutterstockKey" | "scripts" | "contact";
+type AdminSectionId = "overview" | "contributors" | "plan" | "referrals" | "codes" | "comingSoon" | "trackerComingSoon" | "adobeKey" | "shutterstockKey" | "geminiKey" | "scripts" | "contact";
 
 /**
  * One collapsible dashboard section (owner, 2026-12-02): a clickable
@@ -196,6 +204,30 @@ export default function AdminDashboardPage() {
   const [shutterTokenBusy, setShutterTokenBusy] = useState(false);
   const [shutterTokenMessage, setShutterTokenMessage] = useState("");
   const [shutterTokenSeedMissing, setShutterTokenSeedMissing] = useState(false);
+  // The owner's Gemini key (owner, 2026-12-03 — key control correction):
+  // his paid Gemini key lives ONLY here in the Admin dashboard — never
+  // in a contributor dashboard. Contributors still generate with their
+  // own keys first; this key steps in once, as a fallback, when a
+  // contributor's own key fails (owner decision 2026-12-03 ~18:06).
+  // Null = no key saved yet. The seed + owner-only policy update for
+  // this key is supabase-admin-gemini-key.sql (ran live 2026-12-03
+  // ~18:10). The fallback usage log + monthly cap come from
+  // supabase-gemini-fallback.sql (ran live 2026-12-03 ~18:39).
+  const [geminiKey, setGeminiKey] = useState<string | null>(null);
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [geminiKeyEditing, setGeminiKeyEditing] = useState(false);
+  const [geminiKeyBusy, setGeminiKeyBusy] = useState(false);
+  const [geminiKeyMessage, setGeminiKeyMessage] = useState("");
+  const [geminiKeySeedMissing, setGeminiKeySeedMissing] = useState(false);
+  // Monthly fallback budget (calls/month) + use so far this month.
+  // Null = the row/table is not set up yet (supabase-gemini-fallback.sql).
+  const [fallbackCap, setFallbackCap] = useState<number | null>(null);
+  const [fallbackCapInput, setFallbackCapInput] = useState(String(FALLBACK_CAP_DEFAULT));
+  const [fallbackUsage, setFallbackUsage] = useState<number | null>(null);
+  const [fallbackCapBusy, setFallbackCapBusy] = useState(false);
+  const [fallbackCapMessage, setFallbackCapMessage] = useState("");
+  const [fallbackCapSeedMissing, setFallbackCapSeedMissing] = useState(false);
   const [refSummary, setRefSummary] = useState<{
     paidReferrals: number;
     availableCommission: number;
@@ -348,6 +380,85 @@ export default function AdminDashboardPage() {
     setShutterTokenMessage("Shutterstock API token cleared — the tracker cannot search until a token is saved again.");
   };
 
+  /** Save the owner's Gemini API key (owner, 2026-12-03 — key control
+   *  correction): his paid Gemini key is managed ONLY here in the
+   *  Admin dashboard. Contributors generate with their own keys
+   *  first; this key steps in once, as a fallback, when their own
+   *  key fails (owner decision 2026-12-03 ~18:06). */
+  const saveGeminiKey = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const value = geminiKeyInput.trim();
+    if (!value) {
+      setGeminiKeyMessage("Paste the Gemini API key first.");
+      return;
+    }
+    setGeminiKeyMessage("");
+    setGeminiKeySeedMissing(false);
+    setGeminiKeyBusy(true);
+    const result = await setAdminGeminiKey(supabase, value);
+    setGeminiKeyBusy(false);
+    if (!result.ok) {
+      setGeminiKeySeedMissing(result.seedMissing);
+      setGeminiKeyMessage(result.message);
+      return;
+    }
+    setGeminiKey(value);
+    setGeminiKeyInput("");
+    setGeminiKeyEditing(false);
+    setGeminiKeyMessage("Gemini API key saved — this is the owner's admin key, managed here only.");
+  };
+
+  /** Clear the owner's Gemini API key. Clearing also switches the
+   *  fallback off — a contributor whose own key fails will no longer
+   *  have the admin key to fall back on. */
+  const clearGeminiKey = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setGeminiKeyMessage("");
+    setGeminiKeySeedMissing(false);
+    setGeminiKeyBusy(true);
+    const result = await setAdminGeminiKey(supabase, "");
+    setGeminiKeyBusy(false);
+    if (!result.ok) {
+      setGeminiKeySeedMissing(result.seedMissing);
+      setGeminiKeyMessage(result.message);
+      return;
+    }
+    setGeminiKey(null);
+    setGeminiKeyInput("");
+    setGeminiKeyEditing(false);
+    setGeminiKeyMessage("Gemini API key cleared from the admin dashboard.");
+  };
+
+  /** Save the monthly fallback budget (calls/month). A budget of 0
+   *  switches the fallback off entirely. */
+  const saveFallbackCap = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const cap = parseInt(fallbackCapInput.trim(), 10);
+    if (!Number.isFinite(cap) || cap < 0) {
+      setFallbackCapMessage("Enter a whole number of calls per month (0 switches the fallback off).");
+      return;
+    }
+    setFallbackCapMessage("");
+    setFallbackCapSeedMissing(false);
+    setFallbackCapBusy(true);
+    const result = await setFallbackMonthlyCap(supabase, cap);
+    setFallbackCapBusy(false);
+    if (!result.ok) {
+      setFallbackCapSeedMissing(result.seedMissing);
+      setFallbackCapMessage(result.message);
+      return;
+    }
+    setFallbackCap(cap);
+    setFallbackCapMessage(
+      cap === 0
+        ? "Monthly fallback budget saved — 0 calls, so the fallback is off."
+        : `Monthly fallback budget saved — ${cap} calls per month.`,
+    );
+  };
+
   const load = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -477,6 +588,14 @@ export default function AdminDashboardPage() {
     // Shared tracker keys — null when the owner has not set one yet.
     setAdobeKey(await getAdobeApiKey(supabase));
     setShutterToken(await getShutterstockApiToken(supabase));
+    // The owner's admin Gemini key — null when it has not been set yet.
+    setGeminiKey(await getAdminGeminiKey(supabase));
+    // Fallback monthly budget + use so far — null until
+    // supabase-gemini-fallback.sql runs.
+    const cap = await getFallbackMonthlyCap(supabase);
+    setFallbackCap(cap);
+    if (cap !== null) setFallbackCapInput(String(cap));
+    setFallbackUsage(await getFallbackMonthlyUsage(supabase));
     setTrackerKeysLoaded(true);
   };
 
@@ -1162,10 +1281,11 @@ export default function AdminDashboardPage() {
               set once here; every contributor's tracker search uses
               them. Contributors never enter these keys — their panel
               keeps only the Gemini API key box. */}
-          <AdminSection id="adobeKey" title="Adobe API key" badge={!trackerKeysLoaded ? null : adobeKey ? "Saved" : "Not set"} open={isSectionOpen("adobeKey")} onToggle={toggleSection}>
+          <AdminSection id="adobeKey" title="Adobe API key (Admin key)" badge={!trackerKeysLoaded ? null : adobeKey ? "Saved" : "Not set"} open={isSectionOpen("adobeKey")} onToggle={toggleSection}>
             <p className="text-sm text-slate-600">
-              The shared Adobe API key for the Adobe Stock Tracker. Set it once here — every
-              contributor&apos;s search uses it. Get it free from the Adobe Developer Console:
+              Admin key — shared for all contributors&apos; tracker searches. Set it once here — every
+              contributor&apos;s Adobe Stock Tracker search runs on this key, server-side. Contributors never enter
+              this key; their panel keeps only their own Gemini key. Get it free from the Adobe Developer Console:
               create a project, add the Adobe Stock API, and copy the API key it gives you.
             </p>
             {adobeKey && !adobeKeyEditing ? (
@@ -1252,10 +1372,11 @@ export default function AdminDashboardPage() {
             {adobeKeyMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${adobeKeySeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{adobeKeyMessage}</p>}
           </AdminSection>
 
-          <AdminSection id="shutterstockKey" title="Shutterstock API token" badge={!trackerKeysLoaded ? null : shutterToken ? "Saved" : "Not set"} open={isSectionOpen("shutterstockKey")} onToggle={toggleSection}>
+          <AdminSection id="shutterstockKey" title="Shutterstock API token (Admin token)" badge={!trackerKeysLoaded ? null : shutterToken ? "Saved" : "Not set"} open={isSectionOpen("shutterstockKey")} onToggle={toggleSection}>
             <p className="text-sm text-slate-600">
-              The shared Shutterstock API token for the Shutterstock Tracker. Set it once here —
-              every contributor&apos;s search uses it. Get it free from your Shutterstock account:
+              Admin token — shared for all contributors&apos; tracker searches. Set it once here —
+              every contributor&apos;s Shutterstock Tracker search runs on this token, server-side. Contributors never
+              enter this token; their panel keeps only their own Gemini key. Get it free from your Shutterstock account:
               create an application at shutterstock.com/account/developers/apps, then Generate token
               on the application page and copy the token it shows you.
             </p>
@@ -1341,6 +1462,155 @@ export default function AdminDashboardPage() {
               </p>
             )}
             {shutterTokenMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${shutterTokenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{shutterTokenMessage}</p>}
+          </AdminSection>
+
+          {/* Admin Gemini key — the owner's paid Gemini key (owner,
+              2026-12-03, key control correction): managed ONLY here in
+              the Admin dashboard, never in a contributor dashboard.
+              Contributors generate with their own keys first; this key
+              steps in once, as a fallback, when a contributor's own
+              key fails (owner decision 2026-12-03 ~18:06: FALLBACK).
+              That use runs on this key — the owner's Google billing. */}
+          <AdminSection id="geminiKey" title="Gemini API key (Admin key — owner's paid key)" badge={!trackerKeysLoaded ? null : geminiKey ? "Saved" : "Not set"} open={isSectionOpen("geminiKey")} onToggle={toggleSection}>
+            <p className="text-sm text-slate-600">
+              Admin key — the owner&apos;s paid Gemini key, managed here and only here. Contributors generate with
+              their own keys first; when a contributor&apos;s own key fails, generation tries this admin key once
+              (Gemini only). That use runs on this key — the owner&apos;s Google billing. It does not unlock site
+              features; those are gated by the paid plan. A free key saved here changes nothing — the fallback only
+              lifts Google&apos;s limits when this is a paid/billing-enabled Google key.
+            </p>
+            {geminiKey && !geminiKeyEditing ? (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
+                  {maskKey(geminiKey)}
+                </span>
+                <span className="text-sm text-emerald-700">Saved ✓</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGeminiKeyInput(geminiKey);
+                    setGeminiKeyEditing(true);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Change
+                </button>
+                <button
+                  type="button"
+                  onClick={clearGeminiKey}
+                  disabled={geminiKeyBusy}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <input
+                  type={showGeminiKey ? "text" : "password"}
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveGeminiKey();
+                  }}
+                  placeholder="Paste the Gemini API key"
+                  aria-label="Gemini API key (admin key)"
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGeminiKey((v) => !v)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {showGeminiKey ? "Hide" : "Show"}
+                </button>
+                <button
+                  type="button"
+                  onClick={saveGeminiKey}
+                  disabled={geminiKeyBusy}
+                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {geminiKeyBusy ? "Saving…" : "Save key"}
+                </button>
+                <a
+                  href="https://aistudio.google.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Get a Gemini API key
+                </a>
+                {geminiKey && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGeminiKeyEditing(false);
+                      setGeminiKeyInput("");
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="mt-6 rounded-xl border border-slate-200 bg-bg px-4 py-3">
+              <p className="text-sm font-semibold text-navy">Fallback use this month</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Used: <strong>{fallbackUsage === null ? "—" : fallbackUsage}</strong> /{" "}
+                {fallbackCap === null ? FALLBACK_CAP_DEFAULT : fallbackCap} calls
+                {fallbackUsage === null && " (usage log not set up yet — run supabase-gemini-fallback.sql)"}
+                {fallbackCap !== null && fallbackUsage !== null && fallbackUsage >= fallbackCap && fallbackCap > 0 && (
+                  <span className="font-medium text-red-600"> — budget used up, the fallback is refusing calls until next month.</span>
+                )}
+                {fallbackCap === 0 && (
+                  <span className="font-medium text-red-600"> — budget is 0, so the fallback is off.</span>
+                )}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="fallback-cap" className="text-sm text-slate-700">
+                  Monthly budget (calls):
+                </label>
+                <input
+                  id="fallback-cap"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={fallbackCapInput}
+                  onChange={(e) => setFallbackCapInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveFallbackCap();
+                  }}
+                  aria-label="Monthly fallback call budget"
+                  className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={saveFallbackCap}
+                  disabled={fallbackCapBusy}
+                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {fallbackCapBusy ? "Saving…" : "Save budget"}
+                </button>
+              </div>
+              {fallbackCapSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  The budget is not set up yet. Run supabase-gemini-fallback.sql in the Supabase dashboard (SQL
+                  Editor), then reload this page and try again.
+                </p>
+              )}
+              {fallbackCapMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${fallbackCapSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{fallbackCapMessage}</p>
+              )}
+            </div>
+            {geminiKeySeedMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                The key is not set up yet. Run the whole of supabase-admin-gemini-key.sql in the Supabase dashboard
+                (SQL Editor) — seed plus the key-privacy policies together — then reload this page and try again. Do
+                not run the seed line on its own: until the policies run, anyone could read the key.
+              </p>
+            )}
+            {geminiKeyMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${geminiKeySeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{geminiKeyMessage}</p>}
           </AdminSection>
 
           <AdminSection id="scripts" title="Script Collection" badge={String(scripts.length)} open={isSectionOpen("scripts")} onToggle={toggleScriptsSection}>

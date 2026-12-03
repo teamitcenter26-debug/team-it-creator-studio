@@ -7,10 +7,13 @@ import {
   downloadBlob,
   makeSampleImage,
   prepareForApi,
+  sleepWithSignal,
   truncateAtWord,
   type ApiImage,
 } from "@/lib/gemini";
 import { callWithProvider, type AiProvider } from "@/lib/mistral";
+import { callAdminGeminiFallback } from "@/lib/geminiFallback";
+import { getSupabase } from "@/lib/supabase/client";
 import {
   cleanKeywordList,
   parseMetadata,
@@ -271,7 +274,15 @@ export default function MetadataStudio({
 
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
+    // Admin-key fallback (owner decision 2026-12-03 ~18:06): on the
+    // Gemini path only, the owner's paid admin key is tried once —
+    // after the contributor's own key pool has failed entirely. The
+    // Mistral path has no fallback (the admin key is a Gemini key).
+    const fallback =
+      provider === "gemini"
+        ? () => callAdminGeminiFallback(getSupabase(), instruction, file.apiImage, signal)
+        : undefined;
+    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal, fallback);
     // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
     // VALIDATE before anything is shown as a success. A reply with no
     // title or no keywords is an error, never a "Done" card.
@@ -314,6 +325,8 @@ export default function MetadataStudio({
       usedKeyMasked: result.usedKeyMasked,
       rotated: result.rotated,
       rotatedFromMasked: result.rotatedFromMasked,
+      retried: result.retried,
+      usedFallback: result.usedFallback,
       provider: result.provider,
     };
   };
@@ -367,29 +380,79 @@ export default function MetadataStudio({
     busyRef.current = true;
     setBusy(true);
     try {
-      // Parallel generation (bounded): images are independent, so up
-      // to 3 generate at once instead of one-by-one — a batch of 10
-      // finishes in roughly a third of the time. Concurrency stays
+      // Parallel generation (bounded + adaptive): images are independent,
+      // so up to 3 generate at once instead of one-by-one — a batch of
+      // 10 finishes in roughly a third of the time. Concurrency stays
       // capped at 3 so a burst does not hit the contributor's Gemini
       // rate limit sooner. The Free-plan allowance was capped up front
       // (batchAllowance); the server-side record is still the atomic
       // backstop, so the daily count can never pass the limit however
       // many calls race. A failure stops new files starting, exactly
       // as the old sequential loop stopped the whole batch.
+      // ADAPTIVE PACING: a healthy batch runs at full speed. The moment
+      // a file only succeeds after a backoff retry (result.retried),
+      // the key has shown it is near its per-minute limit — the batch
+      // drops to one file at a time with ~10s between starts, so the
+      // per-minute bucket refills while the batch keeps moving instead
+      // of failing at file ~6. A daily-quota failure still stops the
+      // batch (no pacing can help until tomorrow).
       let runTargets = targets;
       if (batchAllowance !== null && runTargets.length > batchAllowance) {
         runTargets = runTargets.slice(0, batchAllowance);
       }
       let next = 0;
       let failed = false;
+      let slowMode = false;
+      let paceGapMs = 0;
+      let activeCount = 0;
+      let nextStartAt = 0;
+      // Waits until a file may start: honours the start gap, and in
+      // slow mode waits until no other file is generating. Cancel
+      // (Stop) interrupts the wait via the controller signal.
+      const waitForStartSlot = async () => {
+        for (;;) {
+          if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          const gateWait = nextStartAt - Date.now();
+          if (gateWait > 0) {
+            await sleepWithSignal(Math.min(gateWait, 1000), controller.signal);
+            continue;
+          }
+          if (slowMode && activeCount > 0) {
+            await sleepWithSignal(500, controller.signal);
+            continue;
+          }
+          break;
+        }
+        nextStartAt = Date.now() + paceGapMs;
+      };
       const runOneFile = async (file: MetaFile) => {
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
-          if (result.rotated) {
+          if (result.usedFallback) {
+            // This file was saved by the owner's admin key after the
+            // contributor's own key failed — say so plainly, and that
+            // the use runs on the owner's key.
+            setPoolNote(
+              "Your own key hit its limit, so this file used the owner's admin key instead. That use runs on the owner's key — it only lifts Google's limit for this generation, it does not unlock features."
+            );
+          } else if (result.rotated) {
             setPoolNote(
               `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
             );
+          }
+          if (result.retried) {
+            // This file only succeeded after a backoff retry — the key
+            // is near its per-minute limit, so the rest of the batch
+            // slows down (one at a time, ~10s apart) instead of
+            // hitting the same limit on the next file.
+            slowMode = true;
+            paceGapMs = 10000;
+            if (!result.rotated) {
+              setPoolNote(
+                "Google slowed this key down for a moment (per-minute rate limit) — the batch is continuing more slowly so it finishes instead of stopping."
+              );
+            }
           }
           updateFile(file.id, { status: "done", ...result });
           // Count this generation exactly once, right after it
@@ -418,9 +481,19 @@ export default function MetadataStudio({
       };
       const workers = Array.from({ length: Math.min(3, runTargets.length) }, async () => {
         while (!stopRef.current && !failed) {
+          try {
+            await waitForStartSlot();
+          } catch {
+            return; // cancelled while waiting to start — stop quietly.
+          }
           const file = runTargets[next++];
           if (!file) return;
-          await runOneFile(file);
+          activeCount += 1;
+          try {
+            await runOneFile(file);
+          } finally {
+            activeCount -= 1;
+          }
         }
       });
       await Promise.all(workers);
@@ -468,7 +541,11 @@ export default function MetadataStudio({
     updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
     try {
       const result = await generateOne(file, instruction, controller.signal);
-      if (result.rotated) {
+      if (result.usedFallback) {
+        setPoolNote(
+          "Your own key hit its limit, so this file used the owner's admin key instead. That use runs on the owner's key — it only lifts Google's limit for this generation, it does not unlock features."
+        );
+      } else if (result.rotated) {
         setPoolNote(
           `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
         );

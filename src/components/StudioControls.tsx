@@ -325,8 +325,11 @@ export function GeminiKeyModal({
 
           {provider === "mistral" ? (
             <div className="mt-4">
-              <h2 className="text-lg font-bold text-white">Mistral API setup</h2>
-              <p className="mt-1 text-sm text-slate-400">Please set up 2 Mistral API keys to start generation.</p>
+              <h2 className="text-lg font-bold text-white">Your Mistral API key (contributor&apos;s key)</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                This is your own key, for your own generation — each contributor adds their own key here. Please set up
+                2 Mistral API keys to start generation.
+              </p>
 
               {mistral.keys.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
@@ -468,8 +471,11 @@ export function GeminiKeyModal({
             </div>
           ) : (
             <div className="mt-4">
-              <h2 className="text-lg font-bold text-white">Google Gemini API setup</h2>
-              <p className="mt-1 text-sm text-slate-400">Please set up 2 Gemini API keys to start generation.</p>
+              <h2 className="text-lg font-bold text-white">Your Gemini API key (contributor&apos;s key)</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                This is your own key, for your own generation — each contributor adds their own key here. Please set up
+                2 Gemini API keys to start generation.
+              </p>
 
               {gemini.keys.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
@@ -560,7 +566,10 @@ export function GeminiKeyModal({
               {newKeyError && <p className="mt-2 text-xs font-medium text-red-300">{newKeyError}</p>}
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 Keys are stored in this browser only — never on our server. Click a key to make it Active. If the Active key hits its
-                Google quota, generation automatically tries your next saved key.
+                Google quota, generation automatically tries your next saved key. Your generation always uses your own key here first —
+                the owner manages a separate admin Gemini key from the admin dashboard. If your own key fails, generation tries the
+                admin key once (Gemini only); that use runs on the owner&apos;s key. It does not unlock site features — those are
+                gated by your plan.
               </p>
 
               <a

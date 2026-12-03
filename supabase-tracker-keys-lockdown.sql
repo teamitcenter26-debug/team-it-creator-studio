@@ -11,17 +11,23 @@
 -- WHAT THIS FILE DOES
 --   Replaces the blanket public SELECT with two policies:
 --     * "Anyone can view public app config" — anon + signed-in users
---       can still read every app_config key EXCEPT the two secret keys.
+--       can still read every app_config key EXCEPT the secret keys.
 --       (The Free limits, commission rate, min withdrawal, Coming Soon
 --       toggles and everything else the site reads publicly keep
 --       working exactly as before.)
 --     * "Owner can view tracker keys" — ONLY the owner account
---       (teamitcenter26@gmail.com) can SELECT the two secret keys.
+--       (teamitcenter26@gmail.com) can SELECT the secret keys.
 --       The Admin panel's key boxes keep working: they run as the
 --       owner. The Edge Function proxy reads the keys with the
 --       service-role key, which bypasses RLS entirely.
 --   The owner-only UPDATE policy is unchanged (it was already
 --   owner-only), and the grants are unchanged.
+--
+-- SYNC (2026-12-03): a third secret key joined the lists — the
+-- owner's admin Gemini key ('gemini_api_key', supabase-admin-gemini-key.sql).
+-- The same two policies are also written in supabase-referrals.sql
+-- and supabase-admin-gemini-key.sql; keep all three files in sync if
+-- this ever changes.
 --
 -- ORDER — READ THIS BEFORE RUNNING:
 --   Run this ONLY AFTER BOTH of these are live:
@@ -49,13 +55,13 @@ drop policy if exists "Anyone can view app config" on public.app_config;
 
 create policy "Anyone can view public app config"
   on public.app_config for select
-  using (key not in ('adobe_api_key', 'shutterstock_api_token'));
+  using (key not in ('adobe_api_key', 'shutterstock_api_token', 'gemini_api_key'));
 
 drop policy if exists "Owner can view tracker keys" on public.app_config;
 create policy "Owner can view tracker keys"
   on public.app_config for select
   using (
-    key in ('adobe_api_key', 'shutterstock_api_token')
+    key in ('adobe_api_key', 'shutterstock_api_token', 'gemini_api_key')
     and (auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com'
   );
 
