@@ -1048,6 +1048,23 @@ export type EventStatus = "Passed" | "Live now" | "Upload now" | "Shoot now" | "
  * Hanukkah/Maitri/Christmas "Upload now", Victory Day "Shoot now",
  * Boxing Day / New Year's Eve "Plan ahead", earlier events "Passed").
  */
+/**
+ * Today's calendar date in Asia/Dhaka, as a local Date at midnight —
+ * so "Live now" follows the Dhaka day, not the visitor's timezone
+ * (a visitor west of Dhaka would otherwise see today's events a day
+ * late around midnight).
+ */
+export function todayDhakaDate(): Date {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const num = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(num("year"), num("month") - 1, num("day"));
+}
+
 export function getEventStatus(ev: CalendarEvent, today: Date): EventStatus {
   const day = 24 * 60 * 60 * 1000;
   const now = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();

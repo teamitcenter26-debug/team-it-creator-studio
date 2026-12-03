@@ -20,10 +20,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *     hidden (owner, 2026-12-02). Same toggle pattern as
  *     src/lib/comingSoon.ts, but a NEW key for the trackers.
  *
- * Reads are public (the "Anyone can view app config" SELECT policy),
- * so contributors' browsers can read the shared key to search —
- * the key is NOT hidden from contributors, only from the settings
- * UI. Writes use the existing "Owner can update app config" policy
+ * The shared keys are NOT readable from a contributor's browser:
+ * tracker search runs server-side through the "tracker-search" Edge
+ * Function, which reads the keys with its own credentials — the key
+ * is never sent to a contributor's browser (server-side lockdown,
+ * 2026-12-02). The admin panel still reads/writes them through this
+ * module. Writes use the existing "Owner can update app config" policy
  * (teamitcenter26@gmail.com only). NOTE: there is NO INSERT policy
  * for authenticated users, so each row must first be seeded once
  * via the SQL Editor — see supabase-tracker-keys.sql. Until then,

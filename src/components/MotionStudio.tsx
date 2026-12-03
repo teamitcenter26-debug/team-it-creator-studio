@@ -62,7 +62,12 @@ function getResolution(id: Resolution) {
 }
 
 const DURATIONS = [5, 10, 15, 30];
-const PREVIEW_LOOP_S = 3; // the live preview motion repeats every 3 seconds
+// The live preview loop follows the export duration exactly (owner,
+// 2026-12-03): the preview shows precisely what the export will be —
+// same length, same timing — so the trend line finishes in the preview
+// just as it does in the export. There is no separate fixed loop length;
+// the running loop reads it from loopSecondsRef, kept in sync with the
+// duration state below.
 const PRESETS_KEY = "itcs_video_presets";
 
 type SavedPreset = {
@@ -1410,6 +1415,10 @@ export default function MotionStudio() {
   const rafRef = useRef<number>(0);
   const startRef = useRef<number>(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  // Preview loop length in seconds — always the export duration, so the
+  // running animation loop (which captured its length when Play was
+  // pressed) follows a duration change immediately.
+  const loopSecondsRef = useRef(10);
 
   const [hasImage, setHasImage] = useState(false);
   const [imageName, setImageName] = useState("");
@@ -1504,6 +1513,12 @@ export default function MotionStudio() {
     if (resolution === "4k" && !can4k) setResolution("1080p");
   }, [can4k, resolution]);
 
+  // Keep the preview loop length on the export duration (owner,
+  // 2026-12-03): changing the duration below changes the loop too.
+  useEffect(() => {
+    loopSecondsRef.current = duration;
+  }, [duration]);
+
   const drawPreview = useCallback(
     (t: number) => {
       const canvas = canvasRef.current;
@@ -1517,7 +1532,7 @@ export default function MotionStudio() {
         ctx.fillRect(0, 0, previewDims.w, previewDims.h);
         return;
       }
-      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current, sceneRef.current, PREVIEW_LOOP_S);
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current, sceneRef.current, loopSecondsRef.current);
     },
     [previewDims, style]
   );
@@ -1528,16 +1543,19 @@ export default function MotionStudio() {
     setPlaying(false);
   }, []);
 
-  // Live preview: the motion cycles every 3 seconds and repeats until paused.
+  // Live preview: the motion plays once over the export duration and
+  // repeats until paused, so the preview is exactly what the export
+  // will be. The loop length comes from loopSecondsRef, so a duration
+  // change takes effect in the running loop too.
   const playLoop = useCallback(() => {
     stopLoop();
     const canvas = canvasRef.current;
     if (!canvas) return;
     if (!imgRef.current && !isProceduralStyle(style)) return;
-    startRef.current = performance.now() - progress * PREVIEW_LOOP_S * 1000;
+    startRef.current = performance.now() - progress * loopSecondsRef.current * 1000;
     setPlaying(true);
     const tick = (now: number) => {
-      const t = ((now - startRef.current) / (PREVIEW_LOOP_S * 1000)) % 1;
+      const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
       drawPreview(t);
       setProgress(t);
       rafRef.current = requestAnimationFrame(tick);
@@ -2103,7 +2121,7 @@ export default function MotionStudio() {
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate text-slate-100 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:px-6">
         <div>
-          <p className="text-sm font-bold text-white">AI Motion Video Studio</p>
+          <p className="text-sm font-bold text-white">Video Studio</p>
           <p className="mt-0.5 text-xs text-slate-400">
             Runs entirely in your browser. Your image is never uploaded — and the video is made by the motion engine, not AI.
           </p>
@@ -2399,7 +2417,7 @@ export default function MotionStudio() {
               <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />
               LIVE PREVIEW
             </p>
-            <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">3s loop</span>
+            <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">{duration}s loop</span>
             {selectedTemplate && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{selectedTemplate.name}</span>}
             <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate p-1" aria-label="Frame ratio">
               <span className="px-2 text-xs font-semibold text-slate-400">Frame</span>
@@ -2444,7 +2462,7 @@ export default function MotionStudio() {
                 <div className="h-full bg-cyan" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <p className="mt-1 text-xs text-slate-400">
-                {(progress * PREVIEW_LOOP_S).toFixed(1)}s / 3s loop
+                {(progress * duration).toFixed(1)}s / {duration}s loop
               </p>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-400">

@@ -62,7 +62,7 @@ export async function getDailyLimit(
 }
 
 /** Quota kinds the server-side RPCs understand (supabase-quota-enforcement.sql). */
-export type QuotaKind = "metadata" | "video" | "event-calendar" | "prompt-engineering";
+export type QuotaKind = "metadata" | "video" | "event-calendar" | "prompt-engineering" | "image-to-prompt";
 
 export type QuotaCheckResult = { allowed: boolean; used: number | null; limit: number };
 
@@ -232,7 +232,6 @@ export function useDailyQuota(): DailyQuota {
   const [planKnown, setPlanKnown] = useState(false);
   const [limit, setLimit] = useState<number>(DEFAULT_DAILY_METADATA_LIMIT);
   const [used, setUsed] = useState<number | null>(null);
-  const dayRef = useRef(todayDhaka());
   const userIdRef = useRef<string | null>(null);
   const usedRef = useRef<number | null>(null);
   usedRef.current = used;
@@ -261,7 +260,7 @@ export function useDailyQuota(): DailyQuota {
       const [planValue, limitValue, usageValue] = await Promise.all([
         getUserPlan(supabase, id),
         getDailyLimit(supabase),
-        getTodayUsage(supabase, id, dayRef.current),
+        getTodayUsage(supabase, id, todayDhaka()),
       ]);
       if (cancelled) return;
       setPlan(planValue);
@@ -278,7 +277,7 @@ export function useDailyQuota(): DailyQuota {
     const supabase = getSupabase();
     const id = userIdRef.current;
     if (!supabase || !id) return usedRef.current;
-    const fresh = await getTodayUsage(supabase, id, dayRef.current);
+    const fresh = await getTodayUsage(supabase, id, todayDhaka());
     if (fresh !== null) setUsed(fresh);
     return fresh;
   }, []);
@@ -308,7 +307,7 @@ export function useDailyQuota(): DailyQuota {
     const supabase = getSupabase();
     const id = userIdRef.current;
     if (!supabase || !id) return false;
-    const result = await recordGeneration(supabase, id, dayRef.current);
+    const result = await recordGeneration(supabase, id, todayDhaka());
     // Use the authoritative server count when there is one; unlimited
     // (paid / owner) users have no count to update.
     if (result.ok && result.used !== null) setUsed(result.used);

@@ -5,8 +5,9 @@
 -- (/admin), and contributors see them under separate tabs — Vector Scripts
 -- and Photoshop Scripts — in the Script Collection (/vector-scripts).
 -- Existing rows become 'vector'. No RLS/policy change is needed: the
--- existing policies (anyone can select; only teamitcenter26@gmail.com
--- can insert/update/delete) apply to the whole row, category included.
+-- existing policies (SELECT only for the owner or paid-plan users —
+-- N9 fix, 2026-12-02; only teamitcenter26@gmail.com can
+-- insert/update/delete) apply to the whole row, category included.
 -- The website code already handles this column being absent: until this
 -- file is run, uploads still work and every script shows under Vector.
 

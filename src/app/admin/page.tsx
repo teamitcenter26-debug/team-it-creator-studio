@@ -885,6 +885,9 @@ export default function AdminDashboardPage() {
   // Free Plan count (owner, 2026-11-30): every contributor whose
   // stored plan is 'Free', counted together.
   const freePlanCount = profiles.filter((p) => p.plan === "Free").length;
+  // Paid Plans count (owner, 2026-12-03): active plans that are not
+  // Free — so Active plans = Free Plan + Paid Plans.
+  const paidPlanCount = profiles.filter((p) => p.plan_active && p.plan !== "Free").length;
   const pendingPayments = payments.filter((p) => p.status === "pending").length;
   const approvedRevenue = payments
     .filter((p) => p.status === "approved")
@@ -910,6 +913,7 @@ export default function AdminDashboardPage() {
     { label: "Total contributors", value: state === "loading" ? "…" : String(totalContributors) },
     { label: "Active plans", value: state === "loading" ? "…" : String(activePlans) },
     { label: "Free Plan", value: state === "loading" ? "…" : String(freePlanCount) },
+    { label: "Paid Plans", value: state === "loading" ? "…" : String(paidPlanCount) },
     { label: "Pending payments", value: state === "loading" ? "…" : String(pendingPayments) },
     { label: "Total approved revenue (BDT)", value: state === "loading" ? "…" : `BDT ${approvedRevenue.toLocaleString("en-US")}` },
   ];

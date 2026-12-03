@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
+import { todayDhaka } from "@/lib/dailyLimit";
 
 /**
  * Referral capture helpers (Phase 3 — referral capture only).
@@ -137,7 +138,7 @@ export async function recordReferralClick(rawCode: string): Promise<void> {
   const code = normalizeReferralCode(rawCode);
   if (!code) return;
   try {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = todayDhaka();
     const flagKey = `ti_ref_click:${code}:${day}`;
     try {
       if (window.localStorage.getItem(flagKey)) return;

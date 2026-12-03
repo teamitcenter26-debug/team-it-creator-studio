@@ -11,8 +11,8 @@ import IpRiskBadge from "@/components/IpRiskBadge";
 import { FAQS } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Video, Image, Metadata & Vector Tools for Creators",
-  description: "AI Motion Video Studio, Windows AI Image Upscaler, Stock Metadata Generator with CSV export and IP Risk Checker, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — from Team IT Center.",
+  title: { absolute: "Video, Image, Metadata & Vector Tools for Creators | Team IT Creator Studio" },
+  description: "Video Studio, Image Upscaler, Metadata Generator with CSV export and IP Risk Checker, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — from Team IT Center.",
   alternates: { canonical: "/" },
   openGraph: { url: "/", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
 };
@@ -38,11 +38,11 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="video-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Video" title="AI Motion Video Studio" description="Motion video, made approachable. Start from an image or a short prompt, preview the motion style, and export for your stock portfolio." />
+            <SectionHeading align="left" eyebrow="Video" title="Video Studio" description="Motion video, made approachable. Start from an image or a short prompt, preview the motion style, and export for your stock portfolio." />
             <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ Motion styles for stock video</li><li>✓ Guided, beginner-friendly steps</li><li>✓ Preview before you commit</li></ul>
             <Link href="/video-studio" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Video Studio →</Link>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the AI Motion Video Studio tool">
+          <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the Video Studio tool">
             <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — make a motion video from your image</p>
             <MotionDemoLazy />
             <p className="mt-3 text-sm text-slate-600">Motion demo — made with Video Studio. Upload an image, pick a motion style, preview it and export a real video file — in your browser.</p>
@@ -68,7 +68,7 @@ export default function HomePage() {
             <p className="mt-3 text-sm text-slate-600">Try 2×, 3× or 4× with a before / after preview — and download the PNG. This is not a vector tool.</p>
           </div>
           <div className="order-1 lg:order-2">
-            <SectionHeading align="left" eyebrow="Image" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application — not a web tool, not a vector tool. Upscale images on your own computer." />
+            <SectionHeading align="left" eyebrow="Image" title="Image Upscaler" description="A separate downloadable Windows desktop application — not a web tool, not a vector tool. Upscale images on your own computer." />
             <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ Runs on Windows, on your PC</li><li>✓ AI upscaling for stock-ready images</li><li>✓ Batch-friendly workflow (planned)</li></ul>
             <Link href="/image-upscaler" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Image Upscaler →</Link>
           </div>
@@ -79,7 +79,7 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="meta-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Metadata" title="Stock Metadata Generator" description="Titles, descriptions and keywords tuned for Adobe Stock, Shutterstock, Freepik and Dreamstime — plus an IP Risk Checker warning for Adobe Stock." />
+            <SectionHeading align="left" eyebrow="Metadata" title="Metadata Generator" description="Titles, descriptions and keywords tuned for Adobe Stock, Shutterstock, Freepik and Dreamstime — plus an IP Risk Checker warning for Adobe Stock." />
             <p className="mt-4 text-sm text-slate-600"><strong>AI disclaimer:</strong> generated metadata is a suggestion only. It never guarantees IP clearance or stock acceptance — you must review every file before submitting.</p>
             <Link href="/metadata-generator" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Metadata Generator →</Link>
           </div>
@@ -97,6 +97,22 @@ export default function HomePage() {
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow="Scripts" title="Script Collection" description="Useful Vector and Photoshop scripts, each with a description. Download the ZIP, unzip it, and use the .jsx file on your computer." />
           <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Collection →</Link>
+        </div>
+      </section>
+
+      {/* All Stock Tracker Overview */}
+      <section className="bg-white" aria-labelledby="tracker-title">
+        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Trackers" title="All Stock Tracker" description="Adobe Stock and Shutterstock trackers in one place — search by keyword or contributor, view portfolios, and generate prompts with your own Gemini key. Paid plans only." />
+          <Link href="/all-stock-tracker" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Explore All Stock Tracker →</Link>
+        </div>
+      </section>
+
+      {/* Remove Background Overview */}
+      <section aria-labelledby="remove-bg-title">
+        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Remove Background" title="Remove Background" description="Remove the background from your images with your own Gemini API key. The background is removed automatically and the result downloads upscaled 4x as a PNG. Paid plans only." />
+          <Link href="/remove-background" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Remove Background →</Link>
         </div>
       </section>
 

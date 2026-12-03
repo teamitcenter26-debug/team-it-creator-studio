@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "Privacy Policy for Team IT Creator Studio: what information this public website collects, how it is used, and your choices.", alternates: { canonical: "/privacy-policy" }, openGraph: { url: "/privacy-policy", type: "website", siteName: "Team IT Creator Studio", title: "Privacy Policy | Team IT Creator Studio", description: "How we handle information on this site." } };
+export const metadata: Metadata = { title: "Privacy Policy", description: "Privacy Policy for Team IT Creator Studio: what information this site collects (account, payment and contact-form details), how it is used, and your choices. Your own API keys stay in your browser.", alternates: { canonical: "/privacy-policy" }, openGraph: { url: "/privacy-policy", type: "website", siteName: "Team IT Creator Studio", title: "Privacy Policy | Team IT Creator Studio", description: "What this site collects, how it is used, and your choices — your own API keys stay in your browser.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Privacy Policy | Team IT Creator Studio", description: "What this site collects, how it is used, and your choices — your own API keys stay in your browser.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function PrivacyPolicyPage() {
   return (

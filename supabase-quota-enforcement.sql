@@ -1,7 +1,7 @@
 -- Team IT Creator Studio — N3 FIX: server-side free-quota enforcement (2026-12-02)
 --
 -- WHAT WAS WRONG (finding N3 / F-A23-02 / S-03, re-check 2026-12-02):
--- the four free-quota counters were written directly from the browser
+-- the five free-quota counters were written directly from the browser
 -- (read-then-write on the counter tables), and every counter table had
 -- an unrestricted "Users can insert/update own" policy. Any technically
 -- able user could reset their own counters to 0 through the Supabase
@@ -9,7 +9,7 @@
 --
 -- WHAT THIS FILE DOES
 --   1. Two SECURITY DEFINER RPCs that are the ONLY write path for the
---      three website counters. Both run as the database owner, so they
+--      website counters. Both run as the database owner, so they
 --      work after the direct-write policies below are removed:
 --        check_quota(p_kind)       — read-only: is one more use allowed?
 --        record_quota_use(p_kind)  — atomic check-and-increment (+1, and
@@ -18,7 +18,7 @@
 --                                    ADD ONE to their OWN counter, never
 --                                    set it, decrease it or reset it.
 --      p_kind is one of 'metadata' | 'video' | 'event-calendar' |
---      'prompt-engineering'. Day/month keys are computed server-side
+--      'prompt-engineering' | 'image-to-prompt'. Day/month keys are computed server-side
 --      in Asia/Dhaka — the browser can no longer pick the day.
 --   2. Drops the direct INSERT / UPDATE policies on the three website
 --      counter tables (user_daily_usage, user_daily_tool_usage,
@@ -35,7 +35,8 @@
 --
 -- QUOTAS (UNCHANGED — owner rules, do not edit the numbers here):
 --   metadata 10/day, video 10/month, event-calendar 10/day,
---   prompt-engineering 10/day, upscales 10 TOTAL (lifetime).
+--   prompt-engineering 10/day, image-to-prompt 10/day,
+--   upscales 10 TOTAL (lifetime).
 --   Paid plans and the owner account are unlimited (same exemption as
 --   ToolGate and the quota hooks). Paid-only tools (IP Risk Checker,
 --   Remove Background, Script Collection, trackers) are gated by the
@@ -84,7 +85,7 @@ begin
     return jsonb_build_object('allowed', false, 'used', null, 'limit', null, 'unlimited', false, 'reason', 'not_signed_in');
   end if;
 
-  if p_kind not in ('metadata', 'video', 'event-calendar', 'prompt-engineering') then
+  if p_kind not in ('metadata', 'video', 'event-calendar', 'prompt-engineering', 'image-to-prompt') then
     return jsonb_build_object('allowed', false, 'used', null, 'limit', null, 'unlimited', false, 'reason', 'bad_kind');
   end if;
 
@@ -109,6 +110,7 @@ begin
     when 'video' then 'free_monthly_video_limit'
     when 'event-calendar' then 'free_daily_event_calendar_limit'
     when 'prompt-engineering' then 'free_daily_prompt_limit'
+    when 'image-to-prompt' then 'free_daily_image_to_prompt_limit'
   end;
 
   -- Admin-set limit; 10 when the row is missing or not a plain number.
@@ -128,6 +130,10 @@ begin
     select uses into v_used
       from public.user_daily_tool_usage
       where user_id = v_user and day = v_day::text and tool = 'event-calendar';
+  elsif p_kind = 'image-to-prompt' then
+    select uses into v_used
+      from public.user_daily_tool_usage
+      where user_id = v_user and day = v_day::text and tool = 'image-to-prompt';
   else
     select uses into v_used
       from public.user_daily_tool_usage
@@ -173,7 +179,7 @@ begin
     return jsonb_build_object('ok', false, 'used', null, 'limit', null, 'unlimited', false, 'reason', 'not_signed_in');
   end if;
 
-  if p_kind not in ('metadata', 'video', 'event-calendar', 'prompt-engineering') then
+  if p_kind not in ('metadata', 'video', 'event-calendar', 'prompt-engineering', 'image-to-prompt') then
     return jsonb_build_object('ok', false, 'used', null, 'limit', null, 'unlimited', false, 'reason', 'bad_kind');
   end if;
 
@@ -197,6 +203,7 @@ begin
     when 'video' then 'free_monthly_video_limit'
     when 'event-calendar' then 'free_daily_event_calendar_limit'
     when 'prompt-engineering' then 'free_daily_prompt_limit'
+    when 'image-to-prompt' then 'free_daily_image_to_prompt_limit'
   end;
 
   select case when value ~ '^[0-9]+$' then value::int else 10 end
@@ -216,6 +223,10 @@ begin
     select uses into v_current
       from public.user_daily_tool_usage
       where user_id = v_user and day = v_day::text and tool = 'event-calendar';
+  elsif p_kind = 'image-to-prompt' then
+    select uses into v_current
+      from public.user_daily_tool_usage
+      where user_id = v_user and day = v_day::text and tool = 'image-to-prompt';
   else
     select uses into v_current
       from public.user_daily_tool_usage
@@ -250,6 +261,13 @@ begin
       set uses = public.user_daily_tool_usage.uses + 1
       where public.user_daily_tool_usage.uses < v_limit
     returning uses into v_new;
+  elsif p_kind = 'image-to-prompt' then
+    insert into public.user_daily_tool_usage (user_id, day, tool, uses)
+    values (v_user, v_day::text, 'image-to-prompt', 1)
+    on conflict (user_id, day, tool) do update
+      set uses = public.user_daily_tool_usage.uses + 1
+      where public.user_daily_tool_usage.uses < v_limit
+    returning uses into v_new;
   else
     insert into public.user_daily_tool_usage (user_id, day, tool, uses)
     values (v_user, v_day::text, 'prompt-engineering', 1)
@@ -271,6 +289,10 @@ begin
       select uses into v_current
         from public.user_daily_tool_usage
         where user_id = v_user and day = v_day::text and tool = 'event-calendar';
+    elsif p_kind = 'image-to-prompt' then
+      select uses into v_current
+        from public.user_daily_tool_usage
+        where user_id = v_user and day = v_day::text and tool = 'image-to-prompt';
     else
       select uses into v_current
         from public.user_daily_tool_usage
@@ -289,8 +311,8 @@ grant execute on function public.check_quota(text) to authenticated;
 revoke all on function public.record_quota_use(text) from public;
 grant execute on function public.record_quota_use(text) to authenticated;
 
-comment on function public.check_quota(text) is 'N3 fix: server-side free-quota check (metadata/video/event-calendar/prompt-engineering). Fail-closed: the website blocks a Free user when this errors.';
-comment on function public.record_quota_use(text) is 'N3 fix: atomic server-side quota increment (+1, refused at the limit). The only write path for the three website counters.';
+comment on function public.check_quota(text) is 'N3 fix: server-side free-quota check (metadata/video/event-calendar/prompt-engineering/image-to-prompt). Fail-closed: the website blocks a Free user when this errors.';
+comment on function public.record_quota_use(text) is 'N3 fix: atomic server-side quota increment (+1, refused at the limit). The only write path for the website counters.';
 
 -- =====================================================================
 -- 3. Remove the direct write paths on the three website counters.

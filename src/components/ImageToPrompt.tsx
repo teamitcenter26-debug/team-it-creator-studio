@@ -13,7 +13,7 @@ import {
 } from "@/lib/gemini";
 import { callWithProvider, type AiProvider } from "@/lib/mistral";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
-import { useDailyQuota } from "@/lib/dailyLimit";
+import { useToolDailyQuota } from "@/lib/toolQuota";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import {
   PlatformSelector,
@@ -143,10 +143,11 @@ export default function ImageToPrompt({
       second click can land before React re-renders and disables the
       button. This ref blocks a second generateAll() outright. */
   const busyRef = useRef(false);
-  /** Phase 5 daily limit (Free plan only; paid users are unlimited).
-      The Prompts tab shares the Gemini path, so it gets the same gate
-      — otherwise it would be a bypass around the Metadata limit. */
-  const quota = useDailyQuota();
+  /** Own daily limit (owner, 2026-12-03): Image to Prompt has its OWN
+      Free-plan counter — 10 image prompts per day, paid users
+      unlimited — separate from the Metadata Generator counter, so
+      image prompts no longer eat the metadata quota (H3 fix). */
+  const quota = useToolDailyQuota("image-to-prompt");
 
   const [controls, setControls] = useState<Controls>(DEFAULT_CONTROLS);
   const [files, setFiles] = useState<PromptFile[]>([]);
@@ -262,7 +263,7 @@ export default function ImageToPrompt({
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
-        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
+        setError(`You have reached today's limit of ${check.limit} image prompts. It resets tomorrow.`);
         return;
       }
     }
@@ -281,7 +282,7 @@ export default function ImageToPrompt({
         if (quota.isFree && quota.userId) {
           const check = await quota.checkLimit();
           if (!check.allowed) {
-            setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
+            setError(`You have reached today's limit of ${check.limit} image prompts. It resets tomorrow.`);
             break;
           }
         }
@@ -347,7 +348,7 @@ export default function ImageToPrompt({
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
-        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
+        setError(`You have reached today's limit of ${check.limit} image prompts. It resets tomorrow.`);
         return;
       }
     }
@@ -636,7 +637,7 @@ export default function ImageToPrompt({
                   : `${files.length} file${files.length > 1 ? "s" : ""} uploaded${generatedCount > 0 ? ` · ${generatedCount} prompt${generatedCount > 1 ? "s" : ""} generated` : ""}.`}
             </p>
             {/* Phase 5 — Free-plan daily usage (from the DB row; "—" while
-                the user_daily_usage table is missing). Paid plans are
+                the user_daily_tool_usage table is missing). Paid plans are
                 unlimited, so no counter is shown for them. */}
             {quota.isFree && (
               <p className="text-sm font-semibold text-slate-300">
@@ -700,8 +701,8 @@ export default function ImageToPrompt({
           <p className="mt-2 text-xs text-slate-500">
             The images and your keys go straight from your browser to {provider === "mistral" ? "Mistral AI" : "Google Gemini"}. No call is made until you press Generate Prompts.
           </p>
-          {/* Footer label for the tool (owner, 2026-11-30): the "Stock Metadata Generator" heading was removed from the top of the page and moved here, into the Upload Files footer. */}
-          <p className="mt-3 border-t border-slate-800 pt-3 text-xs font-semibold text-slate-400">Stock Metadata Generator</p>
+          {/* Footer label for the tool (owner, 2026-11-30): the "Metadata Generator" heading was removed from the top of the page and moved here, into the Upload Files footer. */}
+          <p className="mt-3 border-t border-slate-800 pt-3 text-xs font-semibold text-slate-400">Metadata Generator</p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
           {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}

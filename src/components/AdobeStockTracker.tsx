@@ -6,6 +6,7 @@ import { useDailyQuota } from "@/lib/dailyLimit";
 import { getSupabase } from "@/lib/supabase/client";
 import { getTrackerComingSoonShown } from "@/lib/trackerKeys";
 import { trackerKeyStatus, trackerSearch } from "@/lib/trackerSearch";
+import { buildAdobeSearchUrl } from "@/lib/adobeSearchUrl";
 import {
   callGeminiWithPool,
   maskKey,
@@ -43,6 +44,11 @@ import {
 
 const TRACKER_KEY_STORAGE = "itcs_tracker_api_key";
 const PAGE_SIZE = 24;
+
+// Search result codes that mean the API itself is unavailable
+// (trackerSearch.ts) — the error area then offers the direct
+// Adobe Stock search instead of the API.
+const API_UNAVAILABLE_CODES = ["key_not_set", "key_invalid", "rate_limited", "unreachable"];
 
 type SortId = "relevance" | "creation" | "featured" | "undiscovered";
 type TypeId = "all" | "photo" | "vector" | "illustration" | "video";
@@ -262,6 +268,12 @@ export default function AdobeStockTracker() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
+  // Last API search result code (trackerSearch.ts) — drives the API
+  // status pill and the API-unavailable message. null = no failed
+  // search outstanding (the last search succeeded, or none ran yet).
+  const [lastSearchCode, setLastSearchCode] = useState<string | null>(null);
+  // "Copied ✓" feedback for the official search URL line.
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [searchedQuery, setSearchedQuery] = useState("");
   const [searchMode, setSearchMode] = useState<"words" | "creator" | null>(null);
 
@@ -273,6 +285,55 @@ export default function AdobeStockTracker() {
   const quota = useDailyQuota();
 
   const totalPages = nbResults > 0 ? Math.ceil(nbResults / PAGE_SIZE) : 0;
+
+  // Phase 1 (2026-12-03) — official Adobe Stock website search URL.
+  // Primary path while no API key exists (key_not_set is the expected
+  // state; the Admin-panel Adobe key box is empty). A numeric-only
+  // query is a contributor ID: it keeps its existing contributor-link
+  // behaviour and never goes through this builder.
+  const isNumericQuery = /^\d+$/.test(query.trim());
+  const directUrl = isNumericQuery ? "" : buildAdobeSearchUrl(query, type);
+  const openAdobeSearch = () => {
+    if (!directUrl) return;
+    window.open(directUrl, "_blank", "noopener,noreferrer");
+  };
+  const copyDirectUrl = async () => {
+    if (!directUrl) return;
+    try {
+      await navigator.clipboard.writeText(directUrl);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      // Clipboard unavailable — the URL is still visible as a link.
+    }
+  };
+
+  // API connection status pill (Phase 3) — driven by the existing
+  // trackerKeyStatus() call (sharedKeySet) plus the last search
+  // result code. Values only; the key itself never appears.
+  type ApiStatus = "Connected" | "Key not set" | "Key invalid" | "Rate limited" | "Unavailable";
+  const apiStatus: ApiStatus =
+    lastSearchCode === "key_invalid"
+      ? "Key invalid"
+      : lastSearchCode === "rate_limited"
+        ? "Rate limited"
+        : lastSearchCode === "key_not_set"
+          ? "Key not set"
+          : lastSearchCode === "unreachable" || lastSearchCode === "upstream_error"
+            ? "Unavailable"
+            : sharedKeySet === false
+              ? "Key not set"
+              : sharedKeySet === true
+                ? "Connected"
+                : "Unavailable";
+  const apiStatusClass =
+    apiStatus === "Connected"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+      : apiStatus === "Key invalid"
+        ? "border-red-200 bg-red-50 text-red-700"
+        : apiStatus === "Key not set" || apiStatus === "Rate limited"
+          ? "border-amber-200 bg-amber-50 text-amber-800"
+          : "border-slate-200 bg-slate-50 text-slate-600";
 
   const saveTrackerKey = () => {
     const value = settingsKeyInput.trim();
@@ -309,6 +370,7 @@ export default function AdobeStockTracker() {
     const useFilters = opts?.filters ?? filters;
     if (!q) {
       setSearchError("Type a keyword or a contributor ID first.");
+      setLastSearchCode(null);
       return;
     }
     // N2 FIX: search runs through the tracker-search Edge Function,
@@ -317,6 +379,7 @@ export default function AdobeStockTracker() {
     // rejects it (HTTP 403, owner fix 2026-12-02).
     setLoading(true);
     setSearchError("");
+    setLastSearchCode(null);
     const isCreator = /^\d+$/.test(q);
     const params = new URLSearchParams();
     params.set("locale", "en_US");
@@ -343,9 +406,11 @@ export default function AdobeStockTracker() {
         // a key exists (even if this search failed another way).
         if (result.code === "key_not_set") setSharedKeySet(false);
         else setSharedKeySet(true);
+        setLastSearchCode(result.code);
         throw new Error(result.message);
       }
       setSharedKeySet(true);
+      setLastSearchCode(null);
       const data = result.data as { nb_results?: number; files?: StockFile[] };
       setResults(Array.isArray(data.files) ? data.files : []);
       setNbResults(typeof data.nb_results === "number" ? data.nb_results : 0);
@@ -493,7 +558,7 @@ export default function AdobeStockTracker() {
 
           {/* Search box — placeholder and red button exactly as in the reference. */}
           <form
-            className="mt-5 flex gap-2"
+            className="mt-5 flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               void runSearch(1);
@@ -516,7 +581,61 @@ export default function AdobeStockTracker() {
               <SearchIcon />
               Search
             </button>
+            {/* Phase 1 (2026-12-03) — official Adobe Stock website
+                search, no API key needed. Primary path while no key
+                exists. Opens the built URL in a new tab; disabled
+                with no keyword (or a contributor ID — those open
+                from the search results instead). */}
+            <button
+              type="button"
+              onClick={openAdobeSearch}
+              disabled={!directUrl}
+              title={
+                !directUrl
+                  ? isNumericQuery
+                    ? "Contributor IDs open from the search results above"
+                    : "Type a keyword first"
+                  : "Open the official Adobe Stock search in a new tab"
+              }
+              className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Search Adobe Stock ↗
+            </button>
           </form>
+
+          {/* Official search URL + API status (Phase 3) — the URL
+              updates live with the keyword/type; the pill shows the
+              API connection state (values only, never the key). */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {directUrl ? (
+              <p className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span className="shrink-0">Official Adobe search:</span>
+                <a
+                  href={directUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 break-all font-medium text-cyan underline underline-offset-2"
+                >
+                  {directUrl}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copyDirectUrl()}
+                  className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {copiedUrl ? "Copied ✓" : "Copy"}
+                </button>
+              </p>
+            ) : (
+              <span />
+            )}
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${apiStatusClass}`}
+              title="Adobe API connection status — the key itself is never shown"
+            >
+              <span aria-hidden="true">●</span> Adobe API: {apiStatus}
+            </span>
+          </div>
 
           {/* Sort + Type pills on one line (owner, 2026-12-02). */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -734,9 +853,28 @@ export default function AdobeStockTracker() {
           )}
 
           {searchError && (
-            <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {searchError}
-            </p>
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <p>{searchError}</p>
+              {/* API unavailable (Phase 3): the message above is the
+                  exact per-code wording from trackerSearch.ts. When
+                  the API cannot serve the search at all, offer the
+                  direct Adobe Stock search instead — it needs no key. */}
+              {API_UNAVAILABLE_CODES.includes(lastSearchCode ?? "") && directUrl && (
+                <>
+                  <p className="mt-2">
+                    You can still search Adobe Stock directly — results open on Adobe&apos;s own
+                    website.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openAdobeSearch}
+                    className="mt-2 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+                  >
+                    Search Adobe Stock ↗
+                  </button>
+                </>
+              )}
+            </div>
           )}
 
           {searchedQuery && !loading && !searchError && results.length > 0 && (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Refund Policy", description: "Refund Policy for Team IT Creator Studio. Payment is taken for paid plans; this policy explains how refunds work.", alternates: { canonical: "/refund-policy" }, openGraph: { url: "/refund-policy", type: "website", siteName: "Team IT Creator Studio", title: "Refund Policy | Team IT Creator Studio", description: "How refunds work for paid plans." } };
+export const metadata: Metadata = { title: "Refund Policy", description: "Refund Policy for Team IT Creator Studio: paid plans are paid with bKash Send Money and activated after admin approval. If a paid plan does not work as described, contact Support within 7 days of purchase; no refunds for change of mind after use or for marketplace rejections.", alternates: { canonical: "/refund-policy" }, openGraph: { url: "/refund-policy", type: "website", siteName: "Team IT Creator Studio", title: "Refund Policy | Team IT Creator Studio", description: "Paid plans are paid with bKash Send Money; contact Support within 7 days of purchase if a paid plan does not work as described.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Refund Policy | Team IT Creator Studio", description: "Paid plans are paid with bKash Send Money; contact Support within 7 days of purchase if a paid plan does not work as described.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function RefundPolicyPage() {
   return (

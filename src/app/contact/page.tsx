@@ -4,7 +4,7 @@ import ContactForm from "@/components/ContactForm";
 import CtaSection from "@/components/CtaSection";
 import { CONTACT_PHONES, DIRECTOR_NAME } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Contact Us", description: "Contact Team IT Creator Studio — a product of Team IT Center. Reach the team for questions about the Studio, pricing and support.", alternates: { canonical: "/contact" }, openGraph: { url: "/contact", type: "website", siteName: "Team IT Creator Studio", title: "Contact Us | Team IT Creator Studio", description: "Get in touch with the team." } };
+export const metadata: Metadata = { title: "Contact Us", description: "Contact Team IT Creator Studio — a product of Team IT Center. Reach the team for questions about the Studio, pricing and support.", alternates: { canonical: "/contact" }, openGraph: { url: "/contact", type: "website", siteName: "Team IT Creator Studio", title: "Contact Us | Team IT Creator Studio", description: "Reach the Team IT Creator Studio team with questions about the Studio, pricing and support.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Contact Us | Team IT Creator Studio", description: "Reach the Team IT Creator Studio team with questions about the Studio, pricing and support.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function ContactPage() {
   return (

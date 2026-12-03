@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "About Us", description: "About Team IT Creator Studio — a creator toolkit from Team IT Center, built for stock contributors and designers.", alternates: { canonical: "/about" }, openGraph: { url: "/about", type: "website", siteName: "Team IT Creator Studio", title: "About Us | Team IT Creator Studio", description: "A creator toolkit from Team IT Center." } };
+export const metadata: Metadata = { title: "About Us", description: "About Team IT Creator Studio — a creator toolkit from Team IT Center, built for stock contributors and designers.", alternates: { canonical: "/about" }, openGraph: { url: "/about", type: "website", siteName: "Team IT Creator Studio", title: "About Us | Team IT Creator Studio", description: "Team IT Creator Studio is a creator toolkit from Team IT Center, built for stock contributors and designers.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "About Us | Team IT Creator Studio", description: "Team IT Creator Studio is a creator toolkit from Team IT Center, built for stock contributors and designers.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function AboutPage() {
   return (
@@ -15,7 +15,7 @@ export default function AboutPage() {
           <h2 className="pt-4 text-2xl font-bold text-navy">What we believe</h2>
           <ul className="list-disc space-y-2 pl-6"><li>Creators stay in control of their work and their rights.</li><li>Tools should be simple, fast and light — even on an 8 GB computer.</li><li>Clear warnings beat false promises, especially around intellectual property.</li></ul>
           <h2 className="pt-4 text-2xl font-bold text-navy">The eight products</h2>
-          <p>AI Motion Video Studio, Windows AI Image Upscaler (desktop app), Stock Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, the Script Collection, All Stock Tracker, Remove Background, the Event Calendar, and Prompt Engineering.</p>
+          <p>Video Studio, Image Upscaler (desktop app), Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, the Script Collection, All Stock Tracker, Remove Background, the Event Calendar, and Prompt Engineering.</p>
         </div>
       </section>
       <CtaSection />

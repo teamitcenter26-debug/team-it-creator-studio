@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Copyright & Intellectual Property Policy", description: "Copyright & Intellectual Property Policy for Team IT Creator Studio: respect for creators' rights, and how to report infringement.", alternates: { canonical: "/copyright-ip" }, openGraph: { url: "/copyright-ip", type: "website", siteName: "Team IT Creator Studio", title: "Copyright & IP Policy | Team IT Creator Studio", description: "How we handle copyright and IP." } };
+export const metadata: Metadata = { title: "Copyright & Intellectual Property Policy", description: "Copyright & Intellectual Property Policy for Team IT Creator Studio: respect creators' rights, keep the rights to your own work, and how to report infringement.", alternates: { canonical: "/copyright-ip" }, openGraph: { url: "/copyright-ip", type: "website", siteName: "Team IT Creator Studio", title: "Copyright & IP Policy | Team IT Creator Studio", description: "Respect creators' rights, keep the rights to your own work, and how to report infringement.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Copyright & IP Policy | Team IT Creator Studio", description: "Respect creators' rights, keep the rights to your own work, and how to report infringement.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function CopyrightIpPage() {
   return (

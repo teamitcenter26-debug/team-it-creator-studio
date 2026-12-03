@@ -349,12 +349,16 @@ export default function MetadataStudio({
     // through the check_quota RPC before any Gemini call. Paid users
     // skip the gate entirely. When the server check cannot be read,
     // the gate CLOSES (fail closed) — never open on a guess.
+    // The remaining allowance is kept for the parallel run below, so
+    // a batch never starts more files than the Free plan has left.
+    let batchAllowance: number | null = null;
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
         setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
         return;
       }
+      batchAllowance = check.used === null ? null : Math.max(0, check.limit - check.used);
     }
     const instruction = buildMetaInstruction(controls, platform, titleLength, keywordsCount, aiGenerated);
     const controller = new AbortController();
@@ -363,18 +367,22 @@ export default function MetadataStudio({
     busyRef.current = true;
     setBusy(true);
     try {
-      for (const file of targets) {
-        if (stopRef.current) break;
-        // Re-check the remaining quota inside the loop, before each
-        // file, so a batch stops the moment the quota is exhausted
-        // mid-batch (e.g. 2 left, 5 files queued → 2 generated).
-        if (quota.isFree && quota.userId) {
-          const check = await quota.checkLimit();
-          if (!check.allowed) {
-            setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
-            break;
-          }
-        }
+      // Parallel generation (bounded): images are independent, so up
+      // to 3 generate at once instead of one-by-one — a batch of 10
+      // finishes in roughly a third of the time. Concurrency stays
+      // capped at 3 so a burst does not hit the contributor's Gemini
+      // rate limit sooner. The Free-plan allowance was capped up front
+      // (batchAllowance); the server-side record is still the atomic
+      // backstop, so the daily count can never pass the limit however
+      // many calls race. A failure stops new files starting, exactly
+      // as the old sequential loop stopped the whole batch.
+      let runTargets = targets;
+      if (batchAllowance !== null && runTargets.length > batchAllowance) {
+        runTargets = runTargets.slice(0, batchAllowance);
+      }
+      let next = 0;
+      let failed = false;
+      const runOneFile = async (file: MetaFile) => {
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
@@ -391,7 +399,7 @@ export default function MetadataStudio({
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") {
             updateFile(file.id, { status: "ready" });
-            break;
+            return;
           }
           const message =
             e instanceof TypeError
@@ -402,10 +410,20 @@ export default function MetadataStudio({
                 ? e.message
                 : "Something went wrong. Please try again.";
           updateFile(file.id, { status: "error", error: message });
-          setError(message);
-          break;
+          if (!failed) {
+            failed = true;
+            setError(message);
+          }
         }
-      }
+      };
+      const workers = Array.from({ length: Math.min(3, runTargets.length) }, async () => {
+        while (!stopRef.current && !failed) {
+          const file = runTargets[next++];
+          if (!file) return;
+          await runOneFile(file);
+        }
+      });
+      await Promise.all(workers);
     } finally {
       busyRef.current = false;
       setBusy(false);

@@ -2,14 +2,14 @@
 
 /**
  * DownloadCard — the Windows download section of /image-upscaler.
- * LIVE (owner, 2026-12-02): v1.0.5 is verified and published — the
+ * LIVE (owner, 2026-12-03): v1.0.6 is verified and published — the
  * installer is hosted on the owner's Google Drive (the GitHub Releases
  * asset can only be uploaded from his PC, so Drive is the live source
- * for now). Version 1.0.5, Windows 10/11 64-bit, about 146 MB.
+ * for now). Version 1.0.6, Windows 10/11 64-bit, about 146 MB.
  * Rendered only inside ToolGate (active plan required).
  */
 export const DESKTOP_APP_DOWNLOAD_URL =
-  "https://drive.google.com/file/d/1PJQ0mAzWF5nfT4BLabFyfOFYcnt4560d/view?usp=drivesdk";
+  "https://drive.google.com/uc?export=download&id=1zvOzzejDkIFgkYmJ7Mc6Awm0CLNqBcPj";
 
 export default function DownloadCard() {
   return (
@@ -18,7 +18,7 @@ export default function DownloadCard() {
         <div>
           <h2 className="text-2xl font-bold text-navy">Download the desktop app</h2>
           <p className="mt-2 max-w-2xl text-slate-600">
-            Version 1.0.5 for Windows 10 and 11 (64-bit). About 146 MB. Once the download opens, install it, then log in
+            Version 1.0.6 for Windows 10 and 11 (64-bit). About 146 MB. Once the download opens, install it, then log in
             with the same email and password you use on this website — an active plan is required.
           </p>
           <p className="mt-2 text-sm text-slate-500">

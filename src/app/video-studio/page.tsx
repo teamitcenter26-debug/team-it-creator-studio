@@ -3,7 +3,7 @@ import MotionStudio from "@/components/MotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Video Studio — AI Motion Video Studio", description: "AI Motion Video Studio: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", alternates: { canonical: "/video-studio" }, openGraph: { url: "/video-studio", type: "website", siteName: "Team IT Creator Studio", title: "Video Studio | Team IT Creator Studio", description: "AI Motion Video Studio for creators." } };
+export const metadata: Metadata = { title: "Video Studio", description: "Video Studio: turn a still image into a short motion video with animation templates, a live preview, a Gemini key pool for motion suggestions, and a real WebM export — right in your browser.", alternates: { canonical: "/video-studio" }, openGraph: { url: "/video-studio", type: "website", siteName: "Team IT Creator Studio", title: "Video Studio | Team IT Creator Studio", description: "Turn a still image into a short motion video with animation templates, a live preview, Gemini motion suggestions and a real WebM export.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Video Studio | Team IT Creator Studio", description: "Turn a still image into a short motion video with animation templates, a live preview, Gemini motion suggestions and a real WebM export.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function VideoStudioPage() {
   return (
@@ -15,8 +15,8 @@ export default function VideoStudioPage() {
             columns="lg:grid-cols-2"
             bleed
             wide={[true, false, false]}
-            hideHeaderFor={["AI Motion Video Studio", "How it works", "About this tool"]}
-            titles={["AI Motion Video Studio", "How it works", "About this tool"]}
+            hideHeaderFor={["Video Studio", "How it works", "About this tool"]}
+            titles={["Video Studio", "How it works", "About this tool"]}
           >
             <ToolGate tool="Video Studio" next="/video-studio">
               <MotionStudio />

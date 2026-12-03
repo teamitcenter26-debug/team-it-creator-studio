@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "Cookie Policy", description: "Cookie Policy for Team IT Creator Studio: which cookies this site uses and how to control them.", alternates: { canonical: "/cookie-policy" }, openGraph: { url: "/cookie-policy", type: "website", siteName: "Team IT Creator Studio", title: "Cookie Policy | Team IT Creator Studio", description: "Cookies on this site." } };
+export const metadata: Metadata = { title: "Cookie Policy", description: "Cookie Policy for Team IT Creator Studio: the site uses only strictly necessary cookies and local storage to work — no advertising cookies, and no cookie data is sold.", alternates: { canonical: "/cookie-policy" }, openGraph: { url: "/cookie-policy", type: "website", siteName: "Team IT Creator Studio", title: "Cookie Policy | Team IT Creator Studio", description: "Only strictly necessary cookies and local storage — no advertising cookies, and no cookie data is sold.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Cookie Policy | Team IT Creator Studio", description: "Only strictly necessary cookies and local storage — no advertising cookies, and no cookie data is sold.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function CookiePolicyPage() {
   return (

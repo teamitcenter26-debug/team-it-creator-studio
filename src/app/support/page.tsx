@@ -4,11 +4,11 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics and contact form." } };
+export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker and Remove Background — plus a contact form.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker and Remove Background — plus a contact form.", images: ["/team-it-centre-logo.jpg"] } };
 
 const TOPICS = [
   { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
-  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.5) and system notes.", href: "/image-upscaler" },
+  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.6) and system notes.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
   { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
   { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place.", href: "/all-stock-tracker" },

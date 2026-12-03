@@ -4,7 +4,7 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ScriptLibrary from "@/components/ScriptLibrary";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Script Collection — Vector & Photoshop Scripts", description: "Script Collection: Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer. The owner adds new scripts with a title and description.", alternates: { canonical: "/vector-scripts" }, openGraph: { url: "/vector-scripts", type: "website", siteName: "Team IT Creator Studio", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts. Download the ZIP, unzip it, and use the .jsx file on your computer." } };
+export const metadata: Metadata = { title: "Script Collection — Vector & Photoshop Scripts", description: "Script Collection: Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer. The owner adds new scripts with a title and description.", alternates: { canonical: "/vector-scripts" }, openGraph: { url: "/vector-scripts", type: "website", siteName: "Team IT Creator Studio", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function VectorScriptsPage() {
   return (

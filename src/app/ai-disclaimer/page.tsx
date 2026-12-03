@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 
-export const metadata: Metadata = { title: "AI Disclaimer", description: "AI Disclaimer for Team IT Creator Studio: AI suggestions never guarantee IP clearance or stock acceptance.", alternates: { canonical: "/ai-disclaimer" }, openGraph: { url: "/ai-disclaimer", type: "website", siteName: "Team IT Creator Studio", title: "AI Disclaimer | Team IT Creator Studio", description: "What AI suggestions can and cannot do." } };
+export const metadata: Metadata = { title: "AI Disclaimer", description: "AI Disclaimer for Team IT Creator Studio: AI titles, keywords, prompts and risk warnings are suggestions only — they never guarantee IP clearance or stock acceptance, and you are responsible for the rights to your work.", alternates: { canonical: "/ai-disclaimer" }, openGraph: { url: "/ai-disclaimer", type: "website", siteName: "Team IT Creator Studio", title: "AI Disclaimer | Team IT Creator Studio", description: "AI suggestions are suggestions only — they never guarantee IP clearance or stock acceptance.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "AI Disclaimer | Team IT Creator Studio", description: "AI suggestions are suggestions only — they never guarantee IP clearance or stock acceptance.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function AiDisclaimerPage() {
   return (

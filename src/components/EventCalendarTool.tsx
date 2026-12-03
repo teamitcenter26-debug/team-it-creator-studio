@@ -12,6 +12,7 @@ import {
   getEventStatus,
   getEventsForYear,
   isActionable,
+  todayDhakaDate,
   type CalendarEvent,
 } from "@/lib/event-calendar-data";
 import { TOOL_USE_NOUNS, useToolDailyQuota } from "@/lib/toolQuota";
@@ -108,7 +109,7 @@ export default function EventCalendarTool() {
   const [category, setCategory] = useState("All categories");
   const [minScore, setMinScore] = useState(70);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [today] = useState(() => new Date());
+  const [today] = useState(() => todayDhakaDate());
   const [limitError, setLimitError] = useState("");
   /** Free-plan daily quota (owner, 2026-12-02): 10 downloads per day
       for Free users; paid plans and the owner are unlimited. The gate

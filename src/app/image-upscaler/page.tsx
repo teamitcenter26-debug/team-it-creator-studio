@@ -4,13 +4,13 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import DownloadCard from "@/components/DownloadCard";
 
-export const metadata: Metadata = { title: "Image Upscaler — Windows Desktop AI Image Upscaler", description: "The Team IT Creator Studio Image Upscaler for Windows — AI super-resolution on your own computer. Download version 1.0.5 for Windows 10 and 11; log in with your website email and password. Not a vector tool.", alternates: { canonical: "/image-upscaler" }, openGraph: { url: "/image-upscaler", type: "website", siteName: "Team IT Creator Studio", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop AI Image Upscaler." } };
+export const metadata: Metadata = { title: "Image Upscaler", description: "The Team IT Creator Studio Image Upscaler for Windows — AI super-resolution on your own computer. Download version 1.0.6 for Windows 10 and 11; log in with your website email and password. Not a vector tool.", alternates: { canonical: "/image-upscaler" }, openGraph: { url: "/image-upscaler", type: "website", siteName: "Team IT Creator Studio", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop Image Upscaler (version 1.0.6) for Windows 10 and 11 — AI super-resolution on your own computer.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop Image Upscaler (version 1.0.6) for Windows 10 and 11 — AI super-resolution on your own computer.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function ImageUpscalerPage() {
   return (
     <>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Image Upscaler" title="Windows Desktop AI Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
+        <SectionHeading align="left" eyebrow="Image Upscaler" title="Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
 
         <div className="mt-4">
           <PanelWorkspace

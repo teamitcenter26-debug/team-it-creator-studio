@@ -24,8 +24,9 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: `${SITE_NAME} — Creator tools for stock contributors`,
     description: SITE_DESCRIPTION,
+    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: SITE_NAME }],
   },
-  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION },
+  twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: ["/team-it-centre-logo.jpg"] },
   robots: { index: true, follow: true },
 };
 

@@ -6,10 +6,12 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 import { checkQuotaRpc, getAppConfigInt, recordQuotaUseRpc, todayDhaka } from "@/lib/dailyLimit";
 
 /**
- * Free-plan DAILY quota for the two newest tools (owner, 2026-12-02):
- * Event Calendar (10 downloads/day) and Prompt Engineering
- * (10 prompt generations/day). PricingCard already promises both
- * limits on the Free card; this module enforces them.
+ * Free-plan DAILY quota for the newer tools (owner, 2026-12-02):
+ * Event Calendar (10 downloads/day), Prompt Engineering
+ * (10 prompt generations/day) and Image to Prompt (10 image prompts
+ * per day, owner, 2026-12-03 — its own counter, separate from the
+ * Metadata Generator counter, H3 fix). PricingCard already promises
+ * these limits on the Free card; this module enforces them.
  *
  * - FREE plan: 10 uses per Asia/Dhaka calendar day, then the action
  *   locks until tomorrow (or until they buy a paid plan).
@@ -53,18 +55,20 @@ import { checkQuotaRpc, getAppConfigInt, recordQuotaUseRpc, todayDhaka } from "@
 
 export const DEFAULT_TOOL_DAILY_LIMIT = 10;
 
-export type ToolQuotaKind = "event-calendar" | "prompt-engineering";
+export type ToolQuotaKind = "event-calendar" | "prompt-engineering" | "image-to-prompt";
 
 /** app_config key holding the Free daily limit for each tool. */
 const LIMIT_KEYS: Record<ToolQuotaKind, string> = {
   "event-calendar": "free_daily_event_calendar_limit",
   "prompt-engineering": "free_daily_prompt_limit",
+  "image-to-prompt": "free_daily_image_to_prompt_limit",
 };
 
 /** Noun used in the counter and lock messages for each tool. */
 export const TOOL_USE_NOUNS: Record<ToolQuotaKind, string> = {
   "event-calendar": "downloads",
   "prompt-engineering": "prompt generations",
+  "image-to-prompt": "image prompts",
 };
 
 /** Read the Free daily limit for one tool from app_config; 10 when unreadable. */
@@ -155,7 +159,7 @@ export type ToolDailyQuota = {
 };
 
 /**
- * Hook the two new tools use: loads the session user, their plan,
+ * Hook the newer tools use: loads the session user, their plan,
  * the configured daily limit and today's usage once on mount.
  * Paid users and the owner are never gated; Free users are gated
  * only when the usage row can actually be read.
