@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Support", description: "Support for 
 
 const TOPICS = [
   { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
-  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.6) and system notes.", href: "/image-upscaler" },
+  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.8) and system notes.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
   { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
   { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place.", href: "/all-stock-tracker" },
