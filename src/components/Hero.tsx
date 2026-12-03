@@ -57,7 +57,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
     {
       eyebrow: "Scripts",
       title: "Script Collection",
-      subtitle: "Useful Vector and Photoshop scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer.",
+      subtitle: "Useful Vector and Photoshop scripts, each with a description. Download the ZIP, unzip it, and use the .jsx file on your computer.",
       buttons: [{ label: "Browse the Script Collection", href: "/vector-scripts", primary: true }],
     },
     {

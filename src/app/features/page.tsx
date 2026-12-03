@@ -10,7 +10,7 @@ const FEATURES = [
   { t: "Desktop image upscaling", d: "Upscale on Windows, on your own PC — no upload needed in the planned app." },
   { t: "Four-marketplace metadata", d: "Titles, descriptions and keywords shaped for Adobe Stock, Shutterstock, Freepik and Dreamstime." },
   { t: "IP Risk Checker warnings", d: "GREEN, YELLOW and RED warnings for Adobe Stock drafts — a warning aid, never a guarantee." },
-  { t: "Illustrator scripts, copy-ready", d: "View the code, copy it or download the .jsx file, and run it in your own Illustrator." },
+  { t: "Illustrator scripts, ZIP download", d: "Download the ZIP, unzip it, and use the .jsx file in your own Illustrator." },
   { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place." },
   { t: "Remove Background, 4x", d: "Remove the background from any image and download the transparent PNG at 4x." },
   { t: "Light and mobile-first", d: "Clean pages that load fast and stay usable on phones and low-memory PCs." },
@@ -25,7 +25,7 @@ export default function FeaturesPage() {
           <ProductCard icon="🎬" title="AI Motion Video Studio" description="Motion video from images and ideas, with guided steps." href="/video-studio" linkLabel="Explore Video Studio" />
           <ProductCard icon="🖼️" title="Windows AI Image Upscaler" description="Separate Windows desktop app for AI upscaling." href="/image-upscaler" linkLabel="Explore Image Upscaler" note="Windows desktop app" />
           <ProductCard icon="🏷️" title="Stock Metadata Generator" description="Metadata for four marketplaces, with IP risk warnings." href="/metadata-generator" linkLabel="Explore Metadata Generator" />
-          <ProductCard icon="✒️" title="Script Collection" description="Code Viewer, Copy Code and Download." href="/vector-scripts" linkLabel="Explore Script Collection" note="Download .jsx included" />
+          <ProductCard icon="✒️" title="Script Collection" description="Download the ZIP, unzip it, and use the .jsx file." href="/vector-scripts" linkLabel="Explore Script Collection" note="Download ZIP included" />
           <ProductCard icon="📊" title="All Stock Tracker" description="Adobe Stock and Shutterstock trackers in one place." href="/all-stock-tracker" linkLabel="Explore All Stock Tracker" />
           <ProductCard icon="✂️" title="Remove Background" description="Remove the background from any image and download the result at 4x." href="/remove-background" linkLabel="Explore Remove Background" note="Paid plans only" />
           <ProductCard icon="📅" title="Event Calendar" description="Master event map for 2026–2030 — plan uploads and copy the best keywords." href="/event-calendar" linkLabel="Explore Event Calendar" />

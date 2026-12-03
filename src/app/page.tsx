@@ -95,7 +95,7 @@ export default function HomePage() {
       {/* Script Collection Overview */}
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Scripts" title="Script Collection" description="Useful Vector and Photoshop scripts, each with a description. Copy the code, or download the .jsx file and save it on your computer." />
+          <SectionHeading eyebrow="Scripts" title="Script Collection" description="Useful Vector and Photoshop scripts, each with a description. Download the ZIP, unzip it, and use the .jsx file on your computer." />
           <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Collection →</Link>
         </div>
       </section>

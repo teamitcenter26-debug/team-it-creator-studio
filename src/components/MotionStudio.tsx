@@ -9,10 +9,18 @@ import {
   prepareForApi,
 } from "@/lib/gemini";
 import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "@/components/StudioControls";
+import {
+  drawObservedFrame,
+  nearestDuration,
+  parseObservedScene,
+  referenceScenePrompt,
+  sceneIsUsable,
+  type ObservedScene,
+} from "@/components/referenceMotion";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear";
+type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference";
 type Ratio = "16:9" | "9:16" | "1:1";
 type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
@@ -27,6 +35,7 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
   { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
   { id: "finchart", name: "Financial Growth Chart", desc: "Four quarterly bars rise one by one with a glowing trend arrow — no photo needed." },
+  { id: "reference", name: "Reference Match", desc: "Recreates your reference — its own elements animate with the observed timing. No photo needed." },
   { id: "sale", name: "Sale Banner", desc: "Bold SALE banner slides in with a glowing badge and accent shapes — no photo needed." },
   { id: "eid", name: "Eid Mubarak", desc: "Crescent moon and twinkling stars glow over a warm greeting — no photo needed." },
   { id: "newyear", name: "New Year Countdown", desc: "Numbers count down, then fireworks sparkles burst over the greeting — no photo needed." },
@@ -72,6 +81,8 @@ type ReferenceLook = {
   palette: string[];
   direction: "left" | "right" | null;
   pace: "slow" | "normal" | "fast";
+  /** How many elements the generic engine observed (reference style only). */
+  elements?: number;
 };
 
 /** One render in the sequential queue. Settings are snapshotted at queue time. */
@@ -109,7 +120,7 @@ function mulberry32(seed: number) {
 
 /** True for the procedural animated backgrounds, which need no uploaded image. */
 function isProceduralStyle(style: MotionStyle) {
-  return style === "starfield" || style === "bargraph" || style === "finchart" || style === "sale" || style === "eid" || style === "newyear";
+  return style === "starfield" || style === "bargraph" || style === "finchart" || style === "sale" || style === "eid" || style === "newyear" || style === "reference";
 }
 
 /** Soft radial glow sprite, pre-rendered once and reused for stars and glows. */
@@ -478,8 +489,10 @@ function drawBarGraphFrame(ctx: CanvasRenderingContext2D, W: number, H: number, 
   }
 }
 
-/** Quarterly bar heights as a fraction of the chart area above the baseline. */
-const FINCHART_HEIGHTS = [0.38, 0.56, 0.74, 0.95];
+/** Quarterly bar heights as a fraction of the chart area above the baseline.
+ * Q4 is > 1 on purpose: in the owner's reference the Q4 bar overflows above
+ * the top edge of the card (its top sits at ~0.074H, above cardY0 = 0.10H). */
+const FINCHART_HEIGHTS = [0.38, 0.56, 0.74, 1.19];
 /** Default bar colours, top -> mid (owner's reference: pink, orange, yellow, purple/blue). */
 const FINCHART_COLORS: [string, string][] = [
   ["#f472b6", "#be185d"],
@@ -528,10 +541,11 @@ function rrTop(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
  * Procedural "Financial Growth Chart" — matches the owner's reference video:
  * dark navy grid backdrop, a rounded card with a header strip
  * ("FINANCIAL PERFORMANCE & GROWTH TRAJECTORY"), four bars rising one by
- * one (Q1 pink, Q2 orange, Q3 yellow, Q4 purple/blue, tallest), a glowing
- * cyan trend line with an arrow that draws across the bar tops as they rise,
- * Q1–Q4 axis labels, and a "TOTAL GROWTH +284.5%" badge. `t` is 0..1 across
- * the clip. `palette` (from reference matching) replaces the four bar-top
+ * one (Q1 pink, Q2 orange, Q3 yellow, Q4 purple/blue, tallest — Q4 is tall
+ * enough to overflow above the card's top edge, as in the reference), a glowing
+ * cyan trend line with an arrow that draws across the bar tops as they rise
+ * and STOPS at the top of Q3 (it never goes to Q4), Q1–Q4 axis labels, and a
+ * "TOTAL GROWTH +284.5%" badge. `t` is 0..1 across the clip. `palette` (from reference matching) replaces the four bar-top
  * colours when supplied. The chart fills the frame — a supplied reference
  * image is NOT drawn over it, because the image's flat pixels cannot be
  * split into moving elements; the look is recreated procedurally.
@@ -704,8 +718,9 @@ function drawFinChartFrame(
   });
   ctx.textAlign = "left";
 
-  // Glowing cyan trend line, drawn across the bar tops as they rise.
-  const topPts = centers.map((cx, i) => ({
+  // Glowing cyan trend line, drawn across the bar tops as they rise — but it
+  // STOPS at the top of Q3, like the owner's reference (it never goes to Q4).
+  const topPts = centers.slice(0, 3).map((cx, i) => ({
     x: cx,
     y: baseline - FINCHART_HEIGHTS[i]! * chartH - H * 0.015,
   }));
@@ -1279,7 +1294,9 @@ function drawMotionFrame(
   H: number,
   style: MotionStyle,
   t: number,
-  palette?: string[]
+  palette?: string[],
+  scene?: ObservedScene | null,
+  clipSeconds = 10
 ) {
   // Procedural animated backgrounds — drawn with no photo, or with the
   // user's photo placed over the background (the backdrop stays visible).
@@ -1318,6 +1335,21 @@ function drawMotionFrame(
     // reference image is not overlaid.
     drawNewYearFrame(ctx, W, H, t);
     return;
+  }
+  if (style === "reference") {
+    // Generic element-motion engine: when Gemini observed a usable scene,
+    // its own elements animate with the observed timing (data-driven, no
+    // per-reference template). Otherwise fall through to camera motion on
+    // the image — or a plain navy frame when there is no image at all.
+    if (scene && sceneIsUsable(scene)) {
+      drawObservedFrame(ctx, W, H, scene, t * clipSeconds);
+      return;
+    }
+    if (!img) {
+      ctx.fillStyle = "#08276a";
+      ctx.fillRect(0, 0, W, H);
+      return;
+    }
   }
   if (!img) return;
   ctx.fillStyle = "#08276a";
@@ -1403,6 +1435,11 @@ export default function MotionStudio() {
   /** Bar palette from the last reference match, read by the canvas draw
       calls (refs stay fresh inside the preview/render callbacks). */
   const paletteRef = useRef<string[]>([]);
+  /** Observed scene from the last reference match — the generic engine's
+      input, read by the canvas draw calls the same way. */
+  const sceneRef = useRef<ObservedScene | null>(null);
+  /** Name of a reference video, when one was uploaded (still images use imageName). */
+  const [videoRefName, setVideoRefName] = useState("");
   const lastMatchedUrlRef = useRef("");
   const matchSeqRef = useRef(0);
 
@@ -1410,6 +1447,7 @@ export default function MotionStudio() {
   const clearReferenceLook = useCallback(() => {
     setReferenceLook(null);
     paletteRef.current = [];
+    sceneRef.current = null;
     setMatchNote("");
   }, []);
 
@@ -1479,7 +1517,7 @@ export default function MotionStudio() {
         ctx.fillRect(0, 0, previewDims.w, previewDims.h);
         return;
       }
-      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current);
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current, sceneRef.current, PREVIEW_LOOP_S);
     },
     [previewDims, style]
   );
@@ -1551,6 +1589,7 @@ export default function MotionStudio() {
       img.onload = () => {
         imgRef.current = img;
         setHasImage(true);
+        setVideoRefName("");
         setImageName(name);
         setImageDataUrl(src);
         setSourceSize({ w: img.width, h: img.height });
@@ -1570,7 +1609,9 @@ export default function MotionStudio() {
 
   const loadFile = (file: File) => {
     if (file.type.startsWith("video/")) {
-      setError("Video files are not supported yet — motion is applied to still images (JPG, PNG or WebP).");
+      // Reference video: frames are sampled and observed; the engine
+      // redraws the observed motion — the video itself is never played.
+      void loadVideoReference(file);
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
@@ -1677,14 +1718,18 @@ export default function MotionStudio() {
   };
 
   /**
-   * Reference matching — Gemini OBSERVES the uploaded reference image and
-   * describes it; the motion engine then recreates that look with the
-   * best-matching template. This is not AI video generation: no model here
-   * makes video, and the flat pixels of the image cannot be split into
-   * separate moving elements. Gemini only looks; the canvas draws.
+   * Reference matching — Gemini OBSERVES the uploaded reference image (or
+   * the frame sheet of a reference video) and describes it; the motion
+   * engine then recreates that look. First pass picks the best-matching
+   * template (the old behaviour, kept as the fallback). Second pass asks
+   * for the element-level scene — when that returns usable elements, the
+   * generic engine draws the reference's own elements with their observed
+   * timing instead of a fixed template. This is not AI video generation:
+   * no model here makes video, and the flat pixels of the image cannot be
+   * split into separate moving elements. Gemini only looks; the canvas draws.
    */
   const observeReference = useCallback(
-    async (dataUrl: string) => {
+    async (dataUrl: string, videoDurationSeconds?: number) => {
       if (!gemini.keySaved) {
         setMatchNote(
           "Reference matching needs your own Gemini key — save one with “Set Gemini key” above. Until then, pick any template below — the video is still drawn by the motion engine."
@@ -1745,6 +1790,32 @@ export default function MotionStudio() {
         setDuration(nextDuration);
         setProgress(0);
         drawPreview(0);
+        // Second pass — element-level scene for the generic engine. A
+        // usable scene replaces the template match with the reference's
+        // own elements and timing; anything else keeps the match above.
+        try {
+          const sceneResult = await callGeminiWithPool(
+            gemini.keys,
+            gemini.activeId,
+            referenceScenePrompt(videoDurationSeconds),
+            image
+          );
+          if (seq !== matchSeqRef.current) return;
+          const scene = parseObservedScene(sceneResult.text);
+          if (sceneIsUsable(scene)) {
+            sceneRef.current = scene;
+            setReferenceLook((prev) => (prev ? { ...prev, elements: scene.elements.length } : prev));
+            setStyle("reference");
+            setDuration(nearestDuration(scene.duration));
+            setProgress(0);
+            drawPreview(0);
+          } else {
+            sceneRef.current = null;
+          }
+        } catch {
+          // Scene observation failed — the template match above still stands.
+          sceneRef.current = null;
+        }
       } catch (e) {
         if (seq === matchSeqRef.current && !(e instanceof DOMException && e.name === "AbortError")) {
           setMatchNote("Could not read this reference — pick a template below. (The video is still drawn by the motion engine.)");
@@ -1764,9 +1835,68 @@ export default function MotionStudio() {
     lastMatchedUrlRef.current = imageDataUrl;
     setReferenceLook(null);
     paletteRef.current = [];
+    sceneRef.current = null;
     setMatchNote("");
     void observeReference(imageDataUrl);
   }, [hasImage, imageDataUrl, observeReference]);
+
+  /**
+   * Reference video: sample 5 frames across its length into one contact
+   * sheet and let Gemini observe layout + motion timing from it. The video
+   * itself is never played as the output — the engine redraws the observed
+   * elements. The sheet is used only for observation, never as the image.
+   */
+  const loadVideoReference = useCallback(
+    async (file: File) => {
+      setError("");
+      setVideoRefName(file.name);
+      setImageName(file.name);
+      const url = URL.createObjectURL(file);
+      const video = document.createElement("video");
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = "auto";
+      video.src = url;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          video.onloadedmetadata = () => resolve();
+          video.onerror = () => reject(new Error("That video could not be read."));
+        });
+        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
+        const tileW = 640;
+        const tileH = 360;
+        const sheet = document.createElement("canvas");
+        sheet.width = tileW * 5;
+        sheet.height = tileH;
+        const sctx = sheet.getContext("2d");
+        if (!sctx) throw new Error("This browser cannot read video frames.");
+        for (let i = 0; i < 5; i++) {
+          const seekTo = Math.min(duration - 0.05, Math.max(0, duration * (0.1 + i * 0.2)));
+          await new Promise<void>((resolve) => {
+            const onSeek = () => {
+              video.removeEventListener("seeked", onSeek);
+              resolve();
+            };
+            video.addEventListener("seeked", onSeek);
+            video.currentTime = seekTo;
+          });
+          sctx.drawImage(video, i * tileW, 0, tileW, tileH);
+        }
+        const sheetUrl = sheet.toDataURL("image/jpeg", 0.85);
+        lastMatchedUrlRef.current = "";
+        setReferenceLook(null);
+        paletteRef.current = [];
+        sceneRef.current = null;
+        setMatchNote("");
+        await observeReference(sheetUrl, duration);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "That video could not be read. Please try an MP4 or WebM file.");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
+    [observeReference]
+  );
 
   const savePreset = () => {
     const name = presetName.trim();
@@ -1899,14 +2029,16 @@ export default function MotionStudio() {
         });
         // Reference-matched palette, snapshotted for this render.
         const palette = paletteRef.current;
+        // Observed scene, snapshotted for this render (reference style).
+        const scene = sceneRef.current;
         recorder.start();
         await new Promise<void>((resolve) => {
           const start = performance.now();
           const tick = (now: number) => {
             const t = Math.min((now - start) / (s.duration * 1000), 1);
-            drawMotionFrame(octx, img, s.w, s.h, s.style, t, palette);
+            drawMotionFrame(octx, img, s.w, s.h, s.style, t, palette, scene, s.duration);
             if (pctx && previewCanvas) {
-              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t, palette);
+              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t, palette, scene, s.duration);
             }
             setJob({ progress: t });
             if (t < 1) {
@@ -2013,12 +2145,13 @@ export default function MotionStudio() {
           >
             <p className="text-sm font-semibold text-slate-200">Drag image here, or click to browse</p>
             <p className="mt-1 text-xs text-slate-500">
-              Supports JPG, PNG, WebP. Video files are not supported yet — motion is applied to still images.
+              Supports JPG, PNG, WebP — or a reference video (MP4/WebM): Gemini samples frames across it and the engine
+              redraws its motion.
             </p>
             <input
               id="vs-file-input"
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -2031,6 +2164,11 @@ export default function MotionStudio() {
             <p className="mt-2 text-xs text-slate-400">
               Loaded: {imageName}
               {sourceSize ? ` (${sourceSize.w} × ${sourceSize.h})` : ""}
+            </p>
+          )}
+          {videoRefName && !hasImage && (
+            <p className="mt-2 text-xs text-slate-400">
+              Reference video: {videoRefName} — frames sampled for motion timing.
             </p>
           )}
 
@@ -2052,7 +2190,7 @@ export default function MotionStudio() {
           </div>
 
           {/* Reference match — what Gemini saw in the uploaded image */}
-          {hasImage && (
+          {(hasImage || videoRefName) && (
             <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
               {matching ? (
                 <p className="text-sm font-semibold text-slate-200">✦ Matching your reference…</p>
@@ -2066,6 +2204,9 @@ export default function MotionStudio() {
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
                     Using: {TEMPLATES.find((t) => t.id === style)?.name ?? style} • {duration}s
                     {referenceLook.palette.length > 0 && style === "finchart" ? " • bar colours taken from your reference" : ""}
+                    {style === "reference" && referenceLook.elements
+                      ? ` • ${referenceLook.elements} observed elements animate with the reference timing`
+                      : ""}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-500">
                     Gemini only observes the reference — the video itself is drawn by the motion engine.

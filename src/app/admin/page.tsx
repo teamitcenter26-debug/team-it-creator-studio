@@ -123,8 +123,10 @@ export default function AdminDashboardPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState("");
   const [setupMissing, setSetupMissing] = useState(false);
-  // Scripts uploaded from here (public.scripts, site-wide) — Vector
-  // and Photoshop, chosen per upload (public.scripts.category).
+  // Scripts uploaded from here (public.scripts, site-wide). Vector and
+  // Photoshop are two fully separate interfaces inside this section
+  // (owner, 2026-12-03): the open view fixes the category
+  // (public.scripts.category), so the two are never shown together.
   const [scripts, setScripts] = useState<Script[]>([]);
   const [scriptsMissing, setScriptsMissing] = useState(false);
   // Contact form messages (public.contact_messages) — newest first.
@@ -133,7 +135,10 @@ export default function AdminDashboardPage() {
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
   const [sCategory, setSCategory] = useState<"vector" | "photoshop">("vector");
-  const [sListTab, setSListTab] = useState<"vector" | "photoshop">("vector");
+  // Which script collection is open: null = the two options
+  // (Vector Scripts / Photoshop Scripts); otherwise only that
+  // collection's own upload form + list is shown.
+  const [sView, setSView] = useState<"vector" | "photoshop" | null>(null);
   const [sCode, setSCode] = useState("");
   const [sFileName, setSFileName] = useState("");
   // ZIP upload — the scripts found inside the chosen ZIP (one row each).
@@ -146,7 +151,7 @@ export default function AdminDashboardPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const vectorScripts = scripts.filter((s) => s.category !== "photoshop");
   const photoshopScripts = scripts.filter((s) => s.category === "photoshop");
-  const shownScripts = sListTab === "photoshop" ? photoshopScripts : vectorScripts;
+  const viewScripts = sView === "photoshop" ? photoshopScripts : vectorScripts;
   // Student discount codes (owner, 2026-11-30) — the list stays
   // empty when the discount-codes table is not set up yet.
   const [codes, setCodes] = useState<DiscountCode[]>([]);
@@ -567,6 +572,52 @@ export default function AdminDashboardPage() {
     }
   };
 
+  /** Clear the script upload form (title, code, file/ZIP, messages). */
+  const clearScriptForm = () => {
+    setSTitle("");
+    setSDescription("");
+    setSCode("");
+    setSFileName("");
+    setSZipFiles([]);
+    setSZipName("");
+    setSZipSkipped([]);
+    setSError("");
+    setSSaved("");
+  };
+
+  /** Open one collection's own interface — its upload form fixes the
+   *  category to that collection, so Vector and Photoshop never mix. */
+  const openScriptsView = (view: "vector" | "photoshop") => {
+    setSCategory(view);
+    setSView(view);
+    clearScriptForm();
+  };
+
+  /** Back from a collection to the two options. */
+  const backToScriptsOptions = () => {
+    setSView(null);
+    clearScriptForm();
+  };
+
+  /** Header of the Script Collection section: while a collection is
+   *  open, the first click goes back to the two options (the section
+   *  stays open); otherwise it opens / closes the section as usual.
+   *  Opening the section always starts at the two options. */
+  const toggleScriptsSection = () => {
+    if (isSectionOpen("scripts")) {
+      if (sView !== null) {
+        setSView(null);
+        clearScriptForm();
+        return;
+      }
+      toggleSection("scripts");
+      return;
+    }
+    setSView(null);
+    clearScriptForm();
+    toggleSection("scripts");
+  };
+
   const onScriptFile = (file: File | undefined) => {
     if (!file) return;
     if (/\.zip$/i.test(file.name)) {
@@ -715,7 +766,7 @@ export default function AdminDashboardPage() {
       }
       return;
     }
-    setSSaved(`“${sTitle.trim()}” uploaded under ${categoryLabel} — it now shows in the ${categoryLabel} Scripts tab of the Script Collection for all contributors.`);
+    setSSaved(`“${sTitle.trim()}” uploaded under ${categoryLabel} — it now shows under ${categoryLabel} Scripts in the Script Collection for all contributors.`);
     setSTitle("");
     setSDescription("");
     setSCode("");
@@ -1288,13 +1339,53 @@ export default function AdminDashboardPage() {
             {shutterTokenMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${shutterTokenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{shutterTokenMessage}</p>}
           </AdminSection>
 
-          <AdminSection id="scripts" title="Script Collection" badge={String(scripts.length)} open={isSectionOpen("scripts")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">Upload a script here and it appears in the Script Collection for all contributors — under Vector Scripts or Photoshop Scripts, whichever category you pick below.</p>
+          <AdminSection id="scripts" title="Script Collection" badge={String(scripts.length)} open={isSectionOpen("scripts")} onToggle={toggleScriptsSection}>
             {scriptsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then reload this page.
               </p>
             )}
+            {sView === null ? (
+              <>
+                <p className="text-sm text-slate-600">Two separate collections — open one to upload scripts and manage its list. Vector and Photoshop are never shown together.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => openScriptsView("vector")}
+                    className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
+                  >
+                    <span className="block text-base font-bold text-navy">Vector Scripts</span>
+                    <span className="mt-1 block text-sm text-slate-600">
+                      {vectorScripts.length} script{vectorScripts.length === 1 ? "" : "s"} — Illustrator scripts
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openScriptsView("photoshop")}
+                    className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
+                  >
+                    <span className="block text-base font-bold text-navy">Photoshop Scripts</span>
+                    <span className="mt-1 block text-sm text-slate-600">
+                      {photoshopScripts.length} script{photoshopScripts.length === 1 ? "" : "s"} — Photoshop scripts
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={backToScriptsOptions}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
+                >
+                  ← All script collections
+                </button>
+                <h3 className="mt-4 text-lg font-bold text-navy">
+                  {sView === "photoshop" ? "Photoshop Scripts" : "Vector Scripts"} ({viewScripts.length})
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Upload a {sView === "photoshop" ? "Photoshop" : "Vector"} script here — it appears in the Script Collection for all contributors, under {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts.
+                </p>
             <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
               <label className="block text-sm font-semibold text-navy" htmlFor="admin-script-title">Script title</label>
               <input
@@ -1317,38 +1408,12 @@ export default function AdminDashboardPage() {
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
 
-              <fieldset className="mt-4">
-                <legend className="text-sm font-semibold text-navy">Category — where will this script appear?</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <label className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${sCategory === "vector" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                    <input
-                      type="radio"
-                      name="admin-script-category"
-                      value="vector"
-                      checked={sCategory === "vector"}
-                      onChange={() => setSCategory("vector")}
-                      className="mr-2 accent-navy"
-                    />
-                    Vector
-                  </label>
-                  <label className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${sCategory === "photoshop" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                    <input
-                      type="radio"
-                      name="admin-script-category"
-                      value="photoshop"
-                      checked={sCategory === "photoshop"}
-                      onChange={() => setSCategory("photoshop")}
-                      className="mr-2 accent-navy"
-                    />
-                    Photoshop
-                  </label>
-                </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  {sCategory === "vector"
-                    ? "Shows under Vector Scripts in the Script Collection (Illustrator scripts)."
-                    : "Shows under Photoshop Scripts in the Script Collection (Photoshop scripts)."}
-                </p>
-              </fieldset>
+              <p className="mt-4 rounded-lg border border-slate-200 bg-bg px-3 py-2 text-sm text-slate-700">
+                Category: <strong className="text-navy">{sView === "photoshop" ? "Photoshop" : "Vector"}</strong>
+                {" — uploads from this page go under "}
+                {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts
+                {sView === "photoshop" ? " (Photoshop scripts)." : " (Illustrator scripts)."}
+              </p>
 
               <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-code">Script code</label>
               <textarea
@@ -1367,7 +1432,7 @@ export default function AdminDashboardPage() {
                   <input type="file" accept=".jsx,.js,.txt,.zip" className="hidden" onChange={(e) => onScriptFile(e.target.files?.[0])} />
                 </label>
                 {sFileName && <span className="text-xs text-slate-500">Loaded: {sFileName}</span>}
-                <p className="w-full text-xs text-slate-500">A ZIP can hold many scripts — every .jsx, .js or .txt inside is added as its own script, all under the category and description above.</p>
+                <p className="w-full text-xs text-slate-500">A ZIP can hold many scripts — every .jsx, .js or .txt inside is added as its own script, all under {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts, with the description above.</p>
               </div>
 
               {sZipFiles.length > 0 && (
@@ -1392,35 +1457,24 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setSListTab("vector")} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${sListTab === "vector" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                Vector Scripts ({vectorScripts.length})
-              </button>
-              <button type="button" onClick={() => setSListTab("photoshop")} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${sListTab === "photoshop" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                Photoshop Scripts ({photoshopScripts.length})
-              </button>
-            </div>
-            {shownScripts.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{sListTab === "photoshop" ? "No Photoshop scripts yet." : "No Vector scripts yet."}</p>
-            ) : (
-              <div className="mt-3 space-y-3">
-                {shownScripts.map((s) => (
-                  <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div>
-                      <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
-                        {s.title}
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.category === "photoshop" ? "bg-cyan/15 text-cyan-dark" : "bg-navy/10 text-navy"}`}>
-                          {scriptCategoryLabel(s.category)}
-                        </span>
-                      </p>
-                      <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
-                    </div>
-                    <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingId === s.id ? "Deleting…" : "Delete"}
-                    </button>
-                  </article>
-                ))}
-              </div>
+              {viewScripts.length === 0 ? (
+                <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{sView === "photoshop" ? "No Photoshop scripts yet." : "No Vector scripts yet."}</p>
+              ) : (
+                <div className="mt-8 space-y-3">
+                  {viewScripts.map((s) => (
+                    <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                      <div>
+                        <p className="font-semibold text-navy">{s.title}</p>
+                        <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
+                      </div>
+                      <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {deletingId === s.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+              </>
             )}
           </AdminSection>
 
