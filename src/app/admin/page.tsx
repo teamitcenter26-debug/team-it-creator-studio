@@ -711,21 +711,23 @@ export default function AdminDashboardPage() {
     if (data) setCertificates(data as CertificateRecord[]);
   };
 
-  /** Create a paid class (owner, 2026-12-06): title, price in ৳,
-   *  description. Class names and prices are his — nothing is
-   *  invented here; he types them in the form. */
-  const createPaidClass = async () => {
+  /** Insert a paid class from the create form. Returns the new class
+   *  id, or null when validation/insert fails. Shared by "Create
+   *  class" and by the video buttons in the create box, which create
+   *  the class first so the upload is visible before any class
+   *  exists (owner, 2026-12-06 ~15:31). */
+  const insertPaidClass = async (): Promise<string | null> => {
     const supabase = getSupabase();
-    if (!supabase) return;
+    if (!supabase) return null;
     const title = newClassTitle.trim();
     const price = parseInt(newClassPrice.trim(), 10);
     if (!title) {
       setPaidClassesError("Enter a class title first.");
-      return;
+      return null;
     }
     if (!Number.isFinite(price) || price < 0) {
       setPaidClassesError("Enter the class price in taka (0 or more).");
-      return;
+      return null;
     }
     setPaidClassesError("");
     setClassSaved("");
@@ -743,18 +745,55 @@ export default function AdminDashboardPage() {
     if (error) {
       if (isMissingTableError(error.message)) setPaidClassesMissing(true);
       else setPaidClassesError(error.message);
-      return;
+      return null;
     }
     setNewClassTitle("");
     setNewClassPrice("");
     setNewClassDescription("");
-    setClassSaved("Class created — add its first video below.");
     await loadPaidClassesOnly();
+    return createdClass ? createdClass.id : null;
+  };
+
+  /** Create a paid class (owner, 2026-12-06): title, price in ৳,
+   *  description. Class names and prices are his — nothing is
+   *  invented here; he types them in the form. */
+  const createPaidClass = async () => {
+    const classId = await insertPaidClass();
+    if (!classId) return;
+    setClassSaved("Class created — add its first video below.");
     // The video-upload form opens right away for the new class
     // (owner, 2026-12-06): with no class yet there was no upload
     // visible anywhere, so the owner saw no video-upload option.
     clearVideoForm();
-    if (createdClass) setVideoClassId(createdClass.id);
+    setVideoClassId(classId);
+  };
+
+  /** Create the class from the create box, then add the video that
+   *  is already picked in the box (owner, 2026-12-06 ~15:31): the
+   *  upload fields live in the create flow itself, so the upload
+   *  option is visible on the tab before any class exists. The
+   *  per-class form then opens on the new class, so the owner sees
+   *  the video there too. */
+  const createClassAndUploadVideo = async () => {
+    if (!videoFile) {
+      setPaidClassesError("Choose a video file first.");
+      return;
+    }
+    const classId = await insertPaidClass();
+    if (!classId) return;
+    await uploadClassVideo(classId);
+    setVideoClassId(classId);
+  };
+
+  const createClassAndAddYouTubeVideo = async () => {
+    if (!videoYouTubeUrl.trim()) {
+      setPaidClassesError("Paste a YouTube link first.");
+      return;
+    }
+    const classId = await insertPaidClass();
+    if (!classId) return;
+    await addYouTubeVideo(classId);
+    setVideoClassId(classId);
   };
 
   /** Change a class price (owner, 2026-12-06 ~13:38): the price is
@@ -1501,9 +1540,11 @@ export default function AdminDashboardPage() {
 
         {/* Top tab bar (owner, 2026-12-06): every section is a tab up
             here — nothing stacked below. Sticky, so the bar stays put
-            while the section below scrolls. */}
-        <div className="sticky top-0 z-10 mt-8 overflow-x-auto rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
-          <div className="flex min-w-max gap-2">
+            while the section below scrolls. All 11 tabs fit without
+            a horizontal scroll (2026-12-06 ~15:31): tight spacing and
+            small text, wrapping to a second row on narrow screens. */}
+        <div className="sticky top-0 z-10 mt-8 rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {ADMIN_TABS.map((tab) => {
               const active = activeTab === tab.id;
               const badge = tabBadge(tab.id);
@@ -1514,7 +1555,7 @@ export default function AdminDashboardPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => selectTab(tab.id)}
-                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${
                     active ? "bg-navy text-white shadow" : "border border-slate-300 bg-white text-navy hover:bg-white"
                   }`}
                 >
@@ -1595,13 +1636,14 @@ export default function AdminDashboardPage() {
             {applicationsError && (
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{applicationsError}</p>
             )}
-            {applications.length === 0 && !applicationsMissing ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No applications yet. New applications from the website form (/admission/apply) appear here.</p>
-            ) : (
+            {!applicationsMissing && (
               <>
                 {/* Student lists as sub-tabs (owner, 2026-12-06): the
                     Admission tab opens on Pending — the student info —
-                    not on all three lists stacked in full. */}
+                    not on all three lists stacked in full. The three
+                    sub-tabs always show, with counts (0 when empty) —
+                    even with no applications yet (2026-12-06 ~15:31),
+                    so the owner can see the lists exist. */}
                 <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Admission applications">
                   <button type="button" role="tab" aria-selected={admissionSubTab === "pending"} onClick={() => setAdmissionSubTab("pending")} className={subTabClassName(admissionSubTab === "pending")}>
                     Pending ({pendingApplicationList.length})
@@ -1615,7 +1657,7 @@ export default function AdminDashboardPage() {
                 </div>
                 {admissionSubTab === "pending" && (
                   pendingApplicationList.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending applications.</p>
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{applications.length === 0 ? "No applications yet. New applications from the website form (/admission/apply) appear here." : "No pending applications."}</p>
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingApplicationList.map((a) => (
@@ -1695,6 +1737,72 @@ export default function AdminDashboardPage() {
                 placeholder="Write a short description students will read before they pay."
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
+
+              {/* Videos for the new class (owner, 2026-12-06 ~15:31):
+                  the upload is visible here in the create flow itself,
+                  before any class exists — with zero classes the tab
+                  showed no upload option at all. The buttons create
+                  the class first (title + price above), then add the
+                  video to it. Shares the video draft state with the
+                  per-class "+ Add video" form below. */}
+              <div className="mt-6 rounded-xl border border-slate-200 bg-bg p-5">
+                <h4 className="text-sm font-bold text-navy">Videos for this class — add now (optional)</h4>
+                <p className="mt-1 text-sm text-slate-600">Add the first video right here — the class is created first, then the video goes into it. You can also create the class empty and add videos later.</p>
+                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-title">Video title</label>
+                <input
+                  id="admin-new-video-title"
+                  type="text"
+                  value={videoTitle}
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                  placeholder="Example: Class 1 — Getting started"
+                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                />
+                <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                    Choose a video file
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          setVideoFile(f);
+                          setVideoFileName(f.name);
+                          if (!videoTitle) setVideoTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+                        }
+                      }}
+                    />
+                  </label>
+                  {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
+                  <button type="button" disabled={classBusy || videoBusy || !videoFile} onClick={createClassAndUploadVideo} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                    {videoBusy ? "Uploading…" : "Upload video"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Long videos are better as a YouTube link below — the free storage plan is small and a big upload can fail.</p>
+                <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                <input
+                  type="url"
+                  value={videoYouTubeUrl}
+                  onChange={(e) => setVideoYouTubeUrl(e.target.value)}
+                  placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                />
+                <button type="button" disabled={classBusy || videoBusy || !videoYouTubeUrl.trim()} onClick={createClassAndAddYouTubeVideo} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                  {videoBusy ? "Adding…" : "Add YouTube video"}
+                </button>
+                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-desc">Video description — what this video covers</label>
+                <textarea
+                  id="admin-new-video-desc"
+                  value={videoDescription}
+                  onChange={(e) => setVideoDescription(e.target.value)}
+                  rows={2}
+                  placeholder="Write what this video covers — students will read it on the watch page."
+                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                />
+              </div>
+
               <button type="button" onClick={createPaidClass} disabled={classBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
                 {classBusy ? "Creating…" : "Create class"}
               </button>
