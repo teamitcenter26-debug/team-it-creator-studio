@@ -24,6 +24,7 @@ import {
   setKeyCooldown,
   sleepWithSignal,
   GEMINI_MAX_RETRIES,
+  GEMINI_RETRY_MAX_MS,
   type ApiImage,
   type GeminiFallbackFn,
   type GeminiQuotaKind,
@@ -116,9 +117,14 @@ export async function callMistralText(
       signal: combinedSignal,
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") {
+    // AbortSignal.timeout() aborts with DOMException "TimeoutError"
+    // ("signal timed out") — NOT "AbortError", which is only the user
+    // Cancel. Both names must be caught here or a real timeout escapes
+    // as raw browser text and is never retried or rotated (same bug
+    // as in src/lib/gemini.ts, 2026-12-06 batch failure).
+    if (e instanceof DOMException && (e.name === "AbortError" || e.name === "TimeoutError")) {
       if (signal?.aborted) throw e; // the user cancelled — not a timeout.
-      if (timeoutSignal.aborted) {
+      if (timeoutSignal.aborted || e.name === "TimeoutError") {
         throw new MistralTimeoutError("Mistral took too long to answer. Try again.");
       }
       throw e;
@@ -216,8 +222,9 @@ export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null
  * Same resilience as callGeminiWithPool (see src/lib/gemini.ts): a 429
  * is retried on the same key with exponential backoff (2s, 4s, 8s,
  * honouring Retry-After up to 30s a step) before the key cools down
- * and the pool rotates; a 503 is retried the same way; timeouts move
- * to the next key. If every key was already cooling down when the call
+ * and the pool rotates; a 503 is retried the same way; a timeout is
+ * retried on the same key with backoff first, then the key cools down
+ * briefly and the pool rotates. If every key was already cooling down when the call
  * started — or every key was retried to exhaustion on a transient
  * rate limit — the pool waits for the soonest cooldown (at most 60s,
  * plus a small stagger) and tries each key once more. Other errors
@@ -274,6 +281,19 @@ export async function callMistralWithPool(
             break;
           }
           if (e instanceof MistralTimeoutError) {
+            // Mistral was slow for this key: wait and retry THIS key
+            // before giving up on it — the next attempt usually
+            // answers in time. Only after the retries are exhausted
+            // does the key cool down briefly (30s) and the pool
+            // rotate to the next key.
+            if (attempt < retriesAllowed) {
+              const delay = geminiRetryDelayMs(attempt, null);
+              attempt++;
+              retried = true;
+              await sleepWithSignal(delay, signal);
+              continue;
+            }
+            setKeyCooldown(scopeKey, Date.now() + GEMINI_RETRY_MAX_MS);
             lastRetryableError = e;
             if (firstMasked === null) firstMasked = maskKey(k.key);
             break;

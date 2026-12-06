@@ -5,13 +5,14 @@ import {
   ACCEPTED_TYPES,
   csvEscape,
   downloadBlob,
+  GeminiQuotaError,
   makeSampleImage,
   prepareForApi,
   sleepWithSignal,
   truncateAtWord,
   type ApiImage,
 } from "@/lib/gemini";
-import { callWithProvider, type AiProvider } from "@/lib/mistral";
+import { callWithProvider, MistralQuotaError, type AiProvider } from "@/lib/mistral";
 import { callAdminGeminiFallback } from "@/lib/geminiFallback";
 import { getSupabase } from "@/lib/supabase/client";
 import {
@@ -52,6 +53,11 @@ type MetaFile = {
   removedKeywords: string[];
   /** Non-fatal notes from parsing/validation (e.g. fewer keywords than requested, no description). */
   warning: string;
+  /** True when this file's metadata came from the owner's admin key
+   * (fallback) instead of the contributor's own key — shown on the
+   * card itself, not as a global banner (2026-12-06 batch failure:
+   * the global note stayed visible after later files failed). */
+  usedFallback: boolean;
   error: string;
 };
 
@@ -222,7 +228,7 @@ export default function MetadataStudio({
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setFiles((prev) => [
       ...prev,
-      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" },
+      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", usedFallback: false, error: "" },
     ]);
     void prepareForApi(dataUrl)
       .then((prepared) => updateFile(id, { apiImage: prepared }))
@@ -331,7 +337,7 @@ export default function MetadataStudio({
     };
   };
 
-  const generateAll = async () => {
+  const generateAll = async (onlyFailed = false) => {
     // Double-click guard (see busyRef above): a second Generate click
     // while a run is in progress must not start a second run — and
     // must not bypass the daily-limit check below.
@@ -353,9 +359,21 @@ export default function MetadataStudio({
       );
       return;
     }
-    const targets = files.filter((f) => f.apiImage);
-    if (targets.length === 0) {
+    // A re-run targets only files that still need metadata — done
+    // files are skipped, so Generate never spends quota regenerating
+    // finished cards (2026-12-06 batch failure: re-running the 25
+    // would have regenerated the 4 done ones too). "Retry failed"
+    // targets only the error cards.
+    const readable = files.filter((f) => f.apiImage);
+    if (readable.length === 0) {
       setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
+      return;
+    }
+    const targets = onlyFailed
+      ? readable.filter((f) => f.status === "error")
+      : readable.filter((f) => f.status !== "done");
+    if (targets.length === 0) {
+      setError(onlyFailed ? "No failed files to retry." : "All images already have metadata.");
       return;
     }
     // Free-plan daily limit (N3, server-side): check today's usage
@@ -387,8 +405,9 @@ export default function MetadataStudio({
       // rate limit sooner. The Free-plan allowance was capped up front
       // (batchAllowance); the server-side record is still the atomic
       // backstop, so the daily count can never pass the limit however
-      // many calls race. A failure stops new files starting, exactly
-      // as the old sequential loop stopped the whole batch.
+      // many calls race. Only a daily-quota failure stops new files
+      // starting; a transient failure only fails its own file (see
+      // `halted` below).
       // ADAPTIVE PACING: a healthy batch runs at full speed. The moment
       // a file only succeeds after a backoff retry (result.retried),
       // the key has shown it is near its per-minute limit — the batch
@@ -401,7 +420,13 @@ export default function MetadataStudio({
         runTargets = runTargets.slice(0, batchAllowance);
       }
       let next = 0;
-      let failed = false;
+      // The batch halts ONLY on a daily-quota failure (no retry or
+      // pacing can help until tomorrow) or a user Stop. A transient
+      // failure (timeout, rate limit, overload, network) marks its
+      // file failed and the batch keeps going — one slow file used to
+      // strand the other 19 as Pending (2026-12-06 batch failure).
+      let halted = false;
+      let failedCount = 0;
       let slowMode = false;
       let paceGapMs = 0;
       let activeCount = 0;
@@ -429,14 +454,12 @@ export default function MetadataStudio({
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
-          if (result.usedFallback) {
-            // This file was saved by the owner's admin key after the
-            // contributor's own key failed — say so plainly, and that
-            // the use runs on the owner's key.
-            setPoolNote(
-              "Your own key hit its limit, so this file used the owner's admin key instead. That use runs on the owner's key — it only lifts Google's limit for this generation, it does not unlock features."
-            );
-          } else if (result.rotated) {
+          // A file saved by the owner's admin key is noted on its own
+          // card (f.usedFallback) — the old global banner stayed
+          // visible after later files failed, so it is not set here
+          // any more. Rotation to another own key is still a global
+          // note: it describes the whole batch's key situation.
+          if (result.rotated) {
             setPoolNote(
               `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
             );
@@ -473,19 +496,34 @@ export default function MetadataStudio({
                 ? e.message
                 : "Something went wrong. Please try again.";
           updateFile(file.id, { status: "error", error: message });
-          if (!failed) {
-            failed = true;
+          failedCount += 1;
+          // A daily-quota failure halts the batch: no retry or pacing
+          // can help until tomorrow, and every later file would fail
+          // the same way. Anything else is transient — the file fails,
+          // the batch continues, and the global banner shows the first
+          // failure until the end-of-run summary replaces it.
+          const isDailyQuota =
+            (e instanceof GeminiQuotaError && e.kind === "daily-quota") ||
+            (e instanceof MistralQuotaError && e.kind === "daily-quota");
+          if (isDailyQuota) {
+            halted = true;
+            setError(message);
+          } else if (failedCount === 1) {
             setError(message);
           }
         }
       };
       const workers = Array.from({ length: Math.min(3, runTargets.length) }, async () => {
-        while (!stopRef.current && !failed) {
+        while (!stopRef.current && !halted) {
           try {
             await waitForStartSlot();
           } catch {
             return; // cancelled while waiting to start — stop quietly.
           }
+          // Re-check after the wait: a halt may have landed while
+          // this worker was parked in waitForStartSlot (the old race
+          // let a second file start after the first failure).
+          if (stopRef.current || halted) return;
           const file = runTargets[next++];
           if (!file) return;
           activeCount += 1;
@@ -497,6 +535,15 @@ export default function MetadataStudio({
         }
       });
       await Promise.all(workers);
+      // End-of-run summary: the first failure's message stays visible
+      // while the batch runs, but once it finishes the banner must say
+      // what actually happened — a transient failure no longer means
+      // the batch stopped.
+      if (!stopRef.current && !halted && failedCount > 0) {
+        setError(
+          `${failedCount} file${failedCount > 1 ? "s" : ""} failed — the rest finished. Press "Retry failed" to try the failed ones again.`,
+        );
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -541,11 +588,10 @@ export default function MetadataStudio({
     updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
     try {
       const result = await generateOne(file, instruction, controller.signal);
-      if (result.usedFallback) {
-        setPoolNote(
-          "Your own key hit its limit, so this file used the owner's admin key instead. That use runs on the owner's key — it only lifts Google's limit for this generation, it does not unlock features."
-        );
-      } else if (result.rotated) {
+      // A file saved by the owner's admin key is noted on its own card
+      // (f.usedFallback) — no global banner here any more (see
+      // runOneFile in generateAll).
+      if (result.rotated) {
         setPoolNote(
           `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
         );
@@ -652,7 +698,7 @@ export default function MetadataStudio({
       <PanelWorkspace
         id="metadata-studio"
         tone="dark"
-        columns="lg:grid-cols-[488px_minmax(0,1fr)]"
+        columns="lg:grid-cols-[380px_minmax(0,1fr)]"
         titles={["Generation Controls", "Upload Files & Results"]}
         hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
@@ -829,7 +875,7 @@ export default function MetadataStudio({
               setDragging(false);
               addFiles(e.dataTransfer.files);
             }}
-            className={`mt-4 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-4 py-10 text-center transition-colors ${
+            className={`mt-4 flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-4 py-12 text-center transition-colors ${
               dragging ? "border-cyan bg-cyan/10" : "border-slate-700 hover:border-slate-500"
             }`}
           >
@@ -874,6 +920,26 @@ export default function MetadataStudio({
                 Today: {quota.used === null ? "—" : quota.used} / {quota.limit}
               </p>
             )}
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-300">
+              CSV EXPORT AS:
+              <select
+                value={csvExportAs}
+                disabled={generatedCount === 0}
+                onChange={(e) => {
+                  if (e.target.value === "Original") {
+                    exportCsv();
+                    setCsvExportAs("");
+                  }
+                }}
+                className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                title="CSV EXPORT AS"
+              >
+                <option value="" disabled>
+                  Select…
+                </option>
+                <option value="Original">Original</option>
+              </select>
+            </label>
             <button
               type="button"
               onClick={clearAll}
@@ -903,6 +969,16 @@ export default function MetadataStudio({
             >
               {busy ? "Generating…" : allDone ? "Metadata generated" : "Generate Metadata"}
             </button>
+            {errorCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void generateAll(true)}
+                disabled={busy}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
+              >
+                Retry failed ({errorCount})
+              </button>
+            )}
             <button
               type="button"
               onClick={exportCsv}
@@ -911,26 +987,6 @@ export default function MetadataStudio({
             >
               Download CSV
             </button>
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-300">
-              CSV EXPORT AS:
-              <select
-                value={csvExportAs}
-                disabled={generatedCount === 0}
-                onChange={(e) => {
-                  if (e.target.value === "Original") {
-                    exportCsv();
-                    setCsvExportAs("");
-                  }
-                }}
-                className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
-                title="CSV EXPORT AS"
-              >
-                <option value="" disabled>
-                  Select…
-                </option>
-                <option value="Original">Original</option>
-              </select>
-            </label>
             <button
               type="button"
               onClick={() => void downloadEmbedded(doneFiles)}
@@ -978,7 +1034,11 @@ export default function MetadataStudio({
                         .join("\n\n")
                     )
                   }
-                  className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                  className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                    copied === "all-results"
+                      ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                      : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                  }`}
                 >
                   {copied === "all-results" ? "Copied all ✓" : "Copy all results"}
                 </button>
@@ -1007,8 +1067,27 @@ export default function MetadataStudio({
                     </button>
                   </div>
                   <div className="mt-3 flex gap-4">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="relative shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.dataUrl} alt={f.name} className="h-[110px] w-[140px] rounded-md border border-slate-700 bg-white object-contain p-1" />
+                      {!busy && (
+                        <button
+                          type="button"
+                          onClick={() => removeFile(f.id)}
+                          aria-label={`Remove ${f.name}`}
+                          title="Remove this file"
+                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
 
                   <div className="mt-3">
@@ -1019,7 +1098,11 @@ export default function MetadataStudio({
                       <button
                         type="button"
                         onClick={() => void copyText(`title-${f.id}`, f.title)}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                        className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                          copied === "title-" + f.id
+                            ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                            : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        }`}
                       >
                         {copied === `title-${f.id}` ? "Copied ✓" : "Copy title"}
                       </button>
@@ -1068,7 +1151,11 @@ export default function MetadataStudio({
                       <button
                         type="button"
                         onClick={() => void copyText(`desc-${f.id}`, f.description)}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                        className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                          copied === "desc-" + f.id
+                            ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                            : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        }`}
                       >
                         {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
                       </button>
@@ -1086,7 +1173,11 @@ export default function MetadataStudio({
                       <button
                         type="button"
                         onClick={() => void copyText(`kw-${f.id}`, f.keywords.join(", "))}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                        className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                          copied === "kw-" + f.id
+                            ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                            : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        }`}
                       >
                         {copied === `kw-${f.id}` ? "Copied ✓" : "Copy keywords"}
                       </button>
@@ -1134,7 +1225,7 @@ export default function MetadataStudio({
                         </p>
                         <div className="mt-1 flex flex-wrap gap-2">
                           {f.keywords.slice(0, PRIMARY_KEYWORD_COUNT).map((k) => (
-                            <span key={k} className="rounded-full border border-cyan/50 bg-cyan/10 px-3 py-1 text-sm text-cyan-100">
+                            <span key={k} className="rounded-md border border-cyan/50 bg-cyan/10 px-3 py-1 text-sm text-cyan-100">
                               {k}
                             </span>
                           ))}
@@ -1144,7 +1235,7 @@ export default function MetadataStudio({
                             <p className="mt-2 text-sm font-semibold text-slate-400">Secondary keywords</p>
                             <div className="mt-1 flex flex-wrap gap-2">
                               {f.keywords.slice(PRIMARY_KEYWORD_COUNT).map((k) => (
-                                <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200">
+                                <span key={k} className="rounded-md bg-slate-800 px-3 py-1 text-sm text-slate-200">
                                   {k}
                                 </span>
                               ))}
@@ -1166,6 +1257,11 @@ export default function MetadataStudio({
                         {f.dropped.length} keyword(s) left out — {p.name} allows {p.keywordCap}. Dropped: {f.dropped.join(", ")}
                       </p>
                     )}
+                    {f.usedFallback && (
+                      <p className="mt-2 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">
+                        This file used the owner&apos;s admin key — it only lifts Google&apos;s limit for this generation, it does not unlock features.
+                      </p>
+                    )}
                   </div>
 
                   {f.negativeKeywords.length > 0 && (
@@ -1173,7 +1269,7 @@ export default function MetadataStudio({
                       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Negative keywords</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {f.negativeKeywords.map((k) => (
-                          <span key={k} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm text-red-300">
+                          <span key={k} className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm text-red-300">
                             {k}
                           </span>
                         ))}
@@ -1187,7 +1283,9 @@ export default function MetadataStudio({
                       onClick={() =>
                         void copyText(`all-${f.id}`, `Title: ${f.title}\nDescription: ${f.description}\nKeywords: ${f.keywords.join(", ")}`)
                       }
-                      className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
+                      className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${
+                        copied === "all-" + f.id ? "bg-emerald-500 hover:bg-emerald-600" : "bg-cyan hover:bg-cyan-dark"
+                      }`}
                     >
                       {copied === `all-${f.id}` ? "Copied all ✓" : "Copy all"}
                     </button>
@@ -1207,20 +1305,29 @@ export default function MetadataStudio({
                     <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300">
                       {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
                     </span>
-                    {!busy && (
-                      <button
-                        type="button"
-                        onClick={() => removeFile(f.id)}
-                        aria-label={`Remove ${f.name}`}
-                        className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-                      >
-                        ✕
-                      </button>
-                    )}
                   </div>
                   <div className="mt-3 flex gap-4">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="relative shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.dataUrl} alt={f.name} className="h-[110px] w-[140px] rounded-md border border-slate-700 bg-white object-contain p-1" />
+                      {!busy && (
+                        <button
+                          type="button"
+                          onClick={() => removeFile(f.id)}
+                          aria-label={`Remove ${f.name}`}
+                          title="Remove this file"
+                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Title</p>
                       <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">

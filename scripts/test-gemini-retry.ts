@@ -24,11 +24,13 @@ import {
   parseRetryAfterMs,
   setKeyCooldown,
   GeminiQuotaError,
+  GeminiTimeoutError,
 } from "../src/lib/gemini";
-import { callMistralWithPool } from "../src/lib/mistral";
+import { callMistralWithPool, MistralTimeoutError } from "../src/lib/mistral";
+import { callAdminGeminiFallback, GeminiFallbackError } from "../src/lib/geminiFallback";
 import { getAdminGeminiKey, setAdminGeminiKey } from "../src/lib/adminGeminiKey";
 
-type Scripted = { status: number; body?: unknown; retryAfter?: string };
+type Scripted = { status: number; body?: unknown; retryAfter?: string; throwTimeout?: boolean; throwAbort?: boolean };
 type Call = { url: string; auth: string | null };
 
 let calls: Call[] = [];
@@ -50,6 +52,11 @@ function installFetch(): void {
     calls.push({ url, auth: init?.headers?.Authorization ?? null });
     const next = script.shift();
     if (!next) throw new Error(`fetch called with no scripted response left (url=${url})`);
+    // A timeout aborts fetch with DOMException "TimeoutError"
+    // ("signal timed out") — exactly what AbortSignal.timeout(60000)
+    // produces in the browser. A user Cancel aborts with "AbortError".
+    if (next.throwTimeout) throw new DOMException("signal timed out", "TimeoutError");
+    if (next.throwAbort) throw new DOMException("Aborted", "AbortError");
     return mockResponse(next);
   };
 }
@@ -288,6 +295,72 @@ async function main(): Promise<void> {
     assert(r.retried === false, "model switch is not a retry");
   });
 
+  await test("TimeoutError then success on retry (same key) — the 2026-12-06 batch failure", async () => {
+    // AbortSignal.timeout() aborts with DOMException "TimeoutError"
+    // ("signal timed out"). Before this fix callGeminiText only
+    // checked "AbortError", so the raw TimeoutError escaped and the
+    // file failed after ONE 60s attempt with no retry at all.
+    script = [{ status: 0, throwTimeout: true }, { status: 200, body: okGeminiBody }];
+    const r = await callGeminiWithPool([{ id: "k1", key: "FREE1" }], "k1", "Describe this image.", null);
+    assert(r.text.includes("bicycle"), "text returned");
+    assert(r.retried === true, "retried flag set");
+    assert(r.rotated === false, "no rotation on same key");
+    assert(calls.length === 2, `2 fetch calls, got ${calls.length}`);
+  });
+
+  await test("TimeoutError on first key rotates to the next key after retries", async () => {
+    script = [
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 200, body: okGeminiBody },
+    ];
+    const r = await callGeminiWithPool(
+      [
+        { id: "a", key: "FREE1" },
+        { id: "b", key: "FREE2" },
+      ],
+      "a",
+      "Describe this image.",
+      null,
+    );
+    assert(r.usedKeyId === "b", `used key b, got ${r.usedKeyId}`);
+    assert(r.rotated === true, "rotated");
+    assert(calls.length === 5, `4 timeout attempts on a + 1 on b = 5 calls, got ${calls.length}`);
+  });
+
+  await test("TimeoutError on all attempts throws GeminiTimeoutError with the friendly message", async () => {
+    script = [
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+    ];
+    let caught: unknown = null;
+    try {
+      await callGeminiWithPool([{ id: "k1", key: "FREE1" }], "k1", "Describe this image.", null);
+    } catch (e) {
+      caught = e;
+    }
+    assert(caught instanceof GeminiTimeoutError, "throws GeminiTimeoutError, not the raw TimeoutError");
+    assert((caught as Error).message.includes("took too long"), `friendly message, got: ${(caught as Error).message}`);
+    assert(!(caught as Error).message.includes("signal timed out"), "no raw browser text in the message");
+    assert(calls.length === 4, `1 + 3 retries = 4 calls, got ${calls.length}`);
+  });
+
+  await test("AbortError from fetch is a user Cancel, not a timeout — throws at once, no retry", async () => {
+    script = [{ status: 0, throwAbort: true }];
+    let caught: unknown = null;
+    try {
+      await callGeminiWithPool([{ id: "k1", key: "FREE1" }], "k1", "Describe this image.", null);
+    } catch (e) {
+      caught = e;
+    }
+    assert(caught instanceof DOMException && caught.name === "AbortError", "AbortError propagates unchanged");
+    assert(calls.length === 1, `1 fetch call, got ${calls.length}`);
+  });
+
   await test("all keys cooling on a long (daily) cooldown throws daily-quota without fetching", async () => {
     setKeyCooldown("gemini:k1", Date.now() + 6 * 60 * 60 * 1000);
     let caught: unknown = null;
@@ -351,6 +424,100 @@ async function main(): Promise<void> {
     assert(r.text.includes("bicycle"), "text returned on the final attempt");
     assert(r.retried === true, "retried flag set");
     assert(calls.length === 5, `1 + 3 retries + 1 final attempt = 5 calls, got ${calls.length}`);
+  });
+
+  await test("Mistral: TimeoutError then success on retry (same key)", async () => {
+    // Same "TimeoutError" bug as Gemini: AbortSignal.timeout() aborts
+    // with "TimeoutError", which callMistralText used to miss.
+    script = [{ status: 0, throwTimeout: true }, { status: 200, body: okMistralBody }];
+    const r = await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
+    assert(r.text.includes("bicycle"), "text returned");
+    assert(r.retried === true, "retried flag set");
+    assert(calls.length === 2, `2 fetch calls, got ${calls.length}`);
+  });
+
+  await test("Mistral: TimeoutError on first key rotates to the next key after retries", async () => {
+    script = [
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 200, body: okMistralBody },
+    ];
+    const r = await callMistralWithPool(
+      [
+        { id: "a", key: "MISTRAL1" },
+        { id: "b", key: "MISTRAL2" },
+      ],
+      "a",
+      "Describe this image.",
+      null,
+    );
+    assert(r.usedKeyId === "b", `used key b, got ${r.usedKeyId}`);
+    assert(r.rotated === true, "rotated");
+    assert(calls.length === 5, `4 timeout attempts on a + 1 on b = 5 calls, got ${calls.length}`);
+  });
+
+  await test("Mistral: TimeoutError on all attempts throws MistralTimeoutError", async () => {
+    script = [
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+      { status: 0, throwTimeout: true },
+    ];
+    let caught: unknown = null;
+    try {
+      await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
+    } catch (e) {
+      caught = e;
+    }
+    assert(caught instanceof MistralTimeoutError, "throws MistralTimeoutError, not the raw TimeoutError");
+    assert((caught as Error).message.includes("took too long"), `friendly message, got: ${(caught as Error).message}`);
+    assert(calls.length === 4, `1 + 3 retries = 4 calls, got ${calls.length}`);
+  });
+
+  await test("fallback: upstream_timeout envelope maps to the slow-Google message, not unreachable", async () => {
+    // 2026-12-06 batch failure: the Edge Function mapped its own
+    // upstream Google timeout to code "unreachable", and the client
+    // blamed the owner's internet. The server now returns
+    // "upstream_timeout" and the client reports it as slow Google.
+    const client = {
+      functions: {
+        invoke: async (_name: string, _opts: unknown) => ({
+          data: { ok: false, status: 504, error: "upstream_timeout", detail: "Google took too long to answer the admin key." },
+          error: null,
+        }),
+      },
+    };
+    let caught: unknown = null;
+    try {
+      await callAdminGeminiFallback(client as never, "Describe this image.", null);
+    } catch (e) {
+      caught = e;
+    }
+    assert(caught instanceof GeminiFallbackError, "throws GeminiFallbackError");
+    assert((caught as GeminiFallbackError).code === "upstream_timeout", `code=${(caught as GeminiFallbackError).code}`);
+    assert((caught as GeminiFallbackError).message.includes("slow Google"), `slow-Google message, got: ${(caught as GeminiFallbackError).message}`);
+  });
+
+  await test("fallback: non-2xx invoke error keeps the real error text", async () => {
+    const client = {
+      functions: {
+        invoke: async (_name: string, _opts: unknown) => ({
+          data: null,
+          error: new Error("Edge Function returned a non-2xx status code"),
+        }),
+      },
+    };
+    let caught: unknown = null;
+    try {
+      await callAdminGeminiFallback(client as never, "Describe this image.", null);
+    } catch (e) {
+      caught = e;
+    }
+    assert(caught instanceof GeminiFallbackError, "throws GeminiFallbackError");
+    assert((caught as GeminiFallbackError).code === "unreachable", `code=${(caught as GeminiFallbackError).code}`);
+    assert((caught as GeminiFallbackError).message.includes("non-2xx"), "message keeps the real invoke error");
   });
 
   await test("admin Gemini key: read returns the stored key, null when missing", async () => {

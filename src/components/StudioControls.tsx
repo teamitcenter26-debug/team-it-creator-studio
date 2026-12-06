@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KEYS_STORAGE, KEY_STORAGE, maskKey } from "@/lib/gemini";
+import { mergeKeyImport, type KeyImportResult } from "@/lib/keyImport";
 import { MISTRAL_KEYS_STORAGE, PROVIDER_STORAGE, type AiProvider } from "@/lib/mistral";
 import { PLATFORMS, getPlatform, type Platform, type PlatformId } from "@/lib/platforms";
 
@@ -9,7 +10,8 @@ import { PLATFORMS, getPlatform, type Platform, type PlatformId } from "@/lib/pl
 
 export type GeminiKey = { id: string; key: string };
 
-export type GeminiKeyState = {
+/** The shared key-pool shape. Both providers have it; only Gemini adds bulk import. */
+export type KeyPoolState = {
   keys: GeminiKey[];
   activeId: string | null;
   activeKey: string | null;
@@ -18,6 +20,12 @@ export type GeminiKeyState = {
   addKey: (key: string) => string | null;
   removeKey: (id: string) => void;
   setActive: (id: string) => void;
+};
+
+export type GeminiKeyState = KeyPoolState & {
+  /** Bulk-adds keys from a .txt file's contents (one key per line);
+   * returns how many were added, skipped as duplicates, or ignored. */
+  addKeys: (text: string) => KeyImportResult;
 };
 
 function newKeyId(): string {
@@ -77,6 +85,26 @@ export function useGeminiKey(): GeminiKeyState {
     return null;
   };
 
+  /**
+   * Bulk-adds keys from a .txt file's contents. Imported keys join the
+   * same pool (same storage, same Active-key behaviour, same rotation)
+   * as manually added keys — so they persist across logout → login
+   * exactly like manual keys. One persist for the whole batch.
+   */
+  const addKeys = (text: string): KeyImportResult => {
+    const result = mergeKeyImport(
+      keys.map((k) => k.key),
+      text,
+    );
+    if (result.fresh.length === 0) return result;
+    const next = [...keys, ...result.fresh.map((key) => ({ id: newKeyId(), key }))];
+    const nextActive = activeId ?? next[0]!.id;
+    setKeys(next);
+    setActiveId(nextActive);
+    persist(next, nextActive);
+    return result;
+  };
+
   const removeKey = (id: string) => {
     const next = keys.filter((k) => k.id !== id);
     const nextActive = id === activeId ? (next[0]?.id ?? null) : activeId;
@@ -92,11 +120,11 @@ export function useGeminiKey(): GeminiKeyState {
   };
 
   const activeKey = keys.find((k) => k.id === activeId)?.key ?? null;
-  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, removeKey, setActive };
+  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, addKeys, removeKey, setActive };
 }
 
 /** The Mistral key pool has exactly the same shape as the Gemini pool. */
-export type MistralKeyState = GeminiKeyState;
+export type MistralKeyState = KeyPoolState;
 
 export function useMistralKey(): MistralKeyState {
   const [keys, setKeys] = useState<GeminiKey[]>([]);
@@ -238,6 +266,9 @@ export function GeminiKeyModal({
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState("");
   const [showHowTo, setShowHowTo] = useState(false);
+  const [importResult, setImportResult] = useState<KeyImportResult | null>(null);
+  const [importError, setImportError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
 
@@ -246,9 +277,11 @@ export function GeminiKeyModal({
     onProviderChange(p);
     setNewKey("");
     setNewKeyError("");
+    setImportResult(null);
+    setImportError("");
   };
 
-  const saveNewKey = (pool: GeminiKeyState) => {
+  const saveNewKey = (pool: KeyPoolState) => {
     const err = pool.addKey(newKey);
     if (err) {
       setNewKeyError(err);
@@ -256,6 +289,38 @@ export function GeminiKeyModal({
     }
     setNewKey("");
     setNewKeyError("");
+    setImportResult(null);
+    setImportError("");
+  };
+
+  /**
+   * Reads a .txt file client-side (FileReader — the file is never
+   * uploaded anywhere) and imports its keys into the Gemini pool.
+   * Imported keys persist exactly like manually added keys.
+   */
+  const importKeysFromFile = (file: File | undefined | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    const clearPicker = () => {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+    reader.onload = () => {
+      try {
+        const text = typeof reader.result === "string" ? reader.result : "";
+        setImportResult(gemini.addKeys(text));
+        setImportError("");
+      } catch {
+        setImportError("Could not read that file — try again.");
+        setImportResult(null);
+      }
+      clearPicker();
+    };
+    reader.onerror = () => {
+      setImportError("Could not read that file — try again.");
+      setImportResult(null);
+      clearPicker();
+    };
+    reader.readAsText(file);
   };
 
   const copyKey = async (id: string, key: string) => {
@@ -564,6 +629,45 @@ export function GeminiKeyModal({
                 </button>
               </div>
               {newKeyError && <p className="mt-2 text-xs font-medium text-red-300">{newKeyError}</p>}
+
+              <div className="mt-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".txt,text/plain"
+                  className="hidden"
+                  aria-label="Import Gemini API keys from a .txt file"
+                  onChange={(e) => importKeysFromFile(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
+                >
+                  ⭳ Import keys from .txt file
+                </button>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                  One key per line. The file is read in this browser only and never uploaded. Keys already saved are
+                  skipped — imported keys stay saved across logout and login, like keys added by hand.
+                </p>
+                {importResult && (
+                  <p
+                    className={`mt-2 text-xs font-medium ${
+                      importResult.added > 0 ? "text-emerald-300" : "text-slate-400"
+                    }`}
+                  >
+                    {importResult.added > 0
+                      ? `Added ${importResult.added} key${importResult.added === 1 ? "" : "s"} ✓`
+                      : "No new keys added."}
+                    {importResult.duplicates > 0 &&
+                      ` ${importResult.duplicates} duplicate${importResult.duplicates === 1 ? "" : "s"} skipped.`}
+                    {importResult.invalid > 0 &&
+                      ` ${importResult.invalid} invalid line${importResult.invalid === 1 ? "" : "s"} ignored.`}
+                  </p>
+                )}
+                {importError && <p className="mt-2 text-xs font-medium text-red-300">{importError}</p>}
+              </div>
+
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 Keys are stored in this browser only — never on our server. Click a key to make it Active. If the Active key hits its
                 Google quota, generation automatically tries your next saved key. Your generation always uses your own key here first —
@@ -603,6 +707,7 @@ export function GeminiKeyModal({
                   <li>Click “Create API key” and copy the key.</li>
                   <li>Paste the key in the field above and press “Save key”.</li>
                   <li>Add a second key the same way, so generation can switch keys if one hits its quota.</li>
+                  <li>Or import several keys at once from a .txt file (one key per line) with “Import keys from .txt file” above.</li>
                 </ol>
               )}
 
@@ -716,14 +821,14 @@ export function StudioTabs({
 function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "sparkle") {
     return (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="#00ADF1" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#00ADF1" aria-hidden="true">
         <path d="M12 2.5 13.9 9.1 20.5 11 13.9 12.9 12 19.5 10.1 12.9 3.5 11 10.1 9.1Z" />
       </svg>
     );
   }
   if (logo.kind === "adobe") {
     return (
-      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-black text-[15px] font-black leading-none text-white">
+      <span className="flex h-7 w-7 items-center justify-center rounded-md bg-black text-[13px] font-black leading-none text-white">
         St
       </span>
     );
@@ -731,7 +836,7 @@ function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "letter") {
     return (
       <span
-        className="flex h-8 w-8 items-center justify-center rounded-full text-lg font-black leading-none text-white"
+        className="flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none text-white"
         style={{ backgroundColor: logo.bg }}
       >
         {logo.letter}
@@ -741,7 +846,7 @@ function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
   if (logo.kind === "circle") {
     return (
       <span
-        className="flex h-8 w-8 items-center justify-center rounded-full"
+        className="flex h-7 w-7 items-center justify-center rounded-full"
         style={{ backgroundColor: logo.bg }}
       >
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill={logo.fg} aria-hidden="true">
@@ -751,7 +856,7 @@ function PlatformLogo({ logo }: { logo: Platform["logo"] }) {
     );
   }
   return (
-    <svg viewBox="0 0 24 24" className="h-8 w-8" fill={logo.color} aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-7 w-7" fill={logo.color} aria-hidden="true">
       <path d={logo.path} />
     </svg>
   );
@@ -767,7 +872,7 @@ export function PlatformSelector({
   return (
     <div className="mt-4">
       <p className="text-sm text-slate-200">Select Platform</p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {PLATFORMS.map((p) => {
           const selected = platform === p.id;
           return (
@@ -778,7 +883,7 @@ export function PlatformSelector({
               title={p.name}
               aria-label={p.name}
               aria-pressed={selected}
-              className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 transition ${
+              className={`relative flex h-9 w-9 items-center justify-center rounded-xl border-2 transition ${
                 selected
                   ? "border-cyan"
                   : p.id === "general"

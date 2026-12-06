@@ -122,6 +122,8 @@
   .dropzone .dz-sub{ color:var(--muted); margin:0; font-size:.95rem; }
   .samples{ margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .samples span{ color:var(--muted); font-size:.92rem; font-weight:600; }
+  .folder-row{ margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .folder-note{ color:var(--muted); font-size:.92rem; }
 
   /* ---------- toolbar & stats ---------- */
   .toolbar{ margin-top:14px; padding:14px 16px; display:flex; flex-wrap:wrap; gap:12px 18px; align-items:end; }
@@ -347,6 +349,12 @@
     <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden />
   </div>
 
+  <div class="folder-row">
+    <button type="button" class="btn" id="folderBtn"><span data-i18n="folderBtn">Upload a whole folder</span></button>
+    <span class="folder-note" data-i18n="folderNote">Clean a whole folder at once — when every image is cleaned, it downloads as one ZIP that unzips into a new folder.</span>
+    <input type="file" id="folderInput" webkitdirectory hidden />
+  </div>
+
   <div class="samples">
     <span data-i18n="samplesLabel">No image handy? Try a built-in test file:</span>
     <button type="button" class="btn btn-sm" data-sample="test-photo-gps.jpg">test-photo-gps.jpg</button>
@@ -541,6 +549,8 @@ en:{
   dzTitle:"Drag & drop images here, or tap to browse",
   dzSub:"JPG, JPEG, PNG or WebP — multiple files supported. Photos and AI-generated images from any tool are welcome.",
   samplesLabel:"No image handy? Try a built-in test file:",
+  folderBtn:"Upload a whole folder",
+  folderNote:"Clean a whole folder at once — when every image is cleaned, it downloads as one ZIP that unzips into a new folder.",
   optFormat:"Export format", fmtSame:"Same as original (lossless clean)", optQuality:"Quality (JPG / WebP)",
   cleanAll:"Clean all", zipAll:"Download all (ZIP)", clearAll:"Clear all",
   statFiles:"Images loaded", statSize:"Total original size", statPrivate:"Private fields found", statCleaned:"Images cleaned",
@@ -595,6 +605,10 @@ en:{
   dSizeSaved:"{p}% smaller", dSizeGrew:"{p}% larger", dSameSize:"same size",
   dConvertWarn:"Format conversion re-encodes the image: quality may change and descriptive metadata (EXIF, author, comments) will be removed. C2PA Content Credentials and declared provenance are never destroyed — files carrying them are cleaned losslessly in their original format instead.",
   dZipReady:"ZIP downloaded with {n} cleaned image(s).", dCleanFirst:"Clean at least one image before downloading the ZIP.",
+  dFolderAdded:"Folder “{name}” added — {n} image(s) to clean.",
+  dFolderEmpty:"That folder has no JPG, PNG or WebP images.",
+  dFolderZip:"“{name} Complete.zip” downloaded — unzip it to get the “{name} Complete” folder with {n} cleaned image(s).",
+  dFolderZipPartial:"“{name} Complete.zip” downloaded with {n} of {m} images — the rest could not be cleaned.",
   dSampleFail:"Could not load the test file.", dFields:"fields",
   gFile:"File", gCamera:"Camera & device", gGps:"GPS & location", gDates:"Dates & times",
   gAuthor:"Author & rights", gSoftware:"Software & source", gAi:"AI generation info", gOther:"Other metadata", gText:"Embedded text data"
@@ -606,6 +620,8 @@ bn:{
   dzTitle:"ছবি এখানে ড্র্যাগ করে ছাড়ুন, অথবা ব্রাউজ করতে ট্যাপ করুন",
   dzSub:"JPG, JPEG, PNG বা WebP — একসাথে অনেক ফাইল দেওয়া যাবে। যেকোনো টুলের ছবি বা AI দিয়ে বানানো ছবি চলবে।",
   samplesLabel:"হাতে ছবি নেই? বিল্ট-ইন টেস্ট ফাইল ব্যবহার করে দেখুন:",
+  folderBtn:"পুরো ফোল্ডার আপলোড করুন",
+  folderNote:"একসাথে পুরো ফোল্ডার ক্লিন করুন — সব ছবি ক্লিন হলে একটি ZIP ডাউনলোড হবে, যা খুললে নতুন ফোল্ডার পাবেন।",
   optFormat:"এক্সপোর্ট ফরম্যাট", fmtSame:"মূল ফরম্যাটেই (লসলেস ক্লিন)", optQuality:"কোয়ালিটি (JPG / WebP)",
   cleanAll:"সব ক্লিন করুন", zipAll:"সব ডাউনলোড (ZIP)", clearAll:"সব মুছুন",
   statFiles:"লোড করা ছবি", statSize:"মোট মূল সাইজ", statPrivate:"পাওয়া প্রাইভেট ফিল্ড", statCleaned:"ক্লিন করা ছবি",
@@ -659,6 +675,10 @@ bn:{
   dSizeSaved:"{p}% ছোট হয়েছে", dSizeGrew:"{p}% বড় হয়েছে", dSameSize:"একই সাইজ",
   dConvertWarn:"ফরম্যাট বদলালে ছবি রি-এনকোড হয়: কোয়ালিটি বদলাতে পারে এবং বর্ণনামূলক মেটাডেটা (EXIF, লেখক, মন্তব্য) মুছে যাবে। C2PA কনটেন্ট ক্রেডেনশিয়াল ও ঘোষিত প্রোভেন্যান্স কখনো নষ্ট করা হয় না — যেসব ফাইলে এগুলো আছে সেগুলো মূল ফরম্যাটেই লসলেসভাবে ক্লিন করা হয়।",
   dZipReady:"{n}টি ক্লিন করা ছবিসহ ZIP ডাউনলোড হয়েছে।", dCleanFirst:"ZIP ডাউনলোডের আগে অন্তত একটি ছবি ক্লিন করুন।",
+  dFolderAdded:"“{name}” ফোল্ডার যোগ হয়েছে — {n}টি ছবি ক্লিন হবে।",
+  dFolderEmpty:"ওই ফোল্ডারে কোনো JPG, PNG বা WebP ছবি নেই।",
+  dFolderZip:"“{name} Complete.zip” ডাউনলোড হয়েছে — খুললে {n}টি ক্লিন করা ছবিসহ “{name} Complete” ফোল্ডার পাবেন।",
+  dFolderZipPartial:"“{name} Complete.zip” ডাউনলোড হয়েছে, {m}টির মধ্যে {n}টি ছবিসহ — বাকিগুলো ক্লিন করা যায়নি।",
   dSampleFail:"টেস্ট ফাইলটি লোড করা যায়নি।", dFields:"টি ফিল্ড",
   gFile:"ফাইল", gCamera:"ক্যামেরা ও ডিভাইস", gGps:"GPS ও লোকেশন", gDates:"তারিখ ও সময়",
   gAuthor:"লেখক ও অধিকার", gSoftware:"সফটওয়্যার ও উৎস", gAi:"AI জেনারেশন তথ্য", gOther:"অন্যান্য মেটাডেটা", gText:"এম্বেডেড টেক্সট ডেটা"
@@ -1542,6 +1562,19 @@ var cleaningAll = false;
 var autoMode = true;
 var autoQueue = [];
 var autoBusy = false;
+var folderBatches = {};   // id -> { id, name, adding, zipDone }
+var nextFolderBatchId = 1;
+/* Folder uploads: the cleaned files download back as one ZIP that unzips
+   into a new folder named "<folder> Complete" (owner rule, 2026-12-06:
+   source folder "TMIT" -> "TMIT Complete" / "TMIT Complete.zip"). */
+function sanitizeFolderName(name){
+  var s = String(name || "").replace(/[<>:"\/\\|?*\x00-\x1f]/g, "").replace(/\s+/g, " ").trim();
+  if (!s || s === "." || s === "..") s = "Folder";
+  if (s.length > 80) s = s.slice(0, 80).trim() || "Folder";
+  return s;
+}
+function folderOutName(batch){ return batch.name + " Complete"; }
+function folderZipName(batch){ return folderOutName(batch) + ".zip"; }
 
 var fileListEl = document.getElementById("fileList");
 var formatSel = document.getElementById("formatSel");
@@ -1570,7 +1603,10 @@ function probeDims(url){
   });
 }
 
-async function addFiles(fileListLike){
+/* ctx (optional, folder uploads): { folderId, folderName, relPaths }.
+   relPaths[i] is the path of files[i] relative to the uploaded folder;
+   without it, webkitRelativePath is used when present. */
+async function addFiles(fileListLike, ctx){
   var files = Array.prototype.slice.call(fileListLike || []);
   for (var i = 0; i < files.length; i++){
     var file = files[i];
@@ -1578,10 +1614,17 @@ async function addFiles(fileListLike){
       var buf = new Uint8Array(await file.arrayBuffer());
       var fmt = sniffFormat(buf);
       if (!fmt){ toast(t("dUnsupported") + " — " + file.name); continue; }
+      var relPath = file.name;
+      if (ctx && ctx.relPaths && ctx.relPaths[i]) relPath = ctx.relPaths[i];
+      else if (ctx && file.webkitRelativePath){
+        var rp = file.webkitRelativePath.split("/");
+        relPath = rp.length > 1 ? rp.slice(1).join("/") : file.name;
+      }
       var item = {
         id: nextId++, name: file.name, file: file, size: file.size,
         buffer: buf, format: fmt, report: null, previewUrl: URL.createObjectURL(file),
-        width: 0, height: 0, status: "reading", cleaned: null
+        width: 0, height: 0, status: "reading", cleaned: null,
+        folderBatch: ctx ? ctx.folderId : 0, relPath: relPath
       };
       items.push(item);
       renderAllCards();
@@ -1596,6 +1639,109 @@ async function addFiles(fileListLike){
     }
     renderAllCards();
     updateStats();
+  }
+}
+
+/* ---------------- Folder upload: whole folder in, one new folder out ----
+   A folder upload becomes one batch. Its files clean exactly like single
+   files, but they never download one by one: once every file in the batch
+   is cleaned (or has failed), one ZIP downloads — "<name> Complete.zip" —
+   whose entries live under "<name> Complete/", so unzipping creates that
+   new folder with all the cleaned files inside. Entry names keep the
+   original file name (no "-clean" suffix — the new folder already keeps
+   them separate from the originals); the extension follows the cleaned
+   format, so a converted file still gets the right extension. */
+function folderEntryPath(item){
+  var rel = item.relPath || item.name;
+  var parts = rel.split("/");
+  var base = parts[parts.length - 1].replace(/\.[^.]+$/, "");
+  parts[parts.length - 1] = base + "." + extFor(item.cleaned.format);
+  return folderOutName(folderBatches[item.folderBatch]) + "/" + parts.join("/");
+}
+async function maybeFolderZip(batchId){
+  var batch = folderBatches[batchId];
+  if (!batch || batch.zipDone || batch.adding) return;
+  var members = items.filter(function(it){ return it.folderBatch === batchId; });
+  if (!members.length) return;
+  for (var i = 0; i < members.length; i++){
+    var st = members[i].status;
+    if (st === "reading" || st === "ready" || st === "cleaning") return; // still in flight
+  }
+  var done = members.filter(function(it){ return it.cleaned; });
+  batch.zipDone = true;
+  if (!done.length) return; // nothing cleaned — nothing to download
+  var files = [];
+  for (var j = 0; j < done.length; j++){
+    var it = done[j];
+    files.push({ name: folderEntryPath(it), data: new Uint8Array(await it.cleaned.blob.arrayBuffer()) });
+  }
+  downloadBlob(zipStore(files), folderZipName(batch));
+  done.forEach(function(it){ it.downloaded = true; });
+  if (done.length === members.length) toast(t("dFolderZip", { name: batch.name, n: done.length }));
+  else toast(t("dFolderZipPartial", { name: batch.name, n: done.length, m: members.length }));
+  renderAllCards(); updateStats();
+}
+async function addFolderFiles(fileListLike, folderName, relPaths){
+  var batch = { id: nextFolderBatchId++, name: sanitizeFolderName(folderName), adding: true, zipDone: false };
+  folderBatches[batch.id] = batch;
+  await addFiles(fileListLike, { folderId: batch.id, folderName: batch.name, relPaths: relPaths || null });
+  batch.adding = false;
+  var added = items.filter(function(it){ return it.folderBatch === batch.id; }).length;
+  if (!added){ delete folderBatches[batch.id]; toast(t("dFolderEmpty")); return; }
+  toast(t("dFolderAdded", { name: batch.name, n: added }));
+  maybeFolderZip(batch.id);
+}
+/* Read all entries of a directory (readEntries can return partial batches). */
+function readDirEntries(dirEntry){
+  var reader = dirEntry.createReader();
+  var all = [];
+  function readBatch(){
+    return new Promise(function(resolve){
+      reader.readEntries(function(entries){
+        if (!entries.length){ resolve(all); return; }
+        all = all.concat(entries);
+        readBatch().then(resolve);
+      }, function(){ resolve(all); });
+    });
+  }
+  return readBatch();
+}
+async function collectFromEntry(entry, prefix, out){
+  if (entry.isFile){
+    var f = await new Promise(function(res){ entry.file(res, function(){ res(null); }); });
+    if (f) out.push({ file: f, relPath: prefix + entry.name });
+    return;
+  }
+  if (entry.isDirectory){
+    var children = await readDirEntries(entry);
+    for (var i = 0; i < children.length; i++){
+      await collectFromEntry(children[i], prefix + entry.name + "/", out);
+    }
+  }
+}
+async function handleDropItems(dtItems){
+  var loose = [], folders = [];
+  for (var i = 0; i < dtItems.length; i++){
+    var entry = dtItems[i].webkitGetAsEntry && dtItems[i].webkitGetAsEntry();
+    if (!entry) continue;
+    if (entry.isDirectory) folders.push(entry);
+    else if (entry.isFile) loose.push(entry);
+  }
+  if (loose.length){
+    var looseFiles = [];
+    for (var j = 0; j < loose.length; j++){
+      var f = await new Promise(function(res){ loose[j].file(res, function(){ res(null); }); });
+      if (f) looseFiles.push(f);
+    }
+    if (looseFiles.length) addFiles(looseFiles);
+  }
+  for (var k = 0; k < folders.length; k++){
+    var collected = [];
+    var children = await readDirEntries(folders[k]);
+    for (var c = 0; c < children.length; c++) await collectFromEntry(children[c], "", collected);
+    if (!collected.length){ toast(t("dFolderEmpty")); continue; }
+    addFolderFiles(collected.map(function(x){ return x.file; }), folders[k].name,
+      collected.map(function(x){ return x.relPath; }));
   }
 }
 
@@ -1828,6 +1974,9 @@ async function cleanItem(item){
     item.status = "error";
   }
   renderAllCards(); updateStats();
+  /* Folder batch: once every file in the folder is settled, the folder ZIP
+     downloads automatically (no per-file downloads for folder uploads). */
+  if (item.folderBatch) maybeFolderZip(item.folderBatch);
 }
 
 async function cleanAll(){
@@ -1857,6 +2006,8 @@ function removeItem(item){
   items = items.filter(function(x){ return x.id !== item.id; });
   item.buffer = null; // drop the bytes so nothing is retained
   renderAllCards(); updateStats();
+  /* Removing the last unsettled file of a folder batch can complete it. */
+  if (item.folderBatch) maybeFolderZip(item.folderBatch);
 }
 
 /* ---------------- events ---------------- */
@@ -1870,6 +2021,16 @@ fileInput.addEventListener("change", function(){
   addFiles(fileInput.files);
   fileInput.value = "";
 });
+var folderInput = document.getElementById("folderInput");
+var folderBtn = document.getElementById("folderBtn");
+folderBtn.addEventListener("click", function(){ folderInput.click(); });
+folderInput.addEventListener("change", function(){
+  var list = folderInput.files;
+  var name = "";
+  if (list.length && list[0].webkitRelativePath) name = list[0].webkitRelativePath.split("/")[0];
+  if (list.length) addFolderFiles(list, name);
+  folderInput.value = "";
+});
 ["dragenter", "dragover"].forEach(function(ev){
   dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.add("dragover"); });
 });
@@ -1877,7 +2038,13 @@ fileInput.addEventListener("change", function(){
   dropzone.addEventListener(ev, function(e){ e.preventDefault(); dropzone.classList.remove("dragover"); });
 });
 dropzone.addEventListener("drop", function(e){
-  if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+  if (!e.dataTransfer) return;
+  var dtItems = e.dataTransfer.items;
+  if (dtItems && dtItems.length && dtItems[0].webkitGetAsEntry){
+    handleDropItems(dtItems); // folders via directory entries, files as files
+  } else if (e.dataTransfer.files){
+    addFiles(e.dataTransfer.files);
+  }
 });
 window.addEventListener("dragover", function(e){ e.preventDefault(); });
 window.addEventListener("drop", function(e){ e.preventDefault(); });
@@ -1914,6 +2081,7 @@ clearBtn.addEventListener("click", function(){
     it.buffer = null;
   });
   items = [];
+  folderBatches = {};
   renderAllCards(); updateStats();
 });
 zipBtn.addEventListener("click", async function(){
@@ -1962,10 +2130,16 @@ async function runAutoQueue(){
     if (!findItem(item.id)) continue; // removed while queued
     if (!item.cleaned) await cleanItem(item);
     if (item.cleaned && !item.downloaded){
-      downloadBlob(item.cleaned.blob, cleanedName(item));
-      item.downloaded = true;
-      renderAllCards(); updateStats();
-      await sleep(700); // pace downloads so the browser accepts each one
+      if (item.folderBatch){
+        /* Folder upload: no per-file download — the batch ZIP fires from
+           maybeFolderZip once every file in the folder is cleaned. */
+        await maybeFolderZip(item.folderBatch);
+      } else {
+        downloadBlob(item.cleaned.blob, cleanedName(item));
+        item.downloaded = true;
+        renderAllCards(); updateStats();
+        await sleep(700); // pace downloads so the browser accepts each one
+      }
     }
   }
   autoBusy = false;

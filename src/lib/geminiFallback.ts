@@ -40,7 +40,16 @@ export type GeminiFallbackCode =
   | "cap_exceeded"
   | "upstream_error"
   | "unreachable"
+  | "upstream_timeout"
   | "bad_request";
+
+/** A fallback call may run at most 90 s. Without a hard timeout a hung
+ * function call hangs the file until the user presses Stop (2026-12-06
+ * batch failure). 90 s sits under the server-side upstream budget
+ * (120 s, see supabase/functions/gemini-fallback) so the browser fails
+ * fast with a clear timeout instead of waiting on a server that may
+ * still be working. */
+export const FALLBACK_TIMEOUT_MS = 90000;
 
 export class GeminiFallbackError extends Error {
   code: GeminiFallbackCode;
@@ -71,6 +80,11 @@ function fallbackErrorMessage(code: GeminiFallbackCode, detail: string): string 
       return "Sign in to use the admin-key fallback.";
     case "unreachable":
       return "Could not reach the server for the admin-key fallback — check your internet connection and try again.";
+    case "upstream_timeout":
+      // Google was slow for the admin key too — NOT the owner's
+      // internet failing. Kept distinct from "unreachable" so the two
+      // causes are never confused again (2026-12-06 batch failure).
+      return "The admin key also ran into a slow Google response — wait a little and try again.";
     case "upstream_error":
       return `The admin key ran into a Google error. ${detail}`.trim();
     default:
@@ -101,28 +115,61 @@ export async function callAdminGeminiFallback(
   const invokePromise = supabase.functions.invoke("gemini-fallback", {
     body: { instruction, image },
   });
+  // A rejection that loses the race must not become an unhandled
+  // rejection once nobody is listening to it any more.
+  void invokePromise.catch(() => {});
   let data: unknown;
   let error: unknown;
+  // The invoke races against two things: the user Cancel (Stop) and a
+  // hard timeout. Without the timeout a hung function call hangs the
+  // file until the user presses Stop.
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
+    const racers: Promise<never>[] = [];
     if (signal) {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       const abortPromise = new Promise<never>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
       });
-      ({ data, error } = await Promise.race([invokePromise, abortPromise]));
-    } else {
-      ({ data, error } = await invokePromise);
+      void abortPromise.catch(() => {});
+      racers.push(abortPromise);
     }
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeoutId = setTimeout(
+        () =>
+          reject(
+            new GeminiFallbackError(
+              "The admin key also ran into a slow Google response — wait a little and try again.",
+              "upstream_timeout",
+            ),
+          ),
+        FALLBACK_TIMEOUT_MS,
+      );
+    });
+    racers.push(timeoutPromise);
+    ({ data, error } = await Promise.race([invokePromise, ...racers]));
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
+    if (e instanceof GeminiFallbackError) throw e;
+    // A real transport failure: keep the "unreachable" code, but
+    // preserve the underlying error text instead of collapsing every
+    // failure into the same sentence — the detail tells the owner
+    // whether the server was reached at all.
+    const detail = e instanceof Error && e.message ? ` (${e.message})` : "";
     throw new GeminiFallbackError(
-      "Could not reach the server for the admin-key fallback — check your internet connection and try again.",
+      `Could not reach the server for the admin-key fallback — check your internet connection and try again.${detail}`,
       "unreachable",
     );
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
   if (error || !data) {
+    // The function answered with a non-2xx status (or nothing): the
+    // server WAS reached, so this is not a transport failure — keep
+    // the real error text so the cause is not hidden.
+    const detail = error instanceof Error && error.message ? ` (${error.message})` : "";
     throw new GeminiFallbackError(
-      "Could not reach the server for the admin-key fallback — check your internet connection and try again.",
+      `Could not reach the server for the admin-key fallback — check your internet connection and try again.${detail}`,
       "unreachable",
     );
   }
@@ -145,6 +192,7 @@ export async function callAdminGeminiFallback(
     "cap_exceeded",
     "upstream_error",
     "unreachable",
+    "upstream_timeout",
     "bad_request",
   ];
   const code: GeminiFallbackCode = known.includes(rawCode as GeminiFallbackCode)

@@ -33,7 +33,7 @@ export default function HomePage() {
         primaryHref="/pricing" primaryLabel="See Pricing" secondaryHref="/features" secondaryLabel="Explore Features"
       />
 
-      {/* Video Studio Overview (the "One studio, eight creator tools" product-cards
+      {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated
           the /features page, so the homepage now starts with the tool overviews) */}
       <section className="bg-white" aria-labelledby="video-title">

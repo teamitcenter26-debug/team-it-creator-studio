@@ -315,9 +315,15 @@ export async function callGeminiText(
       }
     );
   } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") {
+    // AbortSignal.timeout() aborts with DOMException "TimeoutError"
+    // ("signal timed out") — NOT "AbortError", which is only the user
+    // Cancel. Both names must be caught here or a real timeout escapes
+    // as raw browser text and is never retried or rotated (2026-12-06
+    // batch failure: 2 files failed on "signal timed out" with no
+    // retry at all).
+    if (e instanceof DOMException && (e.name === "AbortError" || e.name === "TimeoutError")) {
       if (signal?.aborted) throw e; // the user cancelled — not a timeout.
-      if (timeoutSignal.aborted) {
+      if (timeoutSignal.aborted || e.name === "TimeoutError") {
         throw new GeminiTimeoutError("Google took too long to answer. Try again.");
       }
       throw e;
@@ -457,7 +463,10 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
  * model it first retries the SAME key with the fallback model
  * (gemini-3.5-flash-lite), because a 503 is per-model capacity — the
  * other model usually still has room — and only then moves to the next
- * key. Timeouts move to the next key as before. If every key was
+ * key. A timeout is retried on the SAME key with backoff first (like
+ * a 503, but without switching models — slowness is not per-model
+ * capacity), then the key cools down briefly and the pool moves to the
+ * next key. If every key was
  * already cooling down when the call started — or every key was
  * retried to exhaustion on a transient rate limit / overload — the
  * pool waits for the soonest cooldown to end (at most 60s, plus a
@@ -556,6 +565,19 @@ export async function callGeminiWithPool(
             break;
           }
           if (e instanceof GeminiTimeoutError) {
+            // Google was slow for this key: wait and retry THIS key
+            // before giving up on it — the next attempt usually
+            // answers in time. Only after the retries are exhausted
+            // does the key cool down briefly (30s) and the pool
+            // rotate to the next key.
+            if (attempt < retriesAllowed) {
+              const delay = geminiRetryDelayMs(attempt, null);
+              attempt++;
+              retried = true;
+              await sleepWithSignal(delay, signal);
+              continue;
+            }
+            setKeyCooldown(scopeKey, Date.now() + GEMINI_RETRY_MAX_MS);
             lastRetryableError = e;
             if (firstMasked === null) firstMasked = maskKey(k.key);
             break;
@@ -651,7 +673,12 @@ export async function callGeminiWithPoolAndFallback(
   } catch (fbError) {
     if (fbError instanceof DOMException && fbError.name === "AbortError") throw fbError;
     const fbMessage = fbError instanceof Error ? fbError.message : "The admin key also failed.";
-    throw new Error(`Your own key failed: ${ownError.message} The admin key was tried too and also failed: ${fbMessage}`);
+    // Sentence break between the two failures: the own-key message
+    // may or may not already end with one (2026-12-06 screenshot
+    // showed "signal timed out The admin key…" with no break).
+    const ownMessage = ownError.message.trim();
+    const join = /[.!?]$/.test(ownMessage) ? " " : ". ";
+    throw new Error(`Your own key failed: ${ownMessage}${join}The admin key was tried too and also failed: ${fbMessage}`);
   }
 }
 

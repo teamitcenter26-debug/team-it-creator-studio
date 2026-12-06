@@ -39,22 +39,42 @@ type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" 
  * Top-tab navigation (owner, 2026-12-06): the admin panel must NOT
  * stack its sections one below another. Every section is a tab in a
  * top bar; clicking a tab opens that section full-page, big. The
- * owner named ভর্তি / Admission, Paid Class, Certificate and
- * Contributor first — they lead the bar.
+ * tabs are grouped (owner, 2026-12-06 ~15:46, arrangement delegated
+ * to my judgment): group 1 is the student/contributor-facing side
+ * (ভর্তি, Paid Class, Certificate, Contributor); group 2 is the
+ * owner's own side ("আমার নিজের") — Overview, Plan & Payment,
+ * Referrals, Gemini key, Codes, Scripts, Contact. Each group is one
+ * labeled row in the top bar, so the bar reads as two clean groups
+ * instead of one long wrapped line.
  */
-const ADMIN_TABS: { id: AdminSectionId; label: string }[] = [
-  { id: "admission", label: "ভর্তি / Admission" },
-  { id: "paidClasses", label: "পেইড ক্লাস / Paid Classes" },
-  { id: "certificates", label: "সার্টিফিকেট / Certificates" },
-  { id: "contributors", label: "Contributor" },
-  { id: "overview", label: "Overview" },
-  { id: "plan", label: "Plan & Payment" },
-  { id: "referrals", label: "Referrals" },
-  { id: "codes", label: "Codes" },
-  { id: "geminiKey", label: "Gemini key" },
-  { id: "scripts", label: "Scripts" },
-  { id: "contact", label: "Contact" },
+const ADMIN_TAB_GROUPS: { id: string; label: string; tabs: { id: AdminSectionId; label: string }[] }[] = [
+  {
+    id: "students",
+    label: "শিক্ষার্থী ও কন্ট্রিবিউটর",
+    tabs: [
+      { id: "admission", label: "ভর্তি / Admission" },
+      { id: "paidClasses", label: "পেইড ক্লাস / Paid Classes" },
+      { id: "certificates", label: "সার্টিফিকেট / Certificates" },
+      { id: "contributors", label: "Contributor" },
+    ],
+  },
+  {
+    id: "mine",
+    label: "আমার নিজের",
+    tabs: [
+      { id: "overview", label: "Overview" },
+      { id: "plan", label: "Plan & Payment" },
+      { id: "referrals", label: "Referrals" },
+      { id: "geminiKey", label: "Gemini key" },
+      { id: "codes", label: "Codes" },
+      { id: "scripts", label: "Scripts" },
+      { id: "contact", label: "Contact" },
+    ],
+  },
 ];
+
+/** Flat tab list in bar order, for the section title lookup. */
+const ADMIN_TABS: { id: AdminSectionId; label: string }[] = ADMIN_TAB_GROUPS.flatMap((g) => g.tabs);
 
 /** One admission sub-tab: Pending / Approved / Rejected inside the
  *  Admission tab. Opening the Admission tab always lands on Pending
@@ -240,6 +260,51 @@ export default function AdminDashboardPage() {
   const [videoFileName, setVideoFileName] = useState("");
   const [videoYouTubeUrl, setVideoYouTubeUrl] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
+  // Paid-class video upload limit (owner, 2026-12-06 ~15:48): the free
+  // Supabase Storage plan allows 50 MB per file, so a bigger file is
+  // refused up front with a clear message instead of failing mid-upload.
+  const MAX_VIDEO_UPLOAD_MB = 50;
+  const MAX_VIDEO_UPLOAD_BYTES = MAX_VIDEO_UPLOAD_MB * 1024 * 1024;
+  /** Shared file pick for both video drafts (create-class box /
+   *  per-class form, and the quick-add picker): one size check,
+   *  one message — never duplicated. */
+  const pickVideoFileInto = (
+    f: File | undefined | null,
+    setFile: (file: File | null) => void,
+    setFileName: (name: string) => void,
+    currentTitle: string,
+    setTitle: (title: string) => void,
+  ) => {
+    if (!f) return;
+    if (f.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setFile(null);
+      setFileName("");
+      setPaidClassesError(
+        `This video is ${(f.size / 1024 / 1024).toFixed(1)} MB — larger than the 50 MB upload limit. Upload it to YouTube as Unlisted and paste the link in Option 2 below instead.`
+      );
+      return;
+    }
+    setPaidClassesError("");
+    setFile(f);
+    setFileName(f.name);
+    if (!currentTitle) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+  };
+  const pickVideoFile = (f: File | undefined | null) =>
+    pickVideoFileInto(f, setVideoFile, setVideoFileName, videoTitle, setVideoTitle);
+  const pickQuickVideoFile = (f: File | undefined | null) =>
+    pickVideoFileInto(f, setQuickFile, setQuickFileName, quickTitle, setQuickTitle);
+  // Quick add video (owner, 2026-12-06 ~15:51): he adds many videos
+  // one after another — pick the class once, then add video after
+  // video to it. Own draft state, so the quick form never fights the
+  // create-class box or the per-class "+ Add video" form, which
+  // share videoTitle / videoDescription / videoFile above.
+  const [quickClassId, setQuickClassId] = useState<string | null>(null);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickDescription, setQuickDescription] = useState("");
+  const [quickFile, setQuickFile] = useState<File | null>(null);
+  const [quickFileName, setQuickFileName] = useState("");
+  const [quickYouTubeUrl, setQuickYouTubeUrl] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
   // Per-video description edit (owner writes the description after
   // uploading/adding the video, 2026-12-06 ~13:34).
   const [videoDescEditId, setVideoDescEditId] = useState<string | null>(null);
@@ -859,81 +924,167 @@ export default function AdminDashboardPage() {
     setVideoYouTubeUrl("");
   };
 
+  /** A video draft — the shared draft by default, or the quick-add
+   *  draft when the owner adds from the top picker. Passing a draft
+   *  lets uploadClassVideo / addYouTubeVideo serve both forms without
+   *  duplicating the upload/insert logic. `clear` runs on success:
+   *  the shared draft closes the per-class form, the quick draft
+   *  clears only its fields and keeps the class selected. */
+  type VideoDraft = {
+    file: File | null;
+    title: string;
+    description: string;
+    youTubeUrl: string;
+    setBusy: (busy: boolean) => void;
+    clear: () => void;
+  };
+
+  /** Clear the quick-add video fields only — the picked class stays
+   *  selected, so the owner can add the next video right away. */
+  const clearQuickVideoForm = () => {
+    setQuickTitle("");
+    setQuickDescription("");
+    setQuickFile(null);
+    setQuickFileName("");
+    setQuickYouTubeUrl("");
+  };
+
   /** Add a YouTube video to a class (owner, 2026-12-06 ~13:34):
    *  paste the link — the owner sets the video Unlisted on YouTube
    *  first. Only the video ID is stored; the raw link is never
-   *  shown to students. */
-  const addYouTubeVideo = async (classId: string) => {
+   *  shown to students. Returns true when the video was added. */
+  const addYouTubeVideo = async (classId: string, draft?: VideoDraft): Promise<boolean> => {
     const supabase = getSupabase();
-    if (!supabase) return;
-    const videoId = extractYouTubeId(videoYouTubeUrl);
+    if (!supabase) return false;
+    const youTubeUrl = draft?.youTubeUrl ?? videoYouTubeUrl;
+    const title = draft?.title ?? videoTitle;
+    const description = draft?.description ?? videoDescription;
+    const setBusy = draft?.setBusy ?? setVideoBusy;
+    const clear = draft?.clear ?? clearVideoForm;
+    const videoId = extractYouTubeId(youTubeUrl);
     if (!videoId) {
       setPaidClassesError("That does not look like a YouTube link — paste a watch, youtu.be, embed or Shorts link.");
-      return;
+      return false;
     }
     setPaidClassesError("");
-    setVideoBusy(true);
+    setBusy(true);
     const { error } = await supabase.from("paid_class_videos").insert({
       class_id: classId,
       kind: "youtube",
-      title: videoTitle.trim() || "YouTube video",
+      title: title.trim() || "YouTube video",
       youtube_video_id: videoId,
-      description: videoDescription.trim(),
+      description: description.trim(),
       sort_order: paidClassVideos.filter((v) => v.class_id === classId).length,
     });
-    setVideoBusy(false);
+    setBusy(false);
     if (error) {
       if (isMissingTableError(error.message)) setPaidClassesMissing(true);
       else setPaidClassesError(error.message);
-      return;
+      return false;
     }
-    clearVideoForm();
+    clear();
     setClassSaved("YouTube video added — write its description with the edit box below if you have not already.");
     await loadPaidClassesOnly();
+    return true;
   };
 
   /** Upload a video file to a class (owner, 2026-12-06 ~13:33):
    *  the file goes to the private paid-class-videos Storage bucket.
    *  Long videos are better as a YouTube (Unlisted) link — the free
-   *  Storage plan is small and a big upload can fail. */
-  const uploadClassVideo = async (classId: string) => {
+   *  Storage plan is small and a big upload can fail. Returns true
+   *  when the video was uploaded and saved. */
+  const uploadClassVideo = async (classId: string, draft?: VideoDraft): Promise<boolean> => {
     const supabase = getSupabase();
-    if (!supabase || !videoFile) return;
+    const file = draft?.file ?? videoFile;
+    const title = draft?.title ?? videoTitle;
+    const description = draft?.description ?? videoDescription;
+    const setBusy = draft?.setBusy ?? setVideoBusy;
+    const clear = draft?.clear ?? clearVideoForm;
+    if (!supabase || !file) return false;
+    if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setPaidClassesError(
+        `This video is ${(file.size / 1024 / 1024).toFixed(1)} MB — larger than the 50 MB upload limit. Upload it to YouTube as Unlisted and paste the link in Option 2 below instead.`
+      );
+      return false;
+    }
     setPaidClassesError("");
-    setVideoBusy(true);
-    const path = `${classId}/${crypto.randomUUID()}-${sanitizeFileName(videoFile.name)}`;
+    setBusy(true);
+    const path = `${classId}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
     const { error: uploadError } = await supabase.storage
       .from("paid-class-videos")
-      .upload(path, videoFile, { contentType: videoFile.type || "video/mp4", upsert: false });
+      .upload(path, file, { contentType: file.type || "video/mp4", upsert: false });
     if (uploadError) {
-      setVideoBusy(false);
+      setBusy(false);
       setPaidClassesError(
         /not found|bucket/i.test(uploadError.message)
           ? "Video storage is not set up yet — run supabase-paid-classes.sql in the Supabase dashboard (SQL Editor), then reload this page."
           : uploadError.message,
       );
-      return;
+      return false;
     }
     const { error } = await supabase.from("paid_class_videos").insert({
       class_id: classId,
       kind: "upload",
-      title: videoTitle.trim() || videoFile.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+      title: title.trim() || file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
       storage_path: path,
-      description: videoDescription.trim(),
+      description: description.trim(),
       sort_order: paidClassVideos.filter((v) => v.class_id === classId).length,
     });
-    setVideoBusy(false);
+    setBusy(false);
     if (error) {
       // The file is already in Storage — remove it so a failed row
       // does not leave an orphaned video behind.
       await supabase.storage.from("paid-class-videos").remove([path]);
       if (isMissingTableError(error.message)) setPaidClassesMissing(true);
       else setPaidClassesError(error.message);
-      return;
+      return false;
     }
-    clearVideoForm();
+    clear();
     setClassSaved("Video uploaded — write its description with the edit box below if you have not already.");
     await loadPaidClassesOnly();
+    return true;
+  };
+
+  /** Quick add (owner, 2026-12-06 ~15:51): the draft values travel
+   *  with the call, so the shared form state is never touched and
+   *  the picked class stays selected for the next video. */
+  const quickVideoDraft = (): VideoDraft => ({
+    file: quickFile,
+    title: quickTitle,
+    description: quickDescription,
+    youTubeUrl: quickYouTubeUrl,
+    setBusy: setQuickBusy,
+    clear: clearQuickVideoForm,
+  });
+  const quickAddUploadVideo = async () => {
+    if (!quickClassId) {
+      setPaidClassesError("Pick a class first — create one below if there is none yet.");
+      return;
+    }
+    if (!quickFile) {
+      setPaidClassesError("Choose a video file first.");
+      return;
+    }
+    const ok = await uploadClassVideo(quickClassId, quickVideoDraft());
+    if (ok) {
+      const target = paidClasses.find((c) => c.id === quickClassId);
+      setClassSaved(`Video added to "${target?.title ?? "the class"}" — add the next one.`);
+    }
+  };
+  const quickAddYouTubeVideo = async () => {
+    if (!quickClassId) {
+      setPaidClassesError("Pick a class first — create one below if there is none yet.");
+      return;
+    }
+    if (!quickYouTubeUrl.trim()) {
+      setPaidClassesError("Paste a YouTube link first.");
+      return;
+    }
+    const ok = await addYouTubeVideo(quickClassId, quickVideoDraft());
+    if (ok) {
+      const target = paidClasses.find((c) => c.id === quickClassId);
+      setClassSaved(`YouTube video added to "${target?.title ?? "the class"}" — add the next one.`);
+    }
   };
 
   /** Save a video's description (owner writes it after adding the
@@ -1445,6 +1596,15 @@ export default function AdminDashboardPage() {
     });
   }, []);
 
+  // Quick add: default to the first class once classes load, and fall
+  // back to the first one if the picked class is deleted.
+  useEffect(() => {
+    if (paidClasses.length === 0) return;
+    if (!quickClassId || !paidClasses.some((c) => c.id === quickClassId)) {
+      setQuickClassId(paidClasses[0].id);
+    }
+  }, [paidClasses, quickClassId]);
+
   if (state === "denied") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -1528,8 +1688,8 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
+    <section className="px-4 py-16 sm:px-6 lg:px-8">
+      <div>
         <SectionHeading align="left" eyebrow="Admin" title="Admin dashboard" description="Overview of contributors, plans and payments." />
         {(setupMissing || profilesBlocked) && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -1540,33 +1700,37 @@ export default function AdminDashboardPage() {
 
         {/* Top tab bar (owner, 2026-12-06): every section is a tab up
             here — nothing stacked below. Sticky, so the bar stays put
-            while the section below scrolls. All 11 tabs fit without
-            a horizontal scroll (2026-12-06 ~15:31): tight spacing and
-            small text, wrapping to a second row on narrow screens. */}
-        <div className="sticky top-0 z-10 mt-8 rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
-          <div className="flex flex-wrap gap-1.5 sm:gap-2">
-            {ADMIN_TABS.map((tab) => {
-              const active = activeTab === tab.id;
-              const badge = tabBadge(tab.id);
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectTab(tab.id)}
-                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${
-                    active ? "bg-navy text-white shadow" : "border border-slate-300 bg-white text-navy hover:bg-white"
-                  }`}
-                >
-                  {tab.label}
-                  {badge ? (
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-white/20 text-white" : "bg-navy/10 text-navy"}`}>{badge}</span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+            while the section below scrolls. Two labeled rows, one per
+            group (2026-12-06 ~15:46): row 1 the student/contributor
+            side, row 2 the owner's own side. All 11 tabs visible
+            without a horizontal scroll. */}
+        <div className="sticky top-0 z-10 mt-8 space-y-2 rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
+          {ADMIN_TAB_GROUPS.map((group) => (
+            <div key={group.id} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="mr-1 shrink-0 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white">{group.label}</span>
+              {group.tabs.map((tab) => {
+                const active = activeTab === tab.id;
+                const badge = tabBadge(tab.id);
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => selectTab(tab.id)}
+                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${
+                      active ? "bg-navy text-white shadow" : "border border-slate-300 bg-white text-navy hover:bg-white"
+                    }`}
+                  >
+                    {tab.label}
+                    {badge ? (
+                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-white/20 text-white" : "bg-navy/10 text-navy"}`}>{badge}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
@@ -1707,6 +1871,87 @@ export default function AdminDashboardPage() {
               <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{classSaved}</p>
             )}
 
+            {/* Quick add video (owner, 2026-12-06 ~15:51): he adds many
+                videos one after another — pick the class once, then add
+                video after video to it. The picker lists the classes
+                that exist; the Adobe Stock / Shutterstock / Dreamstime
+                buttons appear here by themselves once he creates those
+                classes below. The class stays selected after each add,
+                so the next video goes straight in. */}
+            <div className="mt-6 rounded-xl border-2 border-cyan bg-white p-6">
+              <h3 className="text-base font-bold text-navy">Quick add video — pick a class, add videos one after another</h3>
+              <p className="mt-1 text-sm text-slate-600">Choose the class below, then add a video — it goes to the end of that class. The class stays selected, so you can add the next video right away.</p>
+              {paidClasses.length === 0 ? (
+                <p className="mt-4 rounded-lg border border-slate-200 bg-bg px-4 py-3 text-sm text-slate-600">No classes yet — create a class below first, then it appears here as a button.</p>
+              ) : (
+                <>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {paidClasses.map((c) => {
+                      const count = paidClassVideos.filter((v) => v.class_id === c.id).length;
+                      const selected = c.id === quickClassId;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => { setQuickClassId(c.id); setPaidClassesError(""); }}
+                          className={selected ? "rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white" : "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"}
+                        >
+                          {c.title} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-title">Video title</label>
+                  <input
+                    id="admin-quick-video-title"
+                    type="text"
+                    value={quickTitle}
+                    onChange={(e) => setQuickTitle(e.target.value)}
+                    placeholder="Example: Class 1 — Getting started"
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                  />
+                  <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                      Choose a video file
+                      <input
+                        key={quickFile ? quickFileName : "empty"}
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={(e) => pickQuickVideoFile(e.target.files?.[0])}
+                      />
+                    </label>
+                    {quickFileName && <span className="text-xs text-slate-500">Selected: {quickFileName}</span>}
+                    <button type="button" disabled={quickBusy || !quickFile} onClick={quickAddUploadVideo} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                      {quickBusy ? "Uploading…" : "Upload video"}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
+                  <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                  <input
+                    type="url"
+                    value={quickYouTubeUrl}
+                    onChange={(e) => setQuickYouTubeUrl(e.target.value)}
+                    placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                  />
+                  <button type="button" disabled={quickBusy || !quickYouTubeUrl.trim()} onClick={quickAddYouTubeVideo} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                    {quickBusy ? "Adding…" : "Add YouTube video"}
+                  </button>
+                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-desc">Video description — what this video covers</label>
+                  <textarea
+                    id="admin-quick-video-desc"
+                    value={quickDescription}
+                    onChange={(e) => setQuickDescription(e.target.value)}
+                    rows={2}
+                    placeholder="Write what this video covers — students will read it on the watch page."
+                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                  />
+                </>
+              )}
+            </div>
+
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
               <h3 className="text-base font-bold text-navy">Create a new class</h3>
               <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-title">Class title</label>
@@ -1765,14 +2010,7 @@ export default function AdminDashboardPage() {
                       type="file"
                       accept="video/*"
                       className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) {
-                          setVideoFile(f);
-                          setVideoFileName(f.name);
-                          if (!videoTitle) setVideoTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
-                        }
-                      }}
+                      onChange={(e) => pickVideoFile(e.target.files?.[0])}
                     />
                   </label>
                   {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
@@ -1780,7 +2018,7 @@ export default function AdminDashboardPage() {
                     {videoBusy ? "Uploading…" : "Upload video"}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Long videos are better as a YouTube link below — the free storage plan is small and a big upload can fail.</p>
+                <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
                 <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
                 <input
                   type="url"
@@ -1935,14 +2173,7 @@ export default function AdminDashboardPage() {
                                 type="file"
                                 accept="video/*"
                                 className="hidden"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) {
-                                    setVideoFile(f);
-                                    setVideoFileName(f.name);
-                                    if (!videoTitle) setVideoTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
-                                  }
-                                }}
+                                onChange={(e) => pickVideoFile(e.target.files?.[0])}
                               />
                             </label>
                             {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
@@ -1950,7 +2181,7 @@ export default function AdminDashboardPage() {
                               {videoBusy ? "Uploading…" : "Upload video"}
                             </button>
                           </div>
-                          <p className="mt-2 text-xs text-slate-500">Long videos are better as a YouTube link below — the free storage plan is small and a big upload can fail.</p>
+                          <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
                           <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
                           <input
                             type="url"

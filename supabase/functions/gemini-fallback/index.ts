@@ -35,7 +35,7 @@
 //       detail?: "<short error text>" }
 //   Error codes: not_signed_in, plan_not_active, key_not_set,
 //   key_invalid, rate_limited, cap_exceeded, upstream_error,
-//   bad_request, unreachable. `detail` carries a short error text
+//   upstream_timeout, bad_request, unreachable. `detail` carries a short error text
 //   (never a credential).
 //
 // DEPLOY (needs a Supabase access token — see README.md next to this
@@ -74,7 +74,17 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
 
 const OWNER_EMAIL = "teamitcenter26@gmail.com";
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models";
-const UPSTREAM_TIMEOUT_MS = 60_000;
+/** Upstream Google call budget. 120 s fits the Supabase platform limit
+ * (Free plan: 150 s wall clock / 150 s request idle timeout per
+ * supabase.com/docs/guides/functions/limits), with headroom for the
+ * auth + database checks that run before the Google call. It is
+ * longer than the browser-side timeout (60 s) on purpose: the
+ * fallback only rescues slow responses if the server waits longer
+ * than the browser would. The browser-side fallback timeout (90 s,
+ * see src/lib/geminiFallback.ts) still bounds what the contributor
+ * waits for. Raised from 60 s on 2026-12-06: with both timeouts at
+ * 60 s the fallback could never rescue a slow Google response. */
+const UPSTREAM_TIMEOUT_MS = 120_000;
 
 // Origins allowed to call this function from a browser. The site
 // (Vercel) and the future custom domain, plus local development.
@@ -185,7 +195,13 @@ async function callGemini(
       );
     } catch {
       clearTimeout(timer);
-      return { ok: false, status: 0, error: "unreachable", detail: "" };
+      // The only thing that aborts this controller is the upstream
+      // timeout above — a slow Google, not a transport failure. Kept
+      // distinct from "unreachable" so the client never blames the
+      // contributor's internet for Google being slow (2026-12-06).
+      return controller.signal.aborted
+        ? { ok: false, status: 0, error: "upstream_timeout", detail: "Google took too long to answer the admin key." }
+        : { ok: false, status: 0, error: "unreachable", detail: "" };
     }
     clearTimeout(timer);
     let body: unknown = null;
@@ -373,7 +389,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return fail(origin, 502, "key_invalid", result.detail || "Google rejected the admin key — ask the owner to check it in the Admin panel.");
     }
     if (result.error === "unreachable") {
-      return fail(origin, 0, "unreachable");
+      return fail(origin, 502, "unreachable", result.detail);
+    }
+    if (result.error === "upstream_timeout") {
+      return fail(origin, 504, "upstream_timeout", result.detail || "Google took too long to answer the admin key.");
     }
     return fail(origin, result.status || 502, "upstream_error", result.detail);
   }

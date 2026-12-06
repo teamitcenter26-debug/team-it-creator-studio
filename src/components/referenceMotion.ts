@@ -20,7 +20,7 @@
  *   defaults instead of the reference's true timing.
  */
 
-export type ObservedElementKind = "panel" | "bar" | "line" | "text" | "badge" | "dot" | "shape";
+export type ObservedElementKind = "panel" | "bar" | "line" | "text" | "badge" | "dot" | "shape" | "counter" | "ring" | "node";
 export type ObservedMotion = "rise" | "draw" | "fade" | "pop" | "none";
 
 export type ObservedElement = {
@@ -40,6 +40,11 @@ export type ObservedElement = {
   text?: string;
   /** Axis label under a bar (bar kind). */
   label?: string;
+  /** Animated number (counter / ring kinds) — read from the image or
+      typed by the user, never invented. Ring values are 0..100. */
+  value?: number;
+  /** Short unit after the number, e.g. "%", "K", "+". */
+  suffix?: string;
   motion: ObservedMotion;
   /** Motion start time and duration, in seconds within the clip. */
   start: number;
@@ -60,7 +65,7 @@ export type ObservedScene = {
   elements: ObservedElement[];
 };
 
-const VALID_KINDS: ObservedElementKind[] = ["panel", "bar", "line", "text", "badge", "dot", "shape"];
+const VALID_KINDS: ObservedElementKind[] = ["panel", "bar", "line", "text", "badge", "dot", "shape", "counter", "ring", "node"];
 const VALID_MOTIONS: ObservedMotion[] = ["rise", "draw", "fade", "pop", "none"];
 const VALID_BG: ObservedScene["background"]["type"][] = ["navy-grid", "navy", "dark", "light"];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -118,6 +123,15 @@ function sanitizeElement(raw: unknown): ObservedElement | null {
   if (text) el.text = text;
   const label = cleanText(r.label, 24);
   if (label) el.label = label;
+  // Animated number for counter / ring elements (Image-to-Motion).
+  // A counter needs a finite number; a ring needs 0..100.
+  if (kind === "counter" || kind === "ring") {
+    const v = num(r.value, NaN);
+    if (!Number.isFinite(v)) return null;
+    el.value = kind === "ring" ? Math.max(0, Math.min(100, v)) : Math.max(-1e9, Math.min(1e9, v));
+    const suffix = cleanText(r.suffix, 8);
+    if (suffix) el.suffix = suffix;
+  }
   if (Array.isArray(r.points)) {
     const pts = r.points
       .filter((p): p is { x: number; y: number } => !!p && typeof p === "object")
@@ -569,6 +583,102 @@ export function drawObservedFrame(
         rr(ctx, x, y, w, h, Math.min(W, H) * 0.01);
         ctx.fill();
       }
+      ctx.restore();
+      continue;
+    }
+
+    if (el.kind === "counter" && typeof el.value === "number") {
+      // Animated number counting 0 -> value (Image-to-Motion
+      // infographics). The label sits above the number; both fade in.
+      const alpha = el.motion === "none" ? 1 : p;
+      const shown = el.value * easeOutCubic(p);
+      const numText =
+        (Number.isInteger(el.value) ? Math.round(shown).toString() : shown.toFixed(1)) + (el.suffix ?? "");
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const labelPx = fitFont(ctx, el.text ?? "", w, Math.max(8, h * 0.22), 600);
+      void labelPx;
+      if (el.text) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = `600 ${(h * 0.22).toFixed(1)}px ${ENGINE_FONT}`;
+        ctx.fillText(el.text, x, y);
+      }
+      const numPx = fitFont(ctx, numText, w, Math.max(10, h * 0.55), 700);
+      void numPx;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = `700 ${(h * 0.55).toFixed(1)}px ${ENGINE_FONT}`;
+      ctx.fillText(numText, x, y + h * 0.3);
+      ctx.restore();
+      continue;
+    }
+
+    if (el.kind === "ring" && typeof el.value === "number") {
+      // Progress ring filling 0 -> value% (Image-to-Motion
+      // infographics), with the number in the middle.
+      const alpha = el.motion === "none" ? 1 : p;
+      const frac = (el.value / 100) * easeOutCubic(p);
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const rad = Math.min(w, h) / 2 - Math.max(2, w * 0.04);
+      const lw = Math.max(2, Math.min(w, h) * 0.09);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "rgba(148,163,184,0.25)";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      if (frac > 0) {
+        ctx.strokeStyle = el.color;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+        ctx.stroke();
+      }
+      const numText = `${Math.round(el.value * easeOutCubic(p))}${el.suffix ?? "%"}`;
+      const numPx = fitFont(ctx, numText, w * 0.6, Math.max(9, h * 0.24), 700);
+      void numPx;
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${(h * 0.24).toFixed(1)}px ${ENGINE_FONT}`;
+      ctx.fillText(numText, cx, cy);
+      if (el.text) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.textBaseline = "top";
+        ctx.font = `600 ${(h * 0.13).toFixed(1)}px ${ENGINE_FONT}`;
+        ctx.fillText(el.text, cx, y + h + 4 * u);
+      }
+      ctx.restore();
+      continue;
+    }
+
+    if (el.kind === "node") {
+      // Glowing network node (Image-to-Motion technology graphics):
+      // a pulsing halo around a bright core. Connections between
+      // nodes are ordinary "line" elements with points.
+      const pulse = 0.75 + 0.25 * Math.sin(tSec * 2.4 + el.x * 12 + el.y * 9);
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const rad = Math.max(2, (w / 2) * pulse);
+      const alpha = el.motion === "none" ? 1 : p;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad * 4);
+      glow.addColorStop(0, hexWithAlpha(el.color, 0.8));
+      glow.addColorStop(1, hexWithAlpha(el.color, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad * 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1.5, rad * 0.55), 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
       continue;
     }

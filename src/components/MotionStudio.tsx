@@ -18,10 +18,12 @@ import {
   sceneIsUsable,
   type ObservedScene,
 } from "@/components/referenceMotion";
+import { ILLUSTRATIVE_STATS, type MotionPlan } from "@/lib/imageToMotion";
+import ImageToMotionStudio from "@/components/ImageToMotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "festive" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference";
+export type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "festive" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference" | "infographic" | "tech" | "flow";
 type Ratio = "16:9" | "9:16" | "1:1";
 type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
@@ -37,6 +39,9 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
   { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
   { id: "finchart", name: "Financial Growth Chart", desc: "Four quarterly bars rise one by one with a glowing trend arrow — no photo needed." },
+  { id: "infographic", name: "Business Infographic", desc: "Stat cards with animated counters, bars and rings — numbers from your image or your own fields. No photo needed." },
+  { id: "tech", name: "Technology Network", desc: "A glowing node network — connections draw in and pulses travel along them. No photo needed." },
+  { id: "flow", name: "Flowing Shapes", desc: "Soft gradient blobs drift while particles float up — a calm abstract background. No photo needed." },
   { id: "reference", name: "Reference Match", desc: "Recreates your reference — its own elements animate with the observed timing. No photo needed." },
   { id: "sale", name: "Sale Banner", desc: "Bold SALE banner slides in with a glowing badge and accent shapes — no photo needed." },
   { id: "eid", name: "Eid Mubarak", desc: "Crescent moon and twinkling stars glow over a warm greeting — no photo needed." },
@@ -62,6 +67,7 @@ const RESOLUTIONS: { id: Resolution; label: string; w: number; h: number; dims: 
 function getResolution(id: Resolution) {
   return RESOLUTIONS.find((r) => r.id === id) ?? RESOLUTIONS[0]!;
 }
+export { getResolution };
 
 const DURATIONS = [5, 10, 15, 30];
 // Reference matching budget: one AbortSignal timeout covers the whole
@@ -134,7 +140,7 @@ function mulberry32(seed: number) {
 
 /** True for the procedural animated backgrounds, which need no uploaded image. */
 function isProceduralStyle(style: MotionStyle) {
-  return style === "starfield" || style === "bargraph" || style === "finchart" || style === "sale" || style === "eid" || style === "newyear" || style === "reference";
+  return style === "starfield" || style === "bargraph" || style === "finchart" || style === "sale" || style === "eid" || style === "newyear" || style === "reference" || style === "infographic" || style === "tech" || style === "flow";
 }
 
 /** Soft radial glow sprite, pre-rendered once and reused for stars and glows. */
@@ -1364,6 +1370,404 @@ function drawNewYearFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t
  * zoom and a slight vertical drift, so the animated backdrop stays visible
  * as a frame around it.
  */
+/** Motion draw options for the Image-to-Motion mode: `speed` scales
+    animation pacing (counters, pulses, drift), `intensity` scales
+    glow/particle strength. Both are real parameters — the classic
+    studio calls the draw functions without them (defaults 1). */
+export type MotionDrawOpts = { speed: number; intensity: number };
+const DEFAULT_DRAW_OPTS: MotionDrawOpts = { speed: 1, intensity: 1 };
+
+function clamp01m(p: number): number {
+  return Math.min(1, Math.max(0, p));
+}
+function easeOutCubicM(p: number): number {
+  return 1 - Math.pow(1 - p, 3);
+}
+
+/** Format an animated stat number: integers with thousands separators,
+    decimals with one place, plus the unit suffix. */
+function formatStatValue(value: number, suffix?: string): string {
+  const base = Number.isInteger(value) ? Math.round(value).toLocaleString("en-US") : value.toFixed(1);
+  return base + (suffix ?? "");
+}
+
+/**
+ * Business Infographic template (Image-to-Motion MVP, 2026-12-06):
+ * stat cards with animated number counters, progress bars and rings,
+ * staggered reveals. `stats` come from the analysed plan (numbers
+ * read from the image) or from fields the user typed; when there is
+ * no plan the caller passes ILLUSTRATIVE_STATS and `illustrative`
+ * is true — the frame then carries an "ILLUSTRATIVE SAMPLE" tag so
+ * template numbers are never mistaken for real data.
+ */
+function drawInfographicFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  stats: { label: string; value: number; suffix?: string; kind: "counter" | "bar" | "ring"; fill?: number; color: string }[],
+  illustrative: boolean,
+  opts: MotionDrawOpts = DEFAULT_DRAW_OPTS
+) {
+  const u = Math.min(W, H) / 1080;
+  // Dark navy backdrop + faint grid (brand navy / dark slate).
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.32, 0, W * 0.5, H * 0.32, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0c1e42");
+  bg.addColorStop(0.55, "#081226");
+  bg.addColorStop(1, "#04081a");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(120,160,220,0.06)";
+  ctx.lineWidth = 1;
+  const stepX = W * 0.055;
+  const stepY = H * 0.055;
+  ctx.beginPath();
+  for (let x = stepX; x < W; x += stepX) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+  }
+  for (let y = stepY; y < H; y += stepY) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+  }
+  ctx.stroke();
+
+  // Template chrome (not data): a small header strip.
+  const headerH = H * 0.09;
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${(headerH * 0.42).toFixed(1)}px ${FINCHART_FONT}`;
+  ctx.fillText("BUSINESS INSIGHTS", W * 0.06, headerH * 0.55);
+  ctx.fillStyle = "#16e58a";
+  ctx.fillRect(W * 0.06, headerH * 0.92, W * 0.1, Math.max(2, 3 * u));
+  if (illustrative) {
+    const tag = "ILLUSTRATIVE SAMPLE";
+    ctx.font = `700 ${(headerH * 0.3).toFixed(1)}px ${FINCHART_FONT}`;
+    const tw = ctx.measureText(tag).width + headerH * 0.5;
+    rr(ctx, W - W * 0.06 - tw, headerH * 0.18, tw, headerH * 0.6, headerH * 0.3);
+    ctx.fillStyle = "rgba(245,158,11,0.18)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(245,158,11,0.6)";
+    ctx.lineWidth = Math.max(1, 1.2 * u);
+    ctx.stroke();
+    ctx.fillStyle = "#fbbf24";
+    ctx.textAlign = "center";
+    ctx.fillText(tag, W - W * 0.06 - tw / 2, headerH * 0.48);
+    ctx.textAlign = "left";
+  }
+
+  const cards = stats.slice(0, 6);
+  if (cards.length === 0) return;
+  const cols = cards.length <= 2 ? cards.length : 3;
+  const rows = Math.ceil(cards.length / cols);
+  const gapX = W * 0.03;
+  const gapY = H * 0.04;
+  const areaX = W * 0.06;
+  const areaY = headerH + H * 0.04;
+  const areaW = W - areaX * 2;
+  const areaH = H - areaY - H * 0.05;
+  const cardW = (areaW - gapX * (cols - 1)) / cols;
+  const cardH = (areaH - gapY * (rows - 1)) / rows;
+
+  cards.forEach((s, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = areaX + col * (cardW + gapX);
+    const y = areaY + row * (cardH + gapY);
+    // Staggered reveal: each card fades in after the previous one.
+    const startT = 0.05 + i * 0.09;
+    const reveal = clamp01m((t - startT) / 0.08);
+    if (reveal <= 0) return;
+    const animT = clamp01m(((t - startT) / 0.18) * opts.speed);
+    const rise = (1 - reveal) * H * 0.02;
+    ctx.save();
+    ctx.globalAlpha = reveal;
+    ctx.translate(0, rise);
+    rr(ctx, x, y, cardW, cardH, Math.min(W, H) * 0.015);
+    ctx.fillStyle = "#0e1626";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148,163,184,0.30)";
+    ctx.lineWidth = Math.max(1, 1.5 * u);
+    ctx.stroke();
+    // Coloured top accent.
+    ctx.fillStyle = s.color;
+    rrTop(ctx, x, y, cardW, Math.max(3, cardH * 0.05), Math.min(W, H) * 0.015);
+    ctx.fill();
+    // Label.
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = `600 ${(cardH * 0.11).toFixed(1)}px ${FINCHART_FONT}`;
+    ctx.fillText(s.label.toUpperCase(), x + cardW * 0.07, y + cardH * 0.14);
+    if (s.kind === "counter") {
+      const shown = s.value * easeOutCubicM(animT);
+      ctx.fillStyle = s.color;
+      ctx.font = `700 ${(cardH * 0.3).toFixed(1)}px ${FINCHART_FONT}`;
+      const numText = formatStatValue(shown, s.suffix);
+      // Shrink to fit the card.
+      let px = cardH * 0.3;
+      while (px > 8 && ctx.measureText(numText).width > cardW * 0.86) {
+        px *= 0.92;
+        ctx.font = `700 ${px.toFixed(1)}px ${FINCHART_FONT}`;
+      }
+      ctx.fillText(numText, x + cardW * 0.07, y + cardH * 0.36);
+    } else if (s.kind === "bar") {
+      const fillFrac = ((s.fill ?? 0) / 100) * easeOutCubicM(animT);
+      const barX = x + cardW * 0.07;
+      const barW = cardW * 0.86;
+      const barY = y + cardH * 0.52;
+      const barH = Math.max(4, cardH * 0.09);
+      rr(ctx, barX, barY, barW, barH, barH / 2);
+      ctx.fillStyle = "rgba(148,163,184,0.25)";
+      ctx.fill();
+      if (fillFrac > 0) {
+        rr(ctx, barX, barY, Math.max(barH, barW * fillFrac), barH, barH / 2);
+        ctx.fillStyle = s.color;
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `700 ${(cardH * 0.24).toFixed(1)}px ${FINCHART_FONT}`;
+      ctx.fillText(`${Math.round((s.fill ?? 0) * easeOutCubicM(animT))}${s.suffix ?? "%"}`, barX, barY + barH + cardH * 0.08);
+    } else {
+      // ring
+      const frac = ((s.fill ?? s.value) / 100) * easeOutCubicM(animT);
+      const cx = x + cardW / 2;
+      const cy = y + cardH * 0.58;
+      const rad = Math.min(cardW, cardH) * 0.26;
+      const lw = Math.max(3, rad * 0.22);
+      ctx.strokeStyle = "rgba(148,163,184,0.25)";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      if (frac > 0) {
+        ctx.strokeStyle = s.color;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${(rad * 0.52).toFixed(1)}px ${FINCHART_FONT}`;
+      ctx.fillText(`${Math.round(((s.fill ?? s.value) / 100) * 100 * easeOutCubicM(animT))}${s.suffix ?? "%"}`, cx, cy);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+    }
+    ctx.restore();
+  });
+}
+
+type TechNode = { x: number; y: number; phase: number };
+/** Seeded node network (deterministic — preview = export). */
+const TECH_NODES: TechNode[] = (() => {
+  const rnd = mulberry32(20261206);
+  const nodes: TechNode[] = [];
+  for (let i = 0; i < 14; i++) {
+    nodes.push({ x: 0.08 + rnd() * 0.84, y: 0.12 + rnd() * 0.76, phase: rnd() * Math.PI * 2 });
+  }
+  return nodes;
+})();
+type TechLink = { a: number; b: number };
+/** Each node links to its two nearest neighbours (deduped pairs). */
+const TECH_LINKS: TechLink[] = (() => {
+  const pairs = new Map<string, TechLink>();
+  TECH_NODES.forEach((n, i) => {
+    const dists = TECH_NODES.map((m, j) => ({ j, d: (m.x - n.x) ** 2 + (m.y - n.y) ** 2 }))
+      .filter((o) => o.j !== i)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 2);
+    for (const o of dists) {
+      const key = [Math.min(i, o.j), Math.max(i, o.j)].join("-");
+      if (!pairs.has(key)) pairs.set(key, { a: Math.min(i, o.j), b: Math.max(i, o.j) });
+    }
+  });
+  return [...pairs.values()];
+})();
+type TechParticle = { x: number; y: number; r: number; speed: number; phase: number };
+const TECH_PARTICLES: TechParticle[] = (() => {
+  const rnd = mulberry32(20261207);
+  const ps: TechParticle[] = [];
+  for (let i = 0; i < 36; i++) {
+    ps.push({ x: rnd(), y: rnd(), r: 0.001 + rnd() * 0.002, speed: 0.15 + rnd() * 0.4, phase: rnd() * Math.PI * 2 });
+  }
+  return ps;
+})();
+
+/**
+ * Technology Graphics template (Image-to-Motion MVP, 2026-12-06):
+ * a glowing node network on a dark background — connections draw in
+ * one by one, pulses travel along them, nodes glow and breathe.
+ * Fully procedural and seeded, so it always moves and looks the same
+ * in preview and export. Blue/cyan accent (#3987FF / #00ADF1).
+ */
+function drawTechFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, opts: MotionDrawOpts = DEFAULT_DRAW_OPTS) {
+  const u = Math.min(W, H) / 1080;
+  const bg = ctx.createRadialGradient(W * 0.5, H * 0.4, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.85);
+  bg.addColorStop(0, "#0a1830");
+  bg.addColorStop(0.55, "#080b14");
+  bg.addColorStop(1, "#04060d");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const sprite = getGlowSprite();
+  const unit = Math.min(W, H);
+  // Node positions drift slowly around their seeded spots, so the
+  // network is alive for the whole clip, not only while the links
+  // draw in. Links, pulses and nodes all use these drifted spots.
+  const nodePos = (n: { x: number; y: number; phase: number }) => ({
+    x: n.x * W + Math.sin(n.phase + t * Math.PI * 2 * 0.35 * opts.speed) * unit * 0.012,
+    y: n.y * H + Math.cos(n.phase * 1.3 + t * Math.PI * 2 * 0.3 * opts.speed) * unit * 0.012,
+  });
+
+  // A soft light band sweeps slowly left-to-right across the frame
+  // (like the glowing band in the stars reference) so the background
+  // itself keeps moving, not just the thin lines.
+  const bandX = (((t * 0.55) % 1.3) - 0.15) * W;
+  const band = ctx.createRadialGradient(bandX, H * 0.45, 0, bandX, H * 0.45, W * 0.38);
+  band.addColorStop(0, "rgba(57,135,255,0.10)");
+  band.addColorStop(1, "rgba(57,135,255,0)");
+  ctx.fillStyle = band;
+  ctx.fillRect(0, 0, W, H);
+
+  // Drifting particle field.
+  for (const p of TECH_PARTICLES) {
+    const py = (((p.y - t * p.speed) % 1) + 1) % 1;
+    const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(p.phase + t * Math.PI * 2 * 0.8));
+    ctx.globalAlpha = tw * 0.5 * opts.intensity;
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.arc(p.x * W, py * H, Math.max(1, p.r * unit), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Connections draw in, staggered across the first half of the clip,
+  // then keep shimmering (each link's brightness breathes on its own
+  // phase) so the network never goes still.
+  const total = TECH_LINKS.length;
+  TECH_LINKS.forEach((link, i) => {
+    const a = nodePos(TECH_NODES[link.a]!);
+    const b = nodePos(TECH_NODES[link.b]!);
+    const start = (i / total) * 0.45;
+    const p = clamp01m(((t - start) / 0.22) * opts.speed);
+    if (p <= 0) return;
+    const ax = a.x;
+    const ay = a.y;
+    const bx = b.x;
+    const by = b.y;
+    const ex = ax + (bx - ax) * p;
+    const ey = ay + (by - ay) * p;
+    const shimmer = 0.7 + 0.3 * Math.sin(t * Math.PI * 2 * 0.6 + i * 1.7);
+    ctx.strokeStyle = `rgba(57,135,255,${((0.35 + 0.3 * opts.intensity) * shimmer).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1, 1.6 * u);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+  });
+
+  // Pulses travelling along the connections.
+  for (let i = 0; i < 6; i++) {
+    const link = TECH_LINKS[i % total]!;
+    const a = nodePos(TECH_NODES[link.a]!);
+    const b = nodePos(TECH_NODES[link.b]!);
+    const f = ((t * 0.45 * opts.speed + i * 0.17) % 1 + 1) % 1;
+    const px = a.x + (b.x - a.x) * f;
+    const py = a.y + (b.y - a.y) * f;
+    const halo = unit * 0.03 * opts.intensity;
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(sprite, px - halo / 2, py - halo / 2, halo, halo);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#eaf6ff";
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(1.5, unit * 0.004), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Nodes: breathing glow + bright core (at their drifted spots).
+  for (const n of TECH_NODES) {
+    const pulse = 0.8 + 0.2 * Math.sin(n.phase + t * Math.PI * 2 * 1.1 * opts.speed);
+    const { x, y } = nodePos(n);
+    const halo = unit * 0.045 * pulse * opts.intensity;
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(sprite, x - halo / 2, y - halo / 2, halo, halo);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#3987ff";
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(2, unit * 0.007 * pulse), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, unit * 0.003), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+type FlowBlob = { x: number; y: number; r: number; color: string; dx: number; dy: number; phase: number };
+/** Slow-drifting gradient blobs for the flowing-shapes abstract look. */
+const FLOW_BLOBS: FlowBlob[] = [
+  { x: 0.28, y: 0.35, r: 0.42, color: "#16e58a", dx: 0.1, dy: 0.06, phase: 0 },
+  { x: 0.72, y: 0.3, r: 0.38, color: "#3987ff", dx: -0.08, dy: 0.09, phase: 2.1 },
+  { x: 0.5, y: 0.75, r: 0.46, color: "#7c3aed", dx: 0.06, dy: -0.07, phase: 4.2 },
+];
+type FlowParticle = { x: number; y: number; r: number; speed: number; phase: number };
+const FLOW_PARTICLES: FlowParticle[] = (() => {
+  const rnd = mulberry32(20261208);
+  const ps: FlowParticle[] = [];
+  for (let i = 0; i < 48; i++) {
+    ps.push({ x: rnd(), y: rnd(), r: 0.001 + rnd() * 0.0025, speed: 0.1 + rnd() * 0.35, phase: rnd() * Math.PI * 2 });
+  }
+  return ps;
+})();
+
+/**
+ * Flowing-shapes abstract background (Image-to-Motion MVP): soft
+ * gradient blobs drift across a dark field while small particles
+ * float upward. Procedural and seeded — preview = export.
+ */
+function drawFlowFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, opts: MotionDrawOpts = DEFAULT_DRAW_OPTS) {
+  const unit = Math.min(W, H);
+  ctx.fillStyle = "#080b14";
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const b of FLOW_BLOBS) {
+    const cx = (b.x + b.dx * Math.sin(t * Math.PI * 2 * 0.5 * opts.speed + b.phase)) * W;
+    const cy = (b.y + b.dy * Math.cos(t * Math.PI * 2 * 0.4 * opts.speed + b.phase)) * H;
+    const rad = b.r * unit;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, hexWithAlpha(b.color, 0.32 * opts.intensity));
+    g.addColorStop(1, hexWithAlpha(b.color, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  const sprite = getGlowSprite();
+  for (const p of FLOW_PARTICLES) {
+    const py = (((p.y - t * p.speed * opts.speed) % 1) + 1) % 1;
+    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(p.phase + t * Math.PI * 2 * 0.7));
+    const halo = p.r * unit * 5;
+    ctx.globalAlpha = tw * 0.6 * opts.intensity;
+    ctx.drawImage(sprite, p.x * W - halo / 2, py * H - halo / 2, halo, halo);
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = "#eaf6ff";
+    ctx.beginPath();
+    ctx.arc(p.x * W, py * H, Math.max(1, p.r * unit * 0.5), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function hexWithAlpha(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
 function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, t: number) {
   const maxW = W * 0.74;
   const maxH = H * 0.74;
@@ -1420,8 +1824,8 @@ function drawPhotoCameraFrame(
   ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2 + dy, dw, dh);
 }
 
-/** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). */
-function drawMotionFrame(
+/** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). `plan` is the Image-to-Motion plan (infographic stats live there); `opts` scales animation speed/intensity in the new mode. Exported so the Image-to-Motion mode reuses this exact engine — no second engine. */
+export function drawMotionFrame(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   W: number,
@@ -1430,8 +1834,11 @@ function drawMotionFrame(
   t: number,
   palette?: string[],
   scene?: ObservedScene | null,
-  clipSeconds = 10
+  clipSeconds = 10,
+  plan?: MotionPlan | null,
+  opts?: MotionDrawOpts
 ) {
+  const drawOpts = opts ?? DEFAULT_DRAW_OPTS;
   // Procedural animated backgrounds — drawn with no photo, or with the
   // user's photo placed over the background (the backdrop stays visible).
   if (style === "starfield") {
@@ -1450,6 +1857,23 @@ function drawMotionFrame(
     // into moving elements, so the look is recreated by the template
     // (with the reference's bar colours when Gemini matched them).
     drawFinChartFrame(ctx, W, H, t, palette);
+    return;
+  }
+  if (style === "infographic") {
+    // Business Infographic: numbers come from the analysed plan
+    // (read from the image) or from fields the user typed. With no
+    // plan the template shows clearly-labelled illustrative samples.
+    const stats = plan && plan.stats.length > 0 ? plan.stats : ILLUSTRATIVE_STATS;
+    const illustrative = !(plan && plan.stats.length > 0 && !plan.statsIllustrative);
+    drawInfographicFrame(ctx, W, H, t, stats, illustrative, drawOpts);
+    return;
+  }
+  if (style === "tech") {
+    drawTechFrame(ctx, W, H, t, drawOpts);
+    return;
+  }
+  if (style === "flow") {
+    drawFlowFrame(ctx, W, H, t, drawOpts);
     return;
   }
   if (style === "sale") {
@@ -1528,6 +1952,10 @@ export default function MotionStudio() {
       plans and the owner are unlimited). See src/lib/monthlyVideoLimit. */
   const videoQuota = useMonthlyVideoQuota();
   const [keyOpen, setKeyOpen] = useState(false);
+  /** Studio mode (owner, 2026-12-06): "classic" is the existing
+      template studio; "image-to-motion" is the new AI-analysis mode
+      (4 categories, 3-panel layout) — same page, same paid-only gate. */
+  const [studioMode, setStudioMode] = useState<"classic" | "image-to-motion">("classic");
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -2302,6 +2730,42 @@ export default function MotionStudio() {
         </span>
       </div>
 
+      {/* Mode switch: Classic Studio vs Image-to-Motion (owner, 2026-12-06).
+          The new mode lives INSIDE Video Studio — same page, same paid-only
+          gate — it is not a separate tool or menu entry. */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate px-4 py-2 sm:px-6" role="tablist" aria-label="Video Studio mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioMode === "classic"}
+          onClick={() => setStudioMode("classic")}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+            studioMode === "classic" ? "bg-cyan text-white" : "border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+          }`}
+        >
+          Classic Studio
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={studioMode === "image-to-motion"}
+          onClick={() => setStudioMode("image-to-motion")}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+            studioMode === "image-to-motion" ? "bg-emerald-500 text-white" : "border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
+          }`}
+        >
+          ✦ Image-to-Motion <span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px]">NEW</span>
+        </button>
+        <span className="text-xs text-slate-400">
+          {studioMode === "image-to-motion"
+            ? "AI reads your image, plans the motion, and the engine draws it — 4 categories."
+            : "Camera motion and animation templates for your still image."}
+        </span>
+      </div>
+
+      {studioMode === "image-to-motion" ? (
+        <ImageToMotionStudio />
+      ) : (
       <PanelWorkspace
         id="video-studio"
         tone="dark"
@@ -2891,6 +3355,7 @@ export default function MotionStudio() {
           </div>
         </div>
       </PanelWorkspace>
+      )}
     </div>
   );
 }

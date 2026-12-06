@@ -453,7 +453,7 @@ export default function ImageToPrompt({
       <PanelWorkspace
         id="prompt-studio"
         tone="dark"
-        columns="lg:grid-cols-[488px_minmax(0,1fr)]"
+        columns="lg:grid-cols-[380px_minmax(0,1fr)]"
         titles={["Generation Controls", "Upload Files & Results"]}
         hideHeaderFor={["Generation Controls", "Upload Files & Results"]}
       >
@@ -737,8 +737,27 @@ export default function ImageToPrompt({
                     </button>
                   </div>
                   <div className="mt-3 flex gap-4">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="relative shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.dataUrl} alt={f.name} className="h-[110px] w-[140px] rounded-md border border-slate-700 bg-white object-contain p-1" />
+                      {!busy && (
+                        <button
+                          type="button"
+                          onClick={() => removeFile(f.id)}
+                          aria-label={`Remove ${f.name}`}
+                          title="Remove this file"
+                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
@@ -746,7 +765,11 @@ export default function ImageToPrompt({
                       <button
                         type="button"
                         onClick={() => void copyText(`prompt-${f.id}`, f.prompt)}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                        className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                          copied === `prompt-${f.id}`
+                            ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                            : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                        }`}
                       >
                         {copied === `prompt-${f.id}` ? "Copied ✓" : "Copy prompt"}
                       </button>
@@ -795,7 +818,11 @@ export default function ImageToPrompt({
                         <button
                           type="button"
                           onClick={() => void copyText(`negative-${f.id}`, f.negative)}
-                          className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+                          className={`rounded-lg border px-3 py-1 text-sm font-semibold ${
+                            copied === `negative-${f.id}`
+                              ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300"
+                              : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                          }`}
                         >
                           {copied === `negative-${f.id}` ? "Copied ✓" : "Copy negative prompt"}
                         </button>
@@ -818,20 +845,29 @@ export default function ImageToPrompt({
                     <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300">
                       {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
                     </span>
-                    {!busy && (
-                      <button
-                        type="button"
-                        onClick={() => removeFile(f.id)}
-                        aria-label={`Remove ${f.name}`}
-                        className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-                      >
-                        ✕
-                      </button>
-                    )}
                   </div>
                   <div className="mt-3 flex gap-4">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
+                    <div className="relative shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.dataUrl} alt={f.name} className="h-[110px] w-[140px] rounded-md border border-slate-700 bg-white object-contain p-1" />
+                      {!busy && (
+                        <button
+                          type="button"
+                          onClick={() => removeFile(f.id)}
+                          aria-label={`Remove ${f.name}`}
+                          title="Remove this file"
+                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                            <path d="M3 6h18" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                            <path d="M10 11v6" />
+                            <path d="M14 11v6" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Prompt</p>
                       <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">
