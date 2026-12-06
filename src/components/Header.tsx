@@ -48,9 +48,13 @@ export default function Header() {
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-          {VISIBLE_LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</Link>
-          ))}
+          {VISIBLE_LINKS.map((l) =>
+            l.external ? (
+              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</a>
+            ) : (
+              <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</Link>
+            ),
+          )}
           {loggedIn ? (
             <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Dashboard</Link>
           ) : (
@@ -65,7 +69,13 @@ export default function Header() {
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           <ul className="space-y-1">
             {VISIBLE_LINKS.map((l) => (
-              <li key={l.href}><Link href={l.href} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</Link></li>
+              <li key={l.href}>
+                {l.external ? (
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</a>
+                ) : (
+                  <Link href={l.href} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</Link>
+                )}
+              </li>
             ))}
             <li>
               {loggedIn ? (

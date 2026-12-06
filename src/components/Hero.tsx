@@ -34,7 +34,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         { label: primaryLabel, href: primaryHref, primary: true },
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
-      footnote: "Video Studio · Image Upscaler · Metadata Generator · Script Collection · All Stock Tracker · Remove Background · Event Calendar · Prompt Engineering",
+      footnote: "Video Studio · Image Upscaler · Metadata Generator · Script Collection · Metadata Remover · Event Calendar · Prompt Engineering",
     },
     {
       eyebrow: "Video",

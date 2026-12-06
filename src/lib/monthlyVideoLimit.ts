@@ -6,7 +6,11 @@ import { checkQuotaRpc, recordQuotaUseRpc } from "@/lib/dailyLimit";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 
 /**
- * Free-plan monthly video limit (owner, 2026-11-30 — FINAL video rule).
+ * Free-plan monthly video limit (owner, 2026-11-30 — SUPERSEDED
+ * 2026-12-06: Video Studio is now LOCKED for Free, paid only, so
+ * this monthly cap is unreachable for Free users — the paid-only
+ * ToolGate on /video-studio blocks them first. The hook is kept as
+ * a backstop (and for the owner/paid unlimited path), not removed.
  *
  * - FREE plan: 10 video renders per calendar month, then auto-lock
  *   until the 1st of next month (or until they buy a paid plan).

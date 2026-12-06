@@ -1,3 +1,9 @@
+-- SUPERSEDED 2026-12-06 (owner order, voice call): the Free-plan
+-- upscale rule is now 50 per Asia/Dhaka day — see
+-- supabase-upscaler-daily-50.sql. This file's lifetime-10 rule no
+-- longer applies. The user_total_usage table it created is left in
+-- place (historical counts only); do not re-run this file.
+--
 -- Team IT Creator Studio — Free-plan LIFETIME image-upscale allowance
 -- Owner request, 2026-11-30 (voice call, CORRECTED ~16:34 — SUPERSEDES
 -- the 10/day rule): a Free-plan contributor/customer gets 10 image

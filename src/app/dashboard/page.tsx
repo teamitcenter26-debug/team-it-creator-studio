@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import ReferralSection from "@/components/ReferralSection";
+import DashboardPaidClasses from "@/components/DashboardPaidClasses";
+import SetPasswordForm from "@/components/SetPasswordForm";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
@@ -16,13 +18,14 @@ import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isP
  * Free Plan (Phase 2): plan 'Free' with plan_active = true opens the
  * dashboard exactly like a paid plan. The plan strip above the
  * workspace shows the plan — "Contributor Free Plan — ৳0" — and, for
- * Free users, today's metadata generations out of 10, read from
- * public.user_daily_usage when that table exists, plus their LIFETIME
- * image upscales out of 10 (owner, 2026-11-30, corrected: 10 total,
- * one-time, never resets), read from public.user_total_usage, plus
- * this month's videos out of 10, read from
- * public.user_monthly_usage (final video rule, owner 2026-11-30:
- * Free = 10 videos/month, paid = unlimited). Paid users and the
+ * Free users, today's metadata generations out of 50, read from
+ * public.user_daily_usage when that table exists, plus today's
+ * image upscales out of 50 (owner, 2026-12-06: 50 per day, resetting
+ * at midnight Asia/Dhaka — supersedes the 2026-11-30 lifetime-10
+ * rule), read from public.user_daily_upscale_usage. Video Studio is
+ * paid-only (owner, 2026-12-06 — supersedes the 2026-11-30 Free
+ * 10 videos/month rule), so Free users see "Video Studio — paid
+ * plans only" instead of a video count. Paid users and the
  * owner see "Unlimited videos" instead of a count. If a table does
  * not exist yet (or the read fails), the slot honestly shows "—"
  * and the dashboard does not crash. Daily-limit enforcement itself
@@ -40,10 +43,8 @@ export default function DashboardPage() {
   const [referralColumnMissing, setReferralColumnMissing] = useState(false);
   /** Today's metadata generations for Free users; null = unknown (no table / no read). */
   const [todayUsage, setTodayUsage] = useState<number | null>(null);
-  /** Lifetime image upscales for Free users (10 total, one-time); null = unknown (no table yet). */
-  const [totalUpscales, setTotalUpscales] = useState<number | null>(null);
-  /** This month's videos for Free users; null = unknown (no table yet). Paid users and the owner are unlimited. */
-  const [todayVideos, setTodayVideos] = useState<number | null>(null);
+  /** Today's image upscales for Free users (50 per day); null = unknown (no table yet). */
+  const [todayUpscales, setTodayUpscales] = useState<number | null>(null);
   /** Ticks every minute so the plan countdown below stays fresh without a reload. */
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -120,44 +121,23 @@ export default function DashboardPage() {
           // No usage recorded, so today reads 0.
           setTodayUsage(0);
         }
-        // Free-plan LIFETIME upscales (owner, 2026-11-30, corrected):
-        // 10 total, one-time, never resets. Read from
-        // public.user_total_usage; a missing table leaves it
+        // Free-plan DAILY upscales (owner, 2026-12-06): 50 per
+        // Asia/Dhaka day, resetting at midnight. Read from
+        // public.user_daily_upscale_usage; a missing table leaves it
         // unknown ("—") instead of breaking the dashboard.
-        const { data: total, error: totalError } = await supabase
-          .from("user_total_usage")
-          .select("upscales")
+        const { data: dailyUpscales, error: upscalesError } = await supabase
+          .from("user_daily_upscale_usage")
+          .select("uses")
           .eq("user_id", data.session.user.id)
+          .eq("day", today)
           .maybeSingle();
-        if (!totalError && total) {
-          setTotalUpscales(total.upscales);
-        } else if (!totalError && !total) {
-          setTotalUpscales(0);
+        if (!upscalesError && dailyUpscales) {
+          setTodayUpscales(dailyUpscales.uses);
+        } else if (!upscalesError && !dailyUpscales) {
+          setTodayUpscales(0);
         }
         // Error (most likely the table does not exist yet —
-        // supabase-upscale-limit.sql not run): stays null ("—").
-        // Free-plan monthly video usage (final video rule, owner
-        // 2026-11-30): this calendar month in Asia/Dhaka. The owner
-        // is unlimited, so his renders are never counted — no read.
-        const isOwnerEmail =
-          (data.session.user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase();
-        if (!isOwnerEmail) {
-          const month = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Asia/Dhaka",
-            year: "numeric",
-            month: "2-digit",
-          }).format(new Date());
-          const { data: monthly, error: monthlyError } = await supabase
-            .from("user_monthly_usage")
-            .select("videos")
-            .eq("user_id", data.session.user.id)
-            .eq("month", month)
-            .maybeSingle();
-          if (!monthlyError && monthly) setTodayVideos(monthly.videos);
-          else if (!monthlyError && !monthly) setTodayVideos(0);
-          // Error (most likely the table does not exist yet —
-          // supabase-video-limit.sql not run): stays null ("—").
-        }
+        // supabase-upscaler-daily-50.sql not run): stays null ("—").
       }
     });
   }, [router]);
@@ -209,13 +189,13 @@ export default function DashboardPage() {
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm font-semibold text-navy">Plan: {planLabel}</p>
           {isFree && (
-            <p className="text-sm text-slate-600">Today: {todayUsage === null ? "—" : todayUsage} / 10 metadata generations</p>
+            <p className="text-sm text-slate-600">Today: {todayUsage === null ? "—" : todayUsage} / 50 metadata generations</p>
           )}
           {isFree && (
-            <p className="text-sm text-slate-600">Free upscales used: {totalUpscales === null ? "—" : totalUpscales} / 10</p>
+            <p className="text-sm text-slate-600">Free upscales used today: {todayUpscales === null ? "—" : todayUpscales} / 50</p>
           )}
           {isFree && !isOwner && (
-            <p className="text-sm text-slate-600">This month: {todayVideos === null ? "—" : todayVideos} / 10 videos used</p>
+            <p className="text-sm text-slate-600">Video Studio — paid plans only</p>
           )}
           {(!isFree || isOwner) && (
             <p className="text-sm text-slate-600">Unlimited videos</p>
@@ -253,6 +233,16 @@ export default function DashboardPage() {
           referralSuspended={profile?.referral_suspended ?? null}
           isOwner={isOwner}
         />
+        {/* Paid Classes (owner, 2026-12-06 ~13:38) — every class with
+            its price and this student's lock status (Unlocked /
+            Payment pending / Locked). Prices are set by the owner in
+            the admin panel. */}
+        <DashboardPaidClasses userId={userId} />
+        {/* Set password (owner, 2026-12-06) — a Google-registered
+            contributor has no password yet; this lets them set one
+            while signed in, so they can log in with email +
+            password later. */}
+        <SetPasswordForm email={email} />
       </div>
     </section>
   );

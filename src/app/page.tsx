@@ -5,6 +5,7 @@ import MotionDemoLazy from "@/components/MotionDemoLazy";
 import UpscalerDemo from "@/components/UpscalerDemo";
 import SectionHeading from "@/components/SectionHeading";
 import PricingWithStudentCode from "@/components/PricingWithStudentCode";
+import PaidClassList from "@/components/PaidClassList";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
@@ -12,13 +13,13 @@ import { FAQS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: { absolute: "Video, Image, Metadata & Vector Tools for Creators | Team IT Creator Studio" },
-  description: "Video Studio, Image Upscaler, Metadata Generator with CSV export and IP Risk Checker, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — from Team IT Center.",
+  description: "Video Studio, Image Upscaler, Metadata Generator with CSV export and IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — from Team IT Center.",
   alternates: { canonical: "/" },
   openGraph: { url: "/", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
 };
 
 const HOW_IT_WORKS = [
-  { n: "1", t: "Pick a product", d: "Choose Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, Event Calendar or Prompt Engineering." },
+  { n: "1", t: "Pick a product", d: "Choose Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar or Prompt Engineering." },
   { n: "2", t: "Create and review", d: "Prepare your work, check metadata and the IP risk warning, and review every suggestion." },
   { n: "3", t: "Submit with confidence", d: "Use the reviewed titles, keywords and scripts in your own workflow — you stay in control." },
 ];
@@ -56,6 +57,19 @@ export default function HomePage() {
           <SectionHeading eyebrow="Pricing" title="Simple plans" description="Pricing in Bangladeshi Taka (BDT). Payment and sign-up are open." />
           <PricingWithStudentCode />
           <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
+        </div>
+      </section>
+
+      {/* Paid Classes (owner, 2026-12-06) — video classes from
+          Team IT Center. Every class stays locked until the owner
+          approves that student's bKash payment. */}
+      <section aria-labelledby="paid-classes-title">
+        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
+          <SectionHeading eyebrow="Paid Classes" title="Learn with video classes" description="Video classes from Team IT Center — pay with bKash, and watch online from home once your payment is approved." />
+          <div className="mt-10">
+            <PaidClassList />
+          </div>
+          <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline">See all paid classes →</Link></p>
         </div>
       </section>
 
@@ -100,19 +114,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* All Stock Tracker Overview */}
-      <section className="bg-white" aria-labelledby="tracker-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Trackers" title="All Stock Tracker" description="Adobe Stock and Shutterstock trackers in one place — search by keyword or contributor, view portfolios, and generate prompts with your own Gemini key. Paid plans only." />
-          <Link href="/all-stock-tracker" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Explore All Stock Tracker →</Link>
-        </div>
-      </section>
-
-      {/* Remove Background Overview */}
+      {/* Metadata Remover Overview */}
       <section aria-labelledby="remove-bg-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Remove Background" title="Remove Background" description="Remove the background from your images with your own Gemini API key. The background is removed automatically and the result downloads upscaled 4x as a PNG. Paid plans only." />
-          <Link href="/remove-background" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Remove Background →</Link>
+          <SectionHeading eyebrow="Metadata Remover" title="Metadata Remover" description="Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept. Works entirely in your browser. Paid plans only." />
+          <Link href="/metadata-remover" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Metadata Remover →</Link>
         </div>
       </section>
 

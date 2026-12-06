@@ -112,7 +112,7 @@ export default function PromptEngineeringTool() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [limitError, setLimitError] = useState("");
-  /** Free-plan daily quota (owner, 2026-12-02): 10 prompt generations
+  /** Free-plan daily quota (owner, 2026-12-06): 50 prompt generations
       per day for Free users; paid plans and the owner are unlimited.
       The gate reads through the server-side check_quota RPC (N3) —
       when the check cannot be read, a Free user is BLOCKED (fail

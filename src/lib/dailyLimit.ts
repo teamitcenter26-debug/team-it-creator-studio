@@ -7,7 +7,7 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * Phase 5 — Free-plan daily metadata limit + shared helpers.
  *
  * - The limit comes from public.app_config key
- *   `free_daily_metadata_limit` (default 10 when the row or the table
+ *   `free_daily_metadata_limit` (default 50 when the row or the table
  *   cannot be read). It applies ONLY to users whose profile plan is
  *   'Free'; paid-plan users are unlimited.
  * - "Today" is the Asia/Dhaka calendar date, matching the dashboard
@@ -25,7 +25,7 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  *   SELECT on the user's own row, which the RLS policy still allows.
  */
 
-export const DEFAULT_DAILY_METADATA_LIMIT = 10;
+export const DEFAULT_DAILY_METADATA_LIMIT = 50;
 export const DEFAULT_MIN_WITHDRAWAL_BDT = 500;
 
 /** Today's date in Asia/Dhaka, as YYYY-MM-DD (the user_daily_usage day key). */
@@ -43,7 +43,7 @@ export function isValidBkashNumber(value: string): boolean {
   return /^01[3-9]\d{8}$/.test(value.replace(/[\s-]/g, ""));
 }
 
-/** Read the Free daily metadata limit from app_config; 10 when unreadable. */
+/** Read the Free daily metadata limit from app_config; 50 when unreadable. */
 export async function getDailyLimit(
   supabase: SupabaseClient,
 ): Promise<number> {
@@ -184,7 +184,7 @@ export async function recordGeneration(
 
 /** The signed-in user's EFFECTIVE plan ('Free' | paid plan name | null when unknown).
  * A paid plan past its plan_expires_at reads as 'Free' (owner,
- * 2026-11-30), so the 10/day limit applies to expired paid users too. */
+ * 2026-11-30), so the 50/day limit applies to expired paid users too. */
 export async function getUserPlan(
   supabase: SupabaseClient,
   userId: string,
@@ -203,7 +203,7 @@ export type DailyQuota = {
   isFree: boolean;
   /** True once the plan read has settled (even if it failed). */
   planKnown: boolean;
-  /** Free daily limit from app_config (default 10). */
+  /** Free daily limit from app_config (default 50). */
   limit: number;
   /** Today's generations, or null when unknown (table missing / no session). */
   used: number | null;

@@ -14,13 +14,14 @@ import {
   nearestDuration,
   parseObservedScene,
   referenceScenePrompt,
+  resolveFrameStyle,
   sceneIsUsable,
   type ObservedScene,
 } from "@/components/referenceMotion";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 
-type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference";
+type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "festive" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference";
 type Ratio = "16:9" | "9:16" | "1:1";
 type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
 type Filter = "all" | "canvas" | "presets";
@@ -32,6 +33,7 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "pan-right", name: "Pan Right", desc: "Slow horizontal move to the right across the image." },
   { id: "zoom-pan", name: "Zoom + Pan", desc: "Pushes in while drifting sideways — a cinematic combo." },
   { id: "drift", name: "Gentle Drift", desc: "Slow push-in with a soft vertical drift." },
+  { id: "festive", name: "Festive Lights", desc: "Your festive photo with twinkling lights and gently falling snow — the photo stays, the lights come alive." },
   { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
   { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
   { id: "finchart", name: "Financial Growth Chart", desc: "Four quarterly bars rise one by one with a glowing trend arrow — no photo needed." },
@@ -62,6 +64,13 @@ function getResolution(id: Resolution) {
 }
 
 const DURATIONS = [5, 10, 15, 30];
+// Reference matching budget: one AbortSignal timeout covers the whole
+// match step (both Gemini passes). A key that is cooling down or a
+// stalled call used to leave the panel on "Matching your reference…"
+// for 45+ seconds with no result — now the step fails fast with a
+// clear note and the photo falls back to Zoom+Pan instead of sitting
+// on Reference Match with no scene.
+const MATCH_TIMEOUT_MS = 45_000;
 // The live preview loop follows the export duration exactly (owner,
 // 2026-12-03): the preview shows precisely what the export will be —
 // same length, same timing — so the trend line finishes in the preview
@@ -253,6 +262,84 @@ function drawStarfieldFrame(ctx: CanvasRenderingContext2D, W: number, H: number,
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(x, y, Math.max(1, arm * 0.1), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+type FestiveLight = { x: number; y: number; size: number; phase: number; speed: number; warm: boolean };
+/** Warm fairy lights scattered over the photo (fraction coords). */
+const FESTIVE_LIGHTS: FestiveLight[] = (() => {
+  const rnd = mulberry32(20261203);
+  const lights: FestiveLight[] = [];
+  for (let i = 0; i < 48; i++) {
+    lights.push({
+      x: rnd(),
+      y: rnd(),
+      size: 0.004 + rnd() * rnd() * 0.016,
+      phase: rnd() * Math.PI * 2,
+      speed: 0.5 + rnd() * 1.2,
+      warm: rnd() < 0.7,
+    });
+  }
+  return lights;
+})();
+
+type SnowFlake = { x: number; y: number; r: number; speed: number; drift: number; phase: number };
+/** Snowflakes: `speed` is the fraction of the frame height a flake
+    falls over the whole clip, so the snowfall stays visible. */
+const FESTIVE_SNOW: SnowFlake[] = (() => {
+  const rnd = mulberry32(20261204);
+  const flakes: SnowFlake[] = [];
+  for (let i = 0; i < 90; i++) {
+    flakes.push({
+      x: rnd(),
+      y: rnd(),
+      r: 0.0012 + rnd() * rnd() * 0.0035,
+      speed: 0.35 + rnd() * 0.6,
+      drift: (rnd() - 0.5) * 0.04,
+      phase: rnd() * Math.PI * 2,
+    });
+  }
+  return flakes;
+})();
+
+/**
+ * Living overlay for festive/snow photos: warm fairy lights twinkle
+ * and snow falls gently over the photo. The photo itself is never
+ * redrawn — this only animates light and snow on top of it, in the
+ * same seeded style as the starfield template, so the preview and
+ * the export show the same lights in the same places. `t` is 0..1
+ * across the clip.
+ */
+function drawFestiveOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
+  const sprite = getGlowSprite();
+  const unit = Math.min(W, H);
+  for (const l of FESTIVE_LIGHTS) {
+    const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(l.phase + t * Math.PI * 2 * l.speed));
+    const x = l.x * W;
+    const y = l.y * H;
+    const halo = l.size * unit * 6;
+    ctx.globalAlpha = tw * 0.8;
+    ctx.drawImage(sprite, x - halo / 2, y - halo / 2, halo, halo);
+    ctx.globalAlpha = tw;
+    ctx.fillStyle = l.warm ? "#ffd166" : "#eaf6ff";
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, l.size * unit * 0.55), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Falling snow: flakes wrap from the bottom back to the top.
+  ctx.fillStyle = "#ffffff";
+  for (const f of FESTIVE_SNOW) {
+    const fall = (f.y + t * f.speed) % 1;
+    const sway = Math.sin(f.phase + t * Math.PI * 2 * 0.7) * f.drift;
+    const x = (((f.x + sway) % 1) + 1) % 1 * W;
+    const y = fall * H;
+    const r = Math.max(0.8, f.r * unit);
+    ctx.globalAlpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(f.phase + t * Math.PI * 2));
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -1291,6 +1378,48 @@ function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageEl
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
+/** Camera motion on a photo (cover-fit): slow zoom / pan / drift.
+    `style` is one of the camera styles — zoom-in, zoom-out, pan-left,
+    pan-right, zoom-pan, drift. Any other value draws the photo still
+    at cover scale, so callers must resolve the style first (see
+    resolveFrameStyle) and never pass "reference" in here. */
+function drawPhotoCameraFrame(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  W: number,
+  H: number,
+  style: MotionStyle,
+  t: number
+) {
+  ctx.fillStyle = "#08276a";
+  ctx.fillRect(0, 0, W, H);
+  const base = Math.max(W / img.width, H / img.height);
+  let scale = base;
+  let dx = 0;
+  let dy = 0;
+  if (style === "zoom-in") {
+    scale = base * (1.05 + 0.15 * t);
+  } else if (style === "zoom-out") {
+    scale = base * (1.2 - 0.15 * t);
+  } else if (style === "pan-left" || style === "pan-right") {
+    scale = base * 1.15;
+    const maxPan = Math.max(0, (img.width * scale - W) / 2);
+    const dir = style === "pan-left" ? 1 : -1;
+    dx = dir * maxPan * (1 - 2 * t);
+  } else if (style === "zoom-pan") {
+    scale = base * (1.05 + 0.15 * t);
+    const maxPan = Math.max(0, (img.width * scale - W) / 2);
+    dx = maxPan * (1 - 2 * t) * 0.8;
+  } else if (style === "drift") {
+    scale = base * (1.0 + 0.12 * t);
+    const maxDrift = Math.max(0, (img.height * scale - H) / 2);
+    dy = maxDrift * (2 * t - 1) * 0.7;
+  }
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2 + dy, dw, dh);
+}
+
 /** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). */
 function drawMotionFrame(
   ctx: CanvasRenderingContext2D,
@@ -1341,49 +1470,39 @@ function drawMotionFrame(
     drawNewYearFrame(ctx, W, H, t);
     return;
   }
-  if (style === "reference") {
-    // Generic element-motion engine: when Gemini observed a usable scene,
-    // its own elements animate with the observed timing (data-driven, no
-    // per-reference template). Otherwise fall through to camera motion on
-    // the image — or a plain navy frame when there is no image at all.
+  // Reference Match — and any photo style that reaches here — must
+  // never render a static frame. resolveFrameStyle falls a sceneless
+  // "reference" back to Zoom+Pan on the photo, so the fall-through
+  // below always moves.
+  const drawStyle = resolveFrameStyle(style, sceneIsUsable(scene), img !== null) as MotionStyle;
+  if (drawStyle === "reference") {
+    // Generic element-motion engine: Gemini observed a usable scene,
+    // so its own elements animate with the observed timing
+    // (data-driven, no per-reference template). With no image and no
+    // scene there is nothing to draw — plain navy frame.
     if (scene && sceneIsUsable(scene)) {
       drawObservedFrame(ctx, W, H, scene, t * clipSeconds);
       return;
     }
+    ctx.fillStyle = "#08276a";
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  if (drawStyle === "festive") {
+    // Festive photo: Zoom+Pan camera motion on the photo, with the
+    // twinkling-lights + falling-snow overlay on top. The photo
+    // itself is not redrawn — only light and snow animate over it.
     if (!img) {
       ctx.fillStyle = "#08276a";
       ctx.fillRect(0, 0, W, H);
       return;
     }
+    drawPhotoCameraFrame(ctx, img, W, H, "zoom-pan", t);
+    drawFestiveOverlay(ctx, W, H, t);
+    return;
   }
   if (!img) return;
-  ctx.fillStyle = "#08276a";
-  ctx.fillRect(0, 0, W, H);
-  const base = Math.max(W / img.width, H / img.height);
-  let scale = base;
-  let dx = 0;
-  let dy = 0;
-  if (style === "zoom-in") {
-    scale = base * (1.05 + 0.15 * t);
-  } else if (style === "zoom-out") {
-    scale = base * (1.2 - 0.15 * t);
-  } else if (style === "pan-left" || style === "pan-right") {
-    scale = base * 1.15;
-    const maxPan = Math.max(0, (img.width * scale - W) / 2);
-    const dir = style === "pan-left" ? 1 : -1;
-    dx = dir * maxPan * (1 - 2 * t);
-  } else if (style === "zoom-pan") {
-    scale = base * (1.05 + 0.15 * t);
-    const maxPan = Math.max(0, (img.width * scale - W) / 2);
-    dx = maxPan * (1 - 2 * t) * 0.8;
-  } else if (style === "drift") {
-    scale = base * (1.0 + 0.12 * t);
-    const maxDrift = Math.max(0, (img.height * scale - H) / 2);
-    dy = maxDrift * (2 * t - 1) * 0.7;
-  }
-  const dw = img.width * scale;
-  const dh = img.height * scale;
-  ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2 + dy, dw, dh);
+  drawPhotoCameraFrame(ctx, img, W, H, drawStyle, t);
 }
 
 /**
@@ -1695,7 +1814,13 @@ export default function MotionStudio() {
       const image = await prepareForApi(imageDataUrl);
       const instruction = [
         "You are a stock-video editor. Look at this still image and choose the best camera motion to turn it into a short stock video clip.",
-        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift, starfield, bargraph, finchart, sale, eid, newyear. (starfield, bargraph, finchart, sale, eid and newyear are animated backgrounds that need no photo — starfield and bargraph place the image over the background, finchart draws its own financial chart and ignores the image, and sale, eid and newyear draw their own seasonal scene and ignore the image.)",
+        // Camera motions only: the video is made FROM this photo, so
+        // the animated canvas backgrounds are not options here — they
+        // draw their own scene and ignore the photo (a past suggestion
+        // picked New Year Countdown for a Christmas photo and the photo
+        // vanished). The contributor can still pick those templates
+        // by hand from the template list below.
+        "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift.",
         "Available durations in seconds: 5, 10, 15, 30.",
         "Reply in exactly this format and nothing else:",
         "Style: <one style id>",
@@ -1703,7 +1828,7 @@ export default function MotionStudio() {
         "Reason: <one short sentence>",
       ].join("\n");
       const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
-      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift|starfield|bargraph|finchart|sale|eid|newyear)/i);
+      const styleMatch = result.text.match(/Style:\s*(zoom-in|zoom-out|pan-left|pan-right|zoom-pan|drift)/i);
       const durationMatch = result.text.match(/Duration:\s*(\d+)/);
       const reasonMatch = result.text.match(/Reason:\s*(.+)/i);
       const pickedStyle = styleMatch?.[1]?.toLowerCase() as MotionStyle | undefined;
@@ -1757,22 +1882,26 @@ export default function MotionStudio() {
       const seq = ++matchSeqRef.current;
       setMatching(true);
       setMatchNote("");
+      // One time budget for the whole match step (both passes). A
+      // timeout here aborts the in-flight Gemini call — the step
+      // fails fast with a clear note instead of hanging.
+      const matchTimeout = AbortSignal.timeout(MATCH_TIMEOUT_MS);
       try {
         const image = await prepareForApi(dataUrl);
         const instruction = [
           "You are a stock-video art director. Look at this reference image and describe what it looks like, so a procedural motion engine can recreate the same look.",
           "Reply in exactly this format and nothing else:",
-          "Subject: <exactly one of: financial-chart, bar-graph, starfield, product, landscape, portrait, other>",
+          "Subject: <exactly one of: financial-chart, bar-graph, starfield, festive, product, landscape, portrait, other>",
           "Colours: <up to 4 dominant colours as #rrggbb hex values, comma-separated, most dominant first>",
           "Direction: <exactly one of: left, right, none — which way the subject faces or the empty space lies>",
           "Pace: <exactly one of: slow, normal, fast — how calm or energetic the image feels>",
           "Summary: <one short sentence describing the image: subject, colours, layout, mood>",
-          "financial-chart means a bar/line chart or graph. starfield means a dark night sky with stars. product means a single product or object. landscape means scenery or a wide view. portrait means a person or animal close-up.",
+          "financial-chart means a bar/line chart or graph. starfield means a dark night sky with stars. festive means a Christmas/winter festive photo — decorated tree, fairy lights, snow, ornaments. product means a single product or object. landscape means scenery or a wide view. portrait means a person or animal close-up.",
         ].join("\n");
-        const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image);
+        const result = await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image, matchTimeout);
         if (seq !== matchSeqRef.current) return; // a newer reference superseded this one
         const text = result.text;
-        const subjectMatch = text.match(/Subject:\s*(financial-chart|bar-graph|starfield|product|landscape|portrait|other)/i);
+        const subjectMatch = text.match(/Subject:\s*(financial-chart|bar-graph|starfield|festive|product|landscape|portrait|other)/i);
         const coloursMatch = text.match(/Colours:\s*([^\n]+)/i);
         const directionMatch = text.match(/Direction:\s*(left|right|none)/i);
         const paceMatch = text.match(/Pace:\s*(slow|normal|fast)/i);
@@ -1791,6 +1920,7 @@ export default function MotionStudio() {
         if (subject === "financial-chart") nextStyle = "finchart";
         else if (subject === "bar-graph") nextStyle = "bargraph";
         else if (subject === "starfield") nextStyle = "starfield";
+        else if (subject === "festive") nextStyle = "festive";
         else if (subject === "portrait") nextStyle = "drift";
         else if (subject === "landscape")
           nextStyle = direction === "left" ? "pan-left" : direction === "right" ? "pan-right" : "zoom-pan";
@@ -1811,12 +1941,15 @@ export default function MotionStudio() {
         // Second pass — element-level scene for the generic engine. A
         // usable scene replaces the template match with the reference's
         // own elements and timing; anything else keeps the match above.
+        // Shares the match step's time budget: when it runs out, the
+        // template match above still stands.
         try {
           const sceneResult = await callGeminiWithPool(
             gemini.keys,
             gemini.activeId,
             referenceScenePrompt(videoDurationSeconds),
-            image
+            image,
+            matchTimeout
           );
           if (seq !== matchSeqRef.current) return;
           const scene = parseObservedScene(sceneResult.text);
@@ -1836,7 +1969,19 @@ export default function MotionStudio() {
         }
       } catch (e) {
         if (seq === matchSeqRef.current && !(e instanceof DOMException && e.name === "AbortError")) {
-          setMatchNote("Could not read this reference — pick a template below. (The video is still drawn by the motion engine.)");
+          setMatchNote(
+            matchTimeout.aborted
+              ? "Reference matching took too long, so Zoom + Pan is used on your photo instead. Pick any template below to change it."
+              : "Could not read this reference — Zoom + Pan is used on your photo instead. Pick any template below to change it."
+          );
+          // Never leave the studio on Reference Match with no scene:
+          // a photo always gets at least Zoom+Pan motion.
+          if (imgRef.current) {
+            setStyle("zoom-pan");
+            setDuration(10);
+            setProgress(0);
+            drawPreview(0);
+          }
         }
       } finally {
         if (seq === matchSeqRef.current) setMatching(false);
@@ -2028,7 +2173,16 @@ export default function MotionStudio() {
                   return false;
                 }
               }) || "";
-        const stream = off.captureStream(s.fps);
+        // Deterministic frame capture: captureStream(0) + requestFrame()
+        // after every drawn frame, so the recorder gets exactly one
+        // frame per drawn frame with real-time timestamps. With the old
+        // captureStream(fps) the export measured short (a 15s render
+        // came back ~12.5s, a 10s render ~7.3s): frames the encoder
+        // could not keep up with never reached the file. Where
+        // requestFrame is unavailable the old fps capture is kept.
+        const stream = off.captureStream(0);
+        const captureTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
+        const canRequestFrame = !!captureTrack && typeof captureTrack.requestFrame === "function";
         const chunks: Blob[] = [];
         let recorder: MediaRecorder;
         try {
@@ -2052,13 +2206,21 @@ export default function MotionStudio() {
         recorder.start();
         await new Promise<void>((resolve) => {
           const start = performance.now();
+          // Progress is UI only — update it at most ~4x/second so
+          // React re-renders don't steal main-thread time from the
+          // recorder while it is encoding.
+          let lastProgress = -1;
           const tick = (now: number) => {
             const t = Math.min((now - start) / (s.duration * 1000), 1);
             drawMotionFrame(octx, img, s.w, s.h, s.style, t, palette, scene, s.duration);
+            if (canRequestFrame) captureTrack!.requestFrame();
             if (pctx && previewCanvas) {
               drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t, palette, scene, s.duration);
             }
-            setJob({ progress: t });
+            if (t - lastProgress >= 0.25 || t >= 1) {
+              lastProgress = t;
+              setJob({ progress: t });
+            }
             if (t < 1) {
               rafRef.current = requestAnimationFrame(tick);
             } else {
@@ -2067,6 +2229,11 @@ export default function MotionStudio() {
           };
           rafRef.current = requestAnimationFrame(tick);
         });
+        // Let the final pushed frames reach the recorder before
+        // stopping, so the tail of the clip is not cut off: the VP9
+        // encoder can lag behind the canvas in real time, and stopping
+        // too early drops the last second of the export.
+        await new Promise((r) => setTimeout(r, 1000));
         if (recorder.state !== "inactive") recorder.stop();
         await stopped;
         const blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
@@ -2211,13 +2378,23 @@ export default function MotionStudio() {
           {(hasImage || videoRefName) && (
             <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
               {matching ? (
-                <p className="text-sm font-semibold text-slate-200">✦ Matching your reference…</p>
+                <>
+                  <p className="text-sm font-semibold text-slate-200">✦ Matching your reference…</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    Usually a few seconds — if it can&apos;t be read in time, Zoom + Pan is used on your photo instead.
+                  </p>
+                </>
               ) : referenceLook ? (
                 <>
                   <p className="text-sm font-semibold text-slate-200">✦ Reference match</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                    Reference looks like {referenceLook.subject === "other" ? "a photo" : `a ${referenceLook.subject.replace("-", " ")}`} —{" "}
-                    {referenceLook.summary}
+                    Reference looks like{" "}
+                    {referenceLook.subject === "other"
+                      ? "a photo"
+                      : referenceLook.subject === "festive"
+                        ? "a festive photo"
+                        : `a ${referenceLook.subject.replace("-", " ")}`}{" "}
+                    — {referenceLook.summary}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
                     Using: {TEMPLATES.find((t) => t.id === style)?.name ?? style} • {duration}s

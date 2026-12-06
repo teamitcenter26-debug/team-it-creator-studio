@@ -3,18 +3,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
-import { getSupabase, type Payment, type Script } from "@/lib/supabase/client";
-import { OWNER_EMAIL } from "@/lib/site";
+import { getSupabase, type CertificateRecord, type ClassPayment, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import { ADMISSION_FORM_URL, OWNER_EMAIL } from "@/lib/site";
+import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
-import { getComingSoonShown, setComingSoonShown } from "@/lib/comingSoon";
-import {
-  getAdobeApiKey,
-  setAdobeApiKey,
-  getShutterstockApiToken,
-  setShutterstockApiToken,
-  getTrackerComingSoonShown,
-  setTrackerComingSoonShown,
-} from "@/lib/trackerKeys";
 import {
   getAdminGeminiKey,
   setAdminGeminiKey,
@@ -35,7 +27,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "contributors" | "plan" | "referrals" | "codes" | "comingSoon" | "trackerComingSoon" | "adobeKey" | "shutterstockKey" | "geminiKey" | "scripts" | "contact";
+type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "contact";
 
 /**
  * One collapsible dashboard section (owner, 2026-12-02): a clickable
@@ -115,6 +107,78 @@ type ContactMessage = {
   created_at: string;
 };
 
+/** One Microstock Contributor Training application (public.admission_applications).
+ * Rows come from the admission Google Form via scripts/sync-admission-responses.ts;
+ * the owner approves or rejects each one here. Approval = admission OK — no
+ * email, no notification, no other side effect (owner, 2026-12-06 ~12:42). */
+type AdmissionApplication = {
+  id: string;
+  google_response_id: string;
+  name: string;
+  mobile: string;
+  email: string | null;
+  district: string;
+  device: string;
+  payment_method: string;
+  sender_number: string;
+  trx_id: string;
+  confirmed: boolean;
+  status: "pending" | "approved" | "rejected";
+  submitted_at: string;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+/** One admission application card — the same fields in every list.
+ *  The Approve/Reject buttons render only while the application is
+ *  still pending; approved/rejected cards show no buttons. */
+function AdmissionApplicationCard({
+  a,
+  reviewingId,
+  onReview,
+}: {
+  a: AdmissionApplication;
+  reviewingId: string | null;
+  onReview: (id: string, status: "approved" | "rejected") => void;
+}) {
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold text-navy">{a.name}</p>
+          <p className="mt-1 text-sm text-slate-600">Submitted {new Date(a.submitted_at).toLocaleString("en-GB")}</p>
+        </div>
+        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800"}`}>
+          {a.status === "approved" ? "Approved" : a.status === "rejected" ? "Rejected" : "Pending"}
+        </span>
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div><dt className="font-semibold text-slate-500">Mobile</dt><dd className="text-navy">{a.mobile}</dd></div>
+        <div><dt className="font-semibold text-slate-500">Email</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">District</dt><dd className="text-navy">{a.district}</dd></div>
+        <div><dt className="font-semibold text-slate-500">Device</dt><dd className="text-navy">{a.device}</dd></div>
+        <div><dt className="font-semibold text-slate-500">Payment method</dt><dd className="text-navy">{a.payment_method}</dd></div>
+        <div><dt className="font-semibold text-slate-500">Sender number</dt><dd className="text-navy">{a.sender_number}</dd></div>
+        <div><dt className="font-semibold text-slate-500">TrxID</dt><dd className="text-navy">{a.trx_id}</dd></div>
+        <div><dt className="font-semibold text-slate-500">Confirmation</dt><dd className="text-navy">{a.confirmed ? "Confirmed ✓" : "Not confirmed"}</dd></div>
+      </dl>
+      {a.reviewed_at && (
+        <p className="mt-3 text-xs text-slate-500">Reviewed {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
+      )}
+      {a.status === "pending" && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+            {reviewingId === a.id ? "Saving…" : "Approve"}
+          </button>
+          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+            {reviewingId === a.id ? "Saving…" : "Reject"}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
 /**
  * Admin dashboard (owner only).
  * Only teamitcenter26@gmail.com may open this page; anyone else sees
@@ -140,6 +204,64 @@ export default function AdminDashboardPage() {
   // Contact form messages (public.contact_messages) — newest first.
   const [contactMessages, setContactMessages] = useState<ContactMessage[]>([]);
   const [contactMessagesMissing, setContactMessagesMissing] = useState(false);
+  // Admission applications (public.admission_applications) — newest first.
+  const [applications, setApplications] = useState<AdmissionApplication[]>([]);
+  const [applicationsMissing, setApplicationsMissing] = useState(false);
+  const [applicationsError, setApplicationsError] = useState("");
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const pendingApplications = applications.filter((a) => a.status === "pending").length;
+  const pendingApplicationList = applications.filter((a) => a.status === "pending");
+  const approvedApplicationList = applications.filter((a) => a.status === "approved");
+  const rejectedApplicationList = applications.filter((a) => a.status === "rejected");
+  // Paid classes (public.paid_classes / paid_class_videos /
+  // class_payments, owner 2026-12-06) — the owner creates classes,
+  // sets and changes their prices, adds videos (file upload or
+  // YouTube link) and approves student bKash payments here.
+  const [paidClasses, setPaidClasses] = useState<PaidClass[]>([]);
+  const [paidClassVideos, setPaidClassVideos] = useState<PaidClassVideo[]>([]);
+  const [classPayments, setClassPayments] = useState<ClassPayment[]>([]);
+  const [paidClassesMissing, setPaidClassesMissing] = useState(false);
+  const [paidClassesError, setPaidClassesError] = useState("");
+  const [classBusy, setClassBusy] = useState(false);
+  const [classSaved, setClassSaved] = useState("");
+  const [newClassTitle, setNewClassTitle] = useState("");
+  const [newClassPrice, setNewClassPrice] = useState("");
+  const [newClassDescription, setNewClassDescription] = useState("");
+  // Per-class price edit (owner, 2026-12-06 ~13:38): the price is
+  // set at creation and can be changed here anytime.
+  const [priceEditId, setPriceEditId] = useState<string | null>(null);
+  const [priceEditValue, setPriceEditValue] = useState("");
+  const [priceBusy, setPriceBusy] = useState(false);
+  // Per-class video add form (upload OR YouTube link + description).
+  const [videoClassId, setVideoClassId] = useState<string | null>(null);
+  const [videoTitle, setVideoTitle] = useState("");
+  const [videoDescription, setVideoDescription] = useState("");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoFileName, setVideoFileName] = useState("");
+  const [videoYouTubeUrl, setVideoYouTubeUrl] = useState("");
+  const [videoBusy, setVideoBusy] = useState(false);
+  // Per-video description edit (owner writes the description after
+  // uploading/adding the video, 2026-12-06 ~13:34).
+  const [videoDescEditId, setVideoDescEditId] = useState<string | null>(null);
+  const [videoDescEditValue, setVideoDescEditValue] = useState("");
+  const [videoDescBusy, setVideoDescBusy] = useState(false);
+  const [deletingClassId, setDeletingClassId] = useState<string | null>(null);
+  const [deletingVideoId, setDeletingVideoId] = useState<string | null>(null);
+  const [reviewingClassPaymentId, setReviewingClassPaymentId] = useState<string | null>(null);
+  const pendingClassPayments = classPayments.filter((p) => p.status === "pending");
+  const decidedClassPayments = classPayments.filter((p) => p.status !== "pending");
+  // Certificates (public.certificates, owner 2026-12-06) — the owner
+  // uploads a certificate file and types the student's registration
+  // number with it; students download it from /certificate.
+  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [certificatesMissing, setCertificatesMissing] = useState(false);
+  const [certificatesError, setCertificatesError] = useState("");
+  const [certBusy, setCertBusy] = useState(false);
+  const [certSaved, setCertSaved] = useState("");
+  const [certRegNumber, setCertRegNumber] = useState("");
+  const [certFile, setCertFile] = useState<File | null>(null);
+  const [certFileName, setCertFileName] = useState("");
+  const [deletingCertId, setDeletingCertId] = useState<string | null>(null);
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
   const [sCategory, setSCategory] = useState<"vector" | "photoshop">("vector");
@@ -171,39 +293,8 @@ export default function AdminDashboardPage() {
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
   // Referral summary (Phase 6) — null when the referral tables are
   // not set up yet; the dashboard never crashes on missing tables.
-  // "Coming Soon" board for the Remove Background page (owner,
-  // 2026-12-02): null = not loaded yet; the board defaults to shown.
-  const [csShown, setCsShown] = useState<boolean | null>(null);
-  const [csBusy, setCsBusy] = useState(false);
-  const [csMessage, setCsMessage] = useState("");
-  const [csSeedMissing, setCsSeedMissing] = useState(false);
-
-  // Small inline "Coming Soon" notice in both contributor tracker
-  // panels (owner, 2026-12-02): one switch for both trackers.
-  const [trackerCsShown, setTrackerCsShown] = useState<boolean | null>(null);
-  const [trackerCsBusy, setTrackerCsBusy] = useState(false);
-  const [trackerCsMessage, setTrackerCsMessage] = useState("");
-  const [trackerCsSeedMissing, setTrackerCsSeedMissing] = useState(false);
-  // Shared tracker keys (owner, 2026-12-02 — FINAL): one Adobe API key
-  // and one Shutterstock API token, set once here by the owner. Every
-  // contributor's tracker search uses them; contributors never enter
-  // an Adobe key or a Shutterstock token — their panel keeps only the
-  // Gemini API key box. Null = no key saved yet.
-  const [trackerKeysLoaded, setTrackerKeysLoaded] = useState(false);
-  const [adobeKey, setAdobeKey] = useState<string | null>(null);
-  const [adobeKeyInput, setAdobeKeyInput] = useState("");
-  const [showAdobeKey, setShowAdobeKey] = useState(false);
-  const [adobeKeyEditing, setAdobeKeyEditing] = useState(false);
-  const [adobeKeyBusy, setAdobeKeyBusy] = useState(false);
-  const [adobeKeyMessage, setAdobeKeyMessage] = useState("");
-  const [adobeKeySeedMissing, setAdobeKeySeedMissing] = useState(false);
-  const [shutterToken, setShutterToken] = useState<string | null>(null);
-  const [shutterTokenInput, setShutterTokenInput] = useState("");
-  const [showShutterToken, setShowShutterToken] = useState(false);
-  const [shutterTokenEditing, setShutterTokenEditing] = useState(false);
-  const [shutterTokenBusy, setShutterTokenBusy] = useState(false);
-  const [shutterTokenMessage, setShutterTokenMessage] = useState("");
-  const [shutterTokenSeedMissing, setShutterTokenSeedMissing] = useState(false);
+  // Admin key panels loaded (gates the Gemini key badge; true once loadData finishes).
+  const [adminKeysLoaded, setAdminKeysLoaded] = useState(false);
   // The owner's Gemini key (owner, 2026-12-03 — key control correction):
   // his paid Gemini key lives ONLY here in the Admin dashboard — never
   // in a contributor dashboard. Contributors still generate with their
@@ -240,145 +331,6 @@ export default function AdminDashboardPage() {
   const toggleSection = (id: AdminSectionId) =>
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   const isSectionOpen = (id: AdminSectionId) => openSections[id] === true;
-
-  /** One click shows the "Coming Soon" board on the Remove Background
-   *  page, one click hides it again (owner, 2026-12-02). */
-  const toggleComingSoon = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const next = !(csShown ?? true);
-    setCsMessage("");
-    setCsSeedMissing(false);
-    setCsBusy(true);
-    const result = await setComingSoonShown(supabase, next);
-    setCsBusy(false);
-    if (!result.ok) {
-      setCsSeedMissing(result.seedMissing);
-      setCsMessage(result.message);
-      return;
-    }
-    setCsShown(next);
-    setCsMessage(next ? "The Coming Soon board is now shown on the Remove Background page." : "The Coming Soon board is now hidden from the Remove Background page.");
-  };
-
-  /** One click shows the small inline "Coming Soon" notice in both
-   *  contributor tracker panels, one click hides it again (owner,
-   *  2026-12-02). Same pattern as the Remove Background board, but
-   *  a separate key — this switch does not touch that board. */
-  const toggleTrackerComingSoon = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const next = !(trackerCsShown ?? true);
-    setTrackerCsMessage("");
-    setTrackerCsSeedMissing(false);
-    setTrackerCsBusy(true);
-    const result = await setTrackerComingSoonShown(supabase, next);
-    setTrackerCsBusy(false);
-    if (!result.ok) {
-      setTrackerCsSeedMissing(result.seedMissing);
-      setTrackerCsMessage(result.message);
-      return;
-    }
-    setTrackerCsShown(next);
-    setTrackerCsMessage(next ? "The Coming Soon notice is now shown in both contributor tracker panels." : "The Coming Soon notice is now hidden from both contributor tracker panels.");
-  };
-
-  /** Save the shared Adobe API key for the Adobe Stock Tracker
-   *  (owner, 2026-12-02 — FINAL): set once here, used by every
-   *  contributor's search. Contributors never see or enter this key. */
-  const saveAdobeKey = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const value = adobeKeyInput.trim();
-    if (!value) {
-      setAdobeKeyMessage("Paste the Adobe API key first.");
-      return;
-    }
-    setAdobeKeyMessage("");
-    setAdobeKeySeedMissing(false);
-    setAdobeKeyBusy(true);
-    const result = await setAdobeApiKey(supabase, value);
-    setAdobeKeyBusy(false);
-    if (!result.ok) {
-      setAdobeKeySeedMissing(result.seedMissing);
-      setAdobeKeyMessage(result.message);
-      return;
-    }
-    setAdobeKey(value);
-    setAdobeKeyInput("");
-    setAdobeKeyEditing(false);
-    setAdobeKeyMessage("Adobe API key saved — every contributor's Adobe Stock Tracker search now uses it.");
-  };
-
-  /** Clear the shared Adobe API key — tracker search stops working
-   *  for everyone until a key is saved again. */
-  const clearAdobeKey = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    setAdobeKeyMessage("");
-    setAdobeKeySeedMissing(false);
-    setAdobeKeyBusy(true);
-    const result = await setAdobeApiKey(supabase, "");
-    setAdobeKeyBusy(false);
-    if (!result.ok) {
-      setAdobeKeySeedMissing(result.seedMissing);
-      setAdobeKeyMessage(result.message);
-      return;
-    }
-    setAdobeKey(null);
-    setAdobeKeyInput("");
-    setAdobeKeyEditing(false);
-    setAdobeKeyMessage("Adobe API key cleared — the tracker cannot search until a key is saved again.");
-  };
-
-  /** Save the shared Shutterstock API token for the Shutterstock
-   *  Tracker (owner, 2026-12-02 — FINAL): set once here, used by
-   *  every contributor's search. Contributors never see or enter
-   *  this token. */
-  const saveShutterToken = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const value = shutterTokenInput.trim();
-    if (!value) {
-      setShutterTokenMessage("Paste the Shutterstock API token first.");
-      return;
-    }
-    setShutterTokenMessage("");
-    setShutterTokenSeedMissing(false);
-    setShutterTokenBusy(true);
-    const result = await setShutterstockApiToken(supabase, value);
-    setShutterTokenBusy(false);
-    if (!result.ok) {
-      setShutterTokenSeedMissing(result.seedMissing);
-      setShutterTokenMessage(result.message);
-      return;
-    }
-    setShutterToken(value);
-    setShutterTokenInput("");
-    setShutterTokenEditing(false);
-    setShutterTokenMessage("Shutterstock API token saved — every contributor's Shutterstock Tracker search now uses it.");
-  };
-
-  /** Clear the shared Shutterstock API token — tracker search stops
-   *  working for everyone until a token is saved again. */
-  const clearShutterToken = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    setShutterTokenMessage("");
-    setShutterTokenSeedMissing(false);
-    setShutterTokenBusy(true);
-    const result = await setShutterstockApiToken(supabase, "");
-    setShutterTokenBusy(false);
-    if (!result.ok) {
-      setShutterTokenSeedMissing(result.seedMissing);
-      setShutterTokenMessage(result.message);
-      return;
-    }
-    setShutterToken(null);
-    setShutterTokenInput("");
-    setShutterTokenEditing(false);
-    setShutterTokenMessage("Shutterstock API token cleared — the tracker cannot search until a token is saved again.");
-  };
 
   /** Save the owner's Gemini API key (owner, 2026-12-03 — key control
    *  correction): his paid Gemini key is managed ONLY here in the
@@ -579,15 +531,61 @@ export default function AdminDashboardPage() {
         pendingWithdrawals: withdrawals.filter((w) => w.status === "pending").length,
       });
     }
-    // "Coming Soon" board state for the Remove Background page —
-    // shown by default when the setting cannot be read.
-    setCsShown(await getComingSoonShown(supabase));
-    // Tracker "Coming Soon" notice state — shown by default when
-    // the setting cannot be read.
-    setTrackerCsShown(await getTrackerComingSoonShown(supabase));
-    // Shared tracker keys — null when the owner has not set one yet.
-    setAdobeKey(await getAdobeApiKey(supabase));
-    setShutterToken(await getShutterstockApiToken(supabase));
+    // Admission applications: a missing table leaves the list empty
+    // instead of breaking the dashboard (run supabase-admission-applications.sql).
+    const { data: applicationData, error: applicationFetchError } = await supabase
+      .from("admission_applications")
+      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, status, submitted_at, reviewed_at, created_at")
+      .order("submitted_at", { ascending: false });
+    if (applicationFetchError) {
+      if (isMissingTableError(applicationFetchError.message)) {
+        setApplicationsMissing(true);
+      }
+    } else {
+      setApplications((applicationData as AdmissionApplication[]) || []);
+    }
+    // Paid classes + videos + class payments: a missing table leaves
+    // the lists empty instead of breaking the dashboard (run
+    // supabase-paid-classes.sql).
+    const { data: paidClassData, error: paidClassFetchError } = await supabase
+      .from("paid_classes")
+      .select("id, title, description, price_bdt, video_count, created_at")
+      .order("created_at", { ascending: false });
+    if (paidClassFetchError) {
+      if (isMissingTableError(paidClassFetchError.message)) setPaidClassesMissing(true);
+    } else {
+      setPaidClasses((paidClassData as PaidClass[]) || []);
+    }
+    const { data: paidVideoData, error: paidVideoFetchError } = await supabase
+      .from("paid_class_videos")
+      .select("id, class_id, kind, title, storage_path, youtube_video_id, description, sort_order, created_at")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (paidVideoFetchError) {
+      if (isMissingTableError(paidVideoFetchError.message)) setPaidClassesMissing(true);
+    } else {
+      setPaidClassVideos((paidVideoData as PaidClassVideo[]) || []);
+    }
+    const { data: classPaymentData, error: classPaymentFetchError } = await supabase
+      .from("class_payments")
+      .select("id, user_id, class_id, email, amount_bdt, sender_bkash_number, trx_id, status, created_at, reviewed_at")
+      .order("created_at", { ascending: false });
+    if (classPaymentFetchError) {
+      if (isMissingTableError(classPaymentFetchError.message)) setPaidClassesMissing(true);
+    } else {
+      setClassPayments((classPaymentData as ClassPayment[]) || []);
+    }
+    // Certificates: a missing table leaves the list empty instead of
+    // breaking the dashboard (run supabase-certificates.sql).
+    const { data: certificateData, error: certificateFetchError } = await supabase
+      .from("certificates")
+      .select("id, registration_number, file_path, file_name, created_at")
+      .order("created_at", { ascending: false });
+    if (certificateFetchError) {
+      if (isMissingTableError(certificateFetchError.message)) setCertificatesMissing(true);
+    } else {
+      setCertificates((certificateData as CertificateRecord[]) || []);
+    }
     // The owner's admin Gemini key — null when it has not been set yet.
     setGeminiKey(await getAdminGeminiKey(supabase));
     // Fallback monthly budget + use so far — null until
@@ -596,7 +594,7 @@ export default function AdminDashboardPage() {
     setFallbackCap(cap);
     if (cap !== null) setFallbackCapInput(String(cap));
     setFallbackUsage(await getFallbackMonthlyUsage(supabase));
-    setTrackerKeysLoaded(true);
+    setAdminKeysLoaded(true);
   };
 
   const loadCodesOnly = async () => {
@@ -607,6 +605,394 @@ export default function AdminDashboardPage() {
       .select("id, code, discount_percent, active, used_by, used_at, created_at")
       .order("created_at", { ascending: false });
     if (!fetchError && data) setCodes(data as DiscountCode[]);
+  };
+
+  const loadApplicationsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("admission_applications")
+      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, status, submitted_at, reviewed_at, created_at")
+      .order("submitted_at", { ascending: false });
+    if (!fetchError && data) setApplications(data as AdmissionApplication[]);
+  };
+
+  /** Approve or reject one application. Approval = admission OK — no
+   *  email, no notification, no other side effect (owner, 2026-12-06). */
+  const reviewApplication = async (id: string, status: "approved" | "rejected") => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setApplicationsError("");
+    setReviewingId(id);
+    const { error: updateError } = await supabase
+      .from("admission_applications")
+      .update({ status, reviewed_at: new Date().toISOString() })
+      .eq("id", id);
+    setReviewingId(null);
+    if (updateError) {
+      setApplicationsError(updateError.message);
+      return;
+    }
+    await loadApplicationsOnly();
+  };
+
+  const loadPaidClassesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data: paidClassData } = await supabase
+      .from("paid_classes")
+      .select("id, title, description, price_bdt, video_count, created_at")
+      .order("created_at", { ascending: false });
+    if (paidClassData) setPaidClasses(paidClassData as PaidClass[]);
+    const { data: paidVideoData } = await supabase
+      .from("paid_class_videos")
+      .select("id, class_id, kind, title, storage_path, youtube_video_id, description, sort_order, created_at")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+    if (paidVideoData) setPaidClassVideos(paidVideoData as PaidClassVideo[]);
+    const { data: classPaymentData } = await supabase
+      .from("class_payments")
+      .select("id, user_id, class_id, email, amount_bdt, sender_bkash_number, trx_id, status, created_at, reviewed_at")
+      .order("created_at", { ascending: false });
+    if (classPaymentData) setClassPayments(classPaymentData as ClassPayment[]);
+  };
+
+  const loadCertificatesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("certificates")
+      .select("id, registration_number, file_path, file_name, created_at")
+      .order("created_at", { ascending: false });
+    if (data) setCertificates(data as CertificateRecord[]);
+  };
+
+  /** Create a paid class (owner, 2026-12-06): title, price in ৳,
+   *  description. Class names and prices are his — nothing is
+   *  invented here; he types them in the form. */
+  const createPaidClass = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = newClassTitle.trim();
+    const price = parseInt(newClassPrice.trim(), 10);
+    if (!title) {
+      setPaidClassesError("Enter a class title first.");
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      setPaidClassesError("Enter the class price in taka (0 or more).");
+      return;
+    }
+    setPaidClassesError("");
+    setClassSaved("");
+    setClassBusy(true);
+    const { error } = await supabase.from("paid_classes").insert({
+      title,
+      description: newClassDescription.trim(),
+      price_bdt: price,
+    });
+    setClassBusy(false);
+    if (error) {
+      if (isMissingTableError(error.message)) setPaidClassesMissing(true);
+      else setPaidClassesError(error.message);
+      return;
+    }
+    setNewClassTitle("");
+    setNewClassPrice("");
+    setNewClassDescription("");
+    setClassSaved("Class created — add its videos below.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Change a class price (owner, 2026-12-06 ~13:38): the price is
+   *  set at creation and can be changed here anytime. Students see
+   *  the new price on the homepage, /paid-classes and their
+   *  dashboard right away. Already-approved students keep access;
+   *  a price change never locks them out. */
+  const saveClassPrice = async (classId: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const price = parseInt(priceEditValue.trim(), 10);
+    if (!Number.isFinite(price) || price < 0) {
+      setPaidClassesError("Enter the new price in taka (0 or more).");
+      return;
+    }
+    setPaidClassesError("");
+    setPriceBusy(true);
+    const { error } = await supabase
+      .from("paid_classes")
+      .update({ price_bdt: price })
+      .eq("id", classId);
+    setPriceBusy(false);
+    if (error) {
+      setPaidClassesError(error.message);
+      return;
+    }
+    setPriceEditId(null);
+    setPriceEditValue("");
+    setClassSaved("Price updated.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Delete a class (owner only). Its videos go with it — uploaded
+   *  files are removed from Storage first (best effort). */
+  const deletePaidClass = async (classId: string, title: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(`Delete the class "${title}" and all its videos? This cannot be undone.`)) return;
+    setPaidClassesError("");
+    setDeletingClassId(classId);
+    const videos = paidClassVideos.filter((v) => v.class_id === classId);
+    const uploadPaths = videos.filter((v) => v.kind === "upload" && v.storage_path).map((v) => v.storage_path as string);
+    if (uploadPaths.length > 0) {
+      await supabase.storage.from("paid-class-videos").remove(uploadPaths);
+    }
+    const { error } = await supabase.from("paid_classes").delete().eq("id", classId);
+    setDeletingClassId(null);
+    if (error) {
+      setPaidClassesError(error.message);
+      return;
+    }
+    setClassSaved("Class deleted.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Clear the per-class video add form. */
+  const clearVideoForm = () => {
+    setVideoClassId(null);
+    setVideoTitle("");
+    setVideoDescription("");
+    setVideoFile(null);
+    setVideoFileName("");
+    setVideoYouTubeUrl("");
+  };
+
+  /** Add a YouTube video to a class (owner, 2026-12-06 ~13:34):
+   *  paste the link — the owner sets the video Unlisted on YouTube
+   *  first. Only the video ID is stored; the raw link is never
+   *  shown to students. */
+  const addYouTubeVideo = async (classId: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const videoId = extractYouTubeId(videoYouTubeUrl);
+    if (!videoId) {
+      setPaidClassesError("That does not look like a YouTube link — paste a watch, youtu.be, embed or Shorts link.");
+      return;
+    }
+    setPaidClassesError("");
+    setVideoBusy(true);
+    const { error } = await supabase.from("paid_class_videos").insert({
+      class_id: classId,
+      kind: "youtube",
+      title: videoTitle.trim() || "YouTube video",
+      youtube_video_id: videoId,
+      description: videoDescription.trim(),
+      sort_order: paidClassVideos.filter((v) => v.class_id === classId).length,
+    });
+    setVideoBusy(false);
+    if (error) {
+      if (isMissingTableError(error.message)) setPaidClassesMissing(true);
+      else setPaidClassesError(error.message);
+      return;
+    }
+    clearVideoForm();
+    setClassSaved("YouTube video added — write its description with the edit box below if you have not already.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Upload a video file to a class (owner, 2026-12-06 ~13:33):
+   *  the file goes to the private paid-class-videos Storage bucket.
+   *  Long videos are better as a YouTube (Unlisted) link — the free
+   *  Storage plan is small and a big upload can fail. */
+  const uploadClassVideo = async (classId: string) => {
+    const supabase = getSupabase();
+    if (!supabase || !videoFile) return;
+    setPaidClassesError("");
+    setVideoBusy(true);
+    const path = `${classId}/${crypto.randomUUID()}-${sanitizeFileName(videoFile.name)}`;
+    const { error: uploadError } = await supabase.storage
+      .from("paid-class-videos")
+      .upload(path, videoFile, { contentType: videoFile.type || "video/mp4", upsert: false });
+    if (uploadError) {
+      setVideoBusy(false);
+      setPaidClassesError(
+        /not found|bucket/i.test(uploadError.message)
+          ? "Video storage is not set up yet — run supabase-paid-classes.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("paid_class_videos").insert({
+      class_id: classId,
+      kind: "upload",
+      title: videoTitle.trim() || videoFile.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+      storage_path: path,
+      description: videoDescription.trim(),
+      sort_order: paidClassVideos.filter((v) => v.class_id === classId).length,
+    });
+    setVideoBusy(false);
+    if (error) {
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned video behind.
+      await supabase.storage.from("paid-class-videos").remove([path]);
+      if (isMissingTableError(error.message)) setPaidClassesMissing(true);
+      else setPaidClassesError(error.message);
+      return;
+    }
+    clearVideoForm();
+    setClassSaved("Video uploaded — write its description with the edit box below if you have not already.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Save a video's description (owner writes it after adding the
+   *  video, 2026-12-06 ~13:34). */
+  const saveVideoDescription = async (videoId: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setVideoDescBusy(true);
+    const { error } = await supabase
+      .from("paid_class_videos")
+      .update({ description: videoDescEditValue.trim() })
+      .eq("id", videoId);
+    setVideoDescBusy(false);
+    if (error) {
+      setPaidClassesError(error.message);
+      return;
+    }
+    setVideoDescEditId(null);
+    setVideoDescEditValue("");
+    setClassSaved("Description saved.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Delete one video (owner only). An uploaded file is removed
+   *  from Storage as well (best effort). */
+  const deleteVideo = async (video: PaidClassVideo) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(`Delete the video "${video.title}"? This cannot be undone.`)) return;
+    setPaidClassesError("");
+    setDeletingVideoId(video.id);
+    if (video.kind === "upload" && video.storage_path) {
+      await supabase.storage.from("paid-class-videos").remove([video.storage_path]);
+    }
+    const { error } = await supabase.from("paid_class_videos").delete().eq("id", video.id);
+    setDeletingVideoId(null);
+    if (error) {
+      setPaidClassesError(error.message);
+      return;
+    }
+    setClassSaved("Video deleted.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Approve or reject one class payment. Approving ALSO grants the
+   *  student access to that class (one class_access row) — that is
+   *  what unlocks the videos for them. Rejecting only flips the
+   *  payment status; nothing is unlocked. */
+  const reviewClassPayment = async (payment: ClassPayment, status: "approved" | "rejected") => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setPaidClassesError("");
+    setReviewingClassPaymentId(payment.id);
+    const { error: updateError } = await supabase
+      .from("class_payments")
+      .update({ status, reviewed_at: new Date().toISOString() })
+      .eq("id", payment.id);
+    if (updateError) {
+      setReviewingClassPaymentId(null);
+      setPaidClassesError(updateError.message);
+      return;
+    }
+    if (status === "approved") {
+      const { error: grantError } = await supabase.from("class_access").insert({
+        user_id: payment.user_id,
+        class_id: payment.class_id,
+        payment_id: payment.id,
+      });
+      if (grantError && !/duplicate|unique/i.test(grantError.message)) {
+        setReviewingClassPaymentId(null);
+        setPaidClassesError(`Payment approved, but the class could not be unlocked: ${grantError.message}`);
+        await loadPaidClassesOnly();
+        return;
+      }
+    }
+    setReviewingClassPaymentId(null);
+    setClassSaved(status === "approved" ? "Payment approved — the class is unlocked for that student." : "Payment rejected.");
+    await loadPaidClassesOnly();
+  };
+
+  /** Upload a certificate (owner, 2026-12-06 ~13:30): a certificate
+   *  file (PDF or image) plus the student's registration number.
+   *  The file goes to the private certificates Storage bucket under
+   *  a random name — no student name in the file path. */
+  const uploadCertificate = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const reg = certRegNumber.trim().toUpperCase();
+    if (!reg) {
+      setCertificatesError("Type the student's registration number first.");
+      return;
+    }
+    if (!certFile) {
+      setCertificatesError("Choose the certificate file first (PDF or image).");
+      return;
+    }
+    setCertificatesError("");
+    setCertSaved("");
+    setCertBusy(true);
+    const ext = certFile.name.includes(".") ? certFile.name.split(".").pop()!.toLowerCase() : "pdf";
+    const path = `${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabase.storage
+      .from("certificates")
+      .upload(path, certFile, { contentType: certFile.type || "application/pdf", upsert: false });
+    if (uploadError) {
+      setCertBusy(false);
+      setCertificatesError(
+        /not found|bucket/i.test(uploadError.message)
+          ? "Certificate storage is not set up yet — run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("certificates").insert({
+      registration_number: reg,
+      file_path: path,
+      file_name: certFile.name,
+    });
+    setCertBusy(false);
+    if (error) {
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned certificate behind.
+      await supabase.storage.from("certificates").remove([path]);
+      if (isMissingTableError(error.message)) setCertificatesMissing(true);
+      else if (/duplicate|unique/i.test(error.message)) setCertificatesError(`A certificate for registration number ${reg} already exists — delete it first to replace it.`);
+      else setCertificatesError(error.message);
+      return;
+    }
+    setCertRegNumber("");
+    setCertFile(null);
+    setCertFileName("");
+    setCertSaved(`Certificate uploaded for ${reg}.`);
+    await loadCertificatesOnly();
+  };
+
+  /** Delete a certificate (owner only) — row and file together. */
+  const deleteCertificate = async (cert: CertificateRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(`Delete the certificate for ${cert.registration_number}? Students with that number will no longer find it.`)) return;
+    setCertificatesError("");
+    setDeletingCertId(cert.id);
+    await supabase.storage.from("certificates").remove([cert.file_path]);
+    const { error } = await supabase.from("certificates").delete().eq("id", cert.id);
+    setDeletingCertId(null);
+    if (error) {
+      setCertificatesError(error.message);
+      return;
+    }
+    setCertSaved("Certificate deleted.");
+    await loadCertificatesOnly();
   };
 
   const loadScriptsOnly = async () => {
@@ -1066,6 +1452,409 @@ export default function AdminDashboardPage() {
             </div>
           </AdminSection>
 
+          <AdminSection id="admission" title="ভর্তি / Admission" badge={pendingApplications > 0 ? `${pendingApplications} pending` : null} open={isSectionOpen("admission")} onToggle={toggleSection}>
+            <p className="text-sm text-slate-600">Microstock Contributor Training — admissions 16–30 December 2026, classes from January 2027. Applications below come from the admission Google Form (synced with scripts/sync-admission-responses.ts). Review each one and approve it — approval means the admission is OK.</p>
+            <div className="mt-4">
+              <a href={ADMISSION_FORM_URL} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Open admission form ↗</a>
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">Pending ({pendingApplicationList.length})</h3>
+            {applicationsMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                The admission-applications table is not set up yet. Run supabase-admission-applications.sql in the Supabase dashboard (SQL Editor), then reload this page.
+              </p>
+            )}
+            {applicationsError && (
+              <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{applicationsError}</p>
+            )}
+            {applications.length === 0 && !applicationsMissing ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No applications yet. New Google Form responses appear here after the sync runs (scripts/sync-admission-responses.ts).</p>
+            ) : (
+              <>
+                {pendingApplicationList.length === 0 ? (
+                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending applications.</p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {pendingApplicationList.map((a) => (
+                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                    ))}
+                  </div>
+                )}
+
+                <h3 className="mt-8 text-base font-bold text-green-800">Approved ({approvedApplicationList.length})</h3>
+                {approvedApplicationList.length === 0 ? (
+                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No approved students yet.</p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {approvedApplicationList.map((a) => (
+                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                    ))}
+                  </div>
+                )}
+
+                <h3 className="mt-8 text-base font-bold text-red-800">Rejected ({rejectedApplicationList.length})</h3>
+                {rejectedApplicationList.length === 0 ? (
+                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No rejected applications.</p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {rejectedApplicationList.map((a) => (
+                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </AdminSection>
+
+          <AdminSection id="paidClasses" title="পেইড ক্লাস / Paid Classes" badge={pendingClassPayments.length > 0 ? `${pendingClassPayments.length} payment${pendingClassPayments.length === 1 ? "" : "s"} to review` : null} open={isSectionOpen("paidClasses")} onToggle={toggleSection}>
+            <p className="text-sm text-slate-600">Video classes students pay for with bKash. Create a class, set its price, add its videos — then check each student&apos;s payment here and Approve it. Only after your approval does the class unlock for that student, so they can watch online from home. Every class stays locked until then.</p>
+            {paidClassesMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                The paid-classes tables are not set up yet. Run supabase-paid-classes.sql in the Supabase dashboard (SQL Editor), then reload this page.
+              </p>
+            )}
+            {paidClassesError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{paidClassesError}</p>
+            )}
+            {classSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{classSaved}</p>
+            )}
+
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">Create a new class</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-title">Class title</label>
+              <input
+                id="admin-class-title"
+                type="text"
+                value={newClassTitle}
+                onChange={(e) => setNewClassTitle(e.target.value)}
+                placeholder="Example: Graphic Design with AI — Batch 1"
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-price">Price (৳) — you can change it later, anytime</label>
+              <input
+                id="admin-class-price"
+                type="number"
+                min={0}
+                value={newClassPrice}
+                onChange={(e) => setNewClassPrice(e.target.value)}
+                placeholder="Example: 1000"
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-desc">Description — what will students learn?</label>
+              <textarea
+                id="admin-class-desc"
+                value={newClassDescription}
+                onChange={(e) => setNewClassDescription(e.target.value)}
+                rows={3}
+                placeholder="Write a short description students will read before they pay."
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <button type="button" onClick={createPaidClass} disabled={classBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {classBusy ? "Creating…" : "Create class"}
+              </button>
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">Classes ({paidClasses.length})</h3>
+            {paidClasses.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No classes yet — create the first one above.</p>
+            ) : (
+              <div className="mt-3 space-y-4">
+                {paidClasses.map((c) => {
+                  const classVideos = paidClassVideos.filter((v) => v.class_id === c.id);
+                  return (
+                    <article key={c.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="text-lg font-bold text-navy">{c.title}</p>
+                          <p className="mt-1 text-sm text-slate-600">{c.description || "No description yet."}</p>
+                          <p className="mt-2 text-sm text-slate-600">
+                            {classVideos.length} video{classVideos.length === 1 ? "" : "s"} · Created {new Date(c.created_at).toLocaleDateString("en-GB")}
+                          </p>
+                        </div>
+                        <button type="button" disabled={deletingClassId === c.id} onClick={() => deletePaidClass(c.id, c.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingClassId === c.id ? "Deleting…" : "Delete class"}
+                        </button>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-bg px-4 py-3">
+                        <span className="text-sm font-semibold text-navy">Price:</span>
+                        {priceEditId === c.id ? (
+                          <>
+                            <input
+                              type="number"
+                              min={0}
+                              value={priceEditValue}
+                              onChange={(e) => setPriceEditValue(e.target.value)}
+                              aria-label="New price in taka"
+                              className="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                            />
+                            <button type="button" disabled={priceBusy} onClick={() => saveClassPrice(c.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                              {priceBusy ? "Saving…" : "Save price"}
+                            </button>
+                            <button type="button" onClick={() => { setPriceEditId(null); setPriceEditValue(""); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white">
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-lg font-bold text-navy">৳{c.price_bdt.toLocaleString("en-US")}</span>
+                            <button type="button" onClick={() => { setPriceEditId(c.id); setPriceEditValue(String(c.price_bdt)); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                              Change price
+                            </button>
+                          </>
+                        )}
+                      </div>
+
+                      <h4 className="mt-5 text-sm font-bold text-navy">Videos ({classVideos.length})</h4>
+                      {classVideos.length === 0 ? (
+                        <p className="mt-2 text-sm text-slate-600">No videos in this class yet — add the first one below.</p>
+                      ) : (
+                        <div className="mt-2 space-y-3">
+                          {classVideos.map((v) => (
+                            <div key={v.id} className="rounded-lg border border-slate-200 bg-bg p-4">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-semibold text-navy">
+                                    {v.title}{" "}
+                                    <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${v.kind === "youtube" ? "bg-red-100 text-red-800" : "bg-cyan/10 text-navy"}`}>
+                                      {v.kind === "youtube" ? "YouTube" : "Video file"}
+                                    </span>
+                                  </p>
+                                  {v.description ? (
+                                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{v.description}</p>
+                                  ) : (
+                                    <p className="mt-1 text-sm italic text-slate-500">No description yet.</p>
+                                  )}
+                                </div>
+                                <button type="button" disabled={deletingVideoId === v.id} onClick={() => deleteVideo(v)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                                  {deletingVideoId === v.id ? "Deleting…" : "Delete video"}
+                                </button>
+                              </div>
+                              {videoDescEditId === v.id ? (
+                                <div className="mt-3">
+                                  <label className="block text-sm font-semibold text-navy" htmlFor={`video-desc-${v.id}`}>Description</label>
+                                  <textarea
+                                    id={`video-desc-${v.id}`}
+                                    value={videoDescEditValue}
+                                    onChange={(e) => setVideoDescEditValue(e.target.value)}
+                                    rows={2}
+                                    placeholder="Write what this video covers."
+                                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                                  />
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    <button type="button" disabled={videoDescBusy} onClick={() => saveVideoDescription(v.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                      {videoDescBusy ? "Saving…" : "Save description"}
+                                    </button>
+                                    <button type="button" onClick={() => { setVideoDescEditId(null); setVideoDescEditValue(""); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button type="button" onClick={() => { setVideoDescEditId(v.id); setVideoDescEditValue(v.description || ""); }} className="mt-3 text-sm font-semibold text-cyan-dark hover:underline">
+                                  Edit description
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {videoClassId === c.id ? (
+                        <div className="mt-4 rounded-xl border-2 border-navy bg-white p-5">
+                          <h4 className="text-sm font-bold text-navy">Add a video to “{c.title}”</h4>
+                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-title-${c.id}`}>Video title</label>
+                          <input
+                            id={`video-title-${c.id}`}
+                            type="text"
+                            value={videoTitle}
+                            onChange={(e) => setVideoTitle(e.target.value)}
+                            placeholder="Example: Class 1 — Getting started"
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                          />
+                          <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                              Choose a video file
+                              <input
+                                type="file"
+                                accept="video/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) {
+                                    setVideoFile(f);
+                                    setVideoFileName(f.name);
+                                    if (!videoTitle) setVideoTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
+                                  }
+                                }}
+                              />
+                            </label>
+                            {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
+                            <button type="button" disabled={videoBusy || !videoFile} onClick={() => uploadClassVideo(c.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                              {videoBusy ? "Uploading…" : "Upload video"}
+                            </button>
+                          </div>
+                          <p className="mt-2 text-xs text-slate-500">Long videos are better as a YouTube link below — the free storage plan is small and a big upload can fail.</p>
+                          <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                          <input
+                            type="url"
+                            value={videoYouTubeUrl}
+                            onChange={(e) => setVideoYouTubeUrl(e.target.value)}
+                            placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                          />
+                          <button type="button" disabled={videoBusy || !videoYouTubeUrl.trim()} onClick={() => addYouTubeVideo(c.id)} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                            {videoBusy ? "Adding…" : "Add YouTube video"}
+                          </button>
+                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-desc-new-${c.id}`}>Description — write it after uploading / adding the video</label>
+                          <textarea
+                            id={`video-desc-new-${c.id}`}
+                            value={videoDescription}
+                            onChange={(e) => setVideoDescription(e.target.value)}
+                            rows={2}
+                            placeholder="Write what this video covers — students will read it on the watch page."
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                          />
+                          <button type="button" onClick={clearVideoForm} className="mt-3 text-sm font-semibold text-slate-600 hover:underline">
+                            Cancel — close this form
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => { clearVideoForm(); setVideoClassId(c.id); }} className="mt-4 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">
+                          + Add video
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            <h3 className="mt-8 text-base font-bold text-navy">Payments to review ({pendingClassPayments.length} pending)</h3>
+            <p className="mt-1 text-sm text-slate-600">Check each student&apos;s bKash payment, then Approve it — approval unlocks the class for that student only. Rejecting unlocks nothing.</p>
+            {pendingClassPayments.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending class payments.</p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {pendingClassPayments.map((p) => (
+                  <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || "Deleted class"}</p>
+                        <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · Submitted {new Date(p.created_at).toLocaleString("en-GB")}</p>
+                      </div>
+                      <span className="rounded-full bg-yellow-100 px-2 py-1 text-xs font-semibold text-yellow-800">Pending</span>
+                    </div>
+                    <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                      <div><dt className="font-semibold text-slate-500">Amount</dt><dd className="font-semibold text-navy">৳{p.amount_bdt.toLocaleString("en-US")}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">Sender bKash number</dt><dd className="text-navy">{p.sender_bkash_number}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">TrxID</dt><dd className="text-navy">{p.trx_id}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">Student account</dt><dd className="text-navy">{p.email || "—"}</dd></div>
+                    </dl>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button type="button" disabled={reviewingClassPaymentId === p.id} onClick={() => reviewClassPayment(p, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                        {reviewingClassPaymentId === p.id ? "Saving…" : "✓ Approve — unlock the class"}
+                      </button>
+                      <button type="button" disabled={reviewingClassPaymentId === p.id} onClick={() => reviewClassPayment(p, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {reviewingClassPaymentId === p.id ? "Saving…" : "✕ Reject"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {decidedClassPayments.length > 0 && (
+              <>
+                <h3 className="mt-8 text-base font-bold text-navy">Decided payments ({decidedClassPayments.length})</h3>
+                <div className="mt-3 space-y-2">
+                  {decidedClassPayments.map((p) => (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
+                      <p className="text-slate-700">
+                        <strong className="text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || "Deleted class"}</strong>
+                        {" · "}{p.email || "No email"}{" · ৳"}{p.amount_bdt.toLocaleString("en-US")}{" · TrxID "}{p.trx_id}
+                      </p>
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.status === "approved" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                        {p.status === "approved" ? "Approved" : "Rejected"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </AdminSection>
+
+          <AdminSection id="certificates" title="সার্টিফিকেট / Certificates" badge={String(certificates.length)} open={isSectionOpen("certificates")} onToggle={toggleSection}>
+            <p className="text-sm text-slate-600">Upload a certificate file and type the student&apos;s registration number with it. The student then types that number on the /certificate page and downloads their certificate. Only the exact number finds a certificate — there is no public list anywhere.</p>
+            {certificatesMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                The certificates table is not set up yet. Run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page.
+              </p>
+            )}
+            {certificatesError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{certificatesError}</p>
+            )}
+            {certSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{certSaved}</p>
+            )}
+
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">Upload a certificate</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy">Certificate file (PDF or image)</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  Choose a PDF or image file
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setCertFile(f);
+                        setCertFileName(f.name);
+                      }
+                    }}
+                  />
+                </label>
+                {certFileName && <span className="text-xs text-slate-500">Selected: {certFileName}</span>}
+              </div>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-cert-reg">Student registration number</label>
+              <input
+                id="admin-cert-reg"
+                type="text"
+                value={certRegNumber}
+                onChange={(e) => setCertRegNumber(e.target.value)}
+                placeholder="Example: TIC-2026-001"
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <button type="button" onClick={uploadCertificate} disabled={certBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {certBusy ? "Uploading…" : "Upload certificate"}
+              </button>
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">Certificates ({certificates.length})</h3>
+            {certificates.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No certificates uploaded yet.</p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {certificates.map((cert) => (
+                  <div key={cert.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div>
+                      <p className="font-semibold text-navy">{cert.registration_number}</p>
+                      <p className="text-sm text-slate-600">{cert.file_name} · Uploaded {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
+                    </div>
+                    <button type="button" disabled={deletingCertId === cert.id} onClick={() => deleteCertificate(cert)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deletingCertId === cert.id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </AdminSection>
+
           <AdminSection id="contributors" title="Contributors" badge={String(totalContributors)} open={isSectionOpen("contributors")} onToggle={toggleSection}>
             {state === "loading" ? (
               <p className="text-sm text-slate-600">Loading contributors…</p>
@@ -1229,241 +2018,6 @@ export default function AdminDashboardPage() {
             )}
           </AdminSection>
 
-          <AdminSection id="comingSoon" title="Coming Soon" badge={csShown === null ? null : csShown ? "Shown" : "Hidden"} open={isSectionOpen("comingSoon")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">
-              The “Coming Soon” notice board at the top of the Remove Background page. One click shows it to contributors, one click hides it again — the tool underneath stays exactly as it is.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className={`rounded-full px-3 py-1 text-sm font-semibold ${csShown === false ? "bg-slate-100 text-slate-600" : "bg-navy/10 text-navy"}`}>
-                {csShown === null ? "Loading…" : csShown ? "Board is shown" : "Board is hidden"}
-              </span>
-              <button type="button" onClick={toggleComingSoon} disabled={csBusy || csShown === null} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {csBusy ? "Saving…" : csShown === false ? "Show the board" : "Hide the board"}
-              </button>
-            </div>
-            {csSeedMissing && (
-              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The setting is not set up yet. Run this one line in the Supabase dashboard (SQL Editor), then reload this page and try again:
-                <code className="mt-2 block rounded bg-white px-2 py-1 font-mono text-xs text-slate-700">insert into public.app_config (key, value) values (&apos;remove_background_coming_soon&apos;, &apos;1&apos;) on conflict (key) do nothing;</code>
-              </p>
-            )}
-            {csMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${csSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{csMessage}</p>}
-          </AdminSection>
-
-          <AdminSection id="trackerComingSoon" title="Tracker Coming Soon notice" badge={trackerCsShown === null ? null : trackerCsShown ? "Shown" : "Hidden"} open={isSectionOpen("trackerComingSoon")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">
-              The small inline “Coming Soon” notice inside the AI Prompt Settings area of both
-              contributor tracker panels (Adobe Stock Tracker and Shutterstock Tracker), where
-              the Adobe key box and the Shutterstock token box were removed. One click shows it
-              to contributors, one click hides it again. This is separate from the Remove
-              Background board above — it does not touch that page.
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className={`rounded-full px-3 py-1 text-sm font-semibold ${trackerCsShown === false ? "bg-slate-100 text-slate-600" : "bg-navy/10 text-navy"}`}>
-                {trackerCsShown === null ? "Loading…" : trackerCsShown ? "Notice is shown" : "Notice is hidden"}
-              </span>
-              <button type="button" onClick={toggleTrackerComingSoon} disabled={trackerCsBusy || trackerCsShown === null} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {trackerCsBusy ? "Saving…" : trackerCsShown === false ? "Show the notice" : "Hide the notice"}
-              </button>
-            </div>
-            {trackerCsSeedMissing && (
-              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The setting is not set up yet. Run this one line in the Supabase dashboard (SQL Editor), then reload this page and try again:
-                <code className="mt-2 block rounded bg-white px-2 py-1 font-mono text-xs text-slate-700">insert into public.app_config (key, value) values (&apos;tracker_coming_soon&apos;, &apos;1&apos;) on conflict (key) do nothing;</code>
-              </p>
-            )}
-            {trackerCsMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${trackerCsSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{trackerCsMessage}</p>}
-          </AdminSection>
-
-          {/* API keys — one separate box per key (owner, 2026-12-02):
-              all tracker API key controls live here in the admin
-              dashboard. The Adobe key and the Shutterstock token are
-              set once here; every contributor's tracker search uses
-              them. Contributors never enter these keys — their panel
-              keeps only the Gemini API key box. */}
-          <AdminSection id="adobeKey" title="Adobe API key (Admin key)" badge={!trackerKeysLoaded ? null : adobeKey ? "Saved" : "Not set"} open={isSectionOpen("adobeKey")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">
-              Admin key — shared for all contributors&apos; tracker searches. Set it once here — every
-              contributor&apos;s Adobe Stock Tracker search runs on this key, server-side. Contributors never enter
-              this key; their panel keeps only their own Gemini key. Get it free from the Adobe Developer Console:
-              create a project, add the Adobe Stock API, and copy the API key it gives you.
-            </p>
-            {adobeKey && !adobeKeyEditing ? (
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
-                  {maskKey(adobeKey)}
-                </span>
-                <span className="text-sm text-emerald-700">Saved ✓</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdobeKeyInput(adobeKey);
-                    setAdobeKeyEditing(true);
-                  }}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Change
-                </button>
-                <button
-                  type="button"
-                  onClick={clearAdobeKey}
-                  disabled={adobeKeyBusy}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  Clear
-                </button>
-              </div>
-            ) : (
-              <div className="mt-4 flex flex-wrap gap-2">
-                <input
-                  type={showAdobeKey ? "text" : "password"}
-                  value={adobeKeyInput}
-                  onChange={(e) => setAdobeKeyInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void saveAdobeKey();
-                  }}
-                  placeholder="Paste the Adobe API key"
-                  aria-label="Adobe API key for the Adobe Stock Tracker"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdobeKey((v) => !v)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  {showAdobeKey ? "Hide" : "Show"}
-                </button>
-                <button
-                  type="button"
-                  onClick={saveAdobeKey}
-                  disabled={adobeKeyBusy}
-                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
-                >
-                  {adobeKeyBusy ? "Saving…" : "Save key"}
-                </button>
-                <a
-                  href="https://developer.adobe.com/console"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Get an Adobe API key
-                </a>
-                {adobeKey && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdobeKeyEditing(false);
-                      setAdobeKeyInput("");
-                    }}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            )}
-            {adobeKeySeedMissing && (
-              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The key is not set up yet. Run this one line in the Supabase dashboard (SQL Editor), then reload this page and try again:
-                <code className="mt-2 block rounded bg-white px-2 py-1 font-mono text-xs text-slate-700">insert into public.app_config (key, value) values (&apos;adobe_api_key&apos;, &apos;&apos;) on conflict (key) do nothing;</code>
-              </p>
-            )}
-            {adobeKeyMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${adobeKeySeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{adobeKeyMessage}</p>}
-          </AdminSection>
-
-          <AdminSection id="shutterstockKey" title="Shutterstock API token (Admin token)" badge={!trackerKeysLoaded ? null : shutterToken ? "Saved" : "Not set"} open={isSectionOpen("shutterstockKey")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">
-              Admin token — shared for all contributors&apos; tracker searches. Set it once here —
-              every contributor&apos;s Shutterstock Tracker search runs on this token, server-side. Contributors never
-              enter this token; their panel keeps only their own Gemini key. Get it free from your Shutterstock account:
-              create an application at shutterstock.com/account/developers/apps, then Generate token
-              on the application page and copy the token it shows you.
-            </p>
-            {shutterToken && !shutterTokenEditing ? (
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
-                  {maskKey(shutterToken)}
-                </span>
-                <span className="text-sm text-emerald-700">Saved ✓</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShutterTokenInput(shutterToken);
-                    setShutterTokenEditing(true);
-                  }}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Change
-                </button>
-                <button
-                  type="button"
-                  onClick={clearShutterToken}
-                  disabled={shutterTokenBusy}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  Clear
-                </button>
-              </div>
-            ) : (
-              <div className="mt-4 flex flex-wrap gap-2">
-                <input
-                  type={showShutterToken ? "text" : "password"}
-                  value={shutterTokenInput}
-                  onChange={(e) => setShutterTokenInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void saveShutterToken();
-                  }}
-                  placeholder="Paste the Shutterstock API token"
-                  aria-label="Shutterstock API token for the Shutterstock Tracker"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowShutterToken((v) => !v)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  {showShutterToken ? "Hide" : "Show"}
-                </button>
-                <button
-                  type="button"
-                  onClick={saveShutterToken}
-                  disabled={shutterTokenBusy}
-                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
-                >
-                  {shutterTokenBusy ? "Saving…" : "Save token"}
-                </button>
-                <a
-                  href="https://www.shutterstock.com/account/developers/apps"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Get a Shutterstock API token
-                </a>
-                {shutterToken && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShutterTokenEditing(false);
-                      setShutterTokenInput("");
-                    }}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            )}
-            {shutterTokenSeedMissing && (
-              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The token is not set up yet. Run this one line in the Supabase dashboard (SQL Editor), then reload this page and try again:
-                <code className="mt-2 block rounded bg-white px-2 py-1 font-mono text-xs text-slate-700">insert into public.app_config (key, value) values (&apos;shutterstock_api_token&apos;, &apos;&apos;) on conflict (key) do nothing;</code>
-              </p>
-            )}
-            {shutterTokenMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${shutterTokenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{shutterTokenMessage}</p>}
-          </AdminSection>
-
           {/* Admin Gemini key — the owner's paid Gemini key (owner,
               2026-12-03, key control correction): managed ONLY here in
               the Admin dashboard, never in a contributor dashboard.
@@ -1471,7 +2025,7 @@ export default function AdminDashboardPage() {
               steps in once, as a fallback, when a contributor's own
               key fails (owner decision 2026-12-03 ~18:06: FALLBACK).
               That use runs on this key — the owner's Google billing. */}
-          <AdminSection id="geminiKey" title="Gemini API key (Admin key — owner's paid key)" badge={!trackerKeysLoaded ? null : geminiKey ? "Saved" : "Not set"} open={isSectionOpen("geminiKey")} onToggle={toggleSection}>
+          <AdminSection id="geminiKey" title="Gemini API key (Admin key — owner's paid key)" badge={!adminKeysLoaded ? null : geminiKey ? "Saved" : "Not set"} open={isSectionOpen("geminiKey")} onToggle={toggleSection}>
             <p className="text-sm text-slate-600">
               Admin key — the owner&apos;s paid Gemini key, managed here and only here. Contributors generate with
               their own keys first; when a contributor&apos;s own key fails, generation tries this admin key once

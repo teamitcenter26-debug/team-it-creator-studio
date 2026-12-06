@@ -14,8 +14,8 @@ export default function AboutPage() {
           <p>That is why every product in the Studio is honest about what it does. Previews are labelled as demonstrations, the IP Risk Checker is a warning aid — never a guarantee — and pricing is shown clearly, with payment now open.</p>
           <h2 className="pt-4 text-2xl font-bold text-navy">What we believe</h2>
           <ul className="list-disc space-y-2 pl-6"><li>Creators stay in control of their work and their rights.</li><li>Tools should be simple, fast and light — even on an 8 GB computer.</li><li>Clear warnings beat false promises, especially around intellectual property.</li></ul>
-          <h2 className="pt-4 text-2xl font-bold text-navy">The eight products</h2>
-          <p>Video Studio, Image Upscaler (desktop app), Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, the Script Collection, All Stock Tracker, Remove Background, the Event Calendar, and Prompt Engineering.</p>
+          <h2 className="pt-4 text-2xl font-bold text-navy">The seven products</h2>
+          <p>Video Studio, Image Upscaler (desktop app), Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, the Script Collection, Metadata Remover, the Event Calendar, and Prompt Engineering.</p>
         </div>
       </section>
       <CtaSection />

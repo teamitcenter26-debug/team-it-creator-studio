@@ -16,8 +16,7 @@ const PANEL_LINKS = [
   { href: "/prompt-engineering", label: "Prompt Engineering" },
   { href: "/vector-scripts", label: "Script Collection" },
   { href: "/image-upscaler", label: "Image Upscaler" },
-  { href: "/all-stock-tracker", label: "All Stock Tracker" },
-  { href: "/remove-background", label: "Remove Background" },
+  { href: "/metadata-remover", label: "Metadata Remover" },
 ];
 
 /**
@@ -29,11 +28,11 @@ const PANEL_LINKS = [
  * chrome is a minimal bar with just the brand — and the brand
  * links to /admin, never to the public homepage.
  * The owner (2026-11-30) wants the same for the contributor panel:
- * once a contributor is inside /dashboard or one of the eight tools,
+ * once a contributor is inside /dashboard or one of the seven tools,
  * nothing must ever take them outside the panel. So those routes
  * get a minimal panel bar instead of the public header/footer:
  * brand links to /dashboard (never the public homepage), navigation
- * only to the dashboard and the eight tools, and Sign out goes to
+ * only to the dashboard and the seven tools, and Sign out goes to
  * /login. The locked screen (no session / no active plan) renders
  * inside this panel chrome too.
  */
@@ -48,8 +47,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     pathname === "/metadata-generator" ||
     pathname === "/event-calendar" ||
     pathname === "/prompt-engineering" ||
-    pathname === "/all-stock-tracker" ||
-    pathname === "/remove-background" ||
+    pathname === "/metadata-remover" ||
     pathname === "/vector-scripts" ||
     pathname === "/image-upscaler";
 

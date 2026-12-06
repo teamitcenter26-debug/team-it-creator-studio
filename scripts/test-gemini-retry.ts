@@ -13,7 +13,7 @@
  *   node /tmp/gemini-retry-test/scripts/test-gemini-retry.js
  *
  * Expected: all tests PASS. The retry tests use real backoff waits
- * (2s/4s/8s), so the whole run takes ~40s.
+ * (2s/4s/8s) plus cooldown waits, so the whole run takes ~90s.
  */
 import {
   callGeminiWithPool,
@@ -237,8 +237,28 @@ async function main(): Promise<void> {
     assert(calls.length === 2, `2 fetch calls (no retries), got ${calls.length}`);
   });
 
-  await test("rate-limit exhausted after retries throws rate-limit, 4 calls, key cools down", async () => {
+  await test("rate-limit exhausted after retries waits out the cooldown and succeeds on one final attempt (single key)", async () => {
+    // This is the 2026-12-06 CSV red-indicator fix: a per-minute 429
+    // that survives the 3 backoff retries used to fail the file at
+    // once (and stop the whole batch red after 6–7 files). Now the
+    // pool waits out the key's short cooldown and tries once more —
+    // the bucket refills while waiting — instead of failing.
     script = [
+      { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
+      { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
+      { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
+      { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
+      { status: 200, body: okGeminiBody },
+    ];
+    const r = await callGeminiWithPool([{ id: "k1", key: "FREE1" }], "k1", "Describe this image.", null);
+    assert(r.text.includes("bicycle"), "text returned on the final attempt");
+    assert(r.retried === true, "retried flag set");
+    assert(calls.length === 5, `1 + 3 retries + 1 final attempt = 5 calls, got ${calls.length}`);
+  });
+
+  await test("rate-limit still limited on the final attempt throws rate-limit, 5 calls, no endless loop", async () => {
+    script = [
+      { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
       { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
       { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
       { status: 429, body: rateLimitBody("GenerateRequestsPerMinutePerProject", "1s") },
@@ -252,7 +272,7 @@ async function main(): Promise<void> {
     }
     assert(caught instanceof GeminiQuotaError, "throws GeminiQuotaError");
     assert((caught as GeminiQuotaError).kind === "rate-limit", `kind=${(caught as GeminiQuotaError).kind}`);
-    assert(calls.length === 4, `1 + 3 retries = 4 calls, got ${calls.length}`);
+    assert(calls.length === 5, `1 + 3 retries + 1 final attempt = 5 calls, got ${calls.length}`);
     assert(getKeyCooldownUntil("gemini:k1") > Date.now(), "key is cooling down afterwards");
   });
 
@@ -316,6 +336,21 @@ async function main(): Promise<void> {
     assert(r.retried === true, "retried flag set");
     assert(calls.length === 2, `2 fetch calls, got ${calls.length}`);
     assert(keyOf(calls[0]!) === "MISTRAL1", "Bearer key used");
+  });
+
+  await test("Mistral: rate-limit exhausted after retries waits out the cooldown and succeeds on one final attempt", async () => {
+    // Mirror of the Gemini CSV red-indicator fix (2026-12-06).
+    script = [
+      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
+      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
+      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
+      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
+      { status: 200, body: okMistralBody },
+    ];
+    const r = await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
+    assert(r.text.includes("bicycle"), "text returned on the final attempt");
+    assert(r.retried === true, "retried flag set");
+    assert(calls.length === 5, `1 + 3 retries + 1 final attempt = 5 calls, got ${calls.length}`);
   });
 
   await test("admin Gemini key: read returns the stored key, null when missing", async () => {

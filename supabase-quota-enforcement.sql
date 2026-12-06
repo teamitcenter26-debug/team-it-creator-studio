@@ -39,7 +39,7 @@
 --   upscales 10 TOTAL (lifetime).
 --   Paid plans and the owner account are unlimited (same exemption as
 --   ToolGate and the quota hooks). Paid-only tools (IP Risk Checker,
---   Remove Background, Script Collection, trackers) are gated by the
+--   Metadata Remover, Script Collection, trackers) are gated by the
 --   plan check, NOT by these counters — this file does not touch them.
 --
 -- FAIL-CLOSED: the rewired website code (src/lib/dailyLimit.ts,

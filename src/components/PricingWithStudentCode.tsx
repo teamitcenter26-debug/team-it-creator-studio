@@ -109,7 +109,7 @@ export default function PricingWithStudentCode() {
           <p className={`mt-3 text-sm font-medium ${messageTone === "ok" ? "text-green-700" : "text-red-700"}`}>{message}</p>
         )}
       </div>
-      <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <PricingCard plan={FREE_PLAN} />
         {PRICING_PLANS.map((p) => (
           <PricingCard key={p.name} plan={p} discount={discount} />

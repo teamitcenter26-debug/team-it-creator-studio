@@ -20,17 +20,17 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * Login (returns here via ?next=) and pricing links.
  *
  * paidOnly (owner, 2026-11-30): for tools that are on paid plans
- * only — currently Script Collection and Remove Background
- * (Remove Background paid-only, owner 2026-12-02). Opens only when the profile has
+ * only — currently Script Collection, Metadata Remover
+ * (Metadata Remover paid-only, owner 2026-12-02) and Video Studio
+ * (owner, 2026-12-06: LOCKED for Free, paid only — supersedes the
+ * 2026-11-30 Free 10 videos/month rule). Opens only when the profile has
  * plan_active = true AND plan != 'Free'. The owner account is exempt
  * (his own profile plan is 'Free', but he must be able to open his
  * own tools). A signed-in Free user sees a locked screen saying the
  * tool is on paid plans, with a /pricing upgrade link — NOT a
  * 'sign up free' prompt. A signed-out visitor sees the existing
- * login prompt. Video Studio is NOT paid-only (final video rule,
- * owner 2026-11-30: Free gets 10 videos/month, capped inside
- * MotionStudio) — it uses this gate without paidOnly. The IP Risk
- * Checker is gated inside its own component instead (IpRiskDemo).
+ * login prompt. The IP Risk Checker is gated inside its own
+ * component instead (IpRiskDemo).
  */
 export default function ToolGate({
   tool,

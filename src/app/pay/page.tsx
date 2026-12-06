@@ -198,9 +198,9 @@ export default function PayPage() {
   }
 
   // Amount actually due: halved when a valid student code is applied
-  // (rounded to whole taka: 399 → 200, 999 → 500, 1799 → 900,
-  // 2999 → 1500). The code rides along through signup/login so it is
-  // not lost when a new visitor creates an account first.
+  // (rounded to whole taka: 199 → 100, 999 → 500). The code rides
+  // along through signup/login so it is not lost when a new visitor
+  // creates an account first.
   const amountDue =
     codeValid && codePercent > 0
       ? Math.round((plan.priceBdt * (100 - codePercent)) / 100)

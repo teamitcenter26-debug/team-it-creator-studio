@@ -1,4 +1,7 @@
--- "Coming Soon" board for the Remove Background page (owner, 2026-12-02).
+-- NOTE (2026-12-06): the Remove Background tool and its Coming Soon
+-- board were removed from the website and replaced by the Metadata
+-- Remover. This seed is now orphaned — the app_config row it creates
+-- (if it ever ran) is harmless and no code reads it. Kept as history.
 --
 -- ONE-TIME SETUP — run this in the Supabase dashboard (SQL Editor).
 -- It adds a single row to public.app_config, the table the admin

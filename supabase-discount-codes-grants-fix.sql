@@ -1,0 +1,93 @@
+-- Team IT Creator Studio — discount_codes table: missing grants fix
+-- (owner-ordered fix, 2026-12-03 ~20:32 — the live /admin discount-code
+-- list is empty even though the table exists).
+--
+-- ROOT CAUSE (found by reading the code, not guessed):
+-- supabase-discount-codes.sql creates public.discount_codes, enables
+-- RLS and creates four owner-only policies (select / insert / update /
+-- delete, all ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com'))
+-- — but it never runs any table-level GRANT on discount_codes. The
+-- only grants in that file are EXECUTE grants on the two RPC
+-- functions (lines 147, 150). In Supabase, raw-SQL CREATE TABLE
+-- grants nothing to anon / authenticated / service_role, and an RLS
+-- policy does NOT substitute for a grant: a policy only filters
+-- rows, the role still needs the table-level privilege first.
+-- Without it, PostgREST returns error 42501 "permission denied for
+-- table discount_codes".
+--
+-- Why the symptoms line up exactly this way:
+--   * The admin list reads fail SILENTLY: isMissingTableError
+--     (src/app/admin/page.tsx:29-31) only matches "could not find
+--     the table" / "relation ... does not exist" / PGRST205. A
+--     42501 "permission denied" message matches none of those, so
+--     load() (page.tsx:541) leaves the list empty with no banner,
+--     and loadCodesOnly() (page.tsx:606) ignores the error
+--     entirely. Create (page.tsx:936) and deactivate (page.tsx:962)
+--     would instead surface the raw "permission denied" text in
+--     the error line — the list is the only part that fails
+--     silently.
+--   * The SQL Editor read works because it runs as postgres (table
+--     owner), which bypasses both grants and RLS.
+--   * The policies themselves are NOT the problem: their condition
+--     is the same as the working "Owner can view all profiles"
+--     policy, and the admin page only loads after getSession()
+--     confirms the owner's email (page.tsx:980, OWNER_EMAIL =
+--     teamitcenter26@gmail.com), so the JWT with the email claim
+--     is attached.
+--   * Proof by comparison: every other table in the repo has
+--     explicit table-level grants — scripts (select + insert /
+--     update / delete to authenticated, supabase-scripts.sql:58-59),
+--     payments (select / insert / update / delete to authenticated,
+--     supabase-payments.sql:58), contact_messages, app_config,
+--     profiles and the rest. discount_codes is the ONLY table with
+--     no table grant in any SQL file (verified by grep over all
+--     *.sql files). This is the same pattern as
+--     gemini_fallback_usage, fixed by
+--     supabase-gemini-fallback-usage-rls-fix.sql (run live
+--     2026-12-03 ~19:53).
+--
+-- What is NOT broken — the customer-facing flow works today:
+--   * /pricing (src/components/PricingWithStudentCode.tsx:43) and
+--     /pay (src/app/pay/page.tsx:58, 138) validate and redeem codes
+--     ONLY through the SECURITY DEFINER RPCs
+--     validate_discount_code / redeem_discount_code, which run as
+--     postgres (the function owner, who owns the table) and
+--     bypass RLS and table grants entirely. Their EXECUTE grants
+--     already exist (validate: anon + authenticated; redeem:
+--     authenticated only, anon revoked per the Option B / N4 fix).
+--     So students can still use codes at checkout — only the
+--     admin panel (list / create / deactivate) is broken.
+--   * /admin/payments reads only the payments.discount_code TEXT
+--     column, never the codes table. No Edge Function touches
+--     discount_codes. Nothing server-side reads the table
+--     directly, so no service_role grant is needed.
+--
+-- WHAT THIS FILE DOES (run ONCE in the Supabase dashboard, SQL
+-- Editor, project team-it-creator-studio, ref zytrenbezdmaexwvnnzp):
+--   * Grants SELECT + INSERT + UPDATE on discount_codes to
+--     authenticated — exactly the three operations the admin panel
+--     uses (list, create, deactivate). The owner-only RLS policies
+--     still restrict every operation to teamitcenter26@gmail.com —
+--     this grant alone lets nobody else read, create or change a
+--     code.
+--   * It does NOT grant anything to anon (anon must never read the
+--     code list — codes must never leak to the client), does NOT
+--     grant to service_role (nothing server-side uses the table),
+--     and does NOT grant DELETE — no admin flow deletes a code
+--     (the only .delete() in the admin page is for scripts,
+--     page.tsx:901; the delete RLS policy exists but is unused).
+--     If a delete button is ever added to the admin panel, add
+--     "grant delete on public.discount_codes to authenticated;"
+--     at that time.
+-- It does NOT touch the policies, the RPCs, or any other table.
+-- Safe to run twice (GRANT is idempotent).
+--
+-- NOT RUN YET — prepared locally 2026-12-03; needs the owner's
+-- approval before it is run in the SQL Editor. After it runs, reload
+-- /admin: the Student discount codes section must show the code
+-- list (the table was EMPTY at the 2026-12-02 check, so it will
+-- show empty until the owner creates a code — create one to confirm
+-- the list populates), and create + deactivate must work, with no
+-- code change and no redeploy.
+
+grant select, insert, update on public.discount_codes to authenticated;

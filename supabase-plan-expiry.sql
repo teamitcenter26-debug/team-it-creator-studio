@@ -7,7 +7,7 @@
 -- 23:59:59 Asia/Dhaka; from 30 December 00:00 Dhaka the paid plan
 -- stops AUTOMATICALLY and the account falls back to the Free Plan
 -- (free limits apply: metadata/prompts 10/day, video 10/month,
--- upscaler 10 total one-time, IP Checker + Vector Scripts locked).
+-- upscaler 50 per day, IP Checker + Vector Scripts locked).
 -- To use paid features again they must buy a new plan.
 --
 -- Enforcement is on READ, not by a job: the site reads

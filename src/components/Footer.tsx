@@ -36,7 +36,7 @@ export default function Footer() {
         <nav aria-label="Legal">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/70">Legal</p>
           <ul className="mt-3 space-y-2 text-sm">
-            {FOOTER_LINKS.filter((l) => ["/privacy-policy", "/terms", "/refund-policy", "/cookie-policy", "/ai-disclaimer", "/copyright-ip"].includes(l.href)).map((l) => (
+            {FOOTER_LINKS.filter((l) => ["/privacy-policy", "/terms", "/refund-policy", "/cookie-policy", "/ai-disclaimer", "/copyright-ip", "/certificate"].includes(l.href)).map((l) => (
               <li key={l.href}><Link className="text-white/90 hover:underline" href={l.href}>{l.label}</Link></li>
             ))}
           </ul>

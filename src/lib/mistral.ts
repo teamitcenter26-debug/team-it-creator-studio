@@ -218,9 +218,11 @@ export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null
  * honouring Retry-After up to 30s a step) before the key cools down
  * and the pool rotates; a 503 is retried the same way; timeouts move
  * to the next key. If every key was already cooling down when the call
- * started, the pool waits for the soonest cooldown (at most 60s) and
- * tries once more. Other errors (bad key, out of credits, network)
- * and a user Cancel stop immediately. Mirrors callGeminiWithPool.
+ * started — or every key was retried to exhaustion on a transient
+ * rate limit — the pool waits for the soonest cooldown (at most 60s,
+ * plus a small stagger) and tries each key once more. Other errors
+ * (bad key, out of credits, network) and a user Cancel stop
+ * immediately. Mirrors callGeminiWithPool.
  */
 export async function callMistralWithPool(
   keys: PoolKey[],
@@ -233,7 +235,11 @@ export async function callMistralWithPool(
   let lastRetryableError: Error | null = null;
   let firstMasked: string | null = null;
   let retried = false;
+  // Pass 1 (after a cooldown wait) tries each key ONCE only
+  // (retriesAllowed = 0): a single extra attempt after the bucket had
+  // time to refill, never a second full round of retries.
   for (let pass = 0; pass < 2; pass++) {
+    const retriesAllowed = pass === 0 ? GEMINI_MAX_RETRIES : 0;
     let triedAny = false;
     for (const k of ordered) {
       const scopeKey = `mistral:${k.id}`;
@@ -255,7 +261,7 @@ export async function callMistralWithPool(
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") throw e;
           if (e instanceof MistralQuotaError || e instanceof MistralOverloadError) {
-            if (attempt < GEMINI_MAX_RETRIES) {
+            if (attempt < retriesAllowed) {
               const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
               attempt++;
               retried = true;
@@ -281,12 +287,19 @@ export async function callMistralWithPool(
         .map((k) => getKeyCooldownUntil(`mistral:${k.id}`) - Date.now())
         .filter((w) => w > 0);
       const soonest = waits.length > 0 ? Math.min(...waits) : null;
-      // Only when NOTHING was attempted in this pass (every key was
-      // already cooling when the call started): wait for the soonest
-      // cooldown and try once more. Keys already retried to exhaustion
-      // in this pass do not get a second full round.
-      if (!triedAny && soonest !== null && soonest <= 60000) {
-        await sleepWithSignal(soonest, signal);
+      // Same cooldown-wait fix as callGeminiWithPool (see
+      // src/lib/gemini.ts): a transient rate limit / overload waits
+      // out the short cooldown and tries once more — even when keys
+      // were retried to exhaustion in this pass — because the bucket
+      // refills while waiting. Capped at 60s, one extra attempt only.
+      const rateLimited =
+        lastRetryableError === null ||
+        lastRetryableError instanceof MistralQuotaError ||
+        lastRetryableError instanceof MistralOverloadError;
+      if (soonest !== null && soonest <= 60000 && rateLimited) {
+        // Small random stagger so parallel files do not stampede the
+        // just-refilled bucket together.
+        await sleepWithSignal(soonest + Math.floor(Math.random() * 5000), signal);
         continue;
       }
       if (!triedAny && waits.length > 0) {

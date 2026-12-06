@@ -18,7 +18,7 @@ export default function VideoStudioPage() {
             hideHeaderFor={["Video Studio", "How it works", "About this tool"]}
             titles={["Video Studio", "How it works", "About this tool"]}
           >
-            <ToolGate tool="Video Studio" next="/video-studio">
+            <ToolGate tool="Video Studio" next="/video-studio" paidOnly>
               <MotionStudio />
             </ToolGate>
             <div className="p-6">

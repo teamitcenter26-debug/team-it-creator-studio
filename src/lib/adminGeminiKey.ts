@@ -11,10 +11,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * - Contributors use ONLY their own API key (their own Gemini key,
  *   in their own contributor panel) for their own generation.
  *
- * The key lives in public.app_config as `gemini_api_key`, same table
- * as the shared tracker keys (see src/lib/trackerKeys.ts), and it is
+ * The key lives in public.app_config as `gemini_api_key`, in the same table
+ * as the other app settings, and it is
  * a SECRET key: it must be readable ONLY by the owner, exactly like
- * adobe_api_key / shutterstock_api_token. That needs the policy
+ * the tracker keys were before the trackers were removed (owner,
+ * 2026-12-06). That needs the policy
  * update in supabase-admin-gemini-key.sql — until that SQL runs, do
  * NOT seed the row: the current public policy would let anyone read
  * it. The Admin box reports "not set up yet" until the seed runs.
@@ -37,7 +38,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * for authenticated users, so the row must first be seeded once via
  * the SQL Editor — see supabase-admin-gemini-key.sql. Until then,
  * saving reports that the setting could not be saved instead of
- * pretending it worked (same pattern as src/lib/trackerKeys.ts).
+ * pretending it worked.
  */
 
 export const ADMIN_GEMINI_KEY_CONFIG = "gemini_api_key";

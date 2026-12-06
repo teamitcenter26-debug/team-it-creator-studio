@@ -23,7 +23,7 @@ function safeNext(raw: string | null): string {
  * Free Plan (Phase 2): after a successful sign-up the contributor is
  * granted the Contributor Free Plan automatically — plan 'Free',
  * plan_active = true — so they can log in and use the tools within
- * the daily limit (10 metadata generations a day) with no payment.
+ * the daily limit (50 metadata generations a day) with no payment.
  * The handle_new_user trigger creates the profile row with
  * plan_active = false, so we upsert the Free plan onto it here
  * (upsert, not update, in case the trigger row is not there yet).
@@ -170,7 +170,7 @@ export default function SignupPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Sign up" title="Create your account" description="Create your contributor account. The Contributor Free Plan (৳0) is active on your account right away — log in and use the tools within the daily limit of 10 metadata generations a day. No payment needed." />
+        <SectionHeading align="left" eyebrow="Sign up" title="Create your account" description="Create your contributor account. The Contributor Free Plan (৳0) is active on your account right away — log in and use the tools within the daily limit of 50 metadata generations a day. No payment needed." />
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Sign-up will open as soon as setup finishes.</p>
         )}
@@ -180,7 +180,7 @@ export default function SignupPage() {
             {planWarning ? (
               <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{planWarning}</p>
             ) : (
-              <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 10 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
+              <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 50 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
             )}
             {referralNote && <p className="mt-3 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">{referralNote}</p>}
             {next ? (

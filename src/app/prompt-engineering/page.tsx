@@ -21,11 +21,11 @@ export default function PromptEngineeringPage() {
                 Gate (owner, 2026-12-02 voice call): Prompt Engineering
                 follows the free/paid plan rules — NOT paid-only. Any
                 signed-in user with an active plan (Free included) can
-                open it. Free-plan daily quota: 10 prompt generations
-                per day, enforced in PromptEngineeringTool via
-                src/lib/toolQuota.ts (needs supabase-tool-quotas.sql
-                run once in Supabase); paid plans and the owner are
-                unlimited.
+                open it. Free-plan daily quota: 50 prompt generations
+                per day (owner, 2026-12-06 — was 10/day), enforced in
+                PromptEngineeringTool via src/lib/toolQuota.ts (needs
+                supabase-prompt-image-to-prompt-daily-50.sql run once
+                in Supabase); paid plans and the owner are unlimited.
               */}
               <ToolGate tool="Prompt Engineering" next="/prompt-engineering">
                 <PromptEngineeringTool />

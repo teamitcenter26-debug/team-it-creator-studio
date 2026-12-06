@@ -22,10 +22,19 @@ export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
 export const CONTACT_PHONES = ["+8801778742446"];
 export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
 export const SITE_DESCRIPTION =
-  "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering for creators.";
+  "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for creators.";
 
-export const NAV_LINKS = [
+// Microstock Contributor Training admission form (Google Form, owner
+// 2026-12-04; admissions 16–30 Dec 2026, classes from Jan 2027).
+// Reached from the /admission page's Apply button (new tab). The public
+// header "Admission" link (owner, voice call 2026-12-06 ~12:41) points to
+// the /admission page itself, same tab.
+export const ADMISSION_FORM_URL =
+  "https://docs.google.com/forms/d/e/1FAIpQLSeSEoUO6YxxBeHnWzi12DDyE5VCcukMck9lqvguHg3lSOhQHg/viewform";
+
+export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = [
   { label: "Home", href: "/" },
+  { label: "Admission", href: "/admission" },
   { label: "About", href: "/about" },
   { label: "Features", href: "/features" },
   { label: "Video Studio", href: "/video-studio" },
@@ -34,6 +43,10 @@ export const NAV_LINKS = [
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
+  // Paid Classes list (owner, voice call 2026-12-06 ~13:39): the
+  // header entry sits BESIDE the Creator Blog link and is visible to
+  // signed-out visitors too — it opens /paid-classes.
+  { label: "Paid Class", href: "/paid-classes" },
 ];
 
 export const FOOTER_LINKS = [
@@ -41,6 +54,7 @@ export const FOOTER_LINKS = [
   { label: "Contact", href: "/contact" },
   { label: "Support", href: "/support" },
   { label: "FAQ", href: "/faq" },
+  { label: "Certificate", href: "/certificate" },
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms & Conditions", href: "/terms" },
   { label: "Refund Policy", href: "/refund-policy" },
@@ -51,10 +65,16 @@ export const FOOTER_LINKS = [
 
 export type PricingPlan = {
   name: string;
+  /** Card title (may differ from the stored plan name, e.g. "1 Month Plan"). */
+  displayName?: string;
+  /** Badge pill shown on the card, e.g. "STARTER" / "MOST POPULAR" / "BEST VALUE". */
+  badge?: string;
   months: string;
   priceBdt: number;
   perMonth: string;
   blurb: string;
+  /** Feature checklist shown on the card (screenshot, owner 2026-12-06). */
+  features?: string[];
   featured?: boolean;
   /** Free plan only: no payment, no /pay link. */
   isFree?: boolean;
@@ -63,30 +83,94 @@ export type PricingPlan = {
   planType?: string;
 };
 
-/** Contributor Free Plan — ৳0, granted automatically at sign-up (Phase 2). */
+/**
+ * Free Plan — ৳0 (owner, voice call 2026-12-06, FINAL spec ~12:38 —
+ * decisive, superseding the ~12:01 spec where they differ).
+ * Badge STARTER. Free can ONLY do FIVE things: 50 metadata/day,
+ * 50 image upscales/day, 50 Image to Prompt/day, 50 Prompt
+ * Engineering/day, Event Calendar access. Everything else is LOCKED
+ * (paid only): Video Studio (locked for Free, owner 2026-12-06 —
+ * supersedes the old Free 10 videos/month rule), IP Risk Checker,
+ * Script Collection, Metadata
+ * Remover, and the AI/EPS files allowance (the screenshot's "5 AI/EPS
+ * files per month" is NOT in the final Free list). Prompt Engine is
+ * 50/day — NOT Unlimited (the old card copy was wrong) and NOT
+ * 10/day. Granted automatically at sign-up (Phase 2).
+ */
 export const FREE_PLAN: PricingPlan = {
   name: "Contributor Free Plan",
+  displayName: "Free Plan",
+  badge: "STARTER",
   months: "Free forever",
   priceBdt: 0,
   perMonth: "৳0 / forever",
-  blurb: "Start free — 10 metadata generations a day and 10 free image upscales, one-time, CSV export.",
+  blurb: "Good for starting with daily limits.",
+  features: [
+    "50 metadata per day",
+    "50 image upscale per day",
+    "50 image-to-prompt per day",
+    "50 prompt generations per day",
+    "Event Calendar access",
+  ],
   isFree: true,
-  dailyMetadataLimit: 10,
+  dailyMetadataLimit: 50,
   exportFormat: "CSV",
   planType: "Free",
 };
 
-// Pricing plans — payment is open.
+/**
+ * Paid plans — THREE plans only (owner, voice call 2026-12-06,
+ * screenshot cards; prices owner-corrected 2026-12-06 ~11:55,
+ * superseding the screenshot's 90/490: 1 Month ৳199, 6 Months ৳999).
+ * The old 3 Months (999) and 12 Months (2,999) plans are no longer
+ * sold. Existing records under those names stay valid — activate_plan
+ * still maps them, and PAID_PLAN_MONTHS keeps them for that reason.
+ * Payment flow unchanged: Buy this plan → bKash Send Money →
+ * /pay → admin approval.
+ */
 export const PRICING_PLANS: PricingPlan[] = [
-  { name: "1 Month", months: "1 month", priceBdt: 399, perMonth: "BDT 399 / month", blurb: "Try the full studio for a month." },
-  { name: "3 Months", months: "3 months", priceBdt: 999, perMonth: "BDT 333 / month", blurb: "A full quarter of creating." },
-  { name: "6 Months", months: "6 months", priceBdt: 1799, perMonth: "BDT 300 / month", blurb: "Half a year, better value." },
-  { name: "12 Months", months: "12 months", priceBdt: 2999, perMonth: "BDT 250 / month", blurb: "Best value — a full year.", featured: true },
+  {
+    name: "1 Month",
+    displayName: "1 Month Plan",
+    badge: "MOST POPULAR",
+    months: "1 month",
+    priceBdt: 199,
+    perMonth: "BDT 199 / month",
+    blurb: "Unlimited access for active contributors.",
+    features: [
+      "Unlimited metadata",
+      "Unlimited AI/EPS files",
+      "Unlimited image upscale",
+      "Unlimited Prompt Engine",
+      "Event Calendar access",
+      "More SEO-friendly output",
+      "Faster workflow",
+    ],
+    featured: true,
+  },
+  {
+    name: "6 Months",
+    displayName: "6 Months Plan",
+    badge: "BEST VALUE",
+    months: "6 months",
+    priceBdt: 999,
+    perMonth: "BDT 167 / month",
+    blurb: "Same paid service with better long-term value.",
+    features: [
+      "Unlimited metadata",
+      "Unlimited AI/EPS files",
+      "Unlimited image upscale",
+      "Unlimited Prompt Engine",
+      "Event Calendar access",
+      "More SEO-friendly output",
+      "Faster workflow",
+    ],
+  },
 ];
 
 export const FAQS = [
-  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: a Video Studio, a Windows desktop Image Upscaler, a Metadata Generator, a Script Collection, All Stock Tracker, Remove Background, Event Calendar and Prompt Engineering — built for stock contributors and designers." },
-  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 10 successful metadata generations per day, Image to Prompt 10 per day, 10 free image upscales (one-time), 10 videos per month, Event Calendar 10 uses per day and Prompt Engineering 10 prompt generations per day, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
+  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: a Video Studio, a Windows desktop Image Upscaler, a Metadata Generator, a Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — built for stock contributors and designers." },
+  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 50 successful metadata generations per day, 50 free image upscales per day, 50 image prompts per day, 50 prompt generations per day and Event Calendar access, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
   { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. Version 1.0.9 is available to download from the Image Upscaler page — an active plan is required." },
   { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },
   { q: "Can I download the scripts?", a: "Yes. Each script in the Script Collection has a Download ZIP button — download the ZIP, unzip it, and use the .jsx file on your computer: in Illustrator with File > Scripts > Other Script, or in Photoshop with File > Scripts > Browse." },
@@ -98,9 +182,9 @@ export const FAQS = [
 // ("use client" pages behind login) and must never appear in the
 // sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
 export const ALL_ROUTES = [
-  "", "about", "features", "video-studio", "image-upscaler",
-  "metadata-generator", "all-stock-tracker", "remove-background", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
+  "", "about", "admission", "features", "video-studio", "image-upscaler",
+  "metadata-generator", "metadata-remover", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
-  "ai-disclaimer", "copyright-ip",
+  "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
   "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),
 ];

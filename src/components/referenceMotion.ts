@@ -174,6 +174,28 @@ export function sceneIsUsable(scene: ObservedScene | null | undefined): scene is
 }
 
 /**
+ * Effective draw style for one frame.
+ *
+ * Reference Match with no usable observed scene must NEVER render a
+ * static frame: with a photo it falls back to Zoom+Pan camera motion
+ * (the photo still moves); with no photo it stays "reference" and the
+ * caller draws the plain navy frame. Every other style passes
+ * through unchanged.
+ *
+ * This is the choke point the preview and the export both draw
+ * through, so a photo reference can never silently become a still
+ * image in a video — however the style got to "reference" (a failed
+ * match, a timed-out match, or the contributor picking the template
+ * by hand).
+ *
+ * Pure function — unit-tested in scripts/test-video-photo-fallback.ts.
+ */
+export function resolveFrameStyle(style: string, sceneUsable: boolean, hasImage: boolean): string {
+  if (style === "reference" && !sceneUsable && hasImage) return "zoom-pan";
+  return style;
+}
+
+/**
  * Instruction sent to Gemini (with the same reference image / video frame
  * sheet as the subject call) asking for the scene as JSON. When a reference
  * video was given, pass its length so the timing is described in seconds

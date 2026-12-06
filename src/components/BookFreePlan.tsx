@@ -6,12 +6,17 @@ import { getSupabase } from "@/lib/supabase/client";
 import { claimFreePlan } from "@/lib/plan";
 
 /**
- * "Book Free Plan" on the Pricing page (owner, 2026-11-30).
- * Signed out → "Sign up free" (existing behaviour).
- * Signed in, no active plan → "Book Free Plan" button: activates the
- * Contributor Free Plan (plan 'Free', plan_active = true, ৳0 — no
- * payment, no admin approval) on their own account, then links to
- * the dashboard. Signed in with an active plan → shows it.
+ * "Continue with Free" on the Pricing page (owner, 2026-11-30, label
+ * owner 2026-12-06, screenshot cards).
+ * Signed out → the button takes the visitor to /signup, where they can
+ * sign up (Google or email/password) — or sign in from the "Already
+ * have an account? Log in" link there if they already have an account.
+ * A new sign-up gets the Free plan automatically; a signed-in visitor
+ * lands on the dashboard with the Free plan. Signed in, no active
+ * plan → the button activates the Contributor Free Plan (plan 'Free',
+ * plan_active = true, ৳0 — no payment, no admin approval) on their
+ * own account, then links to the dashboard. Signed in with an active
+ * plan → shows it.
  */
 export default function BookFreePlan() {
   const [state, setState] = useState<"loading" | "signedOut" | "noPlan" | "active">("loading");
@@ -82,7 +87,7 @@ export default function BookFreePlan() {
         href="/signup"
         className="mt-5 rounded-lg bg-cyan px-4 py-2 text-center text-sm font-semibold text-white hover:bg-cyan-dark"
       >
-        Sign up free →
+        Continue with Free
       </Link>
     );
   }
@@ -109,7 +114,7 @@ export default function BookFreePlan() {
         disabled={busy}
         className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
       >
-        {busy ? "Booking…" : "Book Free Plan →"}
+        {busy ? "Booking…" : "Continue with Free"}
       </button>
       {error && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
       <p className="mt-2 text-center text-xs text-slate-500">৳0 — no payment needed, active right away.</p>

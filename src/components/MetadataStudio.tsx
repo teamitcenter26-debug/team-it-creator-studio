@@ -659,11 +659,11 @@ export default function MetadataStudio({
         {/* LEFT — Generation Controls */}
         <div className="border-b border-slate-800 bg-slate p-4 sm:p-5 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-white">Generation Controls</p>
+            <p className="text-base font-semibold text-white">Generation Controls</p>
             <button
               type="button"
               onClick={resetControls}
-              className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+              className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
             >
               Reset Controls
             </button>
@@ -676,8 +676,8 @@ export default function MetadataStudio({
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-4">
             <div className="py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-slate-200">Title Length (max)</span>
-                <span className="text-xs text-slate-400">
+                <span className="text-base text-slate-200">Title Length (max)</span>
+                <span className="text-sm text-slate-400">
                   {titleLength} chars (Max {p.titleMax})
                 </span>
               </div>
@@ -695,8 +695,8 @@ export default function MetadataStudio({
 
             <div className="py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm text-slate-200">Keywords Count</span>
-                <span className="text-xs text-slate-400">
+                <span className="text-base text-slate-200">Keywords Count</span>
+                <span className="text-sm text-slate-400">
                   {keywordsCount} keywords ({p.kwMin}–{p.kwMax})
                 </span>
               </div>
@@ -715,14 +715,14 @@ export default function MetadataStudio({
             <Toggle label="Single-word keywords" checked={controls.singleWord} onChange={(v) => setControl("singleWord", v)} />
 
             <div className="py-2">
-              <label htmlFor="meta-media-type" className="text-sm text-slate-200">
+              <label htmlFor="meta-media-type" className="text-base text-slate-200">
                 Media Type Hint
               </label>
               <select
                 id="meta-media-type"
                 value={controls.mediaType}
                 onChange={(e) => setControl("mediaType", e.target.value as MediaType)}
-                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100"
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100"
               >
                 {MEDIA_TYPES.map((m) => (
                   <option key={m} value={m}>
@@ -740,7 +740,7 @@ export default function MetadataStudio({
                 onChange={(e) => setControl("prefixText", e.target.value)}
                 placeholder="Text added before every title"
                 aria-label="Prefix text"
-                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
             <Toggle label="Suffix" checked={controls.suffixOn} onChange={(v) => setControl("suffixOn", v)} />
@@ -751,7 +751,7 @@ export default function MetadataStudio({
                 onChange={(e) => setControl("suffixText", e.target.value)}
                 placeholder="Text added after every title"
                 aria-label="Suffix text"
-                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
             <Toggle label="Negative Words for Title" checked={controls.negativeTitleOn} onChange={(v) => setControl("negativeTitleOn", v)} />
@@ -762,13 +762,13 @@ export default function MetadataStudio({
                 onChange={(e) => setControl("negativeTitleWords", e.target.value)}
                 placeholder="Words to keep out of the title, comma separated"
                 aria-label="Negative words for title"
-                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
             <Toggle label="Negative Keywords" checked={controls.negativeKeywords} onChange={(v) => setControl("negativeKeywords", v)} />
 
             <div className="py-2">
-              <label htmlFor="custom-meta-instruction" className="text-sm text-slate-200">
+              <label htmlFor="custom-meta-instruction" className="text-base text-slate-200">
                 Custom Metadata Instruction
               </label>
               <textarea
@@ -777,7 +777,7 @@ export default function MetadataStudio({
                 onChange={(e) => setControl("customInstruction", e.target.value)}
                 rows={3}
                 placeholder="Example: Titles must start with 'AI Generated'. Use short SEO keywords."
-                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -804,8 +804,8 @@ export default function MetadataStudio({
             addFiles(e.dataTransfer.files);
           }}
         >
-          <h2 className="text-lg font-bold text-white">Upload Files</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <h2 className="text-xl font-bold text-white">Upload Files</h2>
+          <p className="mt-1 text-base text-slate-400">
             Upload preview images from your stock batch. The Metadata tool will generate a long SEO title, keywords and a description for
             each image.
           </p>
@@ -836,8 +836,8 @@ export default function MetadataStudio({
             <svg className="h-10 w-10 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v1.5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1.5M7 10l5-5 5 5M12 5v11" />
             </svg>
-            <p className="mt-3 text-sm font-semibold text-slate-200">Drag &amp; drop files here, or click to select</p>
-            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-500">
+            <p className="mt-3 text-base font-semibold text-slate-200">Drag &amp; drop files here, or click to select</p>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">
               JPG, PNG and WebP only. Only image files are supported for metadata generation right now — EPS, AI and video files are not
               converted.
             </p>
@@ -853,13 +853,13 @@ export default function MetadataStudio({
               e.target.value = "";
             }}
           />
-          <button type="button" onClick={useSample} className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">
+          <button type="button" onClick={useSample} className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">
             Or try a sample image
           </button>
 
 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate px-4 py-3">
-            <p className="mr-auto text-sm text-slate-400">
+            <p className="mr-auto text-base text-slate-400">
               {busy
                 ? `Generating metadata… ${doneTotal} of ${files.length} done`
                 : files.length === 0
@@ -870,7 +870,7 @@ export default function MetadataStudio({
                 the user_daily_usage table is missing). Paid plans are
                 unlimited, so no counter is shown for them. */}
             {quota.isFree && (
-              <p className="text-sm font-semibold text-slate-300">
+              <p className="text-base font-semibold text-slate-300">
                 Today: {quota.used === null ? "—" : quota.used} / {quota.limit}
               </p>
             )}
@@ -878,7 +878,7 @@ export default function MetadataStudio({
               type="button"
               onClick={clearAll}
               disabled={busy || files.length === 0}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               Clear All
             </button>
@@ -886,7 +886,7 @@ export default function MetadataStudio({
               <button
                 type="button"
                 onClick={stopGeneration}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600"
               >
                 Stop
               </button>
@@ -897,8 +897,8 @@ export default function MetadataStudio({
               disabled={busy || files.length === 0 || allDone}
               className={
                 allDone
-                  ? "rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-white"
-                  : "rounded-lg bg-cyan px-5 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
+                  ? "rounded-lg bg-emerald-500 px-5 py-2 text-base font-semibold text-white"
+                  : "rounded-lg bg-cyan px-5 py-2 text-base font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
               }
             >
               {busy ? "Generating…" : allDone ? "Metadata generated" : "Generate Metadata"}
@@ -907,11 +907,11 @@ export default function MetadataStudio({
               type="button"
               onClick={exportCsv}
               disabled={generatedCount === 0}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               Download CSV
             </button>
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-300">
               CSV EXPORT AS:
               <select
                 value={csvExportAs}
@@ -922,7 +922,7 @@ export default function MetadataStudio({
                     setCsvExportAs("");
                   }
                 }}
-                className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
                 title="CSV EXPORT AS"
               >
                 <option value="" disabled>
@@ -935,36 +935,36 @@ export default function MetadataStudio({
               type="button"
               onClick={() => void downloadEmbedded(doneFiles)}
               disabled={generatedCount === 0}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+              className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
               Download Embedded File
             </button>
           </div>
           {files.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate px-4 py-3 text-sm">
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate px-4 py-3 text-base">
               <p className="font-semibold text-white">Summary:</p>
               <p className="font-medium text-emerald-400">✓ {doneTotal} done</p>
               <p className="font-medium text-amber-300">⏳ {pendingCount} pending</p>
               <p className="font-medium text-red-400">✗ {errorCount} error</p>
             </div>
           )}
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-sm text-slate-500">
             The images and your keys go straight from your browser to {provider === "mistral" ? "Mistral AI" : "Google Gemini"}. No call is made until you press Generate Metadata.
           </p>
 
-          {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
-          {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">{poolNote}</p>}
-          {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">{embedNote}</p>}
+          {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-base font-medium text-red-300">{error}</p>}
+          {poolNote && <p className="mt-4 rounded-md bg-cyan/10 px-3 py-2 text-base font-medium text-cyan-200">{poolNote}</p>}
+          {embedNote && <p className="mt-4 rounded-md bg-amber-500/10 px-3 py-2 text-base font-medium text-amber-300">{embedNote}</p>}
 
           {files.length === 0 ? (
             <div className="mt-6 rounded-xl border border-slate-800 bg-slate px-4 py-12 text-center">
-              <p className="text-sm font-medium text-slate-300">Your generated results will appear here.</p>
-              <p className="mt-1 text-xs text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
+              <p className="text-base font-medium text-slate-300">Your generated results will appear here.</p>
+              <p className="mt-1 text-sm text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
             </div>
           ) : (
             <div className="mt-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-white">
+                <p className="text-base font-semibold text-white">
                   {files.length} file{files.length > 1 ? "s" : ""} — {p.name}
                 </p>
                 {doneFiles.length > 0 && (
@@ -978,7 +978,7 @@ export default function MetadataStudio({
                         .join("\n\n")
                     )
                   }
-                  className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                  className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                 >
                   {copied === "all-results" ? "Copied all ✓" : "Copy all results"}
                 </button>
@@ -988,20 +988,20 @@ export default function MetadataStudio({
                 f.title ? (
                 <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-base font-semibold text-slate-200">
                       {i + 1}
                     </span>
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={f.name}>
+                    <p className="min-w-0 flex-1 truncate text-base font-semibold text-white" title={f.name}>
                       {f.name}
                     </p>
-                    <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                    <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-300">
                       Done
                     </span>
                     <button
                       type="button"
                       onClick={() => void regenerateOne(f)}
                       disabled={busy}
-                      className="shrink-0 rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+                      className="shrink-0 rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
                     >
                       Regenerate
                     </button>
@@ -1013,13 +1013,13 @@ export default function MetadataStudio({
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
                         Title ({f.title.length}/{titleLength})
                       </p>
                       <button
                         type="button"
                         onClick={() => void copyText(`title-${f.id}`, f.title)}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         {copied === `title-${f.id}` ? "Copied ✓" : "Copy title"}
                       </button>
@@ -1027,7 +1027,7 @@ export default function MetadataStudio({
                         type="button"
                         onClick={() => startEdit(f, "title")}
                         aria-label="Edit title"
-                        className="rounded-lg border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         ✎
                       </button>
@@ -1038,55 +1038,55 @@ export default function MetadataStudio({
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           rows={2}
-                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-sm text-slate-200"
+                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-base text-slate-200"
                         />
                         <div className="mt-2 flex gap-2">
                           <button
                             type="button"
                             onClick={() => saveEdit(f)}
-                            className="rounded-lg bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
+                            className="rounded-lg bg-cyan px-3 py-1 text-sm font-semibold text-white hover:bg-cyan-dark"
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditing(null)}
-                            className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                            className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                           >
                             Cancel
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-200">{f.title}</p>
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-200">{f.title}</p>
                     )}
                   </div>
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Description</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Description</p>
                       <button
                         type="button"
                         onClick={() => void copyText(`desc-${f.id}`, f.description)}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
                       </button>
                     </div>
-                    <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-200">
+                    <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-200">
                       {f.description || "No description was returned — regenerate to try again."}
                     </p>
                   </div>
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
                         Keywords ({f.keywords.length}/{p.keywordCap})
                       </p>
                       <button
                         type="button"
                         onClick={() => void copyText(`kw-${f.id}`, f.keywords.join(", "))}
-                        className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         {copied === `kw-${f.id}` ? "Copied ✓" : "Copy keywords"}
                       </button>
@@ -1094,7 +1094,7 @@ export default function MetadataStudio({
                         type="button"
                         onClick={() => startEdit(f, "keywords")}
                         aria-label="Edit keywords"
-                        className="rounded-lg border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="rounded-lg border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         ✎
                       </button>
@@ -1105,21 +1105,21 @@ export default function MetadataStudio({
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
                           rows={3}
-                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-sm text-slate-200"
+                          className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-base text-slate-200"
                         />
-                        <p className="mt-1 text-xs text-slate-500">Separate keywords with commas.</p>
+                        <p className="mt-1 text-sm text-slate-500">Separate keywords with commas.</p>
                         <div className="mt-2 flex gap-2">
                           <button
                             type="button"
                             onClick={() => saveEdit(f)}
-                            className="rounded-lg bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
+                            className="rounded-lg bg-cyan px-3 py-1 text-sm font-semibold text-white hover:bg-cyan-dark"
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditing(null)}
-                            className="rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                            className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                           >
                             Cancel
                           </button>
@@ -1129,22 +1129,22 @@ export default function MetadataStudio({
                       <div className="mt-2">
                         {/* Primary keywords first (the ones marketplaces
                             weigh most), then the secondary keywords. */}
-                        <p className="text-xs font-semibold text-slate-400">
+                        <p className="text-sm font-semibold text-slate-400">
                           Primary keywords (first {Math.min(PRIMARY_KEYWORD_COUNT, f.keywords.length)})
                         </p>
                         <div className="mt-1 flex flex-wrap gap-2">
                           {f.keywords.slice(0, PRIMARY_KEYWORD_COUNT).map((k) => (
-                            <span key={k} className="rounded-full border border-cyan/50 bg-cyan/10 px-3 py-1 text-xs text-cyan-100">
+                            <span key={k} className="rounded-full border border-cyan/50 bg-cyan/10 px-3 py-1 text-sm text-cyan-100">
                               {k}
                             </span>
                           ))}
                         </div>
                         {f.keywords.length > PRIMARY_KEYWORD_COUNT && (
                           <>
-                            <p className="mt-2 text-xs font-semibold text-slate-400">Secondary keywords</p>
+                            <p className="mt-2 text-sm font-semibold text-slate-400">Secondary keywords</p>
                             <div className="mt-1 flex flex-wrap gap-2">
                               {f.keywords.slice(PRIMARY_KEYWORD_COUNT).map((k) => (
-                                <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">
+                                <span key={k} className="rounded-full bg-slate-800 px-3 py-1 text-sm text-slate-200">
                                   {k}
                                 </span>
                               ))}
@@ -1154,15 +1154,15 @@ export default function MetadataStudio({
                       </div>
                     )}
                     {f.warning && (
-                      <p className="mt-2 rounded-md bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300">⚠ {f.warning}</p>
+                      <p className="mt-2 rounded-md bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300">⚠ {f.warning}</p>
                     )}
                     {f.removedKeywords.length > 0 && (
-                      <p className="mt-2 text-xs text-slate-400">
+                      <p className="mt-2 text-sm text-slate-400">
                         Removed while cleaning: {f.removedKeywords.join(", ")}
                       </p>
                     )}
                     {f.dropped.length > 0 && (
-                      <p className="mt-2 text-xs text-amber-300">
+                      <p className="mt-2 text-sm text-amber-300">
                         {f.dropped.length} keyword(s) left out — {p.name} allows {p.keywordCap}. Dropped: {f.dropped.join(", ")}
                       </p>
                     )}
@@ -1170,10 +1170,10 @@ export default function MetadataStudio({
 
                   {f.negativeKeywords.length > 0 && (
                     <div className="mt-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Negative keywords</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Negative keywords</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {f.negativeKeywords.map((k) => (
-                          <span key={k} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs text-red-300">
+                          <span key={k} className="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm text-red-300">
                             {k}
                           </span>
                         ))}
@@ -1187,7 +1187,7 @@ export default function MetadataStudio({
                       onClick={() =>
                         void copyText(`all-${f.id}`, `Title: ${f.title}\nDescription: ${f.description}\nKeywords: ${f.keywords.join(", ")}`)
                       }
-                      className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:bg-cyan-dark"
+                      className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
                     >
                       {copied === `all-${f.id}` ? "Copied all ✓" : "Copy all"}
                     </button>
@@ -1198,13 +1198,13 @@ export default function MetadataStudio({
                 ) : (
                 <article key={f.id} className="rounded-xl border border-slate-800 bg-slate p-4">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-sm font-semibold text-slate-200">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-800 text-base font-semibold text-slate-200">
                       {i + 1}
                     </span>
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white" title={f.name}>
+                    <p className="min-w-0 flex-1 truncate text-base font-semibold text-white" title={f.name}>
                       {f.name}
                     </p>
-                    <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300">
+                    <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300">
                       {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
                     </span>
                     {!busy && (
@@ -1212,7 +1212,7 @@ export default function MetadataStudio({
                         type="button"
                         onClick={() => removeFile(f.id)}
                         aria-label={`Remove ${f.name}`}
-                        className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                        className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         ✕
                       </button>
@@ -1222,19 +1222,19 @@ export default function MetadataStudio({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={f.dataUrl} alt={f.name} className="h-28 w-28 shrink-0 rounded-md border border-slate-700 object-cover" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Title</p>
-                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-500">
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Title</p>
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">
                         {f.status === "error" ? f.error : "—"}
                       </p>
-                      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
-                      <p className="mt-1 text-xs text-slate-500">0 keywords</p>
-                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-sm text-slate-500">—</p>
+                      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
+                      <p className="mt-1 text-sm text-slate-500">0 keywords</p>
+                      <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">—</p>
                     </div>
                   </div>
                 </article>
                 )
               ))}
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-500">
                 Review every word before you submit — you are responsible for the rights to your work, and each marketplace makes its own
                 decision.
               </p>
@@ -1242,17 +1242,17 @@ export default function MetadataStudio({
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4">
-            <p className="text-xs text-slate-500">No API keys are stored on any server.</p>
+            <p className="text-sm text-slate-500">No API keys are stored on any server.</p>
             <button
               type="button"
               onClick={() => setShowHowTo((v) => !v)}
-              className="rounded-full border border-cyan/60 px-3 py-1 text-xs font-semibold text-cyan hover:bg-cyan/10"
+              className="rounded-full border border-cyan/60 px-3 py-1 text-sm font-semibold text-cyan hover:bg-cyan/10"
             >
               How to use
             </button>
           </div>
           {showHowTo && (
-            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
+            <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-sm leading-relaxed text-slate-400">
               <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
               <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
               <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>

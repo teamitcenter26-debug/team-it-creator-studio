@@ -152,3 +152,72 @@ export type AuditLog = {
   details: Record<string, unknown>;
   created_at: string;
 };
+
+/** One paid class (public.paid_classes) — created by the owner in
+ *  the admin panel. Publicly listed on the homepage and /paid-classes. */
+export type PaidClass = {
+  id: string;
+  title: string;
+  description: string | null;
+  price_bdt: number;
+  /** Denormalised video count (kept in sync by a DB trigger in
+   *  supabase-paid-classes.sql) so locked visitors can see how many
+   *  videos a class has without reading the videos table. */
+  video_count: number;
+  created_at: string;
+};
+
+/** One video inside a paid class (public.paid_class_videos).
+ *  kind 'upload' = file in the private paid-class-videos Storage
+ *  bucket (storage_path); kind 'youtube' = Unlisted YouTube link
+ *  (youtube_video_id). The storage path / video id is only readable
+ *  by the owner and by students with an approved grant (RLS). */
+export type PaidClassVideo = {
+  id: string;
+  class_id: string;
+  kind: "upload" | "youtube";
+  title: string;
+  storage_path: string | null;
+  youtube_video_id: string | null;
+  description: string | null;
+  sort_order: number;
+  created_at: string;
+};
+
+/** One manual bKash payment for a paid class (public.class_payments).
+ *  Same manual flow as plan payments: the student sends the class
+ *  price via bKash Send Money and submits their own bKash number +
+ *  TrxID; the owner approves in the admin panel. */
+export type ClassPayment = {
+  id: string;
+  user_id: string;
+  class_id: string;
+  email: string | null;
+  amount_bdt: number;
+  sender_bkash_number: string;
+  trx_id: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+  reviewed_at: string | null;
+};
+
+/** One per-student unlock of a paid class (public.class_access).
+ *  Created by the owner when a class payment is approved. */
+export type ClassAccess = {
+  id: string;
+  user_id: string;
+  class_id: string;
+  payment_id: string | null;
+  granted_at: string;
+};
+
+/** One uploaded certificate (public.certificates). The file lives in
+ *  the private certificates Storage bucket; students find it only by
+ *  exact registration number (lookup_certificate RPC). */
+export type CertificateRecord = {
+  id: string;
+  registration_number: string;
+  file_path: string;
+  file_name: string;
+  created_at: string;
+};

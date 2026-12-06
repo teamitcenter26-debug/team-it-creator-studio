@@ -37,7 +37,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Paid plan names and their term in months (matches PRICING_PLANS). */
+/** Paid plan names and their term in months. "1 Month" and "6 Months"
+ * are the plans sold now (owner, 2026-12-06); "3 Months" and
+ * "12 Months" are no longer sold but stay here so existing plan
+ * records (and activate_plan) keep working. */
 export const PAID_PLAN_MONTHS: Record<string, number> = {
   "1 Month": 1,
   "3 Months": 3,

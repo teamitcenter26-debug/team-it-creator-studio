@@ -458,11 +458,16 @@ export function readKeyPool(): { keys: PoolKey[]; activeId: string | null } {
  * (gemini-3.5-flash-lite), because a 503 is per-model capacity — the
  * other model usually still has room — and only then moves to the next
  * key. Timeouts move to the next key as before. If every key was
- * already cooling down when the call started, the pool waits for the
- * soonest cooldown to end (at most 60s) and tries once more instead of
- * failing. Other errors (bad key, forbidden, network) and a user Cancel
- * stop immediately. Returns the reply plus which key was actually used, so
- * the UI can say so plainly. Pass image as null for a text-only call.
+ * already cooling down when the call started — or every key was
+ * retried to exhaustion on a transient rate limit / overload — the
+ * pool waits for the soonest cooldown to end (at most 60s, plus a
+ * small stagger so parallel files do not stampede the refilling
+ * bucket together) and tries each key ONCE more instead of failing:
+ * for a per-minute limit, time passing refills the bucket. A
+ * daily-quota failure never waits. Other errors (bad key, forbidden,
+ * network) and a user Cancel stop immediately. Returns the reply plus
+ * which key was actually used, so the UI can say so plainly. Pass
+ * image as null for a text-only call.
  */
 export async function callGeminiWithPool(
   keys: PoolKey[],
@@ -477,8 +482,13 @@ export async function callGeminiWithPool(
   let retried = false;
   // Two passes: the first tries every key that is not cooling down; the
   // second only runs when every key was cooling down from a rate limit,
-  // after waiting for the soonest cooldown to end.
+  // after waiting for the soonest cooldown to end — OR when the first
+  // pass ended on a transient rate-limit error (see the pass-0 block
+  // below). Pass 1 tries each key ONCE only (retriesAllowed = 0): it
+  // is a single extra attempt after the bucket had time to refill,
+  // never a second full round of retries.
   for (let pass = 0; pass < 2; pass++) {
+    const retriesAllowed = pass === 0 ? GEMINI_MAX_RETRIES : 0;
     let triedAny = false;
     for (const k of ordered) {
       const scopeKey = `gemini:${k.id}`;
@@ -514,7 +524,7 @@ export async function callGeminiWithPool(
             // Per-minute rate limit: wait and retry THIS key before
             // giving up on it — the bucket refills in seconds, so the
             // file usually succeeds on a retry.
-            if (attempt < GEMINI_MAX_RETRIES) {
+            if (attempt < retriesAllowed) {
               const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
               attempt++;
               retried = true;
@@ -534,7 +544,7 @@ export async function callGeminiWithPool(
               model = GEMINI_FALLBACK_MODEL;
               continue;
             }
-            if (attempt < GEMINI_MAX_RETRIES) {
+            if (attempt < retriesAllowed) {
               const delay = geminiRetryDelayMs(attempt, e.retryAfterMs);
               attempt++;
               retried = true;
@@ -556,24 +566,28 @@ export async function callGeminiWithPool(
     }
     if (pass === 0) {
       // Every key was cooling down (or all failed): if the soonest
-      // cooldown ends soon and the failure was a rate limit — or
-      // nothing was even attempted because all keys were already
-      // cooling — wait for it and try once more instead of failing.
+      // cooldown ends soon and the failure was transient — a
+      // per-minute rate limit or a model overload — wait for it and
+      // try once more instead of failing. This also covers keys that
+      // were retried to exhaustion IN this pass: for a rate limit,
+      // time passing IS new information (the per-minute bucket
+      // refills), so failing at once is what turned a batch red after
+      // 6–7 files. The wait is capped at 60s and pass 1 tries each
+      // key once only, so a genuinely dead key costs at most one
+      // extra minute on one file. A daily-quota failure never waits.
       const waits = ordered
         .map((k) => getKeyCooldownUntil(`gemini:${k.id}`) - Date.now())
         .filter((w) => w > 0);
       const soonest = waits.length > 0 ? Math.min(...waits) : null;
       const rateLimited =
         lastRetryableError === null ||
-        (lastRetryableError instanceof GeminiQuotaError && lastRetryableError.kind === "rate-limit");
-      // Only when NOTHING was attempted in this pass (every key was
-      // already cooling when the call started): wait for the soonest
-      // cooldown and try once more. Keys that were already retried to
-      // exhaustion in this pass do not get a second full round — that
-      // would double the wait on every failing file for no new
-      // information; the batch stops with a clear rate-limit message.
-      if (!triedAny && soonest !== null && soonest <= 60000 && rateLimited) {
-        await sleepWithSignal(soonest, signal);
+        (lastRetryableError instanceof GeminiQuotaError && lastRetryableError.kind === "rate-limit") ||
+        lastRetryableError instanceof GeminiOverloadError;
+      if (soonest !== null && soonest <= 60000 && rateLimited) {
+        // Small random stagger: the batch runs up to 3 files in
+        // parallel, and without it every worker retried at the same
+        // moment would stampede the just-refilled bucket together.
+        await sleepWithSignal(soonest + Math.floor(Math.random() * 5000), signal);
         continue;
       }
       if (!triedAny && waits.length > 0) {

@@ -1,0 +1,77 @@
+-- Team IT Creator Studio — Gemini fallback usage table: missing grants fix
+-- (owner-approved fix, 2026-12-03 ~19:44 — the live /admin fallback
+-- panel shows "Used: — / 500 calls (usage log not set up yet)" even
+-- though the table exists).
+--
+-- ROOT CAUSE (found by reading the code, not guessed):
+-- supabase-gemini-fallback.sql creates public.gemini_fallback_usage,
+-- enables RLS and creates the owner-only SELECT policy — but it never
+-- runs any GRANT on the table. In Supabase, raw-SQL CREATE TABLE
+-- grants nothing to anon / authenticated / service_role (there is no
+-- ALTER DEFAULT PRIVILEGES anywhere in this repo), and an RLS policy
+-- does NOT substitute for a grant: a policy only filters rows, the
+-- role still needs the table-level privilege first. Without it,
+-- PostgREST returns error 42501 "permission denied for table
+-- gemini_fallback_usage".
+--
+-- Why the symptoms line up exactly this way:
+--   * The panel's usage read (src/lib/adminGeminiKey.ts,
+--     getFallbackMonthlyUsage) returns null on ANY error, and the
+--     panel renders null as "—" + "usage log not set up yet"
+--     (src/app/admin/page.tsx:1560-1562). A 42501 error therefore
+--     looks exactly like a missing table.
+--   * The SQL Editor read works because it runs as postgres (table
+--     owner), which bypasses both grants and RLS — so the table
+--     "exists with 0 rows" there while the browser read fails.
+--   * The cap read works because app_config DOES have
+--     "grant select on public.app_config to anon, authenticated"
+--     (supabase-referrals.sql:715).
+--   * The policy itself is NOT the problem: its condition
+--     ((auth.jwt() ->> 'email') = 'teamitcenter26@gmail.com') is
+--     the same as the working "Owner can view all profiles" policy
+--     (supabase-admin.sql:10), which demonstrably works live, and
+--     the admin page only loads after getSession() confirms the
+--     owner session (src/app/admin/page.tsx:972-987), so the JWT
+--     with the email claim is attached.
+--   * The count query shape is NOT the problem: the identical
+--     .select("id", { count: "exact", head: true }) pattern is used
+--     in src/components/ReferralSection.tsx:301-313 on tables that
+--     DO have grants.
+--   * Proof by comparison: 17 tables are created by this repo's SQL
+--     files and 15 of them have explicit table-level grants. The
+--     only two without any grant are gemini_fallback_usage and
+--     discount_codes. (discount_codes is a separate, pre-existing
+--     instance of the same pattern — NOT fixed here, out of scope;
+--     its admin list fails silently the same way.)
+--
+-- The same missing grants also break the fallback itself, not just
+-- the display: the gemini-fallback Edge Function (service role)
+-- counts this month's rows for the cap check
+-- (supabase/functions/gemini-fallback/index.ts ~334) and inserts a
+-- log row per attempt (~358). Without a service_role grant the count
+-- errors and the function answers 503 "usage log not set up yet" on
+-- EVERY fallback call; and even if it could call Google, the log
+-- insert would fail, so the count would stay 0 forever. service_role
+-- bypasses RLS but still needs table grants — the same lesson as the
+-- tracker-search fix on 2026-12-03, which granted select on
+-- public.profiles / public.app_config to service_role.
+--
+-- WHAT THIS FILE DOES (run ONCE in the Supabase dashboard, SQL
+-- Editor, project team-it-creator-studio, ref zytrenbezdmaexwvnnzp):
+--   1. Grants SELECT on gemini_fallback_usage to authenticated, so
+--      the owner's browser read succeeds. The owner-only RLS policy
+--      still restricts the rows to teamitcenter26@gmail.com — this
+--      grant alone lets nobody else read anything.
+--   2. Grants SELECT + INSERT on gemini_fallback_usage to
+--      service_role, so the gemini-fallback Edge Function can count
+--      usage for the cap check and log attempts.
+-- It does NOT touch the policy, the cap, the key, or any other table.
+-- Safe to run twice (GRANT is idempotent).
+--
+-- NOT RUN YET — prepared locally 2026-12-03; needs the owner's
+-- approval before it is run in the SQL Editor. After it runs, the
+-- /admin panel must show "Used: 0 / 500 calls" (the table has 0
+-- rows), with no code change and no redeploy.
+
+grant select on public.gemini_fallback_usage to authenticated;
+grant select, insert on public.gemini_fallback_usage to service_role;

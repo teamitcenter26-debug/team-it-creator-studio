@@ -4,15 +4,14 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 import CtaSection from "@/components/CtaSection";
 
-export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker, Remove Background, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker and Remove Background — plus a contact form.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, All Stock Tracker and Remove Background — plus a contact form.", images: ["/team-it-centre-logo.jpg"] } };
+export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: ["/team-it-centre-logo.jpg"] } };
 
 const TOPICS = [
   { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
   { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.9) and system notes.", href: "/image-upscaler" },
   { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
   { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
-  { t: "All Stock Tracker", d: "Adobe Stock and Shutterstock trackers in one place.", href: "/all-stock-tracker" },
-  { t: "Remove Background", d: "Remove the background from any image and download the result at 4x. Paid plans only.", href: "/remove-background" },
+  { t: "Metadata Remover", d: "Inspect any image and clean its private metadata — GPS, camera and device details removed, original quality kept. Paid plans only.", href: "/metadata-remover" },
   { t: "Pricing and plans", d: "BDT pricing and what each plan includes.", href: "/pricing" },
   { t: "Accounts and payment", d: "Accounts and payment are live — sign up, choose a plan and pay with bKash.", href: "/faq" },
 ];

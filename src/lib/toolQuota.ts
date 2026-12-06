@@ -6,15 +6,19 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 import { checkQuotaRpc, getAppConfigInt, recordQuotaUseRpc, todayDhaka } from "@/lib/dailyLimit";
 
 /**
- * Free-plan DAILY quota for the newer tools (owner, 2026-12-02):
+ * Free-plan DAILY quota for the newer tools (owner, 2026-12-02;
+ * limits owner-updated 2026-12-06):
  * Event Calendar (10 downloads/day), Prompt Engineering
- * (10 prompt generations/day) and Image to Prompt (10 image prompts
- * per day, owner, 2026-12-03 — its own counter, separate from the
+ * (50 prompt generations/day, owner 2026-12-06 — was 10/day, and
+ * NOT Unlimited: the pricing card's "Unlimited Prompt Engine" copy
+ * was wrong) and Image to Prompt (50 image prompts per day, owner
+ * 2026-12-06 — was 10/day; its own counter, separate from the
  * Metadata Generator counter, H3 fix). PricingCard already promises
  * these limits on the Free card; this module enforces them.
  *
- * - FREE plan: 10 uses per Asia/Dhaka calendar day, then the action
- *   locks until tomorrow (or until they buy a paid plan).
+ * - FREE plan: per-tool uses per Asia/Dhaka calendar day (see
+ *   DEFAULT_TOOL_LIMITS below), then the action locks until
+ *   tomorrow (or until they buy a paid plan).
  * - PAID plans ('1 Month' / '3 Months' / '6 Months' / '12 Months'):
  *   UNLIMITED, no daily cap. The owner account is unlimited too
  *   (his own profile plan is 'Free', but he must be able to use his
@@ -25,8 +29,9 @@ import { checkQuotaRpc, getAppConfigInt, recordQuotaUseRpc, todayDhaka } from "@
  *   nothing. Only SUCCESSFUL actions are counted; a blocked or
  *   failed action costs nothing.
  * - The limit comes from public.app_config keys
- *   `free_daily_event_calendar_limit` / `free_daily_prompt_limit`
- *   (default 10 when the row or the table cannot be read). The count
+ *   `free_daily_event_calendar_limit` / `free_daily_prompt_limit` /
+ *   `free_daily_image_to_prompt_limit` (per-tool default when the row
+ *   or the table cannot be read — see DEFAULT_TOOL_LIMITS). The count
  *   lives in public.user_daily_tool_usage (user_id, day 'YYYY-MM-DD',
  *   tool, uses) — a NEW table, NOT the user_daily_usage.generations
  *   column: that column belongs to metadata generations, and sharing
@@ -55,6 +60,22 @@ import { checkQuotaRpc, getAppConfigInt, recordQuotaUseRpc, todayDhaka } from "@
 
 export const DEFAULT_TOOL_DAILY_LIMIT = 10;
 
+/**
+ * Per-tool fallback limit when the app_config row cannot be read
+ * (owner, 2026-12-06: Prompt Engineering and Image to Prompt are
+ * 50/day for Free; Event Calendar stays 10/day). The server-side
+ * check_quota/record_quota_use RPCs read the same keys from
+ * app_config (default 10 when the row is missing) — so the matching
+ * SQL (supabase-prompt-image-to-prompt-daily-50.sql) must run live
+ * BEFORE code with these defaults goes live, or the display would
+ * say 50 while the server still enforces 10.
+ */
+const DEFAULT_TOOL_LIMITS: Record<ToolQuotaKind, number> = {
+  "event-calendar": 10,
+  "prompt-engineering": 50,
+  "image-to-prompt": 50,
+};
+
 export type ToolQuotaKind = "event-calendar" | "prompt-engineering" | "image-to-prompt";
 
 /** app_config key holding the Free daily limit for each tool. */
@@ -71,12 +92,12 @@ export const TOOL_USE_NOUNS: Record<ToolQuotaKind, string> = {
   "image-to-prompt": "image prompts",
 };
 
-/** Read the Free daily limit for one tool from app_config; 10 when unreadable. */
+/** Read the Free daily limit for one tool from app_config; the per-tool default when unreadable. */
 export async function getToolDailyLimit(
   supabase: SupabaseClient,
   tool: ToolQuotaKind,
 ): Promise<number> {
-  return getAppConfigInt(supabase, LIMIT_KEYS[tool], DEFAULT_TOOL_DAILY_LIMIT);
+  return getAppConfigInt(supabase, LIMIT_KEYS[tool], DEFAULT_TOOL_LIMITS[tool]);
 }
 
 /**
@@ -141,7 +162,7 @@ export type ToolDailyQuota = {
   isUnlimited: boolean;
   /** True once the plan read has settled (even if it failed). */
   planKnown: boolean;
-  /** Free daily limit from app_config (default 10). */
+  /** Free daily limit from app_config (per-tool default). */
   limit: number;
   /** Today's uses, or null when unknown (table missing / no session). */
   used: number | null;
@@ -169,11 +190,11 @@ export function useToolDailyQuota(tool: ToolQuotaKind): ToolDailyQuota {
   const [plan, setPlan] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [planKnown, setPlanKnown] = useState(false);
-  const [limit, setLimit] = useState<number>(DEFAULT_TOOL_DAILY_LIMIT);
+  const [limit, setLimit] = useState<number>(DEFAULT_TOOL_LIMITS[tool]);
   const [used, setUsed] = useState<number | null>(null);
   const userIdRef = useRef<string | null>(null);
   const isFreeRef = useRef(false);
-  const limitRef = useRef<number>(DEFAULT_TOOL_DAILY_LIMIT);
+  const limitRef = useRef<number>(DEFAULT_TOOL_LIMITS[tool]);
   const usedRef = useRef<number | null>(null);
   usedRef.current = used;
 
@@ -203,7 +224,7 @@ export function useToolDailyQuota(tool: ToolQuotaKind): ToolDailyQuota {
         !!sessionUser.email &&
         sessionUser.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
       // Effective plan (owner, 2026-11-30): a paid plan past its
-      // plan_expires_at reads as 'Free' — the 10/day cap applies.
+      // plan_expires_at reads as 'Free' — the per-tool daily cap applies.
       const profile = await readPlanColumns(supabase, id);
       const planValue = profile ? getEffectivePlan(profile) || null : null;
       const [limitValue, usageValue] = await Promise.all([
