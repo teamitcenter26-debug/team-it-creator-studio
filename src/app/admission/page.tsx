@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { AdmissionClosingLine, AdmissionFacts, AdmissionHeroPills } from "@/components/AdmissionDates";
 
 export const metadata: Metadata = {
   title: "ভর্তি — Microstock Contributor Training",
@@ -24,13 +25,6 @@ export const metadata: Metadata = {
     images: ["/team-it-centre-logo.jpg"],
   },
 };
-
-const FACTS = [
-  { label: "ভর্তি চলবে", value: "১৬–৩০ ডিসেম্বর ২০২৬" },
-  { label: "ক্লাস শুরু", value: "জানুয়ারি ২০২৭" },
-  { label: "মোট ক্লাস", value: "১৬টি ক্লাস" },
-  { label: "ভর্তি ফি", value: "৳৩,০০০ এককালীন" },
-];
 
 const PLATFORMS = ["Adobe Stock", "Shutterstock", "Dreamstime"];
 
@@ -77,28 +71,17 @@ export default function AdmissionPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">
-              ভর্তি: ১৬–৩০ ডিসেম্বর ২০২৬
-            </span>
-            <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">
-              ক্লাস শুরু: জানুয়ারি ২০২৭
-            </span>
+            <AdmissionHeroPills />
           </div>
           <ApplyButton large />
         </div>
       </section>
 
-      {/* Key facts */}
+      {/* Key facts — the two date facts follow the text the owner
+          edits in the Admin panel (app_config); see AdmissionDates. */}
       <section className="bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FACTS.map((f) => (
-              <div key={f.label} className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-                <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark">{f.label}</p>
-                <p className="mt-2 text-2xl font-bold text-navy">{f.value}</p>
-              </div>
-            ))}
-          </div>
+          <AdmissionFacts />
         </div>
       </section>
 
@@ -197,7 +180,7 @@ export default function AdmissionPage() {
         <div className="mx-auto max-w-[1600px] px-4 py-14 text-center sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold">ভর্তি চলছে — আজই আবেদন করুন</h2>
           <p className="mx-auto mt-3 max-w-2xl text-white/85">
-            ভর্তি চলবে ৩০ ডিসেম্বর ২০২৬ পর্যন্ত। ক্লাস শুরু জানুয়ারি ২০২৭ থেকে।
+            <AdmissionClosingLine />
           </p>
           <div className="mt-6">
             <ApplyButton large />

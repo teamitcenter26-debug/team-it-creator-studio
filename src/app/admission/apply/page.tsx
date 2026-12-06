@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import AdmissionApplyForm from "@/components/AdmissionApplyForm";
+import { AdmissionApplyHeroLine } from "@/components/AdmissionDates";
 
 export const metadata: Metadata = {
   title: "ভর্তির আবেদন — Microstock Contributor Training",
@@ -46,7 +47,7 @@ export default function AdmissionApplyPage() {
             <p className="text-sm font-semibold uppercase tracking-widest text-cyan">Team IT Center</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">ভর্তির আবেদন</h1>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
-              Microstock Contributor Training — ভর্তি চলবে ৩০ ডিসেম্বর ২০২৬ পর্যন্ত। ক্লাস শুরু জানুয়ারি ২০২৭ থেকে।
+              <AdmissionApplyHeroLine />
             </p>
           </div>
           <Link href="/admission" className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">

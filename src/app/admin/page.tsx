@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type CertificateRecord, type ClassPayment, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import {
+  ADMISSION_CLASS_START_DEFAULT,
+  ADMISSION_DATES_DEFAULT,
+  getAdmissionText,
+  setAdmissionText,
+} from "@/lib/admissionText";
 import { OWNER_EMAIL } from "@/lib/site";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
@@ -30,52 +36,36 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
 type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "contact";
 
 /**
- * One collapsible dashboard section (owner, 2026-12-02): a clickable
- * header — title, count badge, chevron — with its content below.
- * Sections toggle independently: click the header to open the box,
- * click again to close it. Only the Overview starts open.
+ * Top-tab navigation (owner, 2026-12-06): the admin panel must NOT
+ * stack its sections one below another. Every section is a tab in a
+ * top bar; clicking a tab opens that section full-page, big. The
+ * owner named ভর্তি / Admission, Paid Class, Certificate and
+ * Contributor first — they lead the bar.
  */
-function AdminSection({
-  id,
-  title,
-  badge,
-  open,
-  onToggle,
-  children,
-}: {
-  id: AdminSectionId;
-  title: string;
-  badge?: string | null;
-  open: boolean;
-  onToggle: (id: AdminSectionId) => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <button
-        type="button"
-        onClick={() => onToggle(id)}
-        aria-expanded={open}
-        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left hover:bg-bg"
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          <span className="text-lg font-bold text-navy">{title}</span>
-          {badge ? (
-            <span className="rounded-full bg-navy/10 px-2.5 py-1 text-xs font-semibold text-navy">{badge}</span>
-          ) : null}
-        </span>
-        <svg
-          className={`h-5 w-5 shrink-0 text-navy transition-transform ${open ? "rotate-180" : ""}`}
-          viewBox="0 0 20 20"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path d="M5 7.5l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {open ? <div className="border-t border-slate-200 px-5 py-5">{children}</div> : null}
-    </div>
-  );
+const ADMIN_TABS: { id: AdminSectionId; label: string }[] = [
+  { id: "admission", label: "ভর্তি / Admission" },
+  { id: "paidClasses", label: "পেইড ক্লাস / Paid Classes" },
+  { id: "certificates", label: "সার্টিফিকেট / Certificates" },
+  { id: "contributors", label: "Contributor" },
+  { id: "overview", label: "Overview" },
+  { id: "plan", label: "Plan & Payment" },
+  { id: "referrals", label: "Referrals" },
+  { id: "codes", label: "Codes" },
+  { id: "geminiKey", label: "Gemini key" },
+  { id: "scripts", label: "Scripts" },
+  { id: "contact", label: "Contact" },
+];
+
+/** One admission sub-tab: Pending / Approved / Rejected inside the
+ *  Admission tab. Opening the Admission tab always lands on Pending
+ *  — the student info — not on all three lists stacked in full. */
+type AdmissionSubTab = "pending" | "approved" | "rejected";
+
+/** Pill style for an admission sub-tab button. */
+function subTabClassName(active: boolean) {
+  return `rounded-full px-4 py-2 text-sm font-semibold ${
+    active ? "bg-navy text-white" : "border border-slate-300 bg-white text-navy hover:bg-bg"
+  }`;
 }
 
 type DashboardProfile = {
@@ -211,6 +201,14 @@ export default function AdminDashboardPage() {
   const [applicationsMissing, setApplicationsMissing] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  // Admission page text (owner, 2026-12-06 ~15:03): the two date lines
+  // on the public /admission page — "ভর্তি চলবে" and "ক্লাস শুরু" —
+  // editable here, stored in app_config, read by the public pages.
+  const [admissionTextDates, setAdmissionTextDates] = useState(ADMISSION_DATES_DEFAULT);
+  const [admissionTextClassStart, setAdmissionTextClassStart] = useState(ADMISSION_CLASS_START_DEFAULT);
+  const [admissionTextBusy, setAdmissionTextBusy] = useState(false);
+  const [admissionTextMessage, setAdmissionTextMessage] = useState("");
+  const [admissionTextSeedMissing, setAdmissionTextSeedMissing] = useState(false);
   const pendingApplications = applications.filter((a) => a.status === "pending").length;
   const pendingApplicationList = applications.filter((a) => a.status === "pending");
   const approvedApplicationList = applications.filter((a) => a.status === "approved");
@@ -326,13 +324,21 @@ export default function AdminDashboardPage() {
     availableCommission: number;
     pendingWithdrawals: number;
   } | null>(null);
-  // Collapsible sections (owner, 2026-12-02): each dashboard section is
-  // its own box — click its header to open it, click again to close it.
-  // Sections toggle independently; only the Overview starts open.
-  const [openSections, setOpenSections] = useState<Partial<Record<AdminSectionId, boolean>>>({ overview: true });
-  const toggleSection = (id: AdminSectionId) =>
-    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
-  const isSectionOpen = (id: AdminSectionId) => openSections[id] === true;
+  // Top tabs (owner, 2026-12-06): one tab open at a time, full-page.
+  // Overview is the landing tab, as before.
+  const [activeTab, setActiveTab] = useState<AdminSectionId>("overview");
+  // Admission sub-tabs: Pending / Approved / Rejected — Pending first.
+  const [admissionSubTab, setAdmissionSubTab] = useState<AdmissionSubTab>("pending");
+  /** Switch tabs. Opening a tab always starts at its top: Admission
+   *  lands on Pending, Scripts lands on the two collections. */
+  const selectTab = (id: AdminSectionId) => {
+    if (id === "scripts") {
+      setSView(null);
+      clearScriptForm();
+    }
+    if (id === "admission") setAdmissionSubTab("pending");
+    setActiveTab(id);
+  };
 
   /** Save the owner's Gemini API key (owner, 2026-12-03 — key control
    *  correction): his paid Gemini key is managed ONLY here in the
@@ -546,6 +552,15 @@ export default function AdminDashboardPage() {
     } else {
       setApplications((applicationData as AdmissionApplication[]) || []);
     }
+    // Admission page text (owner, 2026-12-06 ~15:03): the two date
+    // lines on the public /admission page. The owner edits them from
+    // the Admission tab; the public pages read them from app_config.
+    // A missing row leaves the current dates in the fields — the
+    // editor only saves once supabase-admission-text.sql has run.
+    const admissionText = await getAdmissionText(supabase);
+    setAdmissionTextDates(admissionText.dates);
+    setAdmissionTextClassStart(admissionText.classStart);
+    setAdmissionTextSeedMissing(!admissionText.seeded);
     // Paid classes + videos + class payments: a missing table leaves
     // the lists empty instead of breaking the dashboard (run
     // supabase-paid-classes.sql).
@@ -638,6 +653,33 @@ export default function AdminDashboardPage() {
     await loadApplicationsOnly();
   };
 
+  /** Save the admission page text (owner, 2026-12-06 ~15:03): the two
+   *  date lines on the public /admission page. Only works once the
+   *  rows exist (supabase-admission-text.sql). */
+  const saveAdmissionText = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const dates = admissionTextDates.trim();
+    const classStart = admissionTextClassStart.trim();
+    if (!dates || !classStart) {
+      setAdmissionTextMessage("Type both lines first — the admission period and the class start.");
+      return;
+    }
+    setAdmissionTextMessage("");
+    setAdmissionTextSeedMissing(false);
+    setAdmissionTextBusy(true);
+    const result = await setAdmissionText(supabase, dates, classStart);
+    setAdmissionTextBusy(false);
+    if (!result.ok) {
+      setAdmissionTextSeedMissing(result.seedMissing);
+      setAdmissionTextMessage(result.message);
+      return;
+    }
+    setAdmissionTextDates(dates);
+    setAdmissionTextClassStart(classStart);
+    setAdmissionTextMessage("Admission page text saved — the public admission page now shows the new dates.");
+  };
+
   const loadPaidClassesOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -688,11 +730,15 @@ export default function AdminDashboardPage() {
     setPaidClassesError("");
     setClassSaved("");
     setClassBusy(true);
-    const { error } = await supabase.from("paid_classes").insert({
-      title,
-      description: newClassDescription.trim(),
-      price_bdt: price,
-    });
+    const { data: createdClass, error } = await supabase
+      .from("paid_classes")
+      .insert({
+        title,
+        description: newClassDescription.trim(),
+        price_bdt: price,
+      })
+      .select("id")
+      .single();
     setClassBusy(false);
     if (error) {
       if (isMissingTableError(error.message)) setPaidClassesMissing(true);
@@ -702,8 +748,13 @@ export default function AdminDashboardPage() {
     setNewClassTitle("");
     setNewClassPrice("");
     setNewClassDescription("");
-    setClassSaved("Class created — add its videos below.");
+    setClassSaved("Class created — add its first video below.");
     await loadPaidClassesOnly();
+    // The video-upload form opens right away for the new class
+    // (owner, 2026-12-06): with no class yet there was no upload
+    // visible anywhere, so the owner saw no video-upload option.
+    clearVideoForm();
+    if (createdClass) setVideoClassId(createdClass.id);
   };
 
   /** Change a class price (owner, 2026-12-06 ~13:38): the price is
@@ -1106,25 +1157,6 @@ export default function AdminDashboardPage() {
     clearScriptForm();
   };
 
-  /** Header of the Script Collection section: while a collection is
-   *  open, the first click goes back to the two options (the section
-   *  stays open); otherwise it opens / closes the section as usual.
-   *  Opening the section always starts at the two options. */
-  const toggleScriptsSection = () => {
-    if (isSectionOpen("scripts")) {
-      if (sView !== null) {
-        setSView(null);
-        clearScriptForm();
-        return;
-      }
-      toggleSection("scripts");
-      return;
-    }
-    setSView(null);
-    clearScriptForm();
-    toggleSection("scripts");
-  };
-
   const onScriptFile = (file: File | undefined) => {
     if (!file) return;
     if (/\.zip$/i.test(file.name)) {
@@ -1416,6 +1448,37 @@ export default function AdminDashboardPage() {
   // run: payments exist (so contributors exist) but no profiles load.
   const profilesBlocked = state === "ready" && payments.length > 0 && profiles.length === 0;
 
+  /** Count badge on a top tab — the same numbers the old collapsible
+   *  section headers showed. Null = no badge on that tab. */
+  const tabBadge = (id: AdminSectionId): string | null => {
+    switch (id) {
+      case "admission":
+        return pendingApplications > 0 ? `${pendingApplications} pending` : null;
+      case "paidClasses":
+        return pendingClassPayments.length > 0
+          ? `${pendingClassPayments.length} payment${pendingClassPayments.length === 1 ? "" : "s"} to review`
+          : null;
+      case "certificates":
+        return String(certificates.length);
+      case "contributors":
+        return String(totalContributors);
+      case "plan":
+        return `${pendingPayments} pending`;
+      case "referrals":
+        return refSummary ? `${refSummary.paidReferrals} paid` : null;
+      case "codes":
+        return String(codes.length);
+      case "geminiKey":
+        return !adminKeysLoaded ? null : geminiKey ? "Saved" : "Not set";
+      case "scripts":
+        return String(scripts.length);
+      case "contact":
+        return String(contactMessages.length);
+      default:
+        return null;
+    }
+  };
+
   const stats = [
     { label: "Total contributors", value: state === "loading" ? "…" : String(totalContributors) },
     { label: "Active plans", value: state === "loading" ? "…" : String(activePlans) },
@@ -1427,7 +1490,7 @@ export default function AdminDashboardPage() {
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-7xl">
         <SectionHeading align="left" eyebrow="Admin" title="Admin dashboard" description="Overview of contributors, plans and payments." />
         {(setupMissing || profilesBlocked) && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -1436,8 +1499,38 @@ export default function AdminDashboardPage() {
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
 
-        <div className="mt-8 space-y-4">
-          <AdminSection id="overview" title="Overview" open={isSectionOpen("overview")} onToggle={toggleSection}>
+        {/* Top tab bar (owner, 2026-12-06): every section is a tab up
+            here — nothing stacked below. Sticky, so the bar stays put
+            while the section below scrolls. */}
+        <div className="sticky top-0 z-10 mt-8 overflow-x-auto rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
+          <div className="flex min-w-max gap-2">
+            {ADMIN_TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              const badge = tabBadge(tab.id);
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectTab(tab.id)}
+                  className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ${
+                    active ? "bg-navy text-white shadow" : "border border-slate-300 bg-white text-navy hover:bg-white"
+                  }`}
+                >
+                  {tab.label}
+                  {badge ? (
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-white/20 text-white" : "bg-navy/10 text-navy"}`}>{badge}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+          <h2 className="text-2xl font-bold text-navy">{ADMIN_TABS.find((t) => t.id === activeTab)?.label}</h2>
+          {activeTab === "overview" && (<>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {stats.map((s) => (
                 <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1452,12 +1545,48 @@ export default function AdminDashboardPage() {
               <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Referral management →</Link>
               <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Withdrawal review →</Link>
             </div>
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="admission" title="ভর্তি / Admission" badge={pendingApplications > 0 ? `${pendingApplications} pending` : null} open={isSectionOpen("admission")} onToggle={toggleSection}>
+          {activeTab === "admission" && (
+            <>
             <p className="text-sm text-slate-600">Microstock Contributor Training — admissions 16–30 December 2026, classes from January 2027. Applications below come from the admission form on our website (/admission/apply). Review each one and approve it — approval means the admission is OK.</p>
 
-            <h3 className="mt-8 text-base font-bold text-navy">Pending ({pendingApplicationList.length})</h3>
+            {/* Admission page text (owner, 2026-12-06 ~15:03): the two
+                date lines on the public admission page — change them
+                here whenever the dates change, no code change needed. */}
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">Admission page text</h3>
+              <p className="mt-1 text-sm text-slate-600">Change the dates shown on the public admission page (/admission and /admission/apply) — the new text shows there right away after you save.</p>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-dates">ভর্তি চলবে — admission period</label>
+              <input
+                id="admin-admission-dates"
+                type="text"
+                value={admissionTextDates}
+                onChange={(e) => setAdmissionTextDates(e.target.value)}
+                placeholder="Example: ১৬–৩০ ডিসেম্বর ২০২৬"
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-class-start">ক্লাস শুরু — class start</label>
+              <input
+                id="admin-admission-class-start"
+                type="text"
+                value={admissionTextClassStart}
+                onChange={(e) => setAdmissionTextClassStart(e.target.value)}
+                placeholder="Example: জানুয়ারি ২০২৭"
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <button type="button" onClick={saveAdmissionText} disabled={admissionTextBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {admissionTextBusy ? "Saving…" : "Save text"}
+              </button>
+              {admissionTextSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  The admission text is not set up yet. Run supabase-admission-text.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.
+                </p>
+              )}
+              {admissionTextMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${admissionTextSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{admissionTextMessage}</p>
+              )}
+            </div>
             {applicationsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 The admission-applications table is not set up yet. Run supabase-admission-applications.sql in the Supabase dashboard (SQL Editor), then reload this page.
@@ -1470,42 +1599,59 @@ export default function AdminDashboardPage() {
               <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No applications yet. New applications from the website form (/admission/apply) appear here.</p>
             ) : (
               <>
-                {pendingApplicationList.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending applications.</p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {pendingApplicationList.map((a) => (
-                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
-                    ))}
-                  </div>
+                {/* Student lists as sub-tabs (owner, 2026-12-06): the
+                    Admission tab opens on Pending — the student info —
+                    not on all three lists stacked in full. */}
+                <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Admission applications">
+                  <button type="button" role="tab" aria-selected={admissionSubTab === "pending"} onClick={() => setAdmissionSubTab("pending")} className={subTabClassName(admissionSubTab === "pending")}>
+                    Pending ({pendingApplicationList.length})
+                  </button>
+                  <button type="button" role="tab" aria-selected={admissionSubTab === "approved"} onClick={() => setAdmissionSubTab("approved")} className={subTabClassName(admissionSubTab === "approved")}>
+                    Approved ({approvedApplicationList.length})
+                  </button>
+                  <button type="button" role="tab" aria-selected={admissionSubTab === "rejected"} onClick={() => setAdmissionSubTab("rejected")} className={subTabClassName(admissionSubTab === "rejected")}>
+                    Rejected ({rejectedApplicationList.length})
+                  </button>
+                </div>
+                {admissionSubTab === "pending" && (
+                  pendingApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending applications.</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {pendingApplicationList.map((a) => (
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                      ))}
+                    </div>
+                  )
                 )}
-
-                <h3 className="mt-8 text-base font-bold text-green-800">Approved ({approvedApplicationList.length})</h3>
-                {approvedApplicationList.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No approved students yet.</p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {approvedApplicationList.map((a) => (
-                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
-                    ))}
-                  </div>
+                {admissionSubTab === "approved" && (
+                  approvedApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No approved students yet.</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {approvedApplicationList.map((a) => (
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                      ))}
+                    </div>
+                  )
                 )}
-
-                <h3 className="mt-8 text-base font-bold text-red-800">Rejected ({rejectedApplicationList.length})</h3>
-                {rejectedApplicationList.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No rejected applications.</p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {rejectedApplicationList.map((a) => (
-                      <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
-                    ))}
-                  </div>
+                {admissionSubTab === "rejected" && (
+                  rejectedApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No rejected applications.</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {rejectedApplicationList.map((a) => (
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                      ))}
+                    </div>
+                  )
                 )}
               </>
             )}
-          </AdminSection>
+            </>
+          )}
 
-          <AdminSection id="paidClasses" title="পেইড ক্লাস / Paid Classes" badge={pendingClassPayments.length > 0 ? `${pendingClassPayments.length} payment${pendingClassPayments.length === 1 ? "" : "s"} to review` : null} open={isSectionOpen("paidClasses")} onToggle={toggleSection}>
+          {activeTab === "paidClasses" && (<>
             <p className="text-sm text-slate-600">Video classes students pay for with bKash. Create a class, set its price, add its videos — then check each student&apos;s payment here and Approve it. Only after your approval does the class unlock for that student, so they can watch online from home. Every class stays locked until then.</p>
             {paidClassesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -1552,6 +1698,7 @@ export default function AdminDashboardPage() {
               <button type="button" onClick={createPaidClass} disabled={classBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
                 {classBusy ? "Creating…" : "Create class"}
               </button>
+              <p className="mt-3 text-sm text-slate-600">After you create the class, its video-upload form opens right away below — upload a video file from your computer or paste a YouTube (Unlisted) link.</p>
             </div>
 
             <h3 className="mt-8 text-base font-bold text-navy">Classes ({paidClasses.length})</h3>
@@ -1721,8 +1868,8 @@ export default function AdminDashboardPage() {
                           </button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => { clearVideoForm(); setVideoClassId(c.id); }} className="mt-4 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">
-                          + Add video
+                        <button type="button" onClick={() => { clearVideoForm(); setVideoClassId(c.id); }} className="mt-4 w-full rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-navyDark sm:w-auto">
+                          + Add video — upload a file or paste a YouTube link
                         </button>
                       )}
                     </article>
@@ -1783,9 +1930,9 @@ export default function AdminDashboardPage() {
                 </div>
               </>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="certificates" title="সার্টিফিকেট / Certificates" badge={String(certificates.length)} open={isSectionOpen("certificates")} onToggle={toggleSection}>
+          {activeTab === "certificates" && (<>
             <p className="text-sm text-slate-600">Upload a certificate file and type the student&apos;s registration number with it. The student then types that number on the /certificate page and downloads their certificate. Only the exact number finds a certificate — there is no public list anywhere.</p>
             {certificatesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -1852,9 +1999,9 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="contributors" title="Contributors" badge={String(totalContributors)} open={isSectionOpen("contributors")} onToggle={toggleSection}>
+          {activeTab === "contributors" && (<>
             {state === "loading" ? (
               <p className="text-sm text-slate-600">Loading contributors…</p>
             ) : profiles.length === 0 ? (
@@ -1897,9 +2044,9 @@ export default function AdminDashboardPage() {
                 </table>
               </div>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="plan" title="Plan &amp; Payment" badge={`${pendingPayments} pending`} open={isSectionOpen("plan")} onToggle={toggleSection}>
+          {activeTab === "plan" && (<>
             <h3 className="text-base font-bold text-navy">Recent payments</h3>
             {state === "loading" ? (
               <p className="mt-4 text-sm text-slate-600">Loading payments…</p>
@@ -1926,9 +2073,9 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="referrals" title="Referrals" badge={refSummary ? `${refSummary.paidReferrals} paid` : null} open={isSectionOpen("referrals")} onToggle={toggleSection}>
+          {activeTab === "referrals" && (<>
             {refSummary === null ? (
               <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
                 Referral stats will appear here once the database update is live (run supabase-referrals.sql).
@@ -1949,9 +2096,9 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="codes" title="Student discount codes" badge={String(codes.length)} open={isSectionOpen("codes")} onToggle={toggleSection}>
+          {activeTab === "codes" && (<>
             <p className="text-sm text-slate-600">One code per Team IT Center student — each code gives 50% off one paid-plan purchase, single use. Create a code here and give it to the student. Admission-exam students get a code the same way — one per student, same 50% off, single use.</p>
             {codesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -2015,7 +2162,7 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             )}
-          </AdminSection>
+          </>)}
 
           {/* Admin Gemini key — the owner's paid Gemini key (owner,
               2026-12-03, key control correction): managed ONLY here in
@@ -2024,7 +2171,7 @@ export default function AdminDashboardPage() {
               steps in once, as a fallback, when a contributor's own
               key fails (owner decision 2026-12-03 ~18:06: FALLBACK).
               That use runs on this key — the owner's Google billing. */}
-          <AdminSection id="geminiKey" title="Gemini API key (Admin key — owner's paid key)" badge={!adminKeysLoaded ? null : geminiKey ? "Saved" : "Not set"} open={isSectionOpen("geminiKey")} onToggle={toggleSection}>
+          {activeTab === "geminiKey" && (<>
             <p className="text-sm text-slate-600">
               Admin key — the owner&apos;s paid Gemini key, managed here and only here. Contributors generate with
               their own keys first; when a contributor&apos;s own key fails, generation tries this admin key once
@@ -2164,9 +2311,9 @@ export default function AdminDashboardPage() {
               </p>
             )}
             {geminiKeyMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${geminiKeySeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{geminiKeyMessage}</p>}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="scripts" title="Script Collection" badge={String(scripts.length)} open={isSectionOpen("scripts")} onToggle={toggleScriptsSection}>
+          {activeTab === "scripts" && (<>
             {scriptsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then reload this page.
@@ -2303,9 +2450,9 @@ export default function AdminDashboardPage() {
               )}
               </>
             )}
-          </AdminSection>
+          </>)}
 
-          <AdminSection id="contact" title="Contact messages" badge={String(contactMessages.length)} open={isSectionOpen("contact")} onToggle={toggleSection}>
+          {activeTab === "contact" && (<>
             <p className="text-sm text-slate-600">Messages sent through the Contact and Support forms — newest first. Reply to the sender directly by email or phone; there is no reply feature here.</p>
             {contactMessagesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
@@ -2328,7 +2475,7 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             )}
-          </AdminSection>
+          </>)}
         </div>
       </div>
     </section>
