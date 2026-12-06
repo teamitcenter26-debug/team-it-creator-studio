@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { DESKTOP_APP_DOWNLOAD_URL } from "./DownloadCard";
 
 const FACTORS = [2, 3, 4];
 const MAX_SIDE = 8000;
@@ -13,7 +14,8 @@ const MAX_SIDE = 8000;
  *
  * Honest scope: this is high-quality browser upscaling, not AI
  * super-resolution. The full Windows desktop app with AI upscaling
- * remains a separate, planned product.
+ * is available — see the Download for Windows section below
+ * (version 1.1.0, Windows 10 and 11, 64-bit).
  */
 export default function ImageUpscaler() {
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -163,7 +165,7 @@ export default function ImageUpscaler() {
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-bg px-4 py-3">
         <p className="text-sm font-semibold text-navy">Image Upscaler — enlarge your image, right here</p>
-        <p className="mt-1 text-xs text-slate-500">Runs entirely in your browser. Your image is never uploaded. This is high-quality resampling plus sharpening — not AI super-resolution. The Windows desktop app with AI upscaling is a separate product, still planned.</p>
+        <p className="mt-1 text-xs text-slate-500">Runs entirely in your browser. Your image is never uploaded. This is high-quality resampling plus sharpening — not AI super-resolution. The Windows desktop app with AI upscaling is available below — Download for Windows, version 1.1.0.</p>
       </div>
 
       <div className="p-4 sm:p-6">
@@ -226,6 +228,18 @@ export default function ImageUpscaler() {
           )}
         </div>
         <p className="mt-3 text-xs text-slate-500">Tip: upscaling cannot add detail that was never in the photo — it enlarges cleanly for print and stock use. Check the downloaded file before you submit it anywhere.</p>
+
+        {/* Windows desktop app — Download for Windows (owner, 2026-12-06):
+            every contributor can download it whenever they want, Free
+            plan included. The app itself enforces sign-in and plan
+            limits after install. */}
+        <div className="mt-6 rounded-xl border border-navy/20 bg-bg p-4">
+          <p className="text-sm font-semibold text-navy">Want the full desktop app?</p>
+          <p className="mt-1 text-xs text-slate-600">Version 1.1.0 for Windows 10 and 11 (64-bit). About 146 MB. AI upscaling up to 16×, batch folders, and automatic saving — log in inside the app with the same email and password you use here.</p>
+          <a href={DESKTOP_APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90">
+            Download for Windows
+          </a>
+        </div>
       </div>
     </div>
   );
