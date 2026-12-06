@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { ADMISSION_FORM_URL } from "@/lib/site";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "ভর্তি — Microstock Contributor Training",
@@ -42,16 +42,14 @@ const REQUIREMENTS = [
 
 function ApplyButton({ large = false }: { large?: boolean }) {
   return (
-    <a
-      href={ADMISSION_FORM_URL}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      href="/admission/apply"
       className={`inline-block rounded-lg bg-cyan font-semibold text-white shadow-lg shadow-cyan/30 transition hover:bg-cyan-dark ${
         large ? "px-8 py-4 text-lg" : "px-6 py-3 text-base"
       }`}
     >
-      এখনই আবেদন করুন ↗
-    </a>
+      এখনই আবেদন করুন
+    </Link>
   );
 }
 

@@ -24,18 +24,15 @@ export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
 export const SITE_DESCRIPTION =
   "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for creators.";
 
-// Microstock Contributor Training admission form (Google Form, owner
-// 2026-12-04; admissions 16–30 Dec 2026, classes from Jan 2027).
-// Reached from the /admission page's Apply button (new tab). The public
-// header "Admission" link (owner, voice call 2026-12-06 ~12:41) points to
-// the /admission page itself, same tab.
-export const ADMISSION_FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSeSEoUO6YxxBeHnWzi12DDyE5VCcukMck9lqvguHg3lSOhQHg/viewform";
-
 export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = [
   { label: "Home", href: "/" },
   { label: "Admission", href: "/admission" },
-  { label: "About", href: "/about" },
+  // Paid Classes list (owner, voice call 2026-12-06 ~13:39, then SWAP
+  // 2026-12-06 ~14:37): the header entry sits BESIDE the Admission
+  // link and is visible to signed-out visitors too — it opens
+  // /paid-classes. About moved to where Paid Class was (beside
+  // Creator Blog).
+  { label: "Paid Class", href: "/paid-classes" },
   { label: "Features", href: "/features" },
   { label: "Video Studio", href: "/video-studio" },
   { label: "Image Upscaler", href: "/image-upscaler" },
@@ -43,10 +40,7 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = 
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
-  // Paid Classes list (owner, voice call 2026-12-06 ~13:39): the
-  // header entry sits BESIDE the Creator Blog link and is visible to
-  // signed-out visitors too — it opens /paid-classes.
-  { label: "Paid Class", href: "/paid-classes" },
+  { label: "About", href: "/about" },
 ];
 
 export const FOOTER_LINKS = [
@@ -182,7 +176,7 @@ export const FAQS = [
 // ("use client" pages behind login) and must never appear in the
 // sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
 export const ALL_ROUTES = [
-  "", "about", "admission", "features", "video-studio", "image-upscaler",
+  "", "about", "admission", "admission/apply", "features", "video-studio", "image-upscaler",
   "metadata-generator", "metadata-remover", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",

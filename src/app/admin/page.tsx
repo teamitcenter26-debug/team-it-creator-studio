@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type CertificateRecord, type ClassPayment, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
-import { ADMISSION_FORM_URL, OWNER_EMAIL } from "@/lib/site";
+import { OWNER_EMAIL } from "@/lib/site";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import {
@@ -108,7 +108,9 @@ type ContactMessage = {
 };
 
 /** One Microstock Contributor Training application (public.admission_applications).
- * Rows come from the admission Google Form via scripts/sync-admission-responses.ts;
+ * Rows come from the in-site form at /admission/apply (older rows came
+ * from the admission Google Form via scripts/sync-admission-responses.ts
+ * — the Google Form was dropped completely, owner 2026-12-06 ~14:40);
  * the owner approves or rejects each one here. Approval = admission OK — no
  * email, no notification, no other side effect (owner, 2026-12-06 ~12:42). */
 type AdmissionApplication = {
@@ -1453,10 +1455,7 @@ export default function AdminDashboardPage() {
           </AdminSection>
 
           <AdminSection id="admission" title="ভর্তি / Admission" badge={pendingApplications > 0 ? `${pendingApplications} pending` : null} open={isSectionOpen("admission")} onToggle={toggleSection}>
-            <p className="text-sm text-slate-600">Microstock Contributor Training — admissions 16–30 December 2026, classes from January 2027. Applications below come from the admission Google Form (synced with scripts/sync-admission-responses.ts). Review each one and approve it — approval means the admission is OK.</p>
-            <div className="mt-4">
-              <a href={ADMISSION_FORM_URL} target="_blank" rel="noopener noreferrer" className="inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Open admission form ↗</a>
-            </div>
+            <p className="text-sm text-slate-600">Microstock Contributor Training — admissions 16–30 December 2026, classes from January 2027. Applications below come from the admission form on our website (/admission/apply). Review each one and approve it — approval means the admission is OK.</p>
 
             <h3 className="mt-8 text-base font-bold text-navy">Pending ({pendingApplicationList.length})</h3>
             {applicationsMissing && (
@@ -1468,7 +1467,7 @@ export default function AdminDashboardPage() {
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{applicationsError}</p>
             )}
             {applications.length === 0 && !applicationsMissing ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No applications yet. New Google Form responses appear here after the sync runs (scripts/sync-admission-responses.ts).</p>
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No applications yet. New applications from the website form (/admission/apply) appear here.</p>
             ) : (
               <>
                 {pendingApplicationList.length === 0 ? (
