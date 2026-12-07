@@ -17,7 +17,6 @@ import {
   cleanKeywordList,
   parseMetadata,
   validateMetadata,
-  PRIMARY_KEYWORD_COUNT,
 } from "@/lib/metadataParse";
 import { embedMetadataFile } from "@/lib/embedMetadata";
 import { useDailyQuota } from "@/lib/dailyLimit";
@@ -895,7 +894,7 @@ export default function MetadataStudio({
                 ? `Generating metadata… ${doneTotal} of ${files.length} done`
                 : files.length === 0
                   ? "No files uploaded yet."
-                  : `${files.length} file${files.length > 1 ? "s" : ""} uploaded${generatedCount > 0 ? ` · ${generatedCount} metadata set${generatedCount > 1 ? "s" : ""} generated` : ""}.`}
+                  : `${files.length} file(s) loaded.`}
             </p>
             {/* Phase 5 — Free-plan daily usage (from the DB row; "—" while
                 the user_daily_usage table is missing). Paid plans are
@@ -933,15 +932,14 @@ export default function MetadataStudio({
             >
               Clear All
             </button>
-            {busy && (
-              <button
-                type="button"
-                onClick={stopGeneration}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600"
-              >
-                Stop
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={stopGeneration}
+              disabled={!busy}
+              className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
+            >
+              Stop
+            </button>
             <button
               type="button"
               onClick={() => void generateAll()}
@@ -1089,7 +1087,7 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `title-${f.id}` ? "Copied ✓" : "Copy title"}
+                        {copied === `title-${f.id}` ? "Copied ✓" : "Copy"}
                       </button>
                       <button
                         type="button"
@@ -1142,7 +1140,7 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `desc-${f.id}` ? "Copied ✓" : "Copy description"}
+                        {copied === `desc-${f.id}` ? "Copied ✓" : "Copy"}
                       </button>
                     </div>
                     <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-200">
@@ -1152,9 +1150,7 @@ export default function MetadataStudio({
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-                        Keywords ({f.keywords.length}/{p.keywordCap})
-                      </p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
                       <button
                         type="button"
                         onClick={() => void copyText(`kw-${f.id}`, f.keywords.join(", "))}
@@ -1164,7 +1160,7 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `kw-${f.id}` ? "Copied ✓" : "Copy keywords"}
+                        {copied === `kw-${f.id}` ? "Copied ✓" : "Copy"}
                       </button>
                       <button
                         type="button"
@@ -1175,6 +1171,7 @@ export default function MetadataStudio({
                         ✎
                       </button>
                     </div>
+                    <p className="mt-1 text-sm text-slate-500">{f.keywords.length} keywords</p>
                     {editing?.id === f.id && editing.field === "keywords" ? (
                       <div className="mt-2">
                         <textarea
@@ -1202,31 +1199,12 @@ export default function MetadataStudio({
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-2">
-                        {/* Primary keywords first (the ones marketplaces
-                            weigh most), then the secondary keywords. */}
-                        <p className="text-sm font-semibold text-slate-400">
-                          Primary keywords (first {Math.min(PRIMARY_KEYWORD_COUNT, f.keywords.length)})
-                        </p>
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          {f.keywords.slice(0, PRIMARY_KEYWORD_COUNT).map((k) => (
-                            <span key={k} className="rounded-md border border-cyan/50 bg-cyan/10 px-3 py-1 text-sm text-cyan-100">
-                              {k}
-                            </span>
-                          ))}
-                        </div>
-                        {f.keywords.length > PRIMARY_KEYWORD_COUNT && (
-                          <>
-                            <p className="mt-2 text-sm font-semibold text-slate-400">Secondary keywords</p>
-                            <div className="mt-1 flex flex-wrap gap-2">
-                              {f.keywords.slice(PRIMARY_KEYWORD_COUNT).map((k) => (
-                                <span key={k} className="rounded-md bg-slate-800 px-3 py-1 text-sm text-slate-200">
-                                  {k}
-                                </span>
-                              ))}
-                            </div>
-                          </>
-                        )}
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {f.keywords.map((k) => (
+                          <span key={k} className="rounded-md border border-slate-700 bg-slate-800 px-3 py-1 text-sm text-slate-200">
+                            {k}
+                          </span>
+                        ))}
                       </div>
                     )}
                     {f.warning && (

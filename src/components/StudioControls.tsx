@@ -513,14 +513,18 @@ export function PlatformSettings({
   const p = getPlatform(platform);
   return (
     <div className="mt-3 rounded-xl border border-slate-800 bg-slate p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{p.name} mode</p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-400">{p.note}</p>
-      {platform === "freepik" && (
-        <div className="mt-2 border-t border-slate-800 pt-2">
+      {platform === "freepik" ? (
+        <>
           <p className="text-xs font-semibold text-slate-300">Freepik Settings</p>
           <Toggle label="AI Generated" checked={aiGenerated} onChange={onAiGeneratedChange} />
           <p className="text-xs text-slate-500">When on, generated titles start with &ldquo;AI Generated&rdquo;.</p>
-        </div>
+          <p className="mt-2 text-xs leading-relaxed text-slate-400">{p.note}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{p.name} mode</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">{p.note}</p>
+        </>
       )}
     </div>
   );
