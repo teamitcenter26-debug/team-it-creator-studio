@@ -52,6 +52,23 @@ export type Script = {
   created_at: string;
 };
 
+/** One text prompt the owner adds for contributors (public.master_prompts table). */
+export type MasterPrompt = {
+  id: string;
+  title: string;
+  prompt_text: string;
+  created_at: string;
+};
+
+/** One niche PDF the owner uploads for students (public.niche_pdfs table). */
+export type NichePdf = {
+  id: string;
+  title: string;
+  file_path: string;
+  file_size: number | null;
+  created_at: string;
+};
+
 /** One manual bKash payment submission (public.payments table). */
 export type Payment = {
   id: string;

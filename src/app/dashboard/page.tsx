@@ -8,7 +8,6 @@ import ApiKeySettings from "@/components/ApiKeySettings";
 import ReferralSection from "@/components/ReferralSection";
 import DashboardPaidClasses from "@/components/DashboardPaidClasses";
 import SetPasswordForm from "@/components/SetPasswordForm";
-import { DESKTOP_APP_DOWNLOAD_URL } from "@/components/DownloadCard";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
@@ -224,20 +223,7 @@ export default function DashboardPage() {
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">Upgrade to a paid plan →</Link>
           )}
         </div>
-        {/* Image Upscaler — Windows desktop app download (owner, 2026-12-06):
-            every contributor can download it whenever they want, Free
-            plan included — this card renders for every open dashboard,
-            with no paid-only gate. The app itself enforces sign-in and
-            plan limits after install. */}
-        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-navy">Image Upscaler — Windows desktop app</p>
-            <p className="mt-1 text-xs text-slate-600">Version 1.1.0 for Windows 10 and 11 (64-bit). About 146 MB. Log in inside the app with the same email and password you use here.</p>
-          </div>
-          <a href={DESKTOP_APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center justify-center rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90">
-            Download for Windows
-          </a>
-        </div>
+        {/* Image Upscaler download card removed (owner, 2026-12-07): the top nav already has an Image Upscaler button — the dashboard copy was a duplicate. The download itself still lives at /image-upscaler. */}
         {/* API Key Settings (CH-39, Gate 1 / P5) — after the plan
             strip, before the referral section. The contributor's own
             Gemini / Mistral / OpenAI keys, managed in one place. */}

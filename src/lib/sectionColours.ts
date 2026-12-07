@@ -111,6 +111,13 @@ const GREEN: SectionColour = {
   bar: "bg-[#22C55E]",
   border: "border-[#22C55E]",
 };
+const LIME: SectionColour = {
+  hex: "#65A30D",
+  text: "text-[#3F6212]",
+  tint: "bg-[#65A30D]/10",
+  bar: "bg-[#65A30D]",
+  border: "border-[#65A30D]",
+};
 
 /**
  * Site header nav colours, keyed by the link href (NAV_LINKS in
@@ -146,7 +153,7 @@ export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
  * src/app/admin/page.tsx (ADMIN_TAB_GROUPS). A section keeps the
  * SAME colour it has in the site header wherever one exists —
  * Admission = cyan, Paid Class = amber, Overview = navy — so a
- * section is recognisable by colour everywhere. All 11 tabs are
+ * section is recognisable by colour everywhere. All 12 tabs are
  * distinct from each other.
  */
 export const ADMIN_TAB_COLOURS: Record<string, SectionColour> = {
@@ -160,5 +167,6 @@ export const ADMIN_TAB_COLOURS: Record<string, SectionColour> = {
   geminiKey: ROSE,
   codes: ORANGE,
   scripts: SKY,
+  promptsNiches: LIME,
   contact: TEAL,
 };

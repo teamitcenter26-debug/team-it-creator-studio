@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import PromptEngineeringTool from "@/components/PromptEngineeringTool";
+import MasterPromptBox from "@/components/MasterPromptBox";
+import NichePdfBox from "@/components/NichePdfBox";
 import ToolGate from "@/components/ToolGate";
 
 export const metadata: Metadata = { title: "Prompt Engineering — Stock Image Prompt Generator", description: "Generate stock image prompts with the local prompt engine: pick a category and type, set style, lighting and camera angle, and generate ready-to-use prompts. No API key needed.", alternates: { canonical: "/prompt-engineering" }, openGraph: { url: "/prompt-engineering", type: "website", siteName: "Team IT Creator Studio", title: "Prompt Engineering | Team IT Creator Studio", description: "Stock Image Prompt Generator — local prompt engine, no API key needed." } };
@@ -29,6 +31,19 @@ export default function PromptEngineeringPage() {
               */}
               <ToolGate tool="Prompt Engineering" next="/prompt-engineering">
                 <PromptEngineeringTool />
+                {/*
+                  Master Prompt + All Niche boxes (owner, voice call
+                  2026-12-07): two clickable boxes under the Prompt
+                  Engineering box, inside the same ToolGate — any
+                  signed-in user with an active plan (Free included).
+                  Master Prompt shows the owner's text prompts with a
+                  Copy button each; All Niche shows the owner's niche
+                  PDFs with a Download button each. One click opens a
+                  box, one click closes it. Each box's list renders
+                  only when it has at least one item.
+                */}
+                <MasterPromptBox />
+                <NichePdfBox />
               </ToolGate>
             </div>
           </PanelWorkspace>

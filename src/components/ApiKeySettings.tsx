@@ -95,6 +95,10 @@ export default function ApiKeySettings() {
   const [migration, setMigration] = useState<"none" | "pending" | "dismissed">("none");
   const [importResult, setImportResult] = useState<KeyImportResult | null>(null);
   const [importError, setImportError] = useState("");
+  // Collapsible (owner, 2026-12-07): one click on the heading opens the
+  // box, one click closes it. Starts closed; a #api-key-settings deep
+  // link (from IpRiskDemo / StudioControls) opens it automatically.
+  const [open, setOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(() => {
@@ -112,6 +116,10 @@ export default function ApiKeySettings() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#api-key-settings") setOpen(true);
+  }, []);
 
   /** Test Connection for one provider with its Active key. Sets Connected only on success; Failed + the provider's real error otherwise. */
   const testConnection = useCallback(
@@ -198,11 +206,27 @@ export default function ApiKeySettings() {
 
   return (
     <section id="api-key-settings" aria-label="API Key Settings" className="mt-6 rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
-      <p className="text-sm font-semibold text-navy">API Key Settings — your own keys</p>
-      <p className="mt-1 text-sm text-slate-600">
-        {connectedCount} of 3 services connected. Each contributor uses only their own key — the owner&apos;s key is never shared.
-      </p>
-      <p className="mt-1 text-xs text-slate-500">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="api-key-settings-body"
+        title={open ? "Click to close the API key box" : "Click to open the API key box"}
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <span>
+          <span className="block text-xl font-bold text-navy">API Key Settings — your own keys</span>
+          <span className="mt-1 block text-sm text-slate-600">
+            {connectedCount} of 3 services connected. Each contributor uses only their own key — the owner&apos;s key is never shared.
+          </span>
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-2xl font-bold leading-none text-navy">
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      {open && (
+        <div id="api-key-settings-body">
+      <p className="mt-3 text-xs text-slate-500">
         Stored in this browser only — not encrypted. Encrypted server storage is coming after the next approval (Gate 2); until then
         your keys live only in this browser.
       </p>
@@ -393,6 +417,8 @@ export default function ApiKeySettings() {
           );
         })}
       </div>
+        </div>
+      )}
     </section>
   );
 }

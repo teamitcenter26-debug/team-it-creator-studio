@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
-import { getSupabase, type CertificateRecord, type ClassPayment, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassPayment, type MasterPrompt, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -30,7 +30,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "contact";
+type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact";
 
 /**
  * Top-tab navigation (owner, 2026-12-06): the admin panel must NOT
@@ -89,6 +89,7 @@ const ADMIN_TAB_GROUPS: {
     tabs: [
       { id: "geminiKey", label: "Gemini key" },
       { id: "scripts", label: "Scripts" },
+      { id: "promptsNiches", label: "Prompts & Niches" },
       { id: "contact", label: "Contact" },
     ],
   },
@@ -368,6 +369,24 @@ export default function AdminDashboardPage() {
   const vectorScripts = scripts.filter((s) => s.category !== "photoshop");
   const photoshopScripts = scripts.filter((s) => s.category === "photoshop");
   const viewScripts = sView === "photoshop" ? photoshopScripts : vectorScripts;
+  // Master Prompt + All Niche PDFs (owner, 2026-12-07): the owner adds
+  // text prompts and uploads niche PDFs here; they show under the
+  // Prompt Engineering box for students. One section, two sub-views —
+  // same two-option landing as Scripts.
+  const [masterPrompts, setMasterPrompts] = useState<MasterPrompt[]>([]);
+  const [promptsMissing, setPromptsMissing] = useState(false);
+  const [nichePdfs, setNichePdfs] = useState<NichePdf[]>([]);
+  const [nichesMissing, setNichesMissing] = useState(false);
+  // Which box is open: null = the two options (Master Prompt / All Niche).
+  const [pnView, setPnView] = useState<"master" | "niche" | null>(null);
+  const [pnTitle, setPnTitle] = useState("");
+  const [pnPromptText, setPnPromptText] = useState("");
+  const [pnFile, setPnFile] = useState<File | null>(null);
+  const [pnFileName, setPnFileName] = useState("");
+  const [pnError, setPnError] = useState("");
+  const [pnSaved, setPnSaved] = useState("");
+  const [pnBusy, setPnBusy] = useState(false);
+  const [deletingPnId, setDeletingPnId] = useState<string | null>(null);
   // Student discount codes (owner, 2026-11-30) — the list stays
   // empty when the discount-codes table is not set up yet.
   const [codes, setCodes] = useState<DiscountCode[]>([]);
@@ -427,6 +446,10 @@ export default function AdminDashboardPage() {
     if (id === "scripts") {
       setSView(null);
       clearScriptForm();
+    }
+    if (id === "promptsNiches") {
+      setPnView(null);
+      clearPnForm();
     }
     if (id === "admission") setAdmissionSubTab("pending");
     setActiveTab(id);
@@ -575,6 +598,30 @@ export default function AdminDashboardPage() {
       }
     } else {
       setScripts((scriptData as Script[]) || []);
+    }
+    // Master prompts + niche PDFs: a missing table leaves the list
+    // empty instead of breaking the dashboard.
+    const { data: promptData, error: promptFetchError } = await supabase
+      .from("master_prompts")
+      .select("id, title, prompt_text, created_at")
+      .order("created_at", { ascending: false });
+    if (promptFetchError) {
+      if (isMissingTableError(promptFetchError.message)) {
+        setPromptsMissing(true);
+      }
+    } else {
+      setMasterPrompts((promptData as MasterPrompt[]) || []);
+    }
+    const { data: nicheData, error: nicheFetchError } = await supabase
+      .from("niche_pdfs")
+      .select("id, title, file_path, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (nicheFetchError) {
+      if (isMissingTableError(nicheFetchError.message)) {
+        setNichesMissing(true);
+      }
+    } else {
+      setNichePdfs((nicheData as NichePdf[]) || []);
     }
     // Student discount codes: a missing table leaves the list empty
     // instead of breaking the dashboard.
@@ -1272,6 +1319,28 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const loadPromptsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("master_prompts")
+      .select("id, title, prompt_text, created_at")
+      .order("created_at", { ascending: false });
+    if (!fetchError && data) setMasterPrompts(data as MasterPrompt[]);
+    else if (fetchError && isMissingTableError(fetchError.message)) setPromptsMissing(true);
+  };
+
+  const loadNichesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("niche_pdfs")
+      .select("id, title, file_path, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (!fetchError && data) setNichePdfs(data as NichePdf[]);
+    else if (fetchError && isMissingTableError(fetchError.message)) setNichesMissing(true);
+  };
+
   /** Title from a script filename: "export-artboards.jsx" → "export artboards". */
   const humaniseScriptTitle = (fileName: string) => {
     const base = fileName.split("/").pop() || fileName;
@@ -1528,6 +1597,159 @@ export default function AdminDashboardPage() {
       return;
     }
     setScripts(scripts.filter((s) => s.id !== id));
+  };
+
+  /** Clear the Prompts & Niches form (title, prompt text, file, messages). */
+  const clearPnForm = () => {
+    setPnTitle("");
+    setPnPromptText("");
+    setPnFile(null);
+    setPnFileName("");
+    setPnError("");
+    setPnSaved("");
+  };
+
+  /** Open one box's own interface — Master Prompt or All Niche. */
+  const openPnView = (view: "master" | "niche") => {
+    setPnView(view);
+    clearPnForm();
+  };
+
+  /** Back from a box to the two options. */
+  const backToPnOptions = () => {
+    setPnView(null);
+    clearPnForm();
+  };
+
+  /** A PDF file for All Niche — only PDFs; the title defaults to the filename. */
+  const onPnFile = (file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      setPnError("Please choose a PDF file.");
+      return;
+    }
+    setPnFile(file);
+    setPnFileName(file.name);
+    setPnError("");
+    if (!pnTitle) setPnTitle(file.name.replace(/\.pdf$/i, "").replace(/[-_]+/g, " "));
+  };
+
+  /** Add a Master Prompt (owner only) — title + prompt text, no file. */
+  const addMasterPrompt = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!pnTitle.trim()) {
+      setPnError("Give the prompt a title first.");
+      return;
+    }
+    if (!pnPromptText.trim()) {
+      setPnError("Write the prompt text first.");
+      return;
+    }
+    setPnError("");
+    setPnSaved("");
+    setPnBusy(true);
+    const { error } = await supabase.from("master_prompts").insert({
+      title: pnTitle.trim(),
+      prompt_text: pnPromptText.trim(),
+    });
+    setPnBusy(false);
+    if (error) {
+      if (isMissingTableError(error.message)) {
+        setPromptsMissing(true);
+        setPnError("The master prompts table is not set up yet. Run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then try again.");
+      } else {
+        setPnError(error.message);
+      }
+      return;
+    }
+    setPnSaved(`Master prompt “${pnTitle.trim()}” added — contributors see it under the Prompt Engineering box.`);
+    setPnTitle("");
+    setPnPromptText("");
+    await loadPromptsOnly();
+  };
+
+  /** Delete a Master Prompt (owner only). */
+  const deleteMasterPrompt = async (id: string, title: string) => {
+    if (!window.confirm(`Delete the master prompt “${title}”? Contributors will no longer see it.`)) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setDeletingPnId(id);
+    const { error } = await supabase.from("master_prompts").delete().eq("id", id);
+    setDeletingPnId(null);
+    if (error) {
+      setPnError(error.message);
+      return;
+    }
+    setMasterPrompts(masterPrompts.filter((p) => p.id !== id));
+  };
+
+  /** Upload a niche PDF (owner only) — title + PDF file. The file goes
+   *  to the private niche-pdfs Storage bucket under a random name. */
+  const uploadNichePdf = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!pnTitle.trim()) {
+      setPnError("Give the PDF a title first.");
+      return;
+    }
+    if (!pnFile) {
+      setPnError("Choose the PDF file first.");
+      return;
+    }
+    setPnError("");
+    setPnSaved("");
+    setPnBusy(true);
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("niche-pdfs")
+      .upload(path, pnFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setPnBusy(false);
+      setPnError(
+        /not found|bucket/i.test(uploadError.message)
+          ? "Niche PDF storage is not set up yet — run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("niche_pdfs").insert({
+      title: pnTitle.trim(),
+      file_path: path,
+      file_size: pnFile.size,
+    });
+    setPnBusy(false);
+    if (error) {
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned PDF behind.
+      await supabase.storage.from("niche-pdfs").remove([path]);
+      if (isMissingTableError(error.message)) setNichesMissing(true);
+      else setPnError(error.message);
+      return;
+    }
+    setPnSaved(`Niche PDF “${pnTitle.trim()}” uploaded — students see it under the Prompt Engineering box.`);
+    setPnTitle("");
+    setPnFile(null);
+    setPnFileName("");
+    await loadNichesOnly();
+  };
+
+  /** Delete a niche PDF (owner only) — row and file together. */
+  const deleteNichePdf = async (pdf: NichePdf) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(`Delete the niche PDF “${pdf.title}”? Students will no longer be able to download it.`)) return;
+    setPnError("");
+    setDeletingPnId(pdf.id);
+    await supabase.storage.from("niche-pdfs").remove([pdf.file_path]);
+    const { error } = await supabase.from("niche_pdfs").delete().eq("id", pdf.id);
+    setDeletingPnId(null);
+    if (error) {
+      setPnError(error.message);
+      return;
+    }
+    setPnSaved("Niche PDF deleted.");
+    await loadNichesOnly();
   };
 
   /** Random code in the shape STU-XXXXXX (letters + digits, no look-alikes). */
@@ -2776,6 +2998,153 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               )}
+              </>
+            )}
+          </>)}
+
+          {activeTab === "promptsNiches" && (<>
+            {(promptsMissing || nichesMissing) && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then reload this page.
+              </p>
+            )}
+            {pnView === null ? (
+              <>
+                <p className="text-sm text-slate-600">Two boxes under the Prompt Engineering box — open one to add content students see there. Master Prompt holds text prompts; All Niche holds PDF files.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => openPnView("master")}
+                    className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
+                  >
+                    <span className="block text-base font-bold text-navy">Master Prompt</span>
+                    <span className="mt-1 block text-sm text-slate-600">
+                      {masterPrompts.length} prompt{masterPrompts.length === 1 ? "" : "s"} — text prompts with a Copy button
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPnView("niche")}
+                    className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
+                  >
+                    <span className="block text-base font-bold text-navy">All Niche</span>
+                    <span className="mt-1 block text-sm text-slate-600">
+                      {nichePdfs.length} PDF{nichePdfs.length === 1 ? "" : "s"} — niche PDF files students can download
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : pnView === "master" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={backToPnOptions}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
+                >
+                  ← All prompt boxes
+                </button>
+                <h3 className="mt-4 text-lg font-bold text-navy">Master Prompt ({masterPrompts.length})</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Add a text prompt here — it appears under the Prompt Engineering box for all contributors, with a Copy button.
+                </p>
+                <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-prompt-title">Prompt title</label>
+                  <input
+                    id="admin-prompt-title"
+                    type="text"
+                    value={pnTitle}
+                    onChange={(e) => setPnTitle(e.target.value)}
+                    placeholder="Example: Christmas product photo prompt"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-prompt-text">Prompt text</label>
+                  <textarea
+                    id="admin-prompt-text"
+                    value={pnPromptText}
+                    onChange={(e) => setPnPromptText(e.target.value)}
+                    rows={6}
+                    placeholder="Write the full prompt contributors will copy…"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  {pnError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{pnError}</p>}
+                  {pnSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{pnSaved}</p>}
+                  <button type="button" onClick={addMasterPrompt} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                    {pnBusy ? "Adding…" : "Add master prompt"}
+                  </button>
+                </div>
+                {masterPrompts.length === 0 ? (
+                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No master prompts yet.</p>
+                ) : (
+                  <div className="mt-8 space-y-3">
+                    {masterPrompts.map((p) => (
+                      <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <p className="font-semibold text-navy">{p.title}</p>
+                          <button type="button" disabled={deletingPnId === p.id} onClick={() => deleteMasterPrompt(p.id, p.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                            {deletingPnId === p.id ? "Deleting…" : "Delete"}
+                          </button>
+                        </div>
+                        <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{p.prompt_text}</p>
+                        <p className="mt-2 text-xs text-slate-500">{new Date(p.created_at).toLocaleDateString("en-GB")}</p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={backToPnOptions}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
+                >
+                  ← All prompt boxes
+                </button>
+                <h3 className="mt-4 text-lg font-bold text-navy">All Niche ({nichePdfs.length})</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Upload a niche PDF here — it appears under the Prompt Engineering box for all students, with a Download button.
+                </p>
+                <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-niche-title">PDF title</label>
+                  <input
+                    id="admin-niche-title"
+                    type="text"
+                    value={pnTitle}
+                    onChange={(e) => setPnTitle(e.target.value)}
+                    placeholder="Example: Christmas niche guide"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  <label className="mt-4 block text-sm font-semibold text-navy">PDF file</label>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                      Choose a PDF file
+                      <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
+                    </label>
+                    {pnFileName && <span className="text-xs text-slate-500">Loaded: {pnFileName}</span>}
+                  </div>
+                  {pnError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{pnError}</p>}
+                  {pnSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{pnSaved}</p>}
+                  <button type="button" onClick={uploadNichePdf} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                    {pnBusy ? "Uploading…" : "Upload niche PDF"}
+                  </button>
+                </div>
+                {nichePdfs.length === 0 ? (
+                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No niche PDFs yet.</p>
+                ) : (
+                  <div className="mt-8 space-y-3">
+                    {nichePdfs.map((pdf) => (
+                      <article key={pdf.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div>
+                          <p className="font-semibold text-navy">{pdf.title}</p>
+                          <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
+                        </div>
+                        <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteNichePdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingPnId === pdf.id ? "Deleting…" : "Delete"}
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </>
             )}
           </>)}
