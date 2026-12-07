@@ -64,7 +64,7 @@ export async function getDailyLimit(
 /** Quota kinds the server-side RPCs understand (supabase-quota-enforcement.sql). */
 export type QuotaKind = "metadata" | "video" | "event-calendar" | "prompt-engineering" | "image-to-prompt";
 
-export type QuotaCheckResult = { allowed: boolean; used: number | null; limit: number };
+export type QuotaCheckResult = { allowed: boolean; used: number | null; limit: number; reason: string | null };
 
 /**
  * Call the server-side check_quota RPC. Returns null when the RPC
@@ -79,12 +79,16 @@ export async function checkQuotaRpc(
   try {
     const { data, error } = await supabase.rpc("check_quota", { p_kind: kind });
     if (error || !data) return null;
-    const r = data as { allowed?: unknown; used?: unknown; limit?: unknown };
+    const r = data as { allowed?: unknown; used?: unknown; limit?: unknown; reason?: unknown };
     if (typeof r.allowed !== "boolean") return null;
     return {
       allowed: r.allowed,
       used: typeof r.used === "number" ? r.used : null,
       limit: typeof r.limit === "number" ? r.limit : DEFAULT_DAILY_METADATA_LIMIT,
+      // The server's refusal reason (e.g. 'paid_only' for video on a
+      // Free plan) — callers use it to show the right message instead
+      // of a generic limit text.
+      reason: typeof r.reason === "string" ? r.reason : null,
     };
   } catch {
     return null;
@@ -213,7 +217,7 @@ export type DailyQuota = {
    * check cannot be read, a Free user is NOT allowed — the action is
    * blocked instead of being let through on a guess.
    */
-  checkLimit: () => Promise<{ allowed: boolean; used: number | null; limit: number }>;
+  checkLimit: () => Promise<{ allowed: boolean; used: number | null; limit: number; reason: string | null }>;
   /** Re-read today's count from the DB. Returns the fresh count (null = unknown). */
   refreshUsage: () => Promise<number | null>;
   /** Record one successful generation (once per generateOne success). */
@@ -286,21 +290,22 @@ export function useDailyQuota(): DailyQuota {
     allowed: boolean;
     used: number | null;
     limit: number;
+    reason: string | null;
   }> => {
     const supabase = getSupabase();
     const id = userIdRef.current;
     const lim = limitRef.current;
     if (!supabase || !id || !isFreeRef.current) {
-      return { allowed: true, used: usedRef.current, limit: lim };
+      return { allowed: true, used: usedRef.current, limit: lim, reason: null };
     }
     // N3 fail-closed: a missing/erroring server check blocks a Free
     // user instead of letting the action through on a guess.
     const result = await checkQuotaRpc(supabase, "metadata");
     if (result === null) {
-      return { allowed: false, used: usedRef.current, limit: lim };
+      return { allowed: false, used: usedRef.current, limit: lim, reason: null };
     }
     if (result.used !== null) setUsed(result.used);
-    return { allowed: result.allowed, used: result.used, limit: result.limit };
+    return { allowed: result.allowed, used: result.used, limit: result.limit, reason: result.reason };
   }, []);
 
   const recordOne = useCallback(async (): Promise<boolean> => {

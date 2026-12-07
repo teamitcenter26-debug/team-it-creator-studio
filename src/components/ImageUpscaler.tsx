@@ -106,11 +106,18 @@ export default function ImageUpscaler() {
    * The only upscale entry point: checks the Free daily quota
    * server-side before upscaling, and records one use after a
    * successful upscale. Paid/owner users skip the gate entirely.
-   * A failed quota check blocks the upscale (fail closed) instead
-   * of letting it through on a guess; a too-large image costs
-   * nothing because runUpscale returns false and nothing is recorded.
+   * The plan is read BEFORE the button can act (2026-12-07): while
+   * the plan is still loading (planKnown false) the upscale is
+   * refused instead of running uncounted on a guess — a failed
+   * quota check blocks the upscale (fail closed). A too-large image
+   * costs nothing because runUpscale returns false and nothing is
+   * recorded.
    */
   const gatedUpscale = useCallback(async (img: HTMLImageElement, f: number, doSharpen: boolean) => {
+    if (!quota.planKnown) {
+      setError("Checking your plan — please wait a moment, then try again.");
+      return;
+    }
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
@@ -250,7 +257,7 @@ export default function ImageUpscaler() {
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={applySettings} disabled={!hasImage || busy} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+          <button type="button" onClick={applySettings} disabled={!hasImage || busy || !quota.planKnown} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
             {busy ? "Upscaling…" : "Upscale image"}
           </button>
           <button type="button" onClick={download} disabled={!hasImage} className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">

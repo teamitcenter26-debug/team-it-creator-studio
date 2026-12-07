@@ -3087,13 +3087,18 @@ export default function MotionStudio() {
       );
       return;
     }
-    // Free-plan monthly limit: check fresh from the DB before queuing.
-    // Paid users and the owner skip the gate entirely. When the usage
-    // table is missing the gate stays open — the limit cannot work
-    // until supabase-video-limit.sql is run.
+    // Free-plan gate: check fresh from the DB before queuing. Video
+    // Studio is paid-only (owner, 2026-12-06; server backstop M2,
+    // 2026-12-07) — a Free user gets reason 'paid_only' from the
+    // server and must see "paid feature", never the old monthly-limit
+    // text. Paid users and the owner skip the gate entirely.
     const check = await videoQuota.checkLimit();
     if (!check.allowed) {
-      setError(`You have reached this month's free limit of ${check.limit} videos. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`);
+      setError(
+        check.reason === "paid_only"
+          ? "Video Studio is a paid feature — upgrade to a paid plan to render videos."
+          : `You have reached this month's free limit of ${check.limit} videos. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`,
+      );
       return;
     }
     const dims = getExportDimensions(resolution, ratio);
@@ -3305,12 +3310,19 @@ export default function MotionStudio() {
       let stream: MediaStream | null = null;
       let off: HTMLCanvasElement | null = null;
       try {
-        // Free-plan monthly limit, re-checked before each render, so a
-        // queue stops the moment the quota is exhausted mid-queue
-        // (e.g. 1 left, 3 queued → 1 renders, the rest fail here).
+        // Free-plan gate, re-checked before each render, so a queue
+        // stops the moment the quota is exhausted mid-queue. A Free
+        // user gets reason 'paid_only' (Video Studio is paid-only) —
+        // show that, never the old monthly-limit text.
         const check = await videoQuota.checkLimit();
         if (!check.allowed) {
-          setJob({ status: "failed", error: `Monthly free limit of ${check.limit} videos reached. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.` });
+          setJob({
+            status: "failed",
+            error:
+              check.reason === "paid_only"
+                ? "Video Studio is a paid feature — upgrade to a paid plan to render videos."
+                : `Monthly free limit of ${check.limit} videos reached. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`,
+          });
           return;
         }
         const s = job.settings;
@@ -4282,17 +4294,13 @@ export default function MotionStudio() {
               Renders run one at a time, in order. Keep this tab visible while rendering. Each video downloads directly when
               its render finishes.
             </p>
-            {/* Free-plan monthly video usage (paid plans are unlimited). */}
+            {/* Free-plan video usage — Video Studio is paid-only, so a
+                Free user sees the paid notice, never a monthly count. */}
             {videoQuota.isFree && (
-              <p className="mt-2 text-xs font-semibold text-slate-300">
-                This month: {videoQuota.used === null ? "—" : videoQuota.used} / {videoQuota.limit} videos
-              </p>
-            )}
-            {videoQuota.isFree && videoQuota.used !== null && videoQuota.used >= videoQuota.limit && (
-              <p className="mt-1 text-xs text-slate-400">
-                Free monthly limit reached —{" "}
+              <p className="mt-2 text-xs text-slate-400">
+                Video Studio is a paid feature —{" "}
                 <Link href="/pricing" className="font-semibold text-cyan hover:underline">
-                  upgrade to a paid plan for unlimited videos →
+                  upgrade to a paid plan to render videos →
                 </Link>
               </p>
             )}

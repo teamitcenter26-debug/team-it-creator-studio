@@ -12,8 +12,11 @@ import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
  * ToolGate on /video-studio blocks them first. The hook is kept as
  * a backstop (and for the owner/paid unlimited path), not removed.
  *
- * - FREE plan: 10 video renders per calendar month, then auto-lock
- *   until the 1st of next month (or until they buy a paid plan).
+ * - FREE plan: NO video renders at all — Video Studio is paid-only
+ *   (owner, 2026-12-06; server backstop M2, 2026-12-07: check_quota
+ *   returns allowed:false, reason 'paid_only'). The old 10/month Free
+ *   allowance is gone; the 'paid_only' reason is surfaced to the user
+ *   so the message says "paid feature", not "monthly limit reached".
  * - PAID plans ('1 Month' / '3 Months' / '6 Months' / '12 Months'):
  *   UNLIMITED videos, no monthly cap. The owner account is unlimited
  *   too (his own profile plan is 'Free', but he must be able to use
@@ -145,7 +148,7 @@ export type MonthlyVideoQuota = {
    * server-side check cannot be read, a Free user is NOT allowed.
    * Returns the fresh count too.
    */
-  checkLimit: () => Promise<{ allowed: boolean; used: number | null; limit: number }>;
+  checkLimit: () => Promise<{ allowed: boolean; used: number | null; limit: number; reason: string | null }>;
   /** Re-read this month's count from the DB. Returns the fresh count (null = unknown). */
   refreshUsage: () => Promise<number | null>;
   /** Record one successful render (no-op for paid/owner users). */
@@ -229,21 +232,22 @@ export function useMonthlyVideoQuota(): MonthlyVideoQuota {
     allowed: boolean;
     used: number | null;
     limit: number;
+    reason: string | null;
   }> => {
     const supabase = getSupabase();
     const id = userIdRef.current;
     const lim = limitRef.current;
     if (!supabase || !id || !isFreeRef.current) {
-      return { allowed: true, used: usedRef.current, limit: lim };
+      return { allowed: true, used: usedRef.current, limit: lim, reason: null };
     }
     // N3 fail-closed: a missing/erroring server check blocks a Free
     // user instead of letting the render through on a guess.
     const result = await checkQuotaRpc(supabase, "video");
     if (result === null) {
-      return { allowed: false, used: usedRef.current, limit: lim };
+      return { allowed: false, used: usedRef.current, limit: lim, reason: null };
     }
     if (result.used !== null) setUsed(result.used);
-    return { allowed: result.allowed, used: result.used, limit: result.limit };
+    return { allowed: result.allowed, used: result.used, limit: result.limit, reason: result.reason };
   }, []);
 
   const recordOne = useCallback(async (): Promise<boolean> => {
