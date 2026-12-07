@@ -86,7 +86,11 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     return (
       <>
         <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          {/* Owner (2026-12-07, voice call): the admin header is
+            left-aligned — the "Team IT Creator Studio / Admin" brand
+            sits on the left side, and the Sign out button sits
+            directly under it (not on the right side). */}
+          <div className="flex flex-col items-start gap-2 px-4 py-3 sm:px-6 lg:px-8">
             {/* Owner (2026-12-06): clicking the logo in the admin header
               returns to the admin home — Overview open, top of page — no
               matter which tab is open. The Link to /admin is a no-op when

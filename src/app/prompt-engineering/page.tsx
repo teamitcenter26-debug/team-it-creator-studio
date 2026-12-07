@@ -36,11 +36,12 @@ export default function PromptEngineeringPage() {
                   2026-12-07): two clickable boxes under the Prompt
                   Engineering box, inside the same ToolGate — any
                   signed-in user with an active plan (Free included).
-                  Master Prompt shows the owner's text prompts with a
-                  Copy button each; All Niche shows the owner's niche
-                  PDFs with a Download button each. One click opens a
-                  box, one click closes it. Each box's list renders
-                  only when it has at least one item.
+                  Both boxes hold the owner's PDF files with a
+                  Download button each (Master Prompt works exactly
+                  like All Niche, only its box keeps the name
+                  "Master Prompt" — owner, 2026-12-07). One click
+                  opens a box, one click closes it. Each box's list
+                  renders only when it has at least one item.
                 */}
                 <MasterPromptBox />
                 <NichePdfBox />

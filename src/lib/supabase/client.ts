@@ -52,11 +52,24 @@ export type Script = {
   created_at: string;
 };
 
-/** One text prompt the owner adds for contributors (public.master_prompts table). */
+/** One text prompt the owner adds for contributors (public.master_prompts table).
+ *  No longer read anywhere (owner, 2026-12-07 ~20:36 — Master Prompt is
+ *  now a PDF box like All Niche); the table stays in the database. */
 export type MasterPrompt = {
   id: string;
   title: string;
   prompt_text: string;
+  created_at: string;
+};
+
+/** One Master Prompt PDF the owner uploads for students (public.master_prompt_pdfs table).
+ *  Same shape as NichePdf — Master Prompt works exactly like All Niche,
+ *  only the box keeps its name "Master Prompt" (owner, 2026-12-07). */
+export type MasterPromptPdf = {
+  id: string;
+  title: string;
+  file_path: string;
+  file_size: number | null;
   created_at: string;
 };
 

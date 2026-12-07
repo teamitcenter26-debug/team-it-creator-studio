@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
-import { getSupabase, type CertificateRecord, type ClassPayment, type MasterPrompt, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassPayment, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -369,18 +369,18 @@ export default function AdminDashboardPage() {
   const vectorScripts = scripts.filter((s) => s.category !== "photoshop");
   const photoshopScripts = scripts.filter((s) => s.category === "photoshop");
   const viewScripts = sView === "photoshop" ? photoshopScripts : vectorScripts;
-  // Master Prompt + All Niche PDFs (owner, 2026-12-07): the owner adds
-  // text prompts and uploads niche PDFs here; they show under the
-  // Prompt Engineering box for students. One section, two sub-views —
-  // same two-option landing as Scripts.
-  const [masterPrompts, setMasterPrompts] = useState<MasterPrompt[]>([]);
+  // Master Prompt + All Niche PDFs (owner, 2026-12-07): the owner
+  // uploads PDF files here; they show under the Prompt Engineering
+  // box for students. One section, two sub-views — same two-option
+  // landing as Scripts. Master Prompt works exactly like All Niche,
+  // only its box keeps the name "Master Prompt" (owner, 2026-12-07).
+  const [masterPromptPdfs, setMasterPromptPdfs] = useState<MasterPromptPdf[]>([]);
   const [promptsMissing, setPromptsMissing] = useState(false);
   const [nichePdfs, setNichePdfs] = useState<NichePdf[]>([]);
   const [nichesMissing, setNichesMissing] = useState(false);
   // Which box is open: null = the two options (Master Prompt / All Niche).
   const [pnView, setPnView] = useState<"master" | "niche" | null>(null);
   const [pnTitle, setPnTitle] = useState("");
-  const [pnPromptText, setPnPromptText] = useState("");
   const [pnFile, setPnFile] = useState<File | null>(null);
   const [pnFileName, setPnFileName] = useState("");
   const [pnError, setPnError] = useState("");
@@ -599,18 +599,18 @@ export default function AdminDashboardPage() {
     } else {
       setScripts((scriptData as Script[]) || []);
     }
-    // Master prompts + niche PDFs: a missing table leaves the list
+    // Master Prompt PDFs + niche PDFs: a missing table leaves the list
     // empty instead of breaking the dashboard.
     const { data: promptData, error: promptFetchError } = await supabase
-      .from("master_prompts")
-      .select("id, title, prompt_text, created_at")
+      .from("master_prompt_pdfs")
+      .select("id, title, file_path, file_size, created_at")
       .order("created_at", { ascending: false });
     if (promptFetchError) {
       if (isMissingTableError(promptFetchError.message)) {
         setPromptsMissing(true);
       }
     } else {
-      setMasterPrompts((promptData as MasterPrompt[]) || []);
+      setMasterPromptPdfs((promptData as MasterPromptPdf[]) || []);
     }
     const { data: nicheData, error: nicheFetchError } = await supabase
       .from("niche_pdfs")
@@ -1323,10 +1323,10 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     const { data, error: fetchError } = await supabase
-      .from("master_prompts")
-      .select("id, title, prompt_text, created_at")
+      .from("master_prompt_pdfs")
+      .select("id, title, file_path, file_size, created_at")
       .order("created_at", { ascending: false });
-    if (!fetchError && data) setMasterPrompts(data as MasterPrompt[]);
+    if (!fetchError && data) setMasterPromptPdfs(data as MasterPromptPdf[]);
     else if (fetchError && isMissingTableError(fetchError.message)) setPromptsMissing(true);
   };
 
@@ -1599,10 +1599,9 @@ export default function AdminDashboardPage() {
     setScripts(scripts.filter((s) => s.id !== id));
   };
 
-  /** Clear the Prompts & Niches form (title, prompt text, file, messages). */
+  /** Clear the Prompts & Niches form (title, file, messages). */
   const clearPnForm = () => {
     setPnTitle("");
-    setPnPromptText("");
     setPnFile(null);
     setPnFileName("");
     setPnError("");
@@ -1634,54 +1633,74 @@ export default function AdminDashboardPage() {
     if (!pnTitle) setPnTitle(file.name.replace(/\.pdf$/i, "").replace(/[-_]+/g, " "));
   };
 
-  /** Add a Master Prompt (owner only) — title + prompt text, no file. */
-  const addMasterPrompt = async () => {
+  /** Upload a Master Prompt PDF (owner only) — title + PDF file.
+   *  Same as All Niche, only the box keeps the name "Master Prompt"
+   *  (owner, 2026-12-07). The file goes to the private
+   *  master-prompt-pdfs Storage bucket under a random name. */
+  const uploadMasterPromptPdf = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!pnTitle.trim()) {
-      setPnError("Give the prompt a title first.");
+      setPnError("Give the PDF a title first.");
       return;
     }
-    if (!pnPromptText.trim()) {
-      setPnError("Write the prompt text first.");
+    if (!pnFile) {
+      setPnError("Choose the PDF file first.");
       return;
     }
     setPnError("");
     setPnSaved("");
     setPnBusy(true);
-    const { error } = await supabase.from("master_prompts").insert({
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("master-prompt-pdfs")
+      .upload(path, pnFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setPnBusy(false);
+      setPnError(
+        /not found|bucket/i.test(uploadError.message)
+          ? "Master Prompt PDF storage is not set up yet — run supabase-master-prompt-pdfs.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("master_prompt_pdfs").insert({
       title: pnTitle.trim(),
-      prompt_text: pnPromptText.trim(),
+      file_path: path,
+      file_size: pnFile.size,
     });
     setPnBusy(false);
     if (error) {
-      if (isMissingTableError(error.message)) {
-        setPromptsMissing(true);
-        setPnError("The master prompts table is not set up yet. Run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then try again.");
-      } else {
-        setPnError(error.message);
-      }
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned PDF behind.
+      await supabase.storage.from("master-prompt-pdfs").remove([path]);
+      if (isMissingTableError(error.message)) setPromptsMissing(true);
+      else setPnError(error.message);
       return;
     }
-    setPnSaved(`Master prompt “${pnTitle.trim()}” added — contributors see it under the Prompt Engineering box.`);
+    setPnSaved(`Master Prompt PDF “${pnTitle.trim()}” uploaded — students see it under the Prompt Engineering box.`);
     setPnTitle("");
-    setPnPromptText("");
+    setPnFile(null);
+    setPnFileName("");
     await loadPromptsOnly();
   };
 
-  /** Delete a Master Prompt (owner only). */
-  const deleteMasterPrompt = async (id: string, title: string) => {
-    if (!window.confirm(`Delete the master prompt “${title}”? Contributors will no longer see it.`)) return;
+  /** Delete a Master Prompt PDF (owner only) — row and file together. */
+  const deleteMasterPromptPdf = async (pdf: MasterPromptPdf) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    setDeletingPnId(id);
-    const { error } = await supabase.from("master_prompts").delete().eq("id", id);
+    if (!window.confirm(`Delete the Master Prompt PDF “${pdf.title}”? Students will no longer be able to download it.`)) return;
+    setPnError("");
+    setDeletingPnId(pdf.id);
+    await supabase.storage.from("master-prompt-pdfs").remove([pdf.file_path]);
+    const { error } = await supabase.from("master_prompt_pdfs").delete().eq("id", pdf.id);
     setDeletingPnId(null);
     if (error) {
       setPnError(error.message);
       return;
     }
-    setMasterPrompts(masterPrompts.filter((p) => p.id !== id));
+    setPnSaved("Master Prompt PDF deleted.");
+    await loadPromptsOnly();
   };
 
   /** Upload a niche PDF (owner only) — title + PDF file. The file goes
@@ -3005,12 +3024,12 @@ export default function AdminDashboardPage() {
           {activeTab === "promptsNiches" && (<>
             {(promptsMissing || nichesMissing) && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompt-pdfs.sql (Master Prompt) and supabase-master-prompts-niches.sql (All Niche) in the Supabase dashboard (SQL Editor), then reload this page.
               </p>
             )}
             {pnView === null ? (
               <>
-                <p className="text-sm text-slate-600">Two boxes under the Prompt Engineering box — open one to add content students see there. Master Prompt holds text prompts; All Niche holds PDF files.</p>
+                <p className="text-sm text-slate-600">Two boxes under the Prompt Engineering box — open one to add content students see there. Both hold PDF files students can download.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
@@ -3019,7 +3038,7 @@ export default function AdminDashboardPage() {
                   >
                     <span className="block text-base font-bold text-navy">Master Prompt</span>
                     <span className="mt-1 block text-sm text-slate-600">
-                      {masterPrompts.length} prompt{masterPrompts.length === 1 ? "" : "s"} — text prompts with a Copy button
+                      {masterPromptPdfs.length} PDF{masterPromptPdfs.length === 1 ? "" : "s"} — master prompt PDF files students can download
                     </span>
                   </button>
                   <button
@@ -3043,49 +3062,47 @@ export default function AdminDashboardPage() {
                 >
                   ← All prompt boxes
                 </button>
-                <h3 className="mt-4 text-lg font-bold text-navy">Master Prompt ({masterPrompts.length})</h3>
+                <h3 className="mt-4 text-lg font-bold text-navy">Master Prompt ({masterPromptPdfs.length})</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Add a text prompt here — it appears under the Prompt Engineering box for all contributors, with a Copy button.
+                  Upload a master prompt PDF here — it appears under the Prompt Engineering box for all students, with a Download button.
                 </p>
                 <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-prompt-title">Prompt title</label>
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-prompt-title">PDF title</label>
                   <input
                     id="admin-prompt-title"
                     type="text"
                     value={pnTitle}
                     onChange={(e) => setPnTitle(e.target.value)}
-                    placeholder="Example: Christmas product photo prompt"
+                    placeholder="Example: Christmas master prompt guide"
                     className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                   />
-                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-prompt-text">Prompt text</label>
-                  <textarea
-                    id="admin-prompt-text"
-                    value={pnPromptText}
-                    onChange={(e) => setPnPromptText(e.target.value)}
-                    rows={6}
-                    placeholder="Write the full prompt contributors will copy…"
-                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-                  />
+                  <label className="mt-4 block text-sm font-semibold text-navy">PDF file</label>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                      Choose a PDF file
+                      <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
+                    </label>
+                    {pnFileName && <span className="text-xs text-slate-500">Loaded: {pnFileName}</span>}
+                  </div>
                   {pnError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{pnError}</p>}
                   {pnSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{pnSaved}</p>}
-                  <button type="button" onClick={addMasterPrompt} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                    {pnBusy ? "Adding…" : "Add master prompt"}
+                  <button type="button" onClick={uploadMasterPromptPdf} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                    {pnBusy ? "Uploading…" : "Upload master prompt PDF"}
                   </button>
                 </div>
-                {masterPrompts.length === 0 ? (
-                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No master prompts yet.</p>
+                {masterPromptPdfs.length === 0 ? (
+                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No master prompt PDFs yet.</p>
                 ) : (
                   <div className="mt-8 space-y-3">
-                    {masterPrompts.map((p) => (
-                      <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <p className="font-semibold text-navy">{p.title}</p>
-                          <button type="button" disabled={deletingPnId === p.id} onClick={() => deleteMasterPrompt(p.id, p.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                            {deletingPnId === p.id ? "Deleting…" : "Delete"}
-                          </button>
+                    {masterPromptPdfs.map((pdf) => (
+                      <article key={pdf.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div>
+                          <p className="font-semibold text-navy">{pdf.title}</p>
+                          <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
                         </div>
-                        <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{p.prompt_text}</p>
-                        <p className="mt-2 text-xs text-slate-500">{new Date(p.created_at).toLocaleDateString("en-GB")}</p>
+                        <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteMasterPromptPdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingPnId === pdf.id ? "Deleting…" : "Delete"}
+                        </button>
                       </article>
                     ))}
                   </div>
