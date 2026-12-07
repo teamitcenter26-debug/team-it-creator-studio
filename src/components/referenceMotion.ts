@@ -191,6 +191,33 @@ export function sceneIsUsable(scene: ObservedScene | null | undefined): scene is
 }
 
 /**
+ * The scene's own timeline length, in seconds — the latest end time
+ * (start + dur) of any element.
+ *
+ * Element timings are described in seconds within the OBSERVED clip
+ * (a reference video is typically ~10 s), while the export is 30 s
+ * or more. Feeding the export clock (0..30 s) straight in finishes
+ * every element in the first seconds and the rest of the export is
+ * one frozen frame (owner, voice call 2026-12-07: a 30 s chart
+ * export stopped moving after ~3.5 s). The caller scales the scene's
+ * timeline across the export instead — `t * sceneTimelineEnd` — so
+ * the observed animation plays out over the whole clip: bars rise
+ * one after another, the trend line draws progressively, and the
+ * final state is reached at the end.
+ *
+ * The scale is the latest ELEMENT end, not scene.duration: a scene
+ * usually has trailing static time (e.g. elements end at 3.5 s of a
+ * 10 s clip), and scaling by the clip length would still leave the
+ * tail of the export frozen.
+ */
+export function sceneTimelineEnd(scene: ObservedScene): number {
+  let end = 0;
+  for (const el of scene.elements) end = Math.max(end, el.start + el.dur);
+  if (!(end > 0)) end = scene.duration;
+  return Math.max(end, 0.1);
+}
+
+/**
  * Effective draw style for one frame.
  *
  * Reference Match with no usable observed scene must NEVER render a
