@@ -13,8 +13,6 @@ import {
   type ApiImage,
 } from "@/lib/gemini";
 import { callWithProvider, MistralQuotaError, type AiProvider } from "@/lib/mistral";
-import { callAdminGeminiFallback } from "@/lib/geminiFallback";
-import { getSupabase } from "@/lib/supabase/client";
 import {
   cleanKeywordList,
   parseMetadata,
@@ -53,11 +51,9 @@ type MetaFile = {
   removedKeywords: string[];
   /** Non-fatal notes from parsing/validation (e.g. fewer keywords than requested, no description). */
   warning: string;
-  /** True when this file's metadata came from the owner's admin key
-   * (fallback) instead of the contributor's own key — shown on the
-   * card itself, not as a global banner (2026-12-06 batch failure:
-   * the global note stayed visible after later files failed). */
-  usedFallback: boolean;
+  // Gate 2 (CH-54): the admin-key fallback is REMOVED, so there is
+  // no `usedFallback` field any more — a file's metadata comes only
+  // from the contributor's own key.
   error: string;
 };
 
@@ -228,7 +224,7 @@ export default function MetadataStudio({
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setFiles((prev) => [
       ...prev,
-      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", usedFallback: false, error: "" },
+      { id, name, mime, dataUrl, apiImage: null, status: "ready", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" },
     ]);
     void prepareForApi(dataUrl)
       .then((prepared) => updateFile(id, { apiImage: prepared }))
@@ -280,15 +276,11 @@ export default function MetadataStudio({
 
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    // Admin-key fallback (owner decision 2026-12-03 ~18:06): on the
-    // Gemini path only, the owner's paid admin key is tried once —
-    // after the contributor's own key pool has failed entirely. The
-    // Mistral path has no fallback (the admin key is a Gemini key).
-    const fallback =
-      provider === "gemini"
-        ? () => callAdminGeminiFallback(getSupabase(), instruction, file.apiImage, signal)
-        : undefined;
-    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal, fallback);
+    // Gate 2 (CH-54): the admin-key fallback is REMOVED. Generation
+    // uses the contributor's own key pool only (callWithProvider →
+    // callGeminiWithPoolOnly on the Gemini path); a failed own key
+    // is an error, never a silent substitution with the owner's key.
+    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
     // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
     // VALIDATE before anything is shown as a success. A reply with no
     // title or no keywords is an error, never a "Done" card.
@@ -332,7 +324,6 @@ export default function MetadataStudio({
       rotated: result.rotated,
       rotatedFromMasked: result.rotatedFromMasked,
       retried: result.retried,
-      usedFallback: result.usedFallback,
       provider: result.provider,
     };
   };
@@ -454,11 +445,8 @@ export default function MetadataStudio({
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
-          // A file saved by the owner's admin key is noted on its own
-          // card (f.usedFallback) — the old global banner stayed
-          // visible after later files failed, so it is not set here
-          // any more. Rotation to another own key is still a global
-          // note: it describes the whole batch's key situation.
+          // Rotation to another own key is still a global note: it
+          // describes the whole batch's key situation.
           if (result.rotated) {
             setPoolNote(
               `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
@@ -588,9 +576,6 @@ export default function MetadataStudio({
     updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
     try {
       const result = await generateOne(file, instruction, controller.signal);
-      // A file saved by the owner's admin key is noted on its own card
-      // (f.usedFallback) — no global banner here any more (see
-      // runOneFile in generateAll).
       if (result.rotated) {
         setPoolNote(
           `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
@@ -1255,11 +1240,6 @@ export default function MetadataStudio({
                     {f.dropped.length > 0 && (
                       <p className="mt-2 text-sm text-amber-300">
                         {f.dropped.length} keyword(s) left out — {p.name} allows {p.keywordCap}. Dropped: {f.dropped.join(", ")}
-                      </p>
-                    )}
-                    {f.usedFallback && (
-                      <p className="mt-2 rounded-md bg-cyan/10 px-3 py-2 text-sm font-medium text-cyan-200">
-                        This file used the owner&apos;s admin key — it only lifts Google&apos;s limit for this generation, it does not unlock features.
                       </p>
                     )}
                   </div>

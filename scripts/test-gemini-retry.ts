@@ -6,6 +6,13 @@
  * is stubbed with a fake, so a batch can be driven through transient
  * 429s, daily-quota 429s and 503s on purpose.
  *
+ * Gate 2 (CH-54/CH-55, 2026-12-07): the admin-key fallback is
+ * REMOVED, so the two fallback tests ("upstream_timeout envelope…",
+ * "non-2xx invoke error…") were deleted with the code they tested
+ * (the deleted client fallback module) and replaced by two pool-only tests
+ * for the new honest error. scripts/test-gemini-fallback.ts was
+ * deleted for the same reason. Test count stays 26.
+ *
  * Run:
  *   npx tsc scripts/test-gemini-retry.ts --module commonjs --target es2022 \
  *     --moduleResolution node --lib es2022,dom --skipLibCheck \
@@ -17,6 +24,7 @@
  */
 import {
   callGeminiWithPool,
+  callGeminiWithPoolOnly,
   clearKeyCooldownsForTests,
   geminiRetryDelayMs,
   getKeyCooldownUntil,
@@ -27,11 +35,10 @@ import {
   GeminiTimeoutError,
 } from "../src/lib/gemini";
 import { callMistralWithPool, MistralTimeoutError } from "../src/lib/mistral";
-import { callAdminGeminiFallback, GeminiFallbackError } from "../src/lib/geminiFallback";
 import { getAdminGeminiKey, setAdminGeminiKey } from "../src/lib/adminGeminiKey";
 
 type Scripted = { status: number; body?: unknown; retryAfter?: string; throwTimeout?: boolean; throwAbort?: boolean };
-type Call = { url: string; auth: string | null };
+type Call = { url: string; auth: string | null; googKey: string | null };
 
 let calls: Call[] = [];
 let script: Scripted[] = [];
@@ -49,7 +56,11 @@ function mockResponse(s: Scripted): unknown {
 
 function installFetch(): void {
   (globalThis as unknown as { fetch: unknown }).fetch = async (url: string, init?: { headers?: Record<string, string> }) => {
-    calls.push({ url, auth: init?.headers?.Authorization ?? null });
+    calls.push({
+      url,
+      auth: init?.headers?.Authorization ?? null,
+      googKey: init?.headers?.["x-goog-api-key"] ?? null,
+    });
     const next = script.shift();
     if (!next) throw new Error(`fetch called with no scripted response left (url=${url})`);
     // A timeout aborts fetch with DOMException "TimeoutError"
@@ -104,10 +115,14 @@ function dailyBody(): unknown {
   };
 }
 
-/** Which key a recorded call used: Gemini puts it in the URL, Mistral in the Authorization header. */
+/** Which key a recorded call used: Gemini puts it in the x-goog-api-key header
+ * (P5 moved it out of the ?key= URL param — the header must never appear in
+ * a URL, so the old ?key= check is kept only as a legacy fallback),
+ * Mistral in the Authorization header. */
 function keyOf(call: Call): string {
   const m = /[?&]key=([^&]+)/.exec(call.url);
   if (m) return decodeURIComponent(m[1]!);
+  if (call.googKey) return call.googKey;
   return (call.auth ?? "").replace(/^Bearer /, "");
 }
 
@@ -476,48 +491,38 @@ async function main(): Promise<void> {
     assert(calls.length === 4, `1 + 3 retries = 4 calls, got ${calls.length}`);
   });
 
-  await test("fallback: upstream_timeout envelope maps to the slow-Google message, not unreachable", async () => {
-    // 2026-12-06 batch failure: the Edge Function mapped its own
-    // upstream Google timeout to code "unreachable", and the client
-    // blamed the owner's internet. The server now returns
-    // "upstream_timeout" and the client reports it as slow Google.
-    const client = {
-      functions: {
-        invoke: async (_name: string, _opts: unknown) => ({
-          data: { ok: false, status: 504, error: "upstream_timeout", detail: "Google took too long to answer the admin key." },
-          error: null,
-        }),
-      },
-    };
+  await test("pool-only (Gate 2, CH-54): own-key failure names the failure and says no other key is available", async () => {
+    // The admin-key fallback is REMOVED: when the contributor's own
+    // key fails, the error must name the own-key failure and point
+    // at API Key Settings — and must never mention the admin key.
+    script = [{ status: 400 }];
     let caught: unknown = null;
     try {
-      await callAdminGeminiFallback(client as never, "Describe this image.", null);
+      await callGeminiWithPoolOnly([{ id: "k1", key: "BADKEY" }], "k1", "Describe this image.", null);
     } catch (e) {
       caught = e;
     }
-    assert(caught instanceof GeminiFallbackError, "throws GeminiFallbackError");
-    assert((caught as GeminiFallbackError).code === "upstream_timeout", `code=${(caught as GeminiFallbackError).code}`);
-    assert((caught as GeminiFallbackError).message.includes("slow Google"), `slow-Google message, got: ${(caught as GeminiFallbackError).message}`);
+    assert(caught instanceof Error, "throws an Error");
+    const msg = (caught as Error).message;
+    assert(msg.startsWith("Your own key failed: Google rejected this API key"), `own-key failure named, got: ${msg}`);
+    assert(msg.includes("Add or fix your key in API Key Settings — no other key is available."), `API Key Settings direction, got: ${msg}`);
+    assert(!/admin key/i.test(msg), `no admin-key mention, got: ${msg}`);
+    assert(calls.length === 1, `one own-key attempt only, no fallback call, got ${calls.length} calls`);
   });
 
-  await test("fallback: non-2xx invoke error keeps the real error text", async () => {
-    const client = {
-      functions: {
-        invoke: async (_name: string, _opts: unknown) => ({
-          data: null,
-          error: new Error("Edge Function returned a non-2xx status code"),
-        }),
-      },
-    };
+  await test("pool-only (Gate 2, CH-54): empty pool tells the contributor to add a key in API Key Settings", async () => {
     let caught: unknown = null;
     try {
-      await callAdminGeminiFallback(client as never, "Describe this image.", null);
+      await callGeminiWithPoolOnly([], null, "Describe this image.", null);
     } catch (e) {
       caught = e;
     }
-    assert(caught instanceof GeminiFallbackError, "throws GeminiFallbackError");
-    assert((caught as GeminiFallbackError).code === "unreachable", `code=${(caught as GeminiFallbackError).code}`);
-    assert((caught as GeminiFallbackError).message.includes("non-2xx"), "message keeps the real invoke error");
+    assert(caught instanceof Error, "throws an Error");
+    const msg = (caught as Error).message;
+    assert(msg.includes("No Gemini API key is saved."), `empty-pool message, got: ${msg}`);
+    assert(msg.includes("API Key Settings"), `API Key Settings direction, got: ${msg}`);
+    assert(!/admin key/i.test(msg), `no admin-key mention, got: ${msg}`);
+    assert(calls.length === 0, `no call attempted with no key, got ${calls.length} calls`);
   });
 
   await test("admin Gemini key: read returns the stored key, null when missing", async () => {

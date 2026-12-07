@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   callGeminiWithPool,
@@ -22,10 +22,63 @@ import { ILLUSTRATIVE_STATS, type MotionPlan } from "@/lib/imageToMotion";
 import ImageToMotionStudio from "@/components/ImageToMotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
+// CH-01/CH-02/CH-46 (Gate 1 / P1): frame-index scheduler, read-back
+// verification, and the measured recorder flush.
+import { runFrameScheduler } from "@/lib/renderScheduler";
+import { verifyExportedVideo, type VerificationResult } from "@/lib/exportVerify";
+import { createRecorderFlushTracker } from "@/lib/motionExport";
+// CH-03/CH-04/CH-16…CH-20/CH-50/CH-53 (Gate 1 / P2): export
+// dimensions source of truth, duration floor, capability probe.
+import {
+  MIN_EXPORT_DURATION_SEC,
+  clampDurationSeconds,
+  getExportDimensions,
+  nearestPresetDuration,
+  validateDurationSeconds,
+  type ExportFormat,
+  type ExportRatio,
+  type ExportTier,
+} from "@/lib/renderConfig";
+import {
+  probeDecisionFor,
+  recordProbeDecision,
+  runRenderProbe,
+  type ProbeChoice,
+  type ProbeDecision,
+  type RenderProbeResult,
+} from "@/lib/renderProbe";
+import { MOV_NOT_AVAILABLE_REASON, getMovAvailability } from "@/lib/webcodecsExport";
+// CH-05/CH-06/CH-21/CH-22/CH-23/CH-24 (Gate 1 / P3): template
+// scorer, auto canvas, 3-phase timeline, constrained Random.
+import {
+  PHOTO_BEHAVIOUR,
+  bestTemplate,
+  pickRandomTemplate,
+  scoreTemplate,
+  subjectToSceneCategory,
+  type ScoreInput,
+  type TemplateScore,
+} from "@/lib/templateScore";
+import { autoCanvas } from "@/lib/autoCanvas";
+import { cameraSweep, loopPhase } from "@/lib/motionPhase";
+// CH-25/CH-30 (Gate 1 / P4): presentation-wait video sampler,
+// in-tab blob budget + live-URL cap.
+import { sampleVideoReference } from "@/lib/videoReferenceSampler";
+import {
+  BLOB_BUDGET_BYTES,
+  MAX_LIVE_OBJECT_URLS,
+  estimateRenderBytes,
+  formatBytes,
+  pickEvictionVictims,
+  wouldExceedBudget,
+} from "@/lib/renderBudget";
 
 export type MotionStyle = "zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "zoom-pan" | "drift" | "festive" | "starfield" | "bargraph" | "finchart" | "sale" | "eid" | "newyear" | "reference" | "infographic" | "tech" | "flow";
-type Ratio = "16:9" | "9:16" | "1:1";
-type Resolution = "720p" | "1080p" | "4k" | "square" | "portrait";
+type Ratio = "16:9" | "9:16" | "1:1" | "4:5";
+/** Resolution tiers only (CH-17, Gate 1 / P2) — Square/Portrait are
+    no longer independent entries; their sizes remain as the 1:1 and
+    9:16 ratios at 1080p via getExportDimensions. */
+type Resolution = ExportTier;
 type Filter = "all" | "canvas" | "presets";
 
 const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
@@ -48,28 +101,28 @@ const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
   { id: "newyear", name: "New Year Countdown", desc: "Numbers count down, then fireworks sparkles burst over the greeting — no photo needed." },
 ];
 
+/** Preview dimensions at the 720p tier (preview only — export
+    dimensions come from getExportDimensions, CH-18). */
 const RATIO_DIMS: Record<Ratio, { w: number; h: number }> = {
   "16:9": { w: 1280, h: 720 },
   "9:16": { w: 720, h: 1280 },
   "1:1": { w: 720, h: 720 },
+  "4:5": { w: 720, h: 900 },
 };
 
-/** The five export sizes, in the order the owner specified. 1080p is the
-    default; 4K unlocks only when the source supports it (see can4k). */
-const RESOLUTIONS: { id: Resolution; label: string; w: number; h: number; dims: string }[] = [
-  { id: "720p", label: "720p (1280×720)", w: 1280, h: 720, dims: "1280 × 720" },
-  { id: "1080p", label: "1080p (1920×1080)", w: 1920, h: 1080, dims: "1920 × 1080" },
-  { id: "4k", label: "4K UHD (3840×2160)", w: 3840, h: 2160, dims: "3840 × 2160" },
-  { id: "square", label: "Square (1080×1080)", w: 1080, h: 1080, dims: "1080 × 1080" },
-  { id: "portrait", label: "Portrait (1080×1920)", w: 1080, h: 1920, dims: "1080 × 1920" },
+/** Tier-only export sizes (CH-17): 720p / 1080p / 1440p (2K) / 4K.
+    The tier fixes the SHORT edge; the ratio fixes the shape, so the
+    label below is the 16:9 size and the real output size is
+    getExportDimensions(tier, ratio). 1080p is the default. */
+const RESOLUTIONS: { id: Resolution; label: string; dims: string }[] = [
+  { id: "720p", label: "720p (1280×720)", dims: "1280 × 720" },
+  { id: "1080p", label: "1080p (1920×1080)", dims: "1920 × 1080" },
+  { id: "1440p", label: "1440p / 2K (2560×1440)", dims: "2560 × 1440" },
+  { id: "4k", label: "4K UHD (3840×2160)", dims: "3840 × 2160" },
 ];
 
-function getResolution(id: Resolution) {
-  return RESOLUTIONS.find((r) => r.id === id) ?? RESOLUTIONS[0]!;
-}
-export { getResolution };
-
-const DURATIONS = [5, 10, 15, 30];
+/** Duration presets (CH-16): the 30 s floor (R7). */
+const DURATIONS = [30, 45, 60, 90];
 // Reference matching budget: one AbortSignal timeout covers the whole
 // match step (both Gemini passes). A key that is cooling down or a
 // stalled call used to leave the panel on "Matching your reference…"
@@ -105,26 +158,103 @@ type ReferenceLook = {
   elements?: number;
 };
 
-/** One render in the sequential queue. Settings are snapshotted at queue time. */
+/** One render in the sequential queue. Settings are snapshotted at queue time.
+    CH-29/CH-52 (Gate 1 / P1): a job carries its verification result
+    (`measured`) and a `verifying` flag; a file that fails verification
+    is "incomplete", never "done". `retryCount` allows one Retry.
+    CH-26 (Gate 1 / P4): `settings` is the whole ExportSettings
+    snapshot (CH-04 type shape), frozen at queue time — a job's
+    settings are immutable once queued, changing a control affects
+    only later jobs, and the card shows the snapshotted settings.
+    The palette / scene / scorer result are snapshotted with it, so a
+    later reference match cannot change a queued job's picture either.
+    CH-30 (Gate 1 / P4): a finished job keeps its `blob` in this tab
+    so a revoked URL can be re-downloaded free; `urlRevoked` marks a
+    URL the 10-URL cap took back. */
 type RenderJob = {
   id: string;
   label: string;
-  status: "queued" | "rendering" | "done" | "failed";
+  status: "queued" | "rendering" | "done" | "failed" | "incomplete";
   progress: number;
   downloadUrl: string;
   error: string;
-  settings: {
-    style: MotionStyle;
+  /** True while the finished file is being measured (CH-02). */
+  verifying: boolean;
+  /** Measured numbers from the verifier; null until verified. */
+  measured: VerificationResult | null;
+  /** Retries used (max 1, CH-52). */
+  retryCount: number;
+  /** ExportSettings snapshot, frozen at queue time (CH-26). `w`/`h`
+      are the queue-time getExportDimensions(tier, ratio) result;
+      `template` is the template id; `bitrate` is Mbps; `imageHash`
+      identifies the queued image; `sceneId` the observed scene. */
+  settings: Readonly<{
+    template: MotionStyle;
     duration: number;
     fps: 30 | 60;
+    /** Resolution tier + ratio (CH-18): export dimensions are
+        getExportDimensions(tier, ratio) — w/h below are derived
+        from that pair at queue time, never from a tier alone. */
+    tier: ExportTier;
+    ratio: ExportRatio;
     w: number;
     h: number;
-    format: "webm" | "mp4";
-    qualityMbps: number;
-  };
+    format: ExportFormat;
+    bitrate: number;
+    imageHash: string;
+    sceneId: string;
+  }>;
+  /** Palette / scene / scorer result snapshotted at queue time
+      (CH-26) — the draw guard scores the job, not whatever the
+      picker shows by the time it renders. */
+  palette: string[];
+  scene: ObservedScene | null;
+  score: (TemplateScore & { allowDiscard: boolean }) | null;
+  /** Finished file kept in this tab for Re-download (CH-30). */
+  blob: Blob | null;
+  /** True when the live object URL was revoked by the 10-URL cap. */
+  urlRevoked: boolean;
   imageDataUrl: string;
   imageName: string;
 };
+
+/** FNV-1a hash of a string, hex — snapshot identity for the queued
+    image / observed scene (CH-26). */
+function hashString(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}
+
+/** CH-51: draw the source image ONCE to an offscreen working canvas
+    (capped at the export size, max 4K) and reuse that canvas for
+    every frame, instead of re-scaling the full source image on every
+    frame. A 12 MP source is scaled once, not 900–5,400 times. The
+    working copy is never upscaled past the source's natural size, and
+    the export canvas itself stays at full export resolution — the
+    delivered file is never softened by a working-size downscale. */
+export function prepareSourceCanvas(
+  img: HTMLImageElement | HTMLCanvasElement,
+  maxW: number,
+  maxH: number,
+): HTMLCanvasElement {
+  const scale = Math.min(1, maxW / img.width, maxH / img.height);
+  const c = document.createElement("canvas");
+  c.width = Math.max(2, Math.round(img.width * scale));
+  c.height = Math.max(2, Math.round(img.height * scale));
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("This browser cannot render video.");
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** CH-28: the no-image guard message — shown in the preview instead
+    of a black canvas, and by the render path when it refuses to
+    queue. One wording everywhere. */
+const NO_IMAGE_MESSAGE = "Choose an image first, or pick a template that doesn't need one";
 
 /** Deterministic PRNG so the procedural backgrounds look identical on every render. */
 function mulberry32(seed: number) {
@@ -192,7 +322,8 @@ const STARFIELD_STARS: StarfieldStar[] = (() => {
  * Procedural "Glowing Stars Background" — matches the owner's reference:
  * deep navy gradient, halftone square-dot grid, twinkling 4-point stars,
  * and a diagonal wave sweeping left -> right that flares the dots bright
- * cyan as it passes. `t` is 0..1 across the clip.
+ * cyan as it passes. `t` is the ambient loop phase (0..1 per 10 s
+ * cycle, CH-21) — the caller passes loopPhase, not clip-`t`.
  */
 function drawStarfieldFrame(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
   const bg = ctx.createRadialGradient(W * 0.42, H * 0.38, 0, W * 0.42, H * 0.38, Math.max(W, H) * 0.75);
@@ -315,8 +446,8 @@ const FESTIVE_SNOW: SnowFlake[] = (() => {
  * and snow falls gently over the photo. The photo itself is never
  * redrawn — this only animates light and snow on top of it, in the
  * same seeded style as the starfield template, so the preview and
- * the export show the same lights in the same places. `t` is 0..1
- * across the clip.
+ * the export show the same lights in the same places. `t` is the
+ * ambient loop phase (0..1 per 10 s cycle, CH-21).
  */
 function drawFestiveOverlay(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
   const sprite = getGlowSprite();
@@ -1768,7 +1899,7 @@ function hexWithAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
-function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement, W: number, H: number, t: number) {
+function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageElement | HTMLCanvasElement, W: number, H: number, t: number) {
   const maxW = W * 0.74;
   const maxH = H * 0.74;
   const base = Math.min(maxW / img.width, maxH / img.height);
@@ -1789,7 +1920,7 @@ function drawImageOverBackground(ctx: CanvasRenderingContext2D, img: HTMLImageEl
     resolveFrameStyle) and never pass "reference" in here. */
 function drawPhotoCameraFrame(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: HTMLImageElement | HTMLCanvasElement,
   W: number,
   H: number,
   style: MotionStyle,
@@ -1798,36 +1929,89 @@ function drawPhotoCameraFrame(
   ctx.fillStyle = "#08276a";
   ctx.fillRect(0, 0, W, H);
   const base = Math.max(W / img.width, H / img.height);
+  // CH-21 (3-phase timeline): the camera no longer sweeps linearly
+  // in `t`. `cameraSweep` eases the move through A (0–40% slow
+  // push/drift), B (40–70% direction change — a brief pull-back) and
+  // C (70–100% settle + a small secondary drift), so a 30–90 s clip
+  // stays alive instead of sliding at one constant speed. Pure
+  // function of the frame's `t`, so preview and export agree.
+  const sweep = cameraSweep(t);
+  const u = sweep.progress;
   let scale = base;
   let dx = 0;
   let dy = 0;
   if (style === "zoom-in") {
-    scale = base * (1.05 + 0.15 * t);
+    scale = base * (1.05 + 0.15 * u);
+    dy = sweep.secondary * Math.max(0, (img.height * scale - H) / 2) * 0.06;
   } else if (style === "zoom-out") {
-    scale = base * (1.2 - 0.15 * t);
+    scale = base * (1.2 - 0.15 * u);
+    dy = sweep.secondary * Math.max(0, (img.height * scale - H) / 2) * 0.06;
   } else if (style === "pan-left" || style === "pan-right") {
     scale = base * 1.15;
     const maxPan = Math.max(0, (img.width * scale - W) / 2);
     const dir = style === "pan-left" ? 1 : -1;
-    dx = dir * maxPan * (1 - 2 * t);
+    // Phase B direction change: a brief pull-back against the pan.
+    dx = dir * maxPan * (1 - 2 * u) - dir * maxPan * 0.1 * sweep.reverse;
+    dy = sweep.secondary * Math.max(0, (img.height * scale - H) / 2) * 0.06;
   } else if (style === "zoom-pan") {
-    scale = base * (1.05 + 0.15 * t);
+    scale = base * (1.05 + 0.15 * u);
     const maxPan = Math.max(0, (img.width * scale - W) / 2);
-    dx = maxPan * (1 - 2 * t) * 0.8;
+    dx = maxPan * (1 - 2 * u) * 0.8 - maxPan * 0.1 * sweep.reverse;
+    dy = sweep.secondary * Math.max(0, (img.height * scale - H) / 2) * 0.06;
   } else if (style === "drift") {
-    scale = base * (1.0 + 0.12 * t);
+    scale = base * (1.0 + 0.12 * u);
     const maxDrift = Math.max(0, (img.height * scale - H) / 2);
-    dy = maxDrift * (2 * t - 1) * 0.7;
+    dy = maxDrift * (2 * u - 1) * 0.7 + maxDrift * 0.06 * sweep.secondary;
   }
   const dw = img.width * scale;
   const dh = img.height * scale;
   ctx.drawImage(img, (W - dw) / 2 + dx, (H - dh) / 2 + dy, dw, dh);
 }
 
-/** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). `plan` is the Image-to-Motion plan (infographic stats live there); `opts` scales animation speed/intensity in the new mode. Exported so the Image-to-Motion mode reuses this exact engine — no second engine. */
+/** Scorer result for one frame draw (CH-05) — what drawMotionFrame
+    is told about the style it is drawing. `allowDiscard` is set only
+    when the contributor explicitly confirmed a photo-discarding
+    template in the picker after the "photo not used" warning. */
+export type FrameScore = { score: number; photoUsed: boolean; allowDiscard?: boolean };
+
+/**
+ * Fallback scorer result for draw calls that carry no scorer input
+ * (CH-22/CH-35): the static photo-behaviour table, plus the weak
+ * evidence the observed scene itself gives — bar/line/counter/ring
+ * elements mean the scene explicitly is chart content (finchart /
+ * infographic), node elements mean technology content (tech). Any
+ * other discarding template with a photo and no scorer input is
+ * treated as discarding, so it falls back to Zoom+Pan rather than
+ * silently dropping the photo. Callers that know the scene category
+ * (Classic auto-match, Image-to-Motion plan) pass a real score
+ * instead — this fallback never overrides one.
+ */
+function fallbackFrameScore(
+  style: MotionStyle,
+  img: HTMLImageElement | HTMLCanvasElement | null,
+  scene: ObservedScene | null | undefined,
+): FrameScore | null {
+  if (!img) return null;
+  const behaviour = PHOTO_BEHAVIOUR[style];
+  if (behaviour === "full-frame" || behaviour === "overlay") {
+    return { score: 0, photoUsed: true };
+  }
+  if (behaviour === "reference") {
+    return { score: 0, photoUsed: sceneIsUsable(scene) };
+  }
+  const kinds =
+    scene && sceneIsUsable(scene) ? scene.elements.map((e) => e.kind) : [];
+  const chartLike = kinds.some((k) => k === "bar" || k === "line" || k === "counter" || k === "ring");
+  const techLike = kinds.some((k) => k === "node");
+  const explicit =
+    (style === "finchart" || style === "infographic") ? chartLike : style === "tech" ? techLike : false;
+  return { score: 0, photoUsed: explicit };
+}
+
+/** Draws one frame of the motion effect onto a canvas context. `palette` is the reference-matched bar palette (Financial Growth Chart only). `plan` is the Image-to-Motion plan (infographic stats live there); `opts` scales animation speed/intensity in the new mode. `score` is the CH-05 scorer result for this style — when it says the template discards the photo, the frame falls back to Zoom+Pan on the photo instead (CH-22/CH-35), unless the contributor explicitly confirmed the template. Exported so the Image-to-Motion mode reuses this exact engine — no second engine. */
 export function drawMotionFrame(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement | null,
+  img: HTMLImageElement | HTMLCanvasElement | null,
   W: number,
   H: number,
   style: MotionStyle,
@@ -1836,19 +2020,38 @@ export function drawMotionFrame(
   scene?: ObservedScene | null,
   clipSeconds = 10,
   plan?: MotionPlan | null,
-  opts?: MotionDrawOpts
+  opts?: MotionDrawOpts,
+  score?: FrameScore | null,
 ) {
   const drawOpts = opts ?? DEFAULT_DRAW_OPTS;
+  // CH-21: ambient loop phase — one cycle per 10 s of clip, so the
+  // twinkle / wave / snowfall rate stays constant at 30/45/60/90 s
+  // instead of slowing down with the clip. One-shot reveals below
+  // deliberately stay on clip-`t`.
+  const loopT = loopPhase(t, clipSeconds);
+  // CH-21: the photo-over-background overlay follows the same
+  // 3-phase sweep as the camera styles.
+  const sweep = cameraSweep(t);
+  // CH-22/CH-35 scorer guard — the choke point: a photo-discarding
+  // template is never resolved for a photo unless the scene
+  // explicitly is that content (score says so) or the contributor
+  // explicitly confirmed it. Unconfirmed, the photo gets Zoom+Pan
+  // camera motion instead of vanishing into a procedural scene.
+  const effectiveScore = score ?? fallbackFrameScore(style, img, scene);
+  if (img && effectiveScore && !effectiveScore.photoUsed && !effectiveScore.allowDiscard) {
+    drawPhotoCameraFrame(ctx, img, W, H, "zoom-pan", t);
+    return;
+  }
   // Procedural animated backgrounds — drawn with no photo, or with the
   // user's photo placed over the background (the backdrop stays visible).
   if (style === "starfield") {
-    drawStarfieldFrame(ctx, W, H, t);
-    if (img) drawImageOverBackground(ctx, img, W, H, t);
+    drawStarfieldFrame(ctx, W, H, loopT);
+    if (img) drawImageOverBackground(ctx, img, W, H, sweep.progress);
     return;
   }
   if (style === "bargraph") {
     drawBarGraphFrame(ctx, W, H, t);
-    if (img) drawImageOverBackground(ctx, img, W, H, t);
+    if (img) drawImageOverBackground(ctx, img, W, H, sweep.progress);
     return;
   }
   if (style === "finchart") {
@@ -1873,7 +2076,7 @@ export function drawMotionFrame(
     return;
   }
   if (style === "flow") {
-    drawFlowFrame(ctx, W, H, t, drawOpts);
+    drawFlowFrame(ctx, W, H, loopT, drawOpts);
     return;
   }
   if (style === "sale") {
@@ -1897,8 +2100,9 @@ export function drawMotionFrame(
   // Reference Match — and any photo style that reaches here — must
   // never render a static frame. resolveFrameStyle falls a sceneless
   // "reference" back to Zoom+Pan on the photo, so the fall-through
-  // below always moves.
-  const drawStyle = resolveFrameStyle(style, sceneIsUsable(scene), img !== null) as MotionStyle;
+  // below always moves. CH-22/CH-35: the scorer result is passed
+  // here, so a photo-discarding template is not resolved for a photo.
+  const drawStyle = resolveFrameStyle(style, sceneIsUsable(scene), img !== null, effectiveScore) as MotionStyle;
   if (drawStyle === "reference") {
     // Generic element-motion engine: Gemini observed a usable scene,
     // so its own elements animate with the observed timing
@@ -1922,7 +2126,7 @@ export function drawMotionFrame(
       return;
     }
     drawPhotoCameraFrame(ctx, img, W, H, "zoom-pan", t);
-    drawFestiveOverlay(ctx, W, H, t);
+    drawFestiveOverlay(ctx, W, H, loopT);
     return;
   }
   if (!img) return;
@@ -1937,8 +2141,8 @@ export function drawMotionFrame(
  * uploaded to a server. The video is made by the in-browser motion
  * engine, NOT by AI — the contributor's own Gemini key (shared pool
  * with the Metadata page) is only used for the optional motion
- * suggestion. Browsers can only record WebM, so MP4/MOV are shown
- * disabled with a plain note, never as a fake download.
+ * suggestion. MP4 is the default where this browser can record it
+ * (otherwise WebM); MOV is not yet available — never a fake download.
  */
 export default function MotionStudio() {
   const gemini = useGeminiKey();
@@ -1965,14 +2169,15 @@ export default function MotionStudio() {
   // Preview loop length in seconds — always the export duration, so the
   // running animation loop (which captured its length when Play was
   // pressed) follows a duration change immediately.
-  const loopSecondsRef = useRef(10);
+  const loopSecondsRef = useRef(30);
 
   const [hasImage, setHasImage] = useState(false);
   const [imageName, setImageName] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [sourceSize, setSourceSize] = useState<{ w: number; h: number } | null>(null);
   const [style, setStyle] = useState<MotionStyle>("zoom-in");
-  const [duration, setDuration] = useState(10);
+  const [duration, setDuration] = useState(30);
+  const [durationError, setDurationError] = useState("");
   const [fps, setFps] = useState<30 | 60>(30);
   const [resolution, setResolution] = useState<Resolution>("1080p");
   const [qualityMbps, setQualityMbps] = useState(8);
@@ -1998,6 +2203,33 @@ export default function MotionStudio() {
   const [videoRefName, setVideoRefName] = useState("");
   const lastMatchedUrlRef = useRef("");
   const matchSeqRef = useRef(0);
+  /** CH-24 — auto-analysis notice + revert: the template/duration
+      the studio had when matching started (the revert target), and
+      the notice shown after a match ("Auto: <Template> — <reason>"). */
+  const autoRevertRef = useRef<{ style: MotionStyle; duration: number } | null>(null);
+  const [autoNotice, setAutoNotice] = useState<{
+    template: MotionStyle;
+    reason: string;
+    previousStyle: MotionStyle;
+    previousDuration: number;
+    durationNote: string;
+  } | null>(null);
+  /** CH-22 — the photo-discarding template the contributor explicitly
+      confirmed in the picker after the "photo not used" warning. An
+      informed choice is honoured by the draw guard; anything else
+      falls back to Zoom+Pan. Cleared on a new image / new template. */
+  const confirmedDiscardRef = useRef<MotionStyle | null>(null);
+  /** CH-36 — "Random Image" seed: one higher per click, so each
+      sample is visibly different but reproducible per seed. */
+  const sampleSeedRef = useRef(1);
+  /** CH-23 — one-line note naming what Random / Regenerate picked. */
+  const [randomNote, setRandomNote] = useState("");
+  /** Mirrors of style/duration for callbacks that cannot see state
+      (observeReference); kept in sync every render. */
+  const styleRef = useRef<MotionStyle>("zoom-in");
+  styleRef.current = style;
+  const durationRef = useRef(30);
+  durationRef.current = duration;
 
   /** The contributor picked a template by hand — the reference match no longer applies. */
   const clearReferenceLook = useCallback(() => {
@@ -2006,6 +2238,88 @@ export default function MotionStudio() {
     sceneRef.current = null;
     setMatchNote("");
   }, []);
+
+  /** CH-24 — revert an auto-match: restore the template and duration
+      the studio had when matching started. Defined after drawPreview
+      below (it calls it); the JSX uses it from there. */
+
+  /** CH-22 — pick a template by hand. A photo-discarding template
+      shows its badge in the picker and needs a one-line confirm here:
+      the contributor is told the photo will not appear in the video.
+      A cancelled confirm leaves the current template untouched. */
+  const pickTemplate = (id: MotionStyle) => {
+    const checked = scoreTemplate(id, scoreInputRef.current);
+    if (hasImage && !checked.photoUsed) {
+      const ok = window.confirm(
+        `"${TEMPLATES.find((t) => t.id === id)?.name ?? id}" does not use your photo — the video will show the template's own scene instead. Use it anyway?`,
+      );
+      if (!ok) return;
+      confirmedDiscardRef.current = id;
+    } else {
+      confirmedDiscardRef.current = null;
+    }
+    setStyle(id);
+    setProgress(0);
+    clearReferenceLook();
+    setAutoNotice(null);
+    setRandomNote("");
+    drawPreview(0);
+  };
+
+  /** CH-23 — constrained Random: draws only from templates scoring
+      ≥ 50 for this photo/scene (never a photo-discarding pick, never
+      a camera style with no photo). When nothing scores ≥ 50 the
+      best-scoring template is used instead and the note says so —
+      Random never returns an empty canvas, an extreme zoom, a black
+      frame or an invalid duration. */
+  const randomTemplate = () => {
+    const picked = pickRandomTemplate(scoreInputRef.current, Math.random, style);
+    const finalPick = picked ?? bestTemplate(scoreInputRef.current, style);
+    if (!finalPick) return;
+    confirmedDiscardRef.current = null;
+    setStyle(finalPick.id);
+    setProgress(0);
+    clearReferenceLook();
+    setAutoNotice(null);
+    setRandomNote(
+      picked
+        ? `Random: ${TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id} (${finalPick.score}/100 — ${finalPick.reason}).`
+        : `Nothing scored 50+ for this image, so the best-scoring template was used: ${TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id} (${finalPick.score}/100 — ${finalPick.reason}).`,
+    );
+    drawPreview(0);
+  };
+
+  /** CH-23 — "↻ Another version" (Regenerate): a different
+      compatible template, a different duration (30–90 s) and the
+      auto-canvas ratio for this photo — so it always changes
+      something visible. Never an empty canvas, extreme zoom, subject
+      crop, black frame, or invalid duration: every value comes from
+      the scorer / auto-canvas / duration presets. */
+  const regenerateTemplate = () => {
+    const input = scoreInputRef.current;
+    const picked = pickRandomTemplate(input, Math.random, style) ?? bestTemplate(input, style);
+    const nextStyle = picked ? picked.id : style;
+    const otherDurations = [30, 45, 60, 90].filter((d) => d !== duration);
+    const nextDuration = otherDurations[Math.floor(Math.random() * otherDurations.length)] ?? 30;
+    let nextRatio = ratio;
+    let ratioNote = "";
+    if (sourceSize) {
+      const ac = autoCanvas({ width: sourceSize.w, height: sourceSize.h });
+      nextRatio = ac.ratio;
+      ratioNote = ` Ratio ${ac.ratio} (${ac.reason})`;
+    }
+    confirmedDiscardRef.current = null;
+    setStyle(nextStyle);
+    setDuration(nextDuration);
+    setRatio(nextRatio);
+    setProgress(0);
+    clearReferenceLook();
+    setAutoNotice(null);
+    setRandomNote(
+      `Another version: ${TEMPLATES.find((t) => t.id === nextStyle)?.name ?? nextStyle}, ${nextDuration}s, ${nextRatio}.${ratioNote}`,
+    );
+    drawPreview(0);
+  };
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -2017,16 +2331,32 @@ export default function MotionStudio() {
   const [jobs, setJobs] = useState<RenderJob[]>([]);
   const activeJobRef = useRef<string | null>(null);
   const jobCounterRef = useRef(0);
+  /** Mirror of `jobs` for runJob / enforceBlobCap / unmount cleanup,
+      which cannot see state (CH-30). */
+  const jobsRef = useRef<RenderJob[]>([]);
+  jobsRef.current = jobs;
+  /** AbortController for the actively rendering job (CH-30): cancel
+      aborts the scheduler, stops the recorder and releases the
+      canvas in runJob's finally. */
+  const cancelRef = useRef<{ jobId: string; controller: AbortController } | null>(null);
+  /** CH-25 — sampler note: dark-source brightening / identical-frame
+      warning from the last video reference sample. */
+  const [samplerNote, setSamplerNote] = useState("");
   const isRendering = jobs.some((j) => j.status === "rendering");
   const activeCount = jobs.filter((j) => j.status === "rendering").length;
   const queuedCount = jobs.filter((j) => j.status === "queued").length;
 
-  // Export format: WebM always works. MP4 is offered only when this
-  // browser can actually record it (checked at runtime). MOV can never
-  // be produced by a browser, so it stays off.
-  const [format, setFormat] = useState<"webm" | "mp4">("webm");
+  // Export format (CH-19, Gate 1 / P2): visible MP4 / MOV / WebM
+  // picker. WebM always works; MP4 is the default where this browser
+  // can actually record it (checked at runtime); MOV is selectable
+  // ONLY after the P1-B spike passes — before that it shows
+  // "not yet available" with the reason from getMovAvailability(),
+  // never a fake option.
+  const [format, setFormat] = useState<ExportFormat>("webm");
+  const formatTouchedRef = useRef(false);
   const [mp4Mime, setMp4Mime] = useState("");
   const mp4Supported = mp4Mime !== "";
+  const movAvailability = getMovAvailability();
 
   useEffect(() => {
     if (typeof MediaRecorder === "undefined") return;
@@ -2039,6 +2369,8 @@ export default function MotionStudio() {
       try {
         if (MediaRecorder.isTypeSupported(m)) {
           setMp4Mime(m);
+          // MP4 is the default where this browser can record it.
+          if (!formatTouchedRef.current) setFormat("mp4");
           break;
         }
       } catch {
@@ -2047,8 +2379,108 @@ export default function MotionStudio() {
     }
   }, []);
 
+  // Capability probe (CH-03/CH-20/CH-50): median draw time at the
+  // real export size, shown next to 60 FPS and 4K. Advisory only —
+  // a bad rating never blocks a render by itself; the user chooses.
+  const [probe, setProbe] = useState<RenderProbeResult | null>(null);
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [probeDecision, setProbeDecision] = useState<ProbeDecision | null>(null);
+  const probeBusyRef = useRef(false);
+
+  // CH-05/CH-22 — scorer context for the current studio state:
+  // photo loaded, what Gemini observed it to be, frame ratio, photo
+  // aspect, and the probe's measured draw cost (the performance
+  // term). Recomputed only when one of those changes; the ref keeps
+  // it fresh inside draw/export callbacks that cannot see state.
+  const scoreInput: ScoreInput = useMemo(
+    () => ({
+      hasPhoto: hasImage,
+      sceneCategory: referenceLook ? subjectToSceneCategory(referenceLook.subject) : null,
+      sceneUsable: !!referenceLook?.elements,
+      ratio,
+      imageAspect: sourceSize ? sourceSize.w / sourceSize.h : null,
+      probeMedianDrawMs: probe?.medianDrawMs ?? null,
+      fps,
+      measuredPass: false,
+    }),
+    [hasImage, referenceLook, ratio, sourceSize, probe, fps],
+  );
+  const scoreInputRef = useRef(scoreInput);
+  scoreInputRef.current = scoreInput;
+  /** Scorer result for one style, with the contributor's confirmed
+      photo-discarding choice attached (CH-22). Reads refs only, so
+      drawPreview / runJob / runProbe always score the live state. */
+  const frameScoreFor = (s: MotionStyle): TemplateScore & { allowDiscard: boolean } => {
+    const base = scoreTemplate(s, scoreInputRef.current);
+    return { ...base, allowDiscard: confirmedDiscardRef.current === s };
+  };
+
   const previewDims = RATIO_DIMS[ratio];
-  const res = getResolution(resolution);
+  // CH-18 (C17 fix): export dimensions come from
+  // getExportDimensions(tier, ratio) — the preview ratio reaches the
+  // file now, so a 9:16 preview exports as 1080×1920, not 1920×1080.
+  const exportDims = getExportDimensions(resolution, ratio);
+  const probeKey = `${resolution}|${ratio}|${fps}|${style}|${duration}`;
+  const probeApplies =
+    probe !== null && probe.key === probeKey && (fps === 60 || resolution === "4k");
+  const probeWarns = probeApplies && probe.rating !== "sustainable";
+  const decidedAnyway =
+    probeDecision?.key === probeKey && probeDecision.choice === "render-anyway";
+
+  const runProbe = useCallback(async () => {
+    if (probeBusyRef.current) return;
+    const dims = getExportDimensions(resolution, ratio);
+    const key = `${resolution}|${ratio}|${fps}|${style}|${duration}`;
+    probeBusyRef.current = true;
+    setProbeBusy(true);
+    try {
+      const result = await runRenderProbe({
+        key,
+        tier: resolution,
+        fps,
+        width: dims.w,
+        height: dims.h,
+        format,
+        durationSec: duration,
+        bitrateMbps: qualityMbps,
+        drawFrame: (ctx, t01) =>
+          drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t01, paletteRef.current, sceneRef.current, duration, undefined, undefined, frameScoreFor(style)),
+      });
+      setProbe(result);
+      setProbeDecision(probeDecisionFor(result.key) ?? null);
+    } catch {
+      // The probe is advisory: a failed probe hides itself rather
+      // than blocking the render or showing a false number.
+      setProbe(null);
+    } finally {
+      probeBusyRef.current = false;
+      setProbeBusy(false);
+    }
+  }, [resolution, ratio, fps, style, duration, format, qualityMbps]);
+
+  // Re-probe whenever a 60 FPS / 4K render is configured: the result
+  // next to those controls must describe the current settings.
+  useEffect(() => {
+    if (fps !== 60 && resolution !== "4k") return;
+    if (!hasImage && !isProceduralStyle(style)) return;
+    void runProbe();
+  }, [fps, resolution, ratio, style, duration, hasImage, runProbe]);
+
+  /**
+   * Custom duration entry (CH-53): below 30 s is REJECTED with the
+   * exact message — never silently clamped up. Returns false when
+   * the value was rejected, so the input keeps showing the old value.
+   */
+  const requestDuration = useCallback((value: number): boolean => {
+    const checked = validateDurationSeconds(value);
+    if (!checked.ok) {
+      setDurationError(checked.error);
+      return false;
+    }
+    setDurationError("");
+    setDuration(checked.value);
+    return true;
+  }, []);
   // Procedural backgrounds are drawn at any size, so 4K is always available for them.
   const can4k = isProceduralStyle(style) || (sourceSize !== null && sourceSize.w >= 1920 && sourceSize.h >= 1080);
 
@@ -2079,10 +2511,19 @@ export default function MotionStudio() {
         ctx.fillRect(0, 0, previewDims.w, previewDims.h);
         return;
       }
-      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current, sceneRef.current, loopSecondsRef.current);
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, paletteRef.current, sceneRef.current, loopSecondsRef.current, undefined, undefined, frameScoreFor(style));
     },
     [previewDims, style]
   );
+
+  // CH-27 (S7) — the running preview loop must read the CURRENT
+  // template on every tick, not the one captured when Play was
+  // pressed. drawPreview is recreated when the style changes, and
+  // this ref always points at the latest one, so a mid-preview
+  // template switch takes effect on the next frame (well within 1 s)
+  // without Pause/Play.
+  const drawPreviewRef = useRef(drawPreview);
+  drawPreviewRef.current = drawPreview;
 
   const stopLoop = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -2103,7 +2544,7 @@ export default function MotionStudio() {
     setPlaying(true);
     const tick = (now: number) => {
       const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
-      drawPreview(t);
+      drawPreviewRef.current(t);
       setProgress(t);
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -2120,12 +2561,39 @@ export default function MotionStudio() {
           // Ignore — the recorder is already gone.
         }
       }
+      // CH-30: release every live object URL when the studio
+      // unmounts — a tab that held finished videos must not leak them.
+      for (const j of jobsRef.current) {
+        if (j.downloadUrl) {
+          try {
+            URL.revokeObjectURL(j.downloadUrl);
+          } catch {
+            // Ignore — the URL is already gone.
+          }
+        }
+      }
     },
     [stopLoop]
   );
   useEffect(() => {
     drawPreview(0);
   }, [drawPreview, hasImage, ratio]);
+
+  /** CH-24 — revert an auto-match: restore the template and duration
+      the studio had when matching started. */
+  const revertAutoMatch = useCallback(() => {
+    const prev = autoNotice
+      ? { style: autoNotice.previousStyle, duration: autoNotice.previousDuration }
+      : autoRevertRef.current;
+    if (!prev) return;
+    setStyle(prev.style);
+    setDuration(prev.duration);
+    setProgress(0);
+    clearReferenceLook();
+    setAutoNotice(null);
+    confirmedDiscardRef.current = null;
+    drawPreview(0);
+  }, [autoNotice, clearReferenceLook, drawPreview]);
 
   useEffect(() => {
     try {
@@ -2161,6 +2629,11 @@ export default function MotionStudio() {
         setError("");
         setProgress(0);
         setSuggestion("");
+        // A new image voids the previous match, notice and any
+        // confirmed photo-discarding choice (CH-22/CH-24).
+        confirmedDiscardRef.current = null;
+        setAutoNotice(null);
+        setRandomNote("");
         if (resolution === "4k" && !(img.width >= 1920 && img.height >= 1080)) {
           setResolution("1080p");
         }
@@ -2220,7 +2693,9 @@ export default function MotionStudio() {
   };
 
   const useRandomImage = () => {
-    const sample = makeSampleImage();
+    // CH-36: one higher seed per click — each sample is visibly
+    // different, and the same seed always draws the same image.
+    const sample = makeSampleImage(sampleSeedRef.current++);
     if (!sample.dataUrl) {
       setError("The sample image could not be made. Please upload your own image.");
       return;
@@ -2249,7 +2724,7 @@ export default function MotionStudio() {
         // vanished). The contributor can still pick those templates
         // by hand from the template list below.
         "Available motion styles (use exactly one of these ids): zoom-in, zoom-out, pan-left, pan-right, zoom-pan, drift.",
-        "Available durations in seconds: 5, 10, 15, 30.",
+        "Available durations in seconds: 30, 45, 60, 90. (Minimum 30 seconds — never suggest less.)",
         "Reply in exactly this format and nothing else:",
         "Style: <one style id>",
         "Duration: <one number>",
@@ -2261,15 +2736,34 @@ export default function MotionStudio() {
       const reasonMatch = result.text.match(/Reason:\s*(.+)/i);
       const pickedStyle = styleMatch?.[1]?.toLowerCase() as MotionStyle | undefined;
       const pickedDuration = durationMatch ? parseInt(durationMatch[1]!, 10) : NaN;
-      if (pickedStyle && DURATIONS.includes(pickedDuration)) {
-        setStyle(pickedStyle);
-        setDuration(pickedDuration);
+      // CH-53: a Gemini duration is never applied below the 30 s
+      // floor — it is snapped to the nearest preset (30/45/60/90)
+      // and the applied value is named in the suggestion text.
+      const snappedDuration = Number.isFinite(pickedDuration) ? nearestPresetDuration(pickedDuration) : NaN;
+      if (pickedStyle && Number.isFinite(snappedDuration)) {
+        // CH-22: a Gemini suggestion goes through the scorer before
+        // it is applied. Camera-only suggestions score well for a
+        // photo, so this normally passes unchanged — but a suggestion
+        // the scorer rates incompatible never lands silently: the
+        // best-scoring template is used instead and the swap is named.
+        const checked = scoreTemplate(pickedStyle, scoreInputRef.current);
+        const appliedStyle =
+          checked.photoUsed && checked.score >= 50
+            ? pickedStyle
+            : (bestTemplate(scoreInputRef.current)?.id ?? "zoom-pan");
+        const appliedScore = scoreTemplate(appliedStyle, scoreInputRef.current);
+        const swapped = appliedStyle !== pickedStyle;
+        setStyle(appliedStyle);
+        setDuration(snappedDuration);
         setProgress(0);
         clearReferenceLook();
         drawPreview(0);
         setSuggestion(
-          `Gemini suggests ${TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle}, ${pickedDuration}s` +
+          `Gemini suggests ${TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle}, ${snappedDuration}s` +
             (reasonMatch?.[1] ? ` — ${reasonMatch[1].trim()}` : "") +
+            (swapped
+              ? ` — but the scorer rated that ${checked.score}/100 (${checked.reason}), so ${TEMPLATES.find((t) => t.id === appliedStyle)?.name ?? appliedStyle} was used instead (${appliedScore.reason}).`
+              : "") +
             ` (used key ${result.usedKeyMasked}${result.rotated ? `, switched from ${result.rotatedFromMasked} on quota` : ""}). Applied — preview it, then Start Render.`
         );
       } else {
@@ -2310,6 +2804,10 @@ export default function MotionStudio() {
       const seq = ++matchSeqRef.current;
       setMatching(true);
       setMatchNote("");
+      // CH-24: the revert target is stored when matching starts —
+      // the template and duration the studio had before this match.
+      autoRevertRef.current = { style: styleRef.current, duration: durationRef.current };
+      setAutoNotice(null);
       // One time budget for the whole match step (both passes). A
       // timeout here aborts the in-flight Gemini call — the step
       // fails fast with a clear note instead of hanging.
@@ -2353,7 +2851,27 @@ export default function MotionStudio() {
         else if (subject === "landscape")
           nextStyle = direction === "left" ? "pan-left" : direction === "right" ? "pan-right" : "zoom-pan";
         else if (subject === "product") nextStyle = "zoom-in";
-        const nextDuration = pace === "slow" ? 15 : pace === "fast" ? 5 : 10;
+        // CH-53: auto-match durations stay inside the 30–90 s
+        // presets — a slow pace gets the longer clip, never < 30 s.
+        const nextDuration = pace === "slow" ? 45 : 30;
+        // CH-22: the auto-pick goes through the scorer — a
+        // photo-discarding template is applied only when the scene
+        // explicitly is that content (finchart for a chart photo).
+        // Anything else falls back to Zoom+Pan on the photo, never
+        // a silent photo-drop.
+        const firstScore = scoreTemplate(nextStyle, {
+          ...scoreInputRef.current,
+          hasPhoto: true,
+          sceneCategory: subjectToSceneCategory(subject),
+          sceneUsable: false,
+        });
+        let appliedStyle: MotionStyle = nextStyle;
+        let appliedDuration = nextDuration;
+        let appliedReason = firstScore.reason;
+        if (!firstScore.photoUsed) {
+          appliedStyle = "zoom-pan";
+          appliedReason = `scorer rated ${TEMPLATES.find((t) => t.id === nextStyle)?.name ?? nextStyle} ${firstScore.score}/100 (${firstScore.reason}), so Zoom + Pan is used on your photo instead`;
+        }
         setReferenceLook({
           subject,
           summary,
@@ -2361,9 +2879,9 @@ export default function MotionStudio() {
           direction: direction === "none" ? null : (direction as "left" | "right"),
           pace,
         });
-        paletteRef.current = nextStyle === "finchart" ? palette : [];
-        setStyle(nextStyle);
-        setDuration(nextDuration);
+        paletteRef.current = appliedStyle === "finchart" ? palette : [];
+        setStyle(appliedStyle);
+        setDuration(appliedDuration);
         setProgress(0);
         drawPreview(0);
         // Second pass — element-level scene for the generic engine. A
@@ -2384,8 +2902,11 @@ export default function MotionStudio() {
           if (sceneIsUsable(scene)) {
             sceneRef.current = scene;
             setReferenceLook((prev) => (prev ? { ...prev, elements: scene.elements.length } : prev));
-            setStyle("reference");
-            setDuration(nearestDuration(scene.duration));
+            appliedStyle = "reference";
+            appliedDuration = nearestDuration(scene.duration);
+            appliedReason = "reference scene observed — its own elements animate with the observed timing";
+            setStyle(appliedStyle);
+            setDuration(appliedDuration);
             setProgress(0);
             drawPreview(0);
           } else {
@@ -2394,6 +2915,24 @@ export default function MotionStudio() {
         } catch {
           // Scene observation failed — the template match above still stands.
           sceneRef.current = null;
+        }
+        // CH-24: after auto-match completes, name what was picked
+        // and why — with Keep / revert controls (rendered in the
+        // Reference match box). Duration changes are clamped ≥ 30 s
+        // by construction (nextDuration / nearestDuration) and named
+        // here when they changed anything.
+        if (seq === matchSeqRef.current) {
+          const previous = autoRevertRef.current ?? { style: "zoom-in" as MotionStyle, duration: 30 };
+          setAutoNotice({
+            template: appliedStyle,
+            reason: appliedReason,
+            previousStyle: previous.style,
+            previousDuration: previous.duration,
+            durationNote:
+              appliedDuration !== previous.duration
+                ? ` Duration set to ${appliedDuration}s (was ${previous.duration}s).`
+                : "",
+          });
         }
       } catch (e) {
         if (seq === matchSeqRef.current && !(e instanceof DOMException && e.name === "AbortError")) {
@@ -2406,7 +2945,7 @@ export default function MotionStudio() {
           // a photo always gets at least Zoom+Pan motion.
           if (imgRef.current) {
             setStyle("zoom-pan");
-            setDuration(10);
+            setDuration(MIN_EXPORT_DURATION_SEC);
             setProgress(0);
             drawPreview(0);
           }
@@ -2437,53 +2976,43 @@ export default function MotionStudio() {
    * itself is never played as the output — the engine redraws the observed
    * elements. The sheet is used only for observation, never as the image.
    */
+  /**
+   * CH-25 — video-reference sampler rewrite. The old code sought and
+   * sampled without waiting, so it captured the same frame 5 times
+   * (C4) and a seek could hang forever (C14). The sampler in
+   * src/lib/videoReferenceSampler.ts waits for each frame to be
+   * presented (requestVideoFrameCallback, 2 s per-seek timeout, with
+   * the play-muted-at-0.25× fallback when rVFC never fires — U-06),
+   * re-samples once at ±5% when two tiles are pixel-identical, and
+   * brightens dark-source tiles for Gemini with a UI note (S5). It
+   * never hangs forever and never returns 5 identical tiles silently.
+   */
   const loadVideoReference = useCallback(
     async (file: File) => {
       setError("");
+      setSamplerNote("");
       setVideoRefName(file.name);
       setImageName(file.name);
-      const url = URL.createObjectURL(file);
-      const video = document.createElement("video");
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = "auto";
-      video.src = url;
       try {
-        await new Promise<void>((resolve, reject) => {
-          video.onloadedmetadata = () => resolve();
-          video.onerror = () => reject(new Error("That video could not be read."));
-        });
-        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
-        const tileW = 640;
-        const tileH = 360;
-        const sheet = document.createElement("canvas");
-        sheet.width = tileW * 5;
-        sheet.height = tileH;
-        const sctx = sheet.getContext("2d");
-        if (!sctx) throw new Error("This browser cannot read video frames.");
-        for (let i = 0; i < 5; i++) {
-          const seekTo = Math.min(duration - 0.05, Math.max(0, duration * (0.1 + i * 0.2)));
-          await new Promise<void>((resolve) => {
-            const onSeek = () => {
-              video.removeEventListener("seeked", onSeek);
-              resolve();
-            };
-            video.addEventListener("seeked", onSeek);
-            video.currentTime = seekTo;
-          });
-          sctx.drawImage(video, i * tileW, 0, tileW, tileH);
+        const sampled = await sampleVideoReference(file);
+        const notes: string[] = [];
+        if (sampled.darkSource) {
+          notes.push("Source video is dark — frames brightened for analysis");
         }
-        const sheetUrl = sheet.toDataURL("image/jpeg", 0.85);
+        if (sampled.identicalAfterResample) {
+          notes.push(
+            "Some sampled frames look identical even after re-sampling — the video may contain a still section.",
+          );
+        }
+        setSamplerNote(notes.join(" "));
         lastMatchedUrlRef.current = "";
         setReferenceLook(null);
         paletteRef.current = [];
         sceneRef.current = null;
         setMatchNote("");
-        await observeReference(sheetUrl, duration);
+        await observeReference(sampled.sheetDataUrl, sampled.duration);
       } catch (e) {
         setError(e instanceof Error ? e.message : "That video could not be read. Please try an MP4 or WebM file.");
-      } finally {
-        URL.revokeObjectURL(url);
       }
     },
     [observeReference]
@@ -2506,19 +3035,58 @@ export default function MotionStudio() {
 
   const applyPreset = (p: SavedPreset) => {
     setStyle(p.style);
-    setDuration(p.duration);
+    // CH-53: presets saved before the floor are clamped up to 30 s
+    // here (a stored value, not something the user just typed — typed
+    // values go through validateDurationSeconds and its rejection).
+    setDuration(clampDurationSeconds(p.duration));
     setFps(p.fps);
-    setResolution(p.resolution);
+    // CH-17: presets saved with the removed Square/Portrait entries
+    // fall back to 1080p — their sizes still exist as ratios.
+    setResolution(
+      (["720p", "1080p", "1440p", "4k"] as Resolution[]).includes(p.resolution) ? p.resolution : "1080p",
+    );
     setProgress(0);
     clearReferenceLook();
     setPresetMsg(`Applied preset "${p.name}".`);
     drawPreview(0);
   };
 
-  /** Queues a render of the current image + settings. Renders run one at a time. */
-  const enqueueRender = async () => {
-    // Procedural backgrounds need no photo; camera styles still do.
-    if ((!hasImage || !imageDataUrl) && !isProceduralStyle(style)) return;
+  /** Queues a render of the current image + settings. Renders run one at a time.
+      CH-18/CH-53: the ExportSettings snapshot is built here — ratio is
+      snapshotted WITH the tier, dimensions come from
+      getExportDimensions(tier, ratio), and the 30 s floor is enforced
+      before anything is queued. CH-50: a warning probe result blocks
+      the queue until the user chooses render-anyway (or switches).
+      CH-26: the WHOLE settings object is snapshotted here and frozen
+      — palette, scene and scorer result with it — so changing a
+      control afterwards affects only later jobs. CH-28: a camera
+      style with no photo refuses to queue with the guard message,
+      never silently. CH-30: the 500 MB in-tab blob budget blocks the
+      queue with a clear message instead of a crash. */
+  const enqueueRender = async (allowProbeKey?: string) => {
+    // CH-28: camera styles need a photo — refuse to queue with the
+    // guard message instead of a black canvas (the Start Render
+    // button is also disabled in this state; this is the render
+    // path's own refusal).
+    if ((!hasImage || !imageDataUrl) && !isProceduralStyle(style)) {
+      setError(NO_IMAGE_MESSAGE);
+      return;
+    }
+    // CH-53: the floor is enforced at the queue, not just in the UI —
+    // a duration below 30 s can never reach the export, however it got set.
+    if (duration < MIN_EXPORT_DURATION_SEC) {
+      setError("Minimum duration is 30 seconds");
+      return;
+    }
+    // CH-50: the probe warned about these exact settings and the
+    // user has not chosen "Render anyway" yet — stop here and let
+    // the warning's choice buttons decide.
+    if (probeWarns && !decidedAnyway && allowProbeKey !== probeKey) {
+      setError(
+        `This machine measured a median draw of ${probe!.medianDrawMs.toFixed(1)} ms/frame at ${probe!.width}×${probe!.height}, ${probe!.fps} FPS — ${probe!.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} (est. wall ${Math.round(probe!.estimatedWallSec)}s for a ${probe!.durationSec}s clip). Choose "Render anyway" below, or switch to 30 FPS / a lower tier first.`,
+      );
+      return;
+    }
     // Free-plan monthly limit: check fresh from the DB before queuing.
     // Paid users and the owner skip the gate entirely. When the usage
     // table is missing the gate stays open — the limit cannot work
@@ -2528,24 +3096,51 @@ export default function MotionStudio() {
       setError(`You have reached this month's free limit of ${check.limit} videos. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`);
       return;
     }
-    const r = getResolution(resolution);
+    const dims = getExportDimensions(resolution, ratio);
+    // CH-30: the 500 MB in-tab blob budget — a render that would
+    // push kept videos past the budget is refused here, with the
+    // numbers, instead of crashing the tab mid-render.
+    const usedBytes = jobsRef.current.reduce((n, j) => n + (j.blob?.size ?? 0), 0);
+    const estimateBytes = estimateRenderBytes(duration, qualityMbps);
+    if (wouldExceedBudget(usedBytes, estimateBytes)) {
+      setError(
+        `This render needs about ${formatBytes(estimateBytes)} and ${formatBytes(usedBytes)} of video is already kept in this tab — the ${formatBytes(BLOB_BUDGET_BYTES)} in-tab budget is full. Download or delete an older video first, then try again.`,
+      );
+      return;
+    }
     const n = ++jobCounterRef.current;
+    // CH-26: the whole settings object, snapshotted and frozen at
+    // queue time. Nothing after this point — no control change, no
+    // later reference match — can change what this job renders.
+    const settings = Object.freeze({
+      template: style,
+      duration,
+      fps,
+      tier: resolution,
+      ratio,
+      w: dims.w,
+      h: dims.h,
+      format,
+      bitrate: qualityMbps,
+      imageHash: hashString(imageDataUrl),
+      sceneId: sceneRef.current ? hashString(JSON.stringify(sceneRef.current.elements ?? [])) : "",
+    });
     const job: RenderJob = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      label: `Render #${n} — ${TEMPLATES.find((t) => t.id === style)?.name ?? style}, ${duration}s, ${r.label}, ${format === "mp4" ? "MP4" : "WebM"}`,
+      label: `Render #${n} — ${TEMPLATES.find((t) => t.id === style)?.name ?? style}, ${duration}s, ${dims.w} × ${dims.h}, ${format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"}`,
       status: "queued",
       progress: 0,
       downloadUrl: "",
       error: "",
-      settings: {
-        style,
-        duration,
-        fps,
-        w: r.w,
-        h: r.h,
-        format,
-        qualityMbps,
-      },
+      verifying: false,
+      measured: null,
+      retryCount: 0,
+      settings,
+      palette: [...paletteRef.current],
+      scene: sceneRef.current,
+      score: frameScoreFor(style),
+      blob: null,
+      urlRevoked: false,
       imageDataUrl,
       imageName,
     };
@@ -2553,11 +3148,162 @@ export default function MotionStudio() {
     setError("");
   };
 
-  /** Renders one queued job, then the queue moves on to the next one. */
+  /**
+   * Record the user's probe choice (CH-50) and act on it. "Render
+   * anyway" records the choice and queues the render in the same
+   * click; the other choices switch the setting and re-probe.
+   */
+  const chooseProbeAction = (choice: ProbeChoice) => {
+    if (!probe) return;
+    const decision: ProbeDecision = {
+      key: probe.key,
+      choice,
+      at: new Date().toISOString(),
+      rating: probe.rating,
+      medianDrawMs: probe.medianDrawMs,
+      tier: probe.tier,
+      fps: probe.fps,
+    };
+    recordProbeDecision(decision);
+    setProbeDecision(decision);
+    setError("");
+    if (choice === "render-anyway") {
+      void enqueueRender(probe.key);
+    } else if (choice === "switch-30") {
+      setFps(30);
+    } else if (choice === "retry-1440p") {
+      setResolution("1440p");
+    } else if (choice === "retry-1080p") {
+      setResolution("1080p");
+    }
+  };
+
+  /** CH-52: Retry an "Incomplete" job once, with the same settings. */
+  const retryJob = (job: RenderJob) => {
+    if (job.retryCount >= 1) return;
+    setJobs((prev) =>
+      prev.map((j) =>
+        j.id === job.id
+          ? { ...j, status: "queued", progress: 0, error: "", measured: null, verifying: false, retryCount: j.retryCount + 1 }
+          : j,
+      ),
+    );
+  };
+
+  /** CH-52: one-click downgrade target for an "Incomplete" job —
+      4K/1440p → 1080p, 1080p → 720p. Nothing lower to downgrade to
+      at 720p. The ratio is preserved (CH-18): a 9:16 job downgrades
+      to 720×1280, never to a landscape frame. */
+  const downgradeDims = (job: RenderJob): { w: number; h: number; tier: ExportTier; label: string } | null => {
+    const downTier: ExportTier | null =
+      job.settings.tier === "4k" || job.settings.tier === "1440p"
+        ? "1080p"
+        : job.settings.tier === "1080p"
+          ? "720p"
+          : null;
+    if (!downTier) return null;
+    const dims = getExportDimensions(downTier, job.settings.ratio);
+    return { w: dims.w, h: dims.h, tier: downTier, label: downTier === "720p" ? "720p" : "1080p" };
+  };
+
+  /** CH-52: queue a fresh job with the same settings at a lower tier. */
+  const downgradeJob = (job: RenderJob) => {
+    const d = downgradeDims(job);
+    if (!d) return;
+    const n = ++jobCounterRef.current;
+    const next: RenderJob = {
+      ...job,
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      label: `${job.label} — retry at ${d.label}`,
+      status: "queued",
+      progress: 0,
+      downloadUrl: "",
+      error: "",
+      verifying: false,
+      measured: null,
+      retryCount: 0,
+      settings: { ...job.settings, tier: d.tier, w: d.w, h: d.h },
+      blob: null,
+      urlRevoked: false,
+    };
+    setJobs((prev) => [...prev, next]);
+  };
+
+  /**
+   * CH-30 — live-URL cap: at most 10 finished jobs hold a live
+   * object URL. Older jobs lose their URL (revoked here) and show
+   * "Re-download", regenerated free from the stored blob. `extra`
+   * is a job not yet in `jobsRef` (the one that just finished);
+   * `keepId` is the URL that must survive (just created / just
+   * re-downloaded). The revoke itself happens outside the state
+   * updater, never inside it.
+   */
+  const enforceBlobCap = (extra?: RenderJob, keepId?: string) => {
+    const all = extra
+      ? [...jobsRef.current.filter((j) => j.id !== extra.id), extra]
+      : jobsRef.current;
+    const victims = pickEvictionVictims(all, keepId);
+    if (victims.length === 0) return;
+    for (const id of victims) {
+      const target = all.find((j) => j.id === id);
+      if (target?.downloadUrl) URL.revokeObjectURL(target.downloadUrl);
+    }
+    const ids = new Set(victims);
+    setJobs((cur) => cur.map((j) => (ids.has(j.id) ? { ...j, downloadUrl: "", urlRevoked: true } : j)));
+  };
+
+  /** CH-30 — regenerate a revoked download URL free from the stored
+      blob. The cap is enforced again afterwards (the re-downloaded
+      URL itself is never the victim). */
+  const redownloadJob = (job: RenderJob) => {
+    if (!job.blob) return;
+    const url = URL.createObjectURL(job.blob);
+    const updated: RenderJob = { ...job, downloadUrl: url, urlRevoked: false };
+    setJobs((prev) => prev.map((j) => (j.id === job.id ? updated : j)));
+    enforceBlobCap(updated, job.id);
+  };
+
+  /**
+   * CH-30 — cancel a job. A rendering job aborts its scheduler
+   * (runJob's catch marks it failed with the cancelled message and
+   * its finally stops the recorder, stops the capture tracks and
+   * clears the offscreen canvas); a queued job is dropped from the
+   * queue before it starts.
+   */
+  const cancelJob = (jobId: string) => {
+    if (cancelRef.current?.jobId === jobId) {
+      cancelRef.current.controller.abort();
+      try {
+        if (recorderRef.current && recorderRef.current.state !== "inactive") {
+          recorderRef.current.stop();
+        }
+      } catch {
+        // Ignore — the recorder is already gone; runJob's catch
+        // still marks the job cancelled.
+      }
+    } else {
+      setJobs((prev) => prev.filter((j) => j.id !== jobId));
+    }
+  };
+
+  /** Renders one queued job, then the queue moves on to the next one.
+      CH-26: the job renders from its QUEUED snapshot — palette,
+      scene and scorer result included — never from the live refs, so
+      a control change or a later reference match cannot change a
+      queued job. CH-51: the source image is drawn once to an
+      offscreen working canvas (capped at the export size) and reused
+      for every frame. CH-30: cancel aborts the scheduler, stops the
+      recorder and releases the canvas/tracks in the finally; the
+      finished blob is kept in the tab and the 10-URL cap is enforced
+      on the new download URL. */
   const runJob = useCallback(
     async (job: RenderJob) => {
       const setJob = (patch: Partial<RenderJob>) =>
         setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, ...patch } : j)));
+      let controller: AbortController | null = null;
+      let recorder: MediaRecorder | null = null;
+      let stream: MediaStream | null = null;
+      let off: HTMLCanvasElement | null = null;
       try {
         // Free-plan monthly limit, re-checked before each render, so a
         // queue stops the moment the quota is exhausted mid-queue
@@ -2567,6 +3313,19 @@ export default function MotionStudio() {
           setJob({ status: "failed", error: `Monthly free limit of ${check.limit} videos reached. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.` });
           return;
         }
+        const s = job.settings;
+        // CH-30: the 500 MB budget, re-checked at render time — the
+        // queue may have grown since this job was queued.
+        const usedBytes = jobsRef.current.reduce((n, j) => n + (j.blob?.size ?? 0), 0);
+        if (wouldExceedBudget(usedBytes, estimateRenderBytes(s.duration, s.bitrate))) {
+          setJob({
+            status: "failed",
+            error: `In-tab video budget (${formatBytes(BLOB_BUDGET_BYTES)}) is full — ${formatBytes(usedBytes)} already kept. Download or delete an older video first.`,
+          });
+          return;
+        }
+        controller = new AbortController();
+        cancelRef.current = { jobId: job.id, controller };
         setJob({ status: "rendering", progress: 0 });
         // Procedural backgrounds render with no image; camera styles need one.
         const img: HTMLImageElement | null = job.imageDataUrl
@@ -2577,11 +3336,26 @@ export default function MotionStudio() {
               im.src = job.imageDataUrl;
             })
           : null;
-        if (!img && !isProceduralStyle(job.settings.style)) {
+        if (!img && !isProceduralStyle(s.template)) {
           throw new Error("The queued image could not be read.");
         }
-        const s = job.settings;
-        const off = document.createElement("canvas");
+        // CH-53: a queued job below the 30 s floor can never render —
+        // the queue is the last gate before the export.
+        if (s.duration < MIN_EXPORT_DURATION_SEC) {
+          setJob({ status: "failed", error: "Minimum duration is 30 seconds" });
+          return;
+        }
+        // CH-19: MOV can never be queued (the picker disables it), but
+        // a job carrying it must fail honestly, never as WebM.
+        if (s.format === "mov") {
+          setJob({ status: "failed", error: MOV_NOT_AVAILABLE_REASON });
+          return;
+        }
+        // CH-51: draw the source ONCE to an offscreen working canvas
+        // (capped at the export size) and reuse it for every frame —
+        // the full source is never re-scaled per frame.
+        const source = img ? prepareSourceCanvas(img, s.w, s.h) : null;
+        off = document.createElement("canvas");
         off.width = s.w;
         off.height = s.h;
         const octx = off.getContext("2d");
@@ -2608,69 +3382,127 @@ export default function MotionStudio() {
         // came back ~12.5s, a 10s render ~7.3s): frames the encoder
         // could not keep up with never reached the file. Where
         // requestFrame is unavailable the old fps capture is kept.
-        const stream = off.captureStream(0);
+        stream = off.captureStream(0);
         const captureTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
         const canRequestFrame = !!captureTrack && typeof captureTrack.requestFrame === "function";
         const chunks: Blob[] = [];
-        let recorder: MediaRecorder;
         try {
           recorder = mime
-            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.qualityMbps * 1_000_000 })
+            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.bitrate * 1_000_000 })
             : new MediaRecorder(stream);
         } catch {
           throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
         }
         recorderRef.current = recorder;
+        // CH-46: the flush is measured, not assumed — onstop AND the
+        // final dataavailable chunk, or the export fails loudly.
+        const flush = createRecorderFlushTracker(recorder);
         recorder.ondataavailable = (e) => {
-          if (e.data.size) chunks.push(e.data);
+          if (e.data.size) {
+            chunks.push(e.data);
+            flush.noteChunk();
+          }
         };
-        const stopped = new Promise<void>((resolve) => {
-          recorder.onstop = () => resolve();
-        });
-        // Reference-matched palette, snapshotted for this render.
-        const palette = paletteRef.current;
-        // Observed scene, snapshotted for this render (reference style).
-        const scene = sceneRef.current;
-        recorder.start();
-        await new Promise<void>((resolve) => {
-          const start = performance.now();
+        // CH-26: palette, scene and scorer result come from the
+        // job's queue-time snapshot, never the live refs.
+        const palette = job.palette;
+        const scene = job.scene;
+        const jobScore = job.score;
+        recorder.start(250);
+        // CH-01: the frame-index scheduler draws exactly
+        // duration × fps frames — one per slot, never skipped — paced
+        // to the selected fps. The old wall-clock rAF loop dropped
+        // frames on slow machines and the file came back short.
+        // CH-51: 4K renders run in time-chunks (chunkFrames 60 =
+        // 2 s at 30 fps) with a progress yield between chunks; one
+        // frame at a time, no frame-buffer accumulation.
+        try {
           // Progress is UI only — update it at most ~4x/second so
           // React re-renders don't steal main-thread time from the
           // recorder while it is encoding.
           let lastProgress = -1;
-          const tick = (now: number) => {
-            const t = Math.min((now - start) / (s.duration * 1000), 1);
-            drawMotionFrame(octx, img, s.w, s.h, s.style, t, palette, scene, s.duration);
-            if (canRequestFrame) captureTrack!.requestFrame();
-            if (pctx && previewCanvas) {
-              drawMotionFrame(pctx, img, previewCanvas.width, previewCanvas.height, s.style, t, palette, scene, s.duration);
-            }
-            if (t - lastProgress >= 0.25 || t >= 1) {
-              lastProgress = t;
-              setJob({ progress: t });
-            }
-            if (t < 1) {
-              rafRef.current = requestAnimationFrame(tick);
-            } else {
-              resolve();
-            }
-          };
-          rafRef.current = requestAnimationFrame(tick);
-        });
-        // Let the final pushed frames reach the recorder before
-        // stopping, so the tail of the clip is not cut off: the VP9
-        // encoder can lag behind the canvas in real time, and stopping
-        // too early drops the last second of the export.
-        await new Promise((r) => setTimeout(r, 1000));
-        if (recorder.state !== "inactive") recorder.stop();
-        await stopped;
+          await runFrameScheduler(
+            {
+              durationSec: s.duration,
+              fps: s.fps,
+              mode: "classic",
+              signal: controller.signal,
+              chunkFrames: s.w >= 3840 || s.h >= 3840 ? 60 : 150,
+              onProgress: (drawn, total) => {
+                const p = drawn / total;
+                if (p - lastProgress >= 0.25 || p >= 1) {
+                  lastProgress = p;
+                  setJob({ progress: p });
+                }
+              },
+            },
+            (_index, t) => {
+              drawMotionFrame(octx, source, s.w, s.h, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore);
+              if (canRequestFrame) captureTrack!.requestFrame();
+              if (pctx && previewCanvas) {
+                drawMotionFrame(pctx, source, previewCanvas.width, previewCanvas.height, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore);
+              }
+            },
+          );
+        } catch (e) {
+          if (recorder.state !== "inactive") recorder.stop();
+          try {
+            await flush.waitForFlush();
+          } catch {
+            // The render already failed — the flush error must not mask it.
+          }
+          throw e;
+        }
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+        // Let the encoder drain its backlog before stopping: on a slow
+        // machine the encoder lags behind the canvas, and stopping too
+        // early drops the last second of the export. The drain waits
+        // until no chunk has arrived for 1 s (cap 15 s).
+        await flush.waitForDrain();
+        flush.requestStop();
+        await flush.waitForFlush();
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
         const blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
+        // CH-52 verification gate: measure the finished file BEFORE
+        // the job may be marked Done and before any auto-download.
+        // A failed file is "Incomplete" — never Done, never counted
+        // against the monthly quota, never auto-downloaded.
+        setJob({ progress: 1, verifying: true });
+        const verification = await verifyExportedVideo(blob, {
+          durationSec: s.duration,
+          fps: s.fps,
+          width: s.w,
+          height: s.h,
+          format: s.format,
+        });
+        setJob({ measured: verification, verifying: false });
+        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+        if (!verification.passed) {
+          setJob({
+            status: "incomplete",
+            error: `Verification failed: ${verification.failures.join(" ")}`,
+          });
+          return;
+        }
         const url = URL.createObjectURL(blob);
-        setJob({ status: "done", progress: 1, downloadUrl: url });
+        const doneJob: RenderJob = {
+          ...job,
+          status: "done",
+          progress: 1,
+          downloadUrl: url,
+          blob,
+          urlRevoked: false,
+        };
+        setJob({ status: "done", progress: 1, downloadUrl: url, blob, urlRevoked: false });
+        // CH-30: enforce the 10-URL cap on the new URL (the new URL
+        // itself is never the victim).
+        enforceBlobCap(doneJob, job.id);
         // Count this render exactly once, right after it succeeded —
         // only Free users are counted (paid/owner are unlimited and
         // recordOne() no-ops for them). A failed count never fails
-        // the result.
+        // the result. CH-44 re-check: recordOne() runs only here,
+        // after verification passed, so a failed-then-retried job is
+        // counted once — the failed attempt costs nothing.
         await videoQuota.recordOne();
         // The video downloads directly as soon as its render finishes.
         const a = document.createElement("a");
@@ -2678,8 +3510,38 @@ export default function MotionStudio() {
         a.download = s.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm";
         a.click();
       } catch (e) {
-        setJob({ status: "failed", error: e instanceof Error ? e.message : "Rendering failed." });
+        const aborted =
+          controller?.signal.aborted || (e instanceof DOMException && e.name === "AbortError");
+        setJob({
+          status: "failed",
+          error: aborted
+            ? "Render cancelled — no video was saved."
+            : e instanceof Error
+              ? e.message
+              : "Rendering failed.",
+        });
       } finally {
+        // CH-30: cancel releases everything — stop the recorder, stop
+        // the capture tracks, and clear the offscreen canvas so its
+        // backing store is freed. Guards make this safe on the
+        // success path too (recorder already inactive there).
+        try {
+          if (recorder && recorder.state !== "inactive") recorder.stop();
+        } catch {
+          // Ignore — the recorder is already gone.
+        }
+        try {
+          stream?.getTracks().forEach((t) => t.stop());
+        } catch {
+          // Ignore — teardown only.
+        }
+        try {
+          if (off) off.width = 0;
+        } catch {
+          // Ignore — teardown only.
+        }
+        if (recorderRef.current === recorder) recorderRef.current = null;
+        if (cancelRef.current?.jobId === job.id) cancelRef.current = null;
         activeJobRef.current = null;
       }
     },
@@ -2820,6 +3682,11 @@ export default function MotionStudio() {
               Reference video: {videoRefName} — frames sampled for motion timing.
             </p>
           )}
+          {/* CH-25 — sampler note: dark-source brightening / identical
+              frames from the last video reference sample. */}
+          {samplerNote && (
+            <p className="mt-2 text-xs font-medium text-amber-200">{samplerNote}</p>
+          )}
 
           <div className="mt-3 flex gap-2">
             <button
@@ -2870,6 +3737,36 @@ export default function MotionStudio() {
                   <p className="mt-1 text-xs leading-relaxed text-slate-500">
                     Gemini only observes the reference — the video itself is drawn by the motion engine.
                   </p>
+                  {/* CH-24 — auto-analysis notice + revert: what the
+                      match picked and why, with Keep / revert. A
+                      failed or timed-out match never shows this —
+                      matchNote carries the honest failure instead,
+                      and `matching` always clears (no endless
+                      spinner). */}
+                  {autoNotice && (
+                    <div className="mt-2 rounded-lg border border-cyan-800 bg-cyan-950/40 px-3 py-2">
+                      <p className="text-xs leading-relaxed text-cyan-100">
+                        Auto: {TEMPLATES.find((t) => t.id === autoNotice.template)?.name ?? autoNotice.template} —{" "}
+                        {autoNotice.reason}.{autoNotice.durationNote}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAutoNotice(null)}
+                          className="rounded-lg bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
+                        >
+                          Keep
+                        </button>
+                        <button
+                          type="button"
+                          onClick={revertAutoMatch}
+                          className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                        >
+                          Use my previous template
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={clearReferenceLook}
@@ -2954,43 +3851,52 @@ export default function MotionStudio() {
               ))}
               <button
                 type="button"
-                onClick={() => {
-                  const random = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)]!;
-                  setStyle(random.id);
-                  setProgress(0);
-                  clearReferenceLook();
-                  drawPreview(0);
-                }}
+                onClick={randomTemplate}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
               >
                 Random
               </button>
+              <button
+                type="button"
+                onClick={regenerateTemplate}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+              >
+                ↻ Another version
+              </button>
             </div>
+            {randomNote && <p className="mt-2 text-xs leading-relaxed text-slate-400">{randomNote}</p>}
 
             {filter !== "presets" && (
               <div className="mt-3 grid grid-cols-2 gap-2">
-                {visibleTemplates.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setStyle(t.id);
-                      setProgress(0);
-                      clearReferenceLook();
-                      drawPreview(0);
-                    }}
-                    aria-pressed={style === t.id}
-                    className={`rounded-xl border p-3 text-left ${
-                      style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate hover:border-slate-600"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-white">{t.name}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">{t.desc}</p>
-                    <span className="mt-2 inline-block rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                      Canvas
-                    </span>
-                  </button>
-                ))}
+                {visibleTemplates.map((t) => {
+                  // CH-22: "photo not used" badge on the photo-discarding
+                  // templates while a photo is loaded — picking one asks
+                  // for a one-line confirm (pickTemplate).
+                  const ts = scoreTemplate(t.id, scoreInput);
+                  const discardsPhoto = hasImage && !ts.photoUsed;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => pickTemplate(t.id)}
+                      aria-pressed={style === t.id}
+                      className={`rounded-xl border p-3 text-left ${
+                        style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate hover:border-slate-600"
+                      }`}
+                    >
+                      <p className="text-sm font-semibold text-white">{t.name}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-400">{t.desc}</p>
+                      <span className="mt-2 inline-block rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                        Canvas
+                      </span>
+                      {discardsPhoto && (
+                        <span className="ml-1 mt-2 inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                          Photo not used
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
                 {visibleTemplates.length === 0 && (
                   <p className="col-span-2 text-xs text-slate-500">No template matches “{search}”.</p>
                 )}
@@ -3062,7 +3968,7 @@ export default function MotionStudio() {
             {selectedTemplate && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{selectedTemplate.name}</span>}
             <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate p-1" aria-label="Frame ratio">
               <span className="px-2 text-xs font-semibold text-slate-400">Frame</span>
-              {(["16:9", "9:16", "1:1"] as Ratio[]).map((r) => (
+              {(["16:9", "9:16", "1:1", "4:5"] as Ratio[]).map((r) => (
                 <button key={r} type="button" onClick={() => setRatio(r)} aria-pressed={ratio === r} className={chip(ratio === r)}>
                   {r}
                 </button>
@@ -3070,7 +3976,7 @@ export default function MotionStudio() {
             </div>
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-black">
+          <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-800 bg-black">
             <canvas
               ref={canvasRef}
               width={previewDims.w}
@@ -3079,10 +3985,18 @@ export default function MotionStudio() {
               style={{ transform: `scale(${previewZoom / 100})`, transformOrigin: "center top" }}
               aria-label="Motion video preview"
             />
+            {/* CH-28 — no-image guard: a camera style with no photo
+                shows the guard message over the preview instead of a
+                black canvas. */}
+            {!hasImage && !isProceduralStyle(style) && (
+              <div
+                data-testid="no-image-guard"
+                className="absolute inset-0 flex items-center justify-center bg-black/60 px-6 text-center"
+              >
+                <p className="text-sm font-semibold text-slate-100">{NO_IMAGE_MESSAGE}</p>
+              </div>
+            )}
           </div>
-          {!hasImage && !isProceduralStyle(style) && (
-            <p className="mt-2 text-sm text-slate-400">Choose an image, paste one, or try a random image to see your motion preview here.</p>
-          )}
           {!hasImage && isProceduralStyle(style) && (
             <p className="mt-2 text-sm text-slate-400">
               No photo needed — this background is drawn by the motion engine. Add a photo to place it over the background.
@@ -3127,18 +4041,18 @@ export default function MotionStudio() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-white">Export to Video</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                {format === "mp4" ? "MP4" : "WebM"} • {res.dims} • {fps} FPS • {duration}s
+                {format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"} • {exportDims.w} × {exportDims.h} • {fps} FPS • {duration}s
               </span>
             </div>
 
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Duration (seconds) <span className="ml-1 normal-case text-rose-300">Min 5s for Stock</span>
+                  Duration (seconds) <span className="ml-1 normal-case text-rose-300">Min 30s</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {DURATIONS.map((d) => (
-                    <button key={d} type="button" onClick={() => setDuration(d)} aria-pressed={duration === d} className={bigBtn(duration === d)}>
+                    <button key={d} type="button" onClick={() => { setDuration(d); setDurationError(""); }} aria-pressed={duration === d} className={bigBtn(duration === d)}>
                       {d}s
                     </button>
                   ))}
@@ -3147,26 +4061,27 @@ export default function MotionStudio() {
                   Custom:
                   <input
                     type="number"
-                    min={5}
-                    max={60}
+                    min={30}
+                    max={120}
                     value={duration}
                     onChange={(e) => {
                       const v = parseInt(e.target.value, 10);
-                      if (!Number.isNaN(v)) setDuration(Math.min(60, Math.max(5, v)));
+                      if (!Number.isNaN(v)) requestDuration(v);
                     }}
                     aria-label="Custom duration in seconds"
                     className="w-20 rounded-lg border border-slate-700 bg-slate px-2 py-1 text-sm text-slate-100"
                   />
-                  seconds
+                  seconds (30–120)
                 </label>
+                {durationError && <p className="mt-1 text-xs font-medium text-red-300">{durationError}</p>}
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resolution</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resolution (tier)</p>
                 <select
                   value={resolution}
                   onChange={(e) => setResolution(e.target.value as Resolution)}
-                  aria-label="Export resolution"
+                  aria-label="Export resolution tier"
                   className="mt-2 w-full rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100"
                 >
                   {RESOLUTIONS.map((r) => (
@@ -3176,7 +4091,7 @@ export default function MotionStudio() {
                   ))}
                 </select>
                 <p className="mt-1 text-xs text-slate-500">
-                  Output: {res.dims}
+                  Output: {exportDims.w} × {exportDims.h} ({ratio})
                   {!can4k && hasImage && sourceSize
                     ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
                     : ""}
@@ -3184,6 +4099,15 @@ export default function MotionStudio() {
                     ? " — 4K unlocks with a source of at least 1920 × 1080, or a procedural background."
                     : ""}
                 </p>
+                {resolution === "4k" && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    {probeBusy
+                      ? "Measuring this machine for 4K…"
+                      : probe && probe.key === probeKey
+                        ? probe.summary
+                        : "4K probe runs when the render is configured."}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -3195,6 +4119,15 @@ export default function MotionStudio() {
                     </button>
                   ))}
                 </div>
+                {fps === 60 && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    {probeBusy
+                      ? "Measuring this machine for 60 FPS…"
+                      : probe && probe.key === probeKey
+                        ? probe.summary
+                        : "60 FPS probe runs when the render is configured."}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -3202,11 +4135,16 @@ export default function MotionStudio() {
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled
-                    title="A browser cannot produce MOV — it can only record WebM (and MP4 on some browsers), so MOV stays off."
-                    className="cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-500 opacity-50"
+                    disabled={!movAvailability.available}
+                    title={movAvailability.available ? "Export as a real QuickTime MOV file." : movAvailability.reason}
+                    onClick={() => {
+                      formatTouchedRef.current = true;
+                      setFormat("mov");
+                    }}
+                    aria-pressed={format === "mov"}
+                    className={`${bigBtn(format === "mov")} disabled:cursor-not-allowed disabled:opacity-40`}
                   >
-                    MOV (QT)
+                    MOV (QT){!movAvailability.available ? " — not yet available" : ""}
                   </button>
                   <button
                     type="button"
@@ -3216,19 +4154,30 @@ export default function MotionStudio() {
                         ? undefined
                         : "This browser cannot record MP4 — it can only record WebM, so MP4 stays off here."
                     }
-                    onClick={() => setFormat("mp4")}
+                    onClick={() => {
+                      formatTouchedRef.current = true;
+                      setFormat("mp4");
+                    }}
                     aria-pressed={format === "mp4"}
                     className={`${bigBtn(format === "mp4")} disabled:cursor-not-allowed disabled:opacity-40`}
                   >
                     MP4 (H.264)
                   </button>
-                  <button type="button" onClick={() => setFormat("webm")} aria-pressed={format === "webm"} className={bigBtn(format === "webm")}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      formatTouchedRef.current = true;
+                      setFormat("webm");
+                    }}
+                    aria-pressed={format === "webm"}
+                    className={bigBtn(format === "webm")}
+                  >
                     WebM (VP9)
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  WebM records in any browser. MP4 is offered only when this browser can record it; MOV cannot be produced in a
-                  browser.
+                  WebM records in any browser. MP4 is the default where this browser can record it.
+                  {!movAvailability.available && movAvailability.reason ? ` MOV: ${movAvailability.reason}` : ""}
                 </p>
               </div>
             </div>
@@ -3252,9 +4201,78 @@ export default function MotionStudio() {
 
             {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
 
+            {/* CH-50 probe warning: measured numbers + the user's
+                choice. Never auto-downgrades, never silently forces
+                30 FPS — the render waits for one of these buttons. */}
+            {probeWarns && !decidedAnyway && probe && (
+              <div className="mt-4 rounded-xl border border-amber-400/60 bg-amber-400/10 p-4">
+                <p className="text-sm font-bold text-amber-200">
+                  This machine may struggle with {probe.fps} FPS{resolution === "4k" ? " at 4K" : ""} — measured, not guessed
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-amber-100/90">{probe.summary}</p>
+                <p className="mt-1 text-xs leading-relaxed text-amber-100/90">
+                  Median draw {probe.medianDrawMs.toFixed(1)} ms/frame (slot is {probe.slotMs.toFixed(1)} ms) — the render would
+                  take about {Math.round(probe.estimatedWallSec)}s of wall-clock for a {probe.durationSec}s clip. The file itself
+                  would still be the full length; only the wait grows.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => chooseProbeAction("render-anyway")}
+                    className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-bold text-amber-950 hover:bg-amber-300"
+                  >
+                    Render anyway
+                  </button>
+                  {fps === 60 && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("switch-30")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Switch to 30 FPS
+                    </button>
+                  )}
+                  {resolution === "4k" && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("retry-1440p")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Retry at 1440p (2K)
+                    </button>
+                  )}
+                  {(resolution === "4k" || resolution === "1440p") && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("retry-1080p")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Retry at 1080p
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void runProbe()}
+                    disabled={probeBusy}
+                    className="rounded-lg border border-slate-600 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {probeBusy ? "Measuring…" : "Re-run probe"}
+                  </button>
+                </div>
+                <p className="mt-2 text-[11px] text-amber-100/60">Your choice is recorded in this browser for these settings.</p>
+              </div>
+            )}
+            {decidedAnyway && probe && probeApplies && (
+              <p className="mt-4 rounded-md bg-slate-800 px-3 py-2 text-xs text-slate-300">
+                Probe said {probe.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} for these settings — you
+                chose “Render anyway” ({probe.medianDrawMs.toFixed(1)} ms/frame measured). The render will take about{" "}
+                {Math.round(probe.estimatedWallSec)}s of wall-clock.
+              </p>
+            )}
+
             <button
               type="button"
-              onClick={enqueueRender}
+              onClick={() => void enqueueRender()}
               disabled={!hasImage && !isProceduralStyle(style)}
               className="mt-5 w-full rounded-xl bg-cyan px-5 py-4 text-base font-bold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
@@ -3287,32 +4305,46 @@ export default function MotionStudio() {
                   {activeCount}/1 active{queuedCount > 0 ? ` • ${queuedCount} queued` : ""}
                 </span>
               </div>
+              {/* CH-30 — in-tab video budget: videos kept in this tab
+                  (their blobs) against the 500 MB budget. */}
+              <p data-testid="blob-budget" className="mt-2 text-xs text-slate-400">
+                Videos kept in this tab:{" "}
+                {jobs.filter((j) => j.blob).length} •{" "}
+                {formatBytes(jobs.reduce((n, j) => n + (j.blob?.size ?? 0), 0))} / {formatBytes(BLOB_BUDGET_BYTES)} • at most{" "}
+                {MAX_LIVE_OBJECT_URLS} live downloads
+              </p>
               {jobs.length === 0 ? (
                 <p className="mt-2 text-xs text-slate-500">No renders in queue. Click Start Render to begin rendering.</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {jobs.map((job) => (
-                    <li key={job.id} className="rounded-lg border border-slate-800 bg-slate px-3 py-2">
+                    <li key={job.id} data-testid="job-card" className="rounded-lg border border-slate-800 bg-slate px-3 py-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{job.label}</span>
+                        <span data-testid="job-label" className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-100">{job.label}</span>
                         <span
                           className={`shrink-0 text-xs font-semibold ${
                             job.status === "done"
                               ? "text-emerald-300"
                               : job.status === "failed"
                                 ? "text-red-300"
-                                : job.status === "rendering"
-                                  ? "text-cyan"
-                                  : "text-slate-400"
+                                : job.status === "incomplete"
+                                  ? "text-amber-300"
+                                  : job.status === "rendering"
+                                    ? "text-cyan"
+                                    : "text-slate-400"
                           }`}
                         >
-                          {job.status === "rendering"
-                            ? `Rendering… ${Math.round(job.progress * 100)}%`
-                            : job.status === "done"
-                              ? "Done ✓"
-                              : job.status === "failed"
-                                ? "Failed"
-                                : "Queued"}
+                          {job.verifying
+                            ? "Measuring…"
+                            : job.status === "rendering"
+                              ? `Rendering… ${Math.round(job.progress * 100)}%`
+                              : job.status === "done"
+                                ? "Done ✓"
+                                : job.status === "failed"
+                                  ? "Failed"
+                                  : job.status === "incomplete"
+                                    ? "Incomplete"
+                                    : "Queued"}
                         </span>
                       </div>
                       {job.status === "rendering" && (
@@ -3320,7 +4352,67 @@ export default function MotionStudio() {
                           <div className="h-full bg-cyan" style={{ width: `${Math.round(job.progress * 100)}%` }} />
                         </div>
                       )}
+                      {/* CH-26 — the job card shows its snapshotted
+                          settings: what this job renders, fixed at
+                          queue time, whatever the controls say now. */}
+                      <p data-testid="job-settings" className="mt-1 text-xs text-slate-400">
+                        Queued with: {TEMPLATES.find((t) => t.id === job.settings.template)?.name ?? job.settings.template} •{" "}
+                        {job.settings.duration}s • {job.settings.fps} FPS • {job.settings.tier} • {job.settings.ratio} •{" "}
+                        {job.settings.format.toUpperCase()} • {job.settings.bitrate} Mbps • {job.settings.w}×{job.settings.h}
+                      </p>
+                      {/* CH-30 — cancel a rendering or queued job. */}
+                      {(job.status === "rendering" || job.status === "queued") && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="job-cancel"
+                            onClick={() => cancelJob(job.id)}
+                            className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+                          >
+                            Cancel render
+                          </button>
+                        </div>
+                      )}
                       {job.error && <p className="mt-1 text-xs font-medium text-red-300">{job.error}</p>}
+                      {job.verifying && (
+                        <p className="mt-1 text-xs text-cyan">Measuring the exported file — duration, frame rate, frames and resolution…</p>
+                      )}
+                      {/* CH-29: measured values from verification — never
+                          the selected settings stated as fact. */}
+                      {job.measured && (
+                        <p className="mt-1 text-xs text-slate-400">
+                          Measured: {job.measured.durationSec !== null ? `${job.measured.durationSec.toFixed(2)} s` : "—"} (expected{" "}
+                          {job.measured.expectedDurationSec} s) •{" "}
+                          {job.measured.fpsMeasured !== null ? `${job.measured.fpsMeasured.toFixed(1)} FPS` : "fps not measured"} (selected{" "}
+                          {job.settings.fps} FPS) • frames {job.measured.framesEstimated ?? "—"} / {job.measured.framesExpected}
+                          {job.measured.framesEstimated !== null
+                            ? ` (${job.measured.framesEstimated - job.measured.framesExpected >= 0 ? "+" : ""}${job.measured.framesEstimated - job.measured.framesExpected})`
+                            : ""}{" "}
+                          • {job.measured.width ?? "—"}×{job.measured.height ?? "—"}
+                          {job.measured.container !== "unknown" ? ` • ${job.measured.container.toUpperCase()} / ${job.measured.codec}` : ""}
+                        </p>
+                      )}
+                      {job.status === "incomplete" && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={job.retryCount >= 1}
+                            onClick={() => retryJob(job)}
+                            className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {job.retryCount >= 1 ? "Retry used" : "Retry"}
+                          </button>
+                          {downgradeDims(job) && (
+                            <button
+                              type="button"
+                              onClick={() => downgradeJob(job)}
+                              className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+                            >
+                              Retry at {downgradeDims(job)!.label} ↓
+                            </button>
+                          )}
+                        </div>
+                      )}
                       {job.status === "done" && job.downloadUrl && (
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <a
@@ -3342,6 +4434,32 @@ export default function MotionStudio() {
                           </button>
                         </div>
                       )}
+                      {job.status === "done" && job.urlRevoked && job.blob && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="job-redownload"
+                            onClick={() => redownloadJob(job)}
+                            className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
+                          >
+                            Re-download
+                          </button>
+                          <span className="text-xs text-slate-500">
+                            Download link expired (at most {MAX_LIVE_OBJECT_URLS} live downloads) — the video is still kept in this
+                            tab, re-download is free.
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (job.downloadUrl) URL.revokeObjectURL(job.downloadUrl);
+                              setJobs((prev) => prev.filter((j) => j.id !== job.id));
+                            }}
+                            className="rounded-lg border border-red-900/60 bg-red-950/60 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-900/60"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -3349,8 +4467,9 @@ export default function MotionStudio() {
             </div>
 
             <p className="mt-3 text-xs text-slate-500">
-              Exported video is {res.dims}, {duration} seconds, {fps} FPS, {format === "mp4" ? "MP4" : "WebM"} — check the
-              file before you submit it anywhere.
+              Export settings: {exportDims.w} × {exportDims.h} ({ratio}), {duration} seconds, {fps} FPS,{" "}
+              {format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"} — the measured duration, frame rate, frame count and
+              resolution appear on each finished job card after verification. Check the file before you submit it anywhere.
             </p>
           </div>
         </div>

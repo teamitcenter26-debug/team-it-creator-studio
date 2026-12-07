@@ -11,15 +11,12 @@ import {
   setAdmissionText,
 } from "@/lib/admissionText";
 import { OWNER_EMAIL } from "@/lib/site";
+import { ADMIN_TAB_COLOURS } from "@/lib/sectionColours";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import {
   getAdminGeminiKey,
   setAdminGeminiKey,
-  FALLBACK_CAP_DEFAULT,
-  getFallbackMonthlyCap,
-  setFallbackMonthlyCap,
-  getFallbackMonthlyUsage,
 } from "@/lib/adminGeminiKey";
 import { maskKey } from "@/lib/gemini";
 import JSZip from "jszip";
@@ -40,33 +37,57 @@ type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" 
  * stack its sections one below another. Every section is a tab in a
  * top bar; clicking a tab opens that section full-page, big. The
  * tabs are grouped (owner, 2026-12-06 ~15:46, arrangement delegated
- * to my judgment): group 1 is the student/contributor-facing side
- * (ভর্তি, Paid Class, Certificate, Contributor); group 2 is the
- * owner's own side ("আমার নিজের") — Overview, Plan & Payment,
- * Referrals, Gemini key, Codes, Scripts, Contact. Each group is one
- * labeled row in the top bar, so the bar reads as two clean groups
- * instead of one long wrapped line.
+ * to my judgment; FINAL grouping 2026-12-06): bar 1 is the student
+ * side (ভর্তি, Paid Class, Certificate); bar 2 is the CONTRIBUTOR
+ * bar — it holds ONLY contributor-related tabs (Contributor,
+ * Overview, Plan & Payment, Referrals, Codes), so Contributor stays
+ * separate from ভর্তি / Paid Class while its related tabs sit
+ * together with it; bar 3 is tools & content (Gemini key, Scripts,
+ * Contact). Each bar is its own visually distinct box (see
+ * barClassName / labelClassName), so the three bars read as three
+ * separate rows, not one long bar. Bar backgrounds are SOLID pale
+ * tints (not translucent) so the sticky bars stay readable while
+ * the page scrolls underneath them.
  */
-const ADMIN_TAB_GROUPS: { id: string; label: string; tabs: { id: AdminSectionId; label: string }[] }[] = [
+const ADMIN_TAB_GROUPS: {
+  id: string;
+  label: string;
+  /** Bar chrome — each bar visually distinct from the others. */
+  barClassName: string;
+  labelClassName: string;
+  tabs: { id: AdminSectionId; label: string }[];
+}[] = [
   {
     id: "students",
-    label: "শিক্ষার্থী ও কন্ট্রিবিউটর",
+    label: "শিক্ষার্থী",
+    barClassName: "border-[#00ADF1] bg-[#EAF7FE]",
+    labelClassName: "bg-[#0093CE]",
     tabs: [
       { id: "admission", label: "ভর্তি / Admission" },
       { id: "paidClasses", label: "পেইড ক্লাস / Paid Classes" },
       { id: "certificates", label: "সার্টিফিকেট / Certificates" },
-      { id: "contributors", label: "Contributor" },
     ],
   },
   {
-    id: "mine",
-    label: "আমার নিজের",
+    id: "contributor",
+    label: "কন্ট্রিবিউটর",
+    barClassName: "border-[#4F46E5] bg-[#EEF2FF]",
+    labelClassName: "bg-[#4F46E5]",
     tabs: [
+      { id: "contributors", label: "Contributor" },
       { id: "overview", label: "Overview" },
       { id: "plan", label: "Plan & Payment" },
       { id: "referrals", label: "Referrals" },
-      { id: "geminiKey", label: "Gemini key" },
       { id: "codes", label: "Codes" },
+    ],
+  },
+  {
+    id: "tools",
+    label: "টুলস ও কনটেন্ট",
+    barClassName: "border-navy bg-[#EDF1F8]",
+    labelClassName: "bg-navy",
+    tabs: [
+      { id: "geminiKey", label: "Gemini key" },
       { id: "scripts", label: "Scripts" },
       { id: "contact", label: "Contact" },
     ],
@@ -362,13 +383,15 @@ export default function AdminDashboardPage() {
   const [adminKeysLoaded, setAdminKeysLoaded] = useState(false);
   // The owner's Gemini key (owner, 2026-12-03 — key control correction):
   // his paid Gemini key lives ONLY here in the Admin dashboard — never
-  // in a contributor dashboard. Contributors still generate with their
-  // own keys first; this key steps in once, as a fallback, when a
-  // contributor's own key fails (owner decision 2026-12-03 ~18:06).
-  // Null = no key saved yet. The seed + owner-only policy update for
-  // this key is supabase-admin-gemini-key.sql (ran live 2026-12-03
-  // ~18:10). The fallback usage log + monthly cap come from
-  // supabase-gemini-fallback.sql (ran live 2026-12-03 ~18:39).
+  // in a contributor dashboard. Gate 2 (CH-54–CH-57) REMOVED the
+  // admin-key fallback: this key is NO LONGER tried when a
+  // contributor's own key fails — contributors generate with their
+  // own key only. Null = no key saved yet. The seed + owner-only
+  // policy update for this key is supabase-admin-gemini-key.sql (ran
+  // live 2026-12-03 ~18:10). The fallback usage log + monthly cap
+  // (supabase-gemini-fallback.sql, ran live 2026-12-03 ~18:39) stay
+  // in the database as a historical record; the cap is set to 0 in
+  // CH-56 and the panel that showed them was removed in CH-57.
   const [geminiKey, setGeminiKey] = useState<string | null>(null);
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
@@ -376,14 +399,9 @@ export default function AdminDashboardPage() {
   const [geminiKeyBusy, setGeminiKeyBusy] = useState(false);
   const [geminiKeyMessage, setGeminiKeyMessage] = useState("");
   const [geminiKeySeedMissing, setGeminiKeySeedMissing] = useState(false);
-  // Monthly fallback budget (calls/month) + use so far this month.
-  // Null = the row/table is not set up yet (supabase-gemini-fallback.sql).
-  const [fallbackCap, setFallbackCap] = useState<number | null>(null);
-  const [fallbackCapInput, setFallbackCapInput] = useState(String(FALLBACK_CAP_DEFAULT));
-  const [fallbackUsage, setFallbackUsage] = useState<number | null>(null);
-  const [fallbackCapBusy, setFallbackCapBusy] = useState(false);
-  const [fallbackCapMessage, setFallbackCapMessage] = useState("");
-  const [fallbackCapSeedMissing, setFallbackCapSeedMissing] = useState(false);
+  // Gate 2 (CH-57): the monthly fallback budget panel + "Used: N /
+  // 500" counter were REMOVED with the admin-key fallback. No
+  // fallback state lives in this component any more.
   const [refSummary, setRefSummary] = useState<{
     paidReferrals: number;
     availableCommission: number;
@@ -391,12 +409,21 @@ export default function AdminDashboardPage() {
   } | null>(null);
   // Top tabs (owner, 2026-12-06): one tab open at a time, full-page.
   // Overview is the landing tab, as before.
-  const [activeTab, setActiveTab] = useState<AdminSectionId>("overview");
+  // TOGGLE (owner, 2026-12-06): clicking the tab that is already open
+  // CLOSES its section — only the tab bars show, no section content.
+  // Clicking a different tab opens that section; clicking the open tab
+  // again closes it. null = every section closed.
+  const [activeTab, setActiveTab] = useState<AdminSectionId | null>("overview");
   // Admission sub-tabs: Pending / Approved / Rejected — Pending first.
   const [admissionSubTab, setAdmissionSubTab] = useState<AdmissionSubTab>("pending");
   /** Switch tabs. Opening a tab always starts at its top: Admission
-   *  lands on Pending, Scripts lands on the two collections. */
+   *  lands on Pending, Scripts lands on the two collections.
+   *  Clicking the open tab again toggles it closed (see above). */
   const selectTab = (id: AdminSectionId) => {
+    if (activeTab === id) {
+      setActiveTab(null);
+      return;
+    }
     if (id === "scripts") {
       setSView(null);
       clearScriptForm();
@@ -405,11 +432,27 @@ export default function AdminDashboardPage() {
     setActiveTab(id);
   };
 
+  // Owner (2026-12-06): the logo in the admin header returns to the
+  // admin home. The header logo is a Link to /admin, which is a no-op
+  // when already on /admin, so SiteChrome dispatches "admin:go-home"
+  // on logo click and this resets the panel: Overview open (even when
+  // a section was toggled closed), Admission back on Pending, and the
+  // page scrolled to the top. No reload, no navigation outside admin.
+  useEffect(() => {
+    const goHome = () => {
+      setActiveTab("overview");
+      setAdmissionSubTab("pending");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("admin:go-home", goHome);
+    return () => window.removeEventListener("admin:go-home", goHome);
+  }, []);
+
   /** Save the owner's Gemini API key (owner, 2026-12-03 — key control
    *  correction): his paid Gemini key is managed ONLY here in the
-   *  Admin dashboard. Contributors generate with their own keys
-   *  first; this key steps in once, as a fallback, when their own
-   *  key fails (owner decision 2026-12-03 ~18:06). */
+   *  Admin dashboard. Gate 2 (CH-54–CH-57) removed the admin-key
+   *  fallback: this key is no longer tried when a contributor's own
+   *  key fails. */
   const saveGeminiKey = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -434,9 +477,10 @@ export default function AdminDashboardPage() {
     setGeminiKeyMessage("Gemini API key saved — this is the owner's admin key, managed here only.");
   };
 
-  /** Clear the owner's Gemini API key. Clearing also switches the
-   *  fallback off — a contributor whose own key fails will no longer
-   *  have the admin key to fall back on. */
+  /** Clear the owner's Gemini API key. (Gate 2 note: clearing no
+   *  longer "switches the fallback off" — the fallback was removed
+   *  in CH-54–CH-57; a contributor whose own key fails simply gets
+   *  the honest error.) */
   const clearGeminiKey = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -454,34 +498,6 @@ export default function AdminDashboardPage() {
     setGeminiKeyInput("");
     setGeminiKeyEditing(false);
     setGeminiKeyMessage("Gemini API key cleared from the admin dashboard.");
-  };
-
-  /** Save the monthly fallback budget (calls/month). A budget of 0
-   *  switches the fallback off entirely. */
-  const saveFallbackCap = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const cap = parseInt(fallbackCapInput.trim(), 10);
-    if (!Number.isFinite(cap) || cap < 0) {
-      setFallbackCapMessage("Enter a whole number of calls per month (0 switches the fallback off).");
-      return;
-    }
-    setFallbackCapMessage("");
-    setFallbackCapSeedMissing(false);
-    setFallbackCapBusy(true);
-    const result = await setFallbackMonthlyCap(supabase, cap);
-    setFallbackCapBusy(false);
-    if (!result.ok) {
-      setFallbackCapSeedMissing(result.seedMissing);
-      setFallbackCapMessage(result.message);
-      return;
-    }
-    setFallbackCap(cap);
-    setFallbackCapMessage(
-      cap === 0
-        ? "Monthly fallback budget saved — 0 calls, so the fallback is off."
-        : `Monthly fallback budget saved — ${cap} calls per month.`,
-    );
   };
 
   const load = async () => {
@@ -670,12 +686,9 @@ export default function AdminDashboardPage() {
     }
     // The owner's admin Gemini key — null when it has not been set yet.
     setGeminiKey(await getAdminGeminiKey(supabase));
-    // Fallback monthly budget + use so far — null until
-    // supabase-gemini-fallback.sql runs.
-    const cap = await getFallbackMonthlyCap(supabase);
-    setFallbackCap(cap);
-    if (cap !== null) setFallbackCapInput(String(cap));
-    setFallbackUsage(await getFallbackMonthlyUsage(supabase));
+    // Gate 2 (CH-57): the fallback budget + usage reads were removed
+    // with the admin panel. The cap is set to 0 in CH-56 (SQL) and
+    // the usage table stays as a historical record.
     setAdminKeysLoaded(true);
   };
 
@@ -1698,19 +1711,38 @@ export default function AdminDashboardPage() {
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
 
-        {/* Top tab bar (owner, 2026-12-06): every section is a tab up
-            here — nothing stacked below. Sticky, so the bar stays put
-            while the section below scrolls. Two labeled rows, one per
-            group (2026-12-06 ~15:46): row 1 the student/contributor
-            side, row 2 the owner's own side. All 11 tabs visible
-            without a horizontal scroll. */}
-        <div className="sticky top-0 z-10 mt-8 space-y-2 rounded-xl border-2 border-navy bg-bg px-3 py-3" role="tablist" aria-label="Admin sections">
+        {/* Top tab bars (owner, 2026-12-06): every section is a tab up
+            here — nothing stacked below. THREE separate bars, one per
+            group (2026-12-06 ~15:46, final grouping 2026-12-06):
+            bar 1 the student side (cyan, Admission's colour), bar 2
+            the contributor bar — only contributor-related tabs
+            (indigo, Contributor's colour), bar 3 tools & content
+            (navy). Each bar is its own rounded box with a coloured
+            label pill, visually distinct — not one continuous bar.
+            The outer wrapper is sticky, so ALL THREE bars stay put
+            while the section below scrolls. All 11 tabs visible
+            without a horizontal scroll. Polish: uniform gaps and
+            padding on every bar, one label-pill size, solid pale bar
+            backgrounds (readable over scrolled content), a soft
+            shadow under each bar, and smooth colour transitions on
+            the tabs. */}
+        <div className="sticky top-0 z-10 mt-8 space-y-2" role="tablist" aria-label="Admin sections">
           {ADMIN_TAB_GROUPS.map((group) => (
-            <div key={group.id} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="mr-1 shrink-0 rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold text-white">{group.label}</span>
+            <div
+              key={group.id}
+              className={`flex flex-wrap items-center gap-2 rounded-xl border-2 px-4 py-3 shadow-sm ${group.barClassName}`}
+            >
+              <span className={`mr-1 shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${group.labelClassName}`}>{group.label}</span>
               {group.tabs.map((tab) => {
                 const active = activeTab === tab.id;
                 const badge = tabBadge(tab.id);
+                // Per-tab colour (owner, 2026-12-06 — colours delegated
+                // to my analysis): the open tab shows in its own
+                // colour — coloured bold text, tinted background and a
+                // coloured 2px border. Inactive tabs stay neutral.
+                // Inactive pills also use a 2px border so the bar does
+                // not jump when a tab opens or closes.
+                const c = ADMIN_TAB_COLOURS[tab.id];
                 return (
                   <button
                     key={tab.id}
@@ -1718,13 +1750,13 @@ export default function AdminDashboardPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => selectTab(tab.id)}
-                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${
-                      active ? "bg-navy text-white shadow" : "border border-slate-300 bg-white text-navy hover:bg-white"
+                    className={`whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
+                      active ? `${c.border} ${c.tint} ${c.text} font-bold shadow-sm` : "border-slate-300 bg-white text-navy hover:border-slate-400 hover:bg-bg"
                     }`}
                   >
                     {tab.label}
                     {badge ? (
-                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-white/20 text-white" : "bg-navy/10 text-navy"}`}>{badge}</span>
+                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? `bg-white ${c.text}` : "bg-navy/10 text-navy"}`}>{badge}</span>
                     ) : null}
                   </button>
                 );
@@ -1733,7 +1765,9 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
-        <div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+        {/* Section content — hidden entirely when every tab is toggled
+            closed (activeTab null): only the three tab bars show. */}
+        {activeTab !== null && (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
           <h2 className="text-2xl font-bold text-navy">{ADMIN_TABS.find((t) => t.id === activeTab)?.label}</h2>
           {activeTab === "overview" && (<>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -2593,55 +2627,10 @@ export default function AdminDashboardPage() {
                 )}
               </div>
             )}
-            <div className="mt-6 rounded-xl border border-slate-200 bg-bg px-4 py-3">
-              <p className="text-sm font-semibold text-navy">Fallback use this month</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Used: <strong>{fallbackUsage === null ? "—" : fallbackUsage}</strong> /{" "}
-                {fallbackCap === null ? FALLBACK_CAP_DEFAULT : fallbackCap} calls
-                {fallbackUsage === null && " (usage log not set up yet — run supabase-gemini-fallback.sql)"}
-                {fallbackCap !== null && fallbackUsage !== null && fallbackUsage >= fallbackCap && fallbackCap > 0 && (
-                  <span className="font-medium text-red-600"> — budget used up, the fallback is refusing calls until next month.</span>
-                )}
-                {fallbackCap === 0 && (
-                  <span className="font-medium text-red-600"> — budget is 0, so the fallback is off.</span>
-                )}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <label htmlFor="fallback-cap" className="text-sm text-slate-700">
-                  Monthly budget (calls):
-                </label>
-                <input
-                  id="fallback-cap"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={fallbackCapInput}
-                  onChange={(e) => setFallbackCapInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void saveFallbackCap();
-                  }}
-                  aria-label="Monthly fallback call budget"
-                  className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={saveFallbackCap}
-                  disabled={fallbackCapBusy}
-                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
-                >
-                  {fallbackCapBusy ? "Saving…" : "Save budget"}
-                </button>
-              </div>
-              {fallbackCapSeedMissing && (
-                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                  The budget is not set up yet. Run supabase-gemini-fallback.sql in the Supabase dashboard (SQL
-                  Editor), then reload this page and try again.
-                </p>
-              )}
-              {fallbackCapMessage && (
-                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${fallbackCapSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{fallbackCapMessage}</p>
-              )}
-            </div>
+            {/* Gate 2 (CH-57): the "Fallback use this month" panel +
+                monthly-budget control were REMOVED with the admin-key
+                fallback. The cap is set to 0 in CH-56 (SQL); the usage
+                table stays as a historical record. */}
             {geminiKeySeedMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 The key is not set up yet. Run the whole of supabase-admin-gemini-key.sql in the Supabase dashboard
@@ -2815,7 +2804,7 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </>)}
-        </div>
+        </div>)}
       </div>
     </section>
   );

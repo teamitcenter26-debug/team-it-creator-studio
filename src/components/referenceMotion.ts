@@ -69,12 +69,15 @@ const VALID_KINDS: ObservedElementKind[] = ["panel", "bar", "line", "text", "bad
 const VALID_MOTIONS: ObservedMotion[] = ["rise", "draw", "fade", "pop", "none"];
 const VALID_BG: ObservedScene["background"]["type"][] = ["navy-grid", "navy", "dark", "light"];
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
-export const SCENE_DURATIONS = [5, 10, 15, 30];
+/** Studio durations (CH-35, Gate 1 / P2): the 30 s floor (R7) —
+    no duration below 30 s exists anywhere in the studio any more. */
+export const SCENE_DURATIONS = [30, 45, 60, 90];
 
-/** Snap an observed clip length to one of the studio's durations. */
+/** Snap an observed clip length to one of the studio's durations.
+    Never returns below the 30 s floor (CH-35/CH-53). */
 export function nearestDuration(seconds: number): number {
-  const s = Number.isFinite(seconds) ? seconds : 10;
-  return SCENE_DURATIONS.reduce((best, d) => (Math.abs(d - s) < Math.abs(best - s) ? d : best), 10);
+  const s = Number.isFinite(seconds) ? seconds : 30;
+  return SCENE_DURATIONS.reduce((best, d) => (Math.abs(d - s) < Math.abs(best - s) ? d : best), 30);
 }
 
 function clamp01(v: number): number {
@@ -203,9 +206,28 @@ export function sceneIsUsable(scene: ObservedScene | null | undefined): scene is
  * by hand).
  *
  * Pure function — unit-tested in scripts/test-video-photo-fallback.ts.
+ *
+ * CH-35 / CH-22 (Gate 1, P3 — wiring COMPLETED): `score` is the P3
+ * template scorer's result for this style (`{ score, photoUsed }`
+ * from CH-05 `templateScore`). Callers pass it — drawMotionFrame
+ * and every draw call site — so a photo-discarding template
+ * (photoUsed === false) falls back to Zoom+Pan for a photo, the
+ * same fallback a sceneless reference already gets. The one
+ * exception is a template the contributor explicitly confirmed in
+ * the picker after the "photo not used" warning (`allowDiscard`):
+ * an informed choice is honoured, not overridden.
  */
-export function resolveFrameStyle(style: string, sceneUsable: boolean, hasImage: boolean): string {
+export function resolveFrameStyle(
+  style: string,
+  sceneUsable: boolean,
+  hasImage: boolean,
+  score?: { score: number; photoUsed: boolean; allowDiscard?: boolean } | null,
+): string {
   if (style === "reference" && !sceneUsable && hasImage) return "zoom-pan";
+  // P3 scorer wiring: a template the scorer says discards the photo
+  // must never be resolved for a photo — unless the contributor
+  // explicitly confirmed that template in the picker.
+  if (score && score.photoUsed === false && hasImage && !score.allowDiscard) return "zoom-pan";
   return style;
 }
 

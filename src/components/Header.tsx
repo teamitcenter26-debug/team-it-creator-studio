@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { NAV_LINKS, SITE_NAME } from "@/lib/site";
+import { NAV_LINK_COLOURS } from "@/lib/sectionColours";
 import { getSupabase } from "@/lib/supabase/client";
 
 /** Sticky site header with mobile menu. */
@@ -29,11 +31,34 @@ export default function Header() {
     });
     return () => listener.subscription.unsubscribe();
   }, []);
+  // Per-page colour system (owner, voice call 2026-12-06 — colours
+  // delegated to my analysis): the link for the page the visitor is
+  // ON shows in its own colour — coloured bold text, a light tinted
+  // background and a small coloured bar underneath. Sub-pages count
+  // too (e.g. /admission/apply still lights up Admission). Inactive
+  // links keep the plain slate style. Same on desktop and mobile.
+  const pathname = usePathname() ?? "";
+  const isActiveLink = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const linkClassName = (href: string) => {
+    const c = NAV_LINK_COLOURS[href];
+    if (c && isActiveLink(href)) {
+      return `relative rounded-md px-3 py-2 text-sm font-bold transition-colors ${c.text} ${c.tint}`;
+    }
+    return "relative rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-bg hover:text-navy";
+  };
+  /** Marks the active link for screen readers (aria-current="page"). */
+  const linkAriaCurrent = (href: string) => (isActiveLink(href) ? ("page" as const) : undefined);
+  const linkBar = (href: string) => {
+    const c = NAV_LINK_COLOURS[href];
+    if (!c || !isActiveLink(href)) return null;
+    return <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${c.bar}`} />;
+  };
   // Owner's nav cleanup (2026-11-29): Features and FAQ are NOT in the top
   // bar — the pages and their footer links stay, only the top-bar entries
   // (desktop and mobile) are gone.
   const TOP_NAV_LINKS = NAV_LINKS.filter((l) => l.href !== "/features" && l.href !== "/faq");
-  const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator"];
+  const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker"];
   const VISIBLE_LINKS = loggedIn
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
@@ -50,9 +75,9 @@ export default function Header() {
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {VISIBLE_LINKS.map((l) =>
             l.external ? (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</a>
+              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{l.label}{linkBar(l.href)}</a>
             ) : (
-              <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg hover:text-navy">{l.label}</Link>
+              <Link key={l.href} href={l.href} aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{l.label}{linkBar(l.href)}</Link>
             ),
           )}
           {loggedIn ? (
@@ -71,9 +96,9 @@ export default function Header() {
             {VISIBLE_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (
-                  <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</a>
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{l.label}{linkBar(l.href)}</a>
                 ) : (
-                  <Link href={l.href} onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-bg">{l.label}</Link>
+                  <Link href={l.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{l.label}{linkBar(l.href)}</Link>
                 )}
               </li>
             ))}

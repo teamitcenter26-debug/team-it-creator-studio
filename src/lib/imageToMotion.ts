@@ -26,6 +26,12 @@
  */
 
 import { parseObservedScene, type ObservedScene } from "@/components/referenceMotion";
+import {
+  EXPORT_DURATIONS,
+  getExportDimensions,
+  type ExportRatio,
+  type ExportTier,
+} from "./renderConfig";
 
 /** The 4 MVP categories, done well (owner decision 2026-12-06). */
 export type MotionCategory =
@@ -120,44 +126,47 @@ export const MOTION_STAGES: { id: MotionStage; label: string }[] = [
   { id: "finalizing", label: "Finalizing Video" },
 ];
 
-export const MOTION_DURATIONS = [5, 10, 15, 20];
+/** Duration presets (CH-34, Gate 1 / P2): the 30 s floor (R7) —
+    one source of truth with the Classic studio (renderConfig). */
+export const MOTION_DURATIONS: number[] = [...EXPORT_DURATIONS];
 export type MotionRatio = "16:9" | "9:16" | "1:1" | "4:5" | "custom";
-export type MotionTier = "720p" | "1080p" | "4k";
+/** Export tiers incl. 1440p (CH-32/CH-34) — same literals as renderConfig. */
+export type MotionTier = "720p" | "1080p" | "1440p" | "4k";
 
-/** Long-side pixels per export tier. 4K ships in the MVP for paid
-    users (owner, 2026-12-06: "পেইডদের জন্য 4K। একসাথেই আসবে পরে
-    না।") — the mode itself is paid-only, so everyone here is paid. */
+/** Long-side pixels per export tier. Kept for callers that still
+    describe a tier by its long side; export DIMENSIONS no longer use
+    it — `motionDims` delegates to `getExportDimensions` (CH-04's one
+    source of truth), where the tier fixes the SHORT edge. */
 export const MOTION_TIER_LONG_SIDE: Record<MotionTier, number> = {
   "720p": 1280,
   "1080p": 1920,
+  "1440p": 2560,
   "4k": 3840,
 };
 
-/** Export dimensions for an aspect ratio at a tier. The long side is
-    the tier size; the short side follows the ratio. Custom ratios use
-    the user's W×H, scaled so the long side matches the tier. */
+/**
+ * Export dimensions for an aspect ratio at a tier (CH-34).
+ *
+ * DELEGATES to `getExportDimensions` (CH-04) — the same table the
+ * Classic studio uses — so a 9:16 preview exports as 1080×1920 and
+ * a 1:1 export is 1080×1080 at 1080p, in both modes (C17). This
+ * REPLACES the old long-side semantics (1:1 used to export at
+ * 1920×1920, 4:5 at 1536×1920): the tier now fixes the SHORT edge,
+ * whatever the ratio. Custom ratios keep the user's W×H aspect and
+ * fit inside the tier's short edge.
+ */
 export function motionDims(
   ratio: MotionRatio,
   tier: MotionTier,
   custom?: { w: number; h: number }
 ): { w: number; h: number } {
-  const long = MOTION_TIER_LONG_SIDE[tier];
-  switch (ratio) {
-    case "16:9":
-      return { w: long, h: Math.round((long * 9) / 16) };
-    case "9:16":
-      return { w: Math.round((long * 9) / 16), h: long };
-    case "1:1":
-      return { w: long, h: long };
-    case "4:5":
-      return { w: Math.round((long * 4) / 5), h: long };
-    case "custom": {
-      const cw = Math.max(320, Math.min(3840, Math.floor(custom?.w ?? 1280)));
-      const ch = Math.max(320, Math.min(3840, Math.floor(custom?.h ?? 720)));
-      const scale = long / Math.max(cw, ch);
-      return { w: Math.max(2, Math.round(cw * scale)), h: Math.max(2, Math.round(ch * scale)) };
-    }
+  if (ratio === "custom") {
+    return getExportDimensions(tier as ExportTier, "16:9", {
+      w: custom?.w ?? 1280,
+      h: custom?.h ?? 720,
+    });
   }
+  return getExportDimensions(tier as ExportTier, ratio as ExportRatio);
 }
 
 /** Preview dimensions for an aspect ratio (same shape as the export,
@@ -221,7 +230,7 @@ export function detectMotionPlanPrompt(promptGuidance?: string): string {
     '  "summary": "one short sentence describing the image and how it will move",',
     '  "detected": ["short phrases naming what you can actually see, e.g. \\"4 quarterly bars\\", \\"glowing trend line\\", \\"3 stat cards\\""],',
     '  "background": {"type": "navy-grid" | "navy" | "dark" | "light", "colors": ["#rrggbb", "..."]},',
-    '  "duration": 10,',
+    '  "duration": 30,',
     '  "elements": [',
     '    {"kind":"bar","x":0.24,"y":0.50,"w":0.06,"h":0.28,"color":"#f472b6","label":"Q1","motion":"rise","start":0,"dur":0.8},',
     '    {"kind":"counter","x":0.10,"y":0.20,"w":0.20,"h":0.08,"color":"#ffffff","text":"Revenue","value":284.5,"suffix":"%","motion":"fade","start":0,"dur":1.5},',
@@ -319,7 +328,36 @@ export function parseMotionPlan(text: string, prompt = ""): MotionPlan | null {
     detected,
     scene,
     stats,
-    statsIllustrative: false,
+    // CH-34 (C13 fix): when Gemini returned no stats, whatever the
+    // UI/frame shows in their place is illustrative — the flag must
+    // say so, so the panel warning and the frame tag agree. It was
+    // hard-coded false, which killed the warning for fresh plans.
+    // (The Gemini `duration` field in the plan JSON is ignored here
+    // by design — callers clamp any duration to ≥ 30 s, CH-53 —
+    // and the prompt example below already says 30.)
+    statsIllustrative: stats.length === 0,
+    prompt,
+  };
+}
+
+/** Local fallback plan (CH-31, Gate 1 / P3): when the contributor
+    has no Gemini key, the upload still gets a motion plan at once —
+    no AI reading, no invented content. Category "other" with no
+    scene draws the photo with Zoom+Pan camera motion. `stats` is
+    empty, so `statsIllustrative` is true by the CH-34 rule (whatever
+    is shown in place of numbers is illustrative) — the panel warning
+    and the frame tag agree on it (CH-33). Labelled "Local analysis
+    (no Gemini key)" by the caller, never presented as an AI plan. */
+export function localFallbackPlan(prompt = ""): MotionPlan {
+  return {
+    category: "other",
+    confidence: "low",
+    summary:
+      "Local analysis — no Gemini key, so the image was not read by AI. Zoom + Pan camera motion is used on your photo.",
+    detected: ["local analysis"],
+    scene: null,
+    stats: [],
+    statsIllustrative: true,
     prompt,
   };
 }

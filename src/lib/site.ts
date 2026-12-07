@@ -37,6 +37,12 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = 
   { label: "Video Studio", href: "/video-studio" },
   { label: "Image Upscaler", href: "/image-upscaler" },
   { label: "Metadata Generator", href: "/metadata-generator" },
+  // Metadata Remover + IP Risk Checker (owner, voice call 2026-12-06):
+  // the checker moved out of /metadata-generator to its own page
+  // beside the Metadata Remover — both sit here together in the
+  // signed-in header nav, hidden from signed-out visitors.
+  { label: "Metadata Remover", href: "/metadata-remover" },
+  { label: "IP Risk Checker", href: "/ip-risk-checker" },
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
@@ -177,7 +183,7 @@ export const FAQS = [
 // sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
 export const ALL_ROUTES = [
   "", "about", "admission", "admission/apply", "features", "video-studio", "image-upscaler",
-  "metadata-generator", "metadata-remover", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
+  "metadata-generator", "metadata-remover", "ip-risk-checker", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
   "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),

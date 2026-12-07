@@ -8,12 +8,24 @@
  * browser can record it, otherwise WebM — the caller is told which
  * format actually came out, honestly.
  *
+ * CH-46 (Gate 1 / P1): the rAF wall-clock loop is replaced by the
+ * frame-index scheduler (CH-01), so exactly duration × fps frames are
+ * drawn — one per slot, never skipped. The encoder flush is MEASURED,
+ * not assumed: after stop() we wait for onstop AND the final
+ * dataavailable chunk, and fail loudly if none arrives within 5 s.
+ *
  * Export duration can run short on slower machines (encoder lag —
  * 10s exports measured ~7.3s on the owner's PC). Do not claim exact
- * durations until the owner exports from the built version.
+ * durations until the owner exports from the built version. The
+ * verifier (CH-02) now measures every finished file before the job
+ * may be marked Done.
  */
 
-export type ExportFormat = "webm" | "mp4";
+import { runFrameScheduler, type SchedulerStats } from "./renderScheduler";
+import type { ExportSettings } from "./renderConfig";
+import { MOV_NOT_AVAILABLE_REASON } from "./webcodecsExport";
+
+export type ExportFormat = "webm" | "mp4" | "mov";
 
 const MP4_CANDIDATES = [
   'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
@@ -62,15 +74,97 @@ export type ExportResult = {
   format: ExportFormat;
   mime: string;
   sizeBytes: number;
+  /** The fps the scheduler enforced (echoed for the verifier). */
+  fps: number;
+  /** Scheduler stats: frames drawn, slow draws, wall-clock. */
+  scheduler: SchedulerStats;
+  /** The ExportSettings snapshot the caller passed, echoed back. */
+  settings?: ExportSettings;
 };
+
+/**
+ * Measured encoder flush (CH-46, shared with MotionStudio.runJob).
+ * The recorder's onstop firing is not proof the file is complete —
+ * the final dataavailable chunk must arrive too. Call noteChunk()
+ * from ondataavailable, requestStop() instead of recorder.stop(),
+ * then await waitForFlush(): it resolves only when onstop has fired
+ * AND a chunk arrived after stop() was requested, and rejects loudly
+ * when no final chunk arrives within `timeoutMs` of stop().
+ * waitForDrain() is the step before stop(): with a timeslice the
+ * encoder delivers chunks while it works, so waiting for 600 ms of
+ * quiet means its backlog is drained and stop() will not cut the tail.
+ */
+export type RecorderFlushTracker = {
+  noteChunk: () => void;
+  /** Wait until the encoder has gone quiet (no chunk for `quietMs`),
+      capped at `capMs` — the drain before stop(). Resolves at once
+      when no chunk has arrived yet; the flush check stays the backstop. */
+  waitForDrain: (quietMs?: number, capMs?: number) => Promise<void>;
+  requestStop: () => void;
+  waitForFlush: () => Promise<void>;
+};
+
+export function createRecorderFlushTracker(
+  recorder: MediaRecorder,
+  timeoutMs = 5000,
+): RecorderFlushTracker {
+  let lastChunkAt = -1;
+  let stopRequestedAt = -1;
+  let stopped = false;
+  recorder.addEventListener(
+    "stop",
+    () => {
+      stopped = true;
+    },
+    { once: true },
+  );
+  return {
+    noteChunk() {
+      lastChunkAt = performance.now();
+    },
+    async waitForDrain(quietMs = 1000, capMs = 15_000) {
+      if (lastChunkAt < 0) return;
+      const deadline = performance.now() + capMs;
+      for (;;) {
+        if (performance.now() - lastChunkAt >= quietMs) return;
+        if (performance.now() > deadline) return;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    },
+    requestStop() {
+      stopRequestedAt = performance.now();
+      if (recorder.state !== "inactive") recorder.stop();
+    },
+    async waitForFlush() {
+      const startedWaitingAt = stopRequestedAt > 0 ? stopRequestedAt : performance.now();
+      const deadline = startedWaitingAt + timeoutMs;
+      for (;;) {
+        if (stopped && stopRequestedAt > 0 && lastChunkAt >= stopRequestedAt) return;
+        if (performance.now() > deadline) {
+          throw new Error(
+            "Encoder flush failed: no final video data arrived within 5 s of stop() — the file may be truncated, so it was not kept.",
+          );
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    },
+  };
+}
 
 /**
  * Render `drawFrame` across `durationSec` seconds at W×H and return
  * the recorded video. `drawFrame(ctx, t01)` is called once per frame
- * with t01 0..1. Progress is reported at most ~4x/second so React
- * re-renders don't steal main-thread time from the encoder.
+ * with t01 0..1, paced by the frame-index scheduler (CH-01) at exactly
+ * `fps` frames per second of requested duration. Progress is reported
+ * at most ~4x/second so React re-renders don't steal main-thread time
+ * from the encoder.
  * Throws on AbortError (user Stop), on an unsupported browser, or on
  * an encoder error — with the real message, never a silent failure.
+ *
+ * `fps` defaults to 30 so the existing Image-to-Motion caller (not in
+ * the P1 scope) keeps compiling; MotionStudio passes its fps
+ * explicitly. MOV is rejected honestly: no MOV muxer exists until
+ * the P1-B spike passes, and an extension rename is forbidden.
  */
 export async function exportCanvasVideo(opts: {
   width: number;
@@ -78,12 +172,22 @@ export async function exportCanvasVideo(opts: {
   durationSec: number;
   format: ExportFormat;
   qualityMbps: number;
+  fps?: 30 | 60;
+  /** ExportSettings snapshot for this render (echoed in the result). */
+  settings?: ExportSettings;
   drawFrame: (ctx: CanvasRenderingContext2D, t01: number) => void;
   onProgress?: (p01: number) => void;
   onStage?: (stage: ExportStage) => void;
   signal?: AbortSignal;
 }): Promise<ExportResult> {
   const { width, height, durationSec, qualityMbps, drawFrame } = opts;
+  const fps = opts.fps ?? 30;
+  if (opts.format === "mov") {
+    // One canonical wording (CH-48): the MOV path is built in P1-B
+    // but the muxer package is pending Gate 2 approval and the spike
+    // has not run, so MOV is honestly unavailable — never a rename.
+    throw new Error(MOV_NOT_AVAILABLE_REASON);
+  }
   if (typeof MediaRecorder === "undefined") {
     throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
   }
@@ -108,57 +212,71 @@ export async function exportCanvasVideo(opts: {
   } catch {
     throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
   }
+  const flush = createRecorderFlushTracker(recorder);
   recorder.ondataavailable = (e) => {
-    if (e.data.size) chunks.push(e.data);
+    if (e.data.size) {
+      chunks.push(e.data);
+      flush.noteChunk();
+    }
   };
-  const stopped = new Promise<void>((resolve) => {
-    recorder.onstop = () => resolve();
-  });
   opts.onStage?.("rendering");
-  recorder.start();
+  // 250 ms timeslice: chunks arrive while the encoder works, so the
+  // drain wait below can see the encoder go quiet. Without a
+  // timeslice, data only arrives at stop() and a backed-up encoder
+  // silently drops the tail of the file.
+  recorder.start(250);
+  let schedulerStats: SchedulerStats;
   try {
-    await new Promise<void>((resolve, reject) => {
-      const start = performance.now();
-      let lastProgress = -1;
-      let raf = 0;
-      const onAbort = () => {
-        cancelAnimationFrame(raf);
-        reject(new DOMException("Aborted", "AbortError"));
-      };
-      opts.signal?.addEventListener("abort", onAbort, { once: true });
-      const tick = (now: number) => {
-        if (opts.signal?.aborted) {
-          onAbort();
-          return;
-        }
-        const t = Math.min((now - start) / (durationSec * 1000), 1);
-        drawFrame(octx, t);
+    let lastProgress = -1;
+    schedulerStats = await runFrameScheduler(
+      {
+        durationSec,
+        fps,
+        mode: "image-to-motion",
+        signal: opts.signal,
+        chunkFrames: width >= 3840 || height >= 3840 ? 60 : 150,
+        onProgress: (drawn, total) => {
+          const p = drawn / total;
+          if (p - lastProgress >= 0.25 || p >= 1) {
+            lastProgress = p;
+            opts.onProgress?.(p);
+          }
+        },
+      },
+      (index, t01) => {
+        void index;
+        drawFrame(octx, t01);
         if (canRequestFrame) captureTrack!.requestFrame();
-        if (t - lastProgress >= 0.25 || t >= 1) {
-          lastProgress = t;
-          opts.onProgress?.(t);
-        }
-        if (t < 1) {
-          raf = requestAnimationFrame(tick);
-        } else {
-          opts.signal?.removeEventListener("abort", onAbort);
-          resolve();
-        }
-      };
-      raf = requestAnimationFrame(tick);
-    });
+      },
+    );
   } catch (e) {
     if (recorder.state !== "inactive") recorder.stop();
-    await stopped;
+    try {
+      await flush.waitForFlush();
+    } catch {
+      // The render already failed — the flush error must not mask it.
+    }
     throw e;
   }
-  // Let the final pushed frames reach the recorder before stopping,
-  // so the tail of the clip is not cut off.
+  // Let the encoder drain its backlog before stopping: on a slow
+  // machine the encoder lags behind the canvas, and stopping too
+  // early drops the last second of the export. The drain waits until
+  // no chunk has arrived for 1 s (cap 15 s).
   opts.onStage?.("encoding");
-  await new Promise((r) => setTimeout(r, 1000));
-  if (recorder.state !== "inactive") recorder.stop();
-  await stopped;
+  await flush.waitForDrain();
+  flush.requestStop();
+  // Measured flush (CH-46): onstop AND the final chunk, or fail loudly.
+  await flush.waitForFlush();
   opts.onStage?.("finalizing");
   const blob = new Blob(chunks, { type: actual === "mp4" ? "video/mp4" : "video/webm" });
-  return { blob, url: URL.createObjectURL(blob), format: actual, mime, sizeBytes: blob.size };
+  return {
+    blob,
+    url: URL.createObjectURL(blob),
+    format: actual,
+    mime,
+    sizeBytes: blob.size,
+    fps,
+    scheduler: schedulerStats,
+    settings: opts.settings,
+  };
 }

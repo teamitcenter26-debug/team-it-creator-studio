@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { KEYS_STORAGE, KEY_STORAGE, maskKey } from "@/lib/gemini";
-import { mergeKeyImport, type KeyImportResult } from "@/lib/keyImport";
-import { MISTRAL_KEYS_STORAGE, PROVIDER_STORAGE, type AiProvider } from "@/lib/mistral";
+import { useCallback, useEffect, useState } from "react";
+import {
+  getKeyStatus,
+  keyLast4,
+  maskKeyLast4,
+  readKeyPool,
+  removeKey,
+  saveKey,
+  setActiveKey,
+  type KeyStatus,
+} from "@/lib/apiKeyStore";
+import { bulkImportGeminiKeys, type KeyImportResult } from "@/lib/keyImport";
+import { PROVIDER_STORAGE, type AiProvider } from "@/lib/mistral";
 import { PLATFORMS, getPlatform, type Platform, type PlatformId } from "@/lib/platforms";
 
 /* ---- Shared Gemini API key pool (one pool for the whole page, both tabs) ---- */
@@ -28,163 +37,79 @@ export type GeminiKeyState = KeyPoolState & {
   addKeys: (text: string) => KeyImportResult;
 };
 
-function newKeyId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-export function useGeminiKey(): GeminiKeyState {
+/**
+ * CH-38 (Gate 1 / P5): both key pools now read through apiKeyStore —
+ * the single source of truth. The hooks keep exactly the same return
+ * shape as before, so every caller (MotionStudio, ImageToPrompt,
+ * ImageToMotionStudio, IpRiskDemo) works unchanged; only the storage
+ * behind them moved. No hook here touches localStorage directly any
+ * more, and no key value is ever logged.
+ */
+function useProviderPool(provider: "gemini" | "mistral"): KeyPoolState {
   const [keys, setKeys] = useState<GeminiKey[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const persist = (next: GeminiKey[], nextActive: string | null) => {
-    try {
-      window.localStorage.setItem(KEYS_STORAGE, JSON.stringify({ keys: next, activeId: nextActive }));
-    } catch {
-      // Storage unavailable — keys still work for this session.
-    }
-  };
+  const reload = useCallback(() => {
+    const pool = readKeyPool(provider);
+    setKeys(pool.keys);
+    setActiveId(pool.activeId);
+  }, [provider]);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(KEYS_STORAGE);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { keys?: GeminiKey[]; activeId?: string | null };
-        const list = Array.isArray(parsed.keys)
-          ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
-          : [];
-        if (list.length > 0) {
-          setKeys(list);
-          setActiveId(parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id);
-          return;
-        }
-      }
-      // One-time migration from the old single-key storage.
-      const old = window.localStorage.getItem(KEY_STORAGE);
-      if (old && old.trim()) {
-        const migrated = [{ id: newKeyId(), key: old.trim() }];
-        setKeys(migrated);
-        setActiveId(migrated[0]!.id);
-        persist(migrated, migrated[0]!.id);
-        window.localStorage.removeItem(KEY_STORAGE);
-      }
-    } catch {
-      // Corrupt storage — start with no keys.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    reload();
+  }, [reload]);
 
-  const addKey = (raw: string): string | null => {
-    const key = raw.trim();
-    if (!key) return "Paste a Gemini API key first — get one free from Google AI Studio.";
-    if (keys.some((k) => k.key === key)) return "That key is already saved.";
-    const next = [...keys, { id: newKeyId(), key }];
-    const nextActive = activeId ?? next[0]!.id;
-    setKeys(next);
-    setActiveId(nextActive);
-    persist(next, nextActive);
-    return null;
-  };
+  const addKey = useCallback(
+    (raw: string): string | null => {
+      const result = saveKey(provider, raw);
+      if (!result.ok) return result.error;
+      reload();
+      return null;
+    },
+    [provider, reload],
+  );
 
-  /**
-   * Bulk-adds keys from a .txt file's contents. Imported keys join the
-   * same pool (same storage, same Active-key behaviour, same rotation)
-   * as manually added keys — so they persist across logout → login
-   * exactly like manual keys. One persist for the whole batch.
-   */
-  const addKeys = (text: string): KeyImportResult => {
-    const result = mergeKeyImport(
-      keys.map((k) => k.key),
-      text,
-    );
-    if (result.fresh.length === 0) return result;
-    const next = [...keys, ...result.fresh.map((key) => ({ id: newKeyId(), key }))];
-    const nextActive = activeId ?? next[0]!.id;
-    setKeys(next);
-    setActiveId(nextActive);
-    persist(next, nextActive);
-    return result;
-  };
+  const removeKeyEntry = useCallback(
+    (id: string) => {
+      removeKey(provider, id);
+      reload();
+    },
+    [provider, reload],
+  );
 
-  const removeKey = (id: string) => {
-    const next = keys.filter((k) => k.id !== id);
-    const nextActive = id === activeId ? (next[0]?.id ?? null) : activeId;
-    setKeys(next);
-    setActiveId(nextActive);
-    persist(next, nextActive);
-  };
-
-  const setActive = (id: string) => {
-    if (!keys.some((k) => k.id === id)) return;
-    setActiveId(id);
-    persist(keys, id);
-  };
+  const setActiveEntry = useCallback(
+    (id: string) => {
+      setActiveKey(provider, id);
+      reload();
+    },
+    [provider, reload],
+  );
 
   const activeKey = keys.find((k) => k.id === activeId)?.key ?? null;
-  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, addKeys, removeKey, setActive };
+  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, removeKey: removeKeyEntry, setActive: setActiveEntry };
+}
+
+export function useGeminiKey(): GeminiKeyState {
+  const pool = useProviderPool("gemini");
+
+  /** Bulk-adds keys from a .txt file's contents (one key per line).
+   * The bulk-add UI itself lives in the Dashboard API Key Settings
+   * section (CH-42); this stays only so existing callers keep
+   * working. Imported keys join the same store pool as manually
+   * added keys. */
+  const addKeys = useCallback(
+    (text: string): KeyImportResult => bulkImportGeminiKeys(text),
+    [],
+  );
+
+  return { ...pool, addKeys };
 }
 
 /** The Mistral key pool has exactly the same shape as the Gemini pool. */
 export type MistralKeyState = KeyPoolState;
 
 export function useMistralKey(): MistralKeyState {
-  const [keys, setKeys] = useState<GeminiKey[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-
-  const persist = (next: GeminiKey[], nextActive: string | null) => {
-    try {
-      window.localStorage.setItem(MISTRAL_KEYS_STORAGE, JSON.stringify({ keys: next, activeId: nextActive }));
-    } catch {
-      // Storage unavailable — keys still work for this session.
-    }
-  };
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(MISTRAL_KEYS_STORAGE);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { keys?: GeminiKey[]; activeId?: string | null };
-        const list = Array.isArray(parsed.keys)
-          ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
-          : [];
-        if (list.length > 0) {
-          setKeys(list);
-          setActiveId(parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id);
-        }
-      }
-    } catch {
-      // Corrupt storage — start with no keys.
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const addKey = (raw: string): string | null => {
-    const key = raw.trim();
-    if (!key) return "Paste a Mistral API key first — get one free from Mistral Console.";
-    if (keys.some((k) => k.key === key)) return "That key is already saved.";
-    const next = [...keys, { id: newKeyId(), key }];
-    const nextActive = activeId ?? next[0]!.id;
-    setKeys(next);
-    setActiveId(nextActive);
-    persist(next, nextActive);
-    return null;
-  };
-
-  const removeKey = (id: string) => {
-    const next = keys.filter((k) => k.id !== id);
-    const nextActive = id === activeId ? (next[0]?.id ?? null) : activeId;
-    setKeys(next);
-    setActiveId(nextActive);
-    persist(next, nextActive);
-  };
-
-  const setActive = (id: string) => {
-    if (!keys.some((k) => k.id === id)) return;
-    setActiveId(id);
-    persist(keys, id);
-  };
-
-  const activeKey = keys.find((k) => k.id === activeId)?.key ?? null;
-  return { keys, activeId, activeKey, keySaved: keys.length > 0, addKey, removeKey, setActive };
+  return useProviderPool("mistral");
 }
 
 /**
@@ -219,33 +144,13 @@ export function useActiveProvider(): {
 
 /* ---- Gemini API setup popup (opens from the badge) ---- */
 
-function EyeIcon({ off }: { off?: boolean }) {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-      {off && <path strokeLinecap="round" d="M4 4l16 16" />}
-    </svg>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <rect x="9" y="9" width="12" height="12" rx="2" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15V5a2 2 0 0 1 2-2h10" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-    </svg>
-  );
-}
-
+/**
+ * CH-38 (Gate 1 / P5): the key modal is now a VIEW onto the Dashboard
+ * API Key Settings section — it no longer manages keys itself. It
+ * shows each provider's status + masked key (last 4 only) and links
+ * to /dashboard#api-key-settings, where keys are added, tested,
+ * changed and removed. TXT import lives there too (CH-42), not here.
+ */
 export function GeminiKeyModal({
   gemini,
   mistral,
@@ -261,83 +166,42 @@ export function GeminiKeyModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const [newKey, setNewKey] = useState("");
-  const [newKeyError, setNewKeyError] = useState("");
-  const [visibleIds, setVisibleIds] = useState<string[]>([]);
-  const [copiedId, setCopiedId] = useState("");
-  const [showHowTo, setShowHowTo] = useState(false);
-  const [importResult, setImportResult] = useState<KeyImportResult | null>(null);
-  const [importError, setImportError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [openAiStatus, setOpenAiStatus] = useState<KeyStatus | null>(null);
+  const [openAiLast4, setOpenAiLast4] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const pool = readKeyPool("openai");
+    setOpenAiLast4(pool.keys[0] ? keyLast4(pool.keys[0].key) : null);
+    setOpenAiStatus(getKeyStatus("openai"));
+  }, [open ]);
 
   if (!open) return null;
 
-  /** Switching tabs clears a half-typed key — the two pools are separate. */
-  const switchProvider = (p: AiProvider) => {
-    onProviderChange(p);
-    setNewKey("");
-    setNewKeyError("");
-    setImportResult(null);
-    setImportError("");
-  };
-
-  const saveNewKey = (pool: KeyPoolState) => {
-    const err = pool.addKey(newKey);
-    if (err) {
-      setNewKeyError(err);
-      return;
-    }
-    setNewKey("");
-    setNewKeyError("");
-    setImportResult(null);
-    setImportError("");
-  };
-
-  /**
-   * Reads a .txt file client-side (FileReader — the file is never
-   * uploaded anywhere) and imports its keys into the Gemini pool.
-   * Imported keys persist exactly like manually added keys.
-   */
-  const importKeysFromFile = (file: File | undefined | null) => {
-    if (!file) return;
-    const reader = new FileReader();
-    const clearPicker = () => {
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    };
-    reader.onload = () => {
-      try {
-        const text = typeof reader.result === "string" ? reader.result : "";
-        setImportResult(gemini.addKeys(text));
-        setImportError("");
-      } catch {
-        setImportError("Could not read that file — try again.");
-        setImportResult(null);
-      }
-      clearPicker();
-    };
-    reader.onerror = () => {
-      setImportError("Could not read that file — try again.");
-      setImportResult(null);
-      clearPicker();
-    };
-    reader.readAsText(file);
-  };
-
-  const copyKey = async (id: string, key: string) => {
-    try {
-      await navigator.clipboard.writeText(key);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(""), 2000);
-    } catch {
-      // Clipboard unavailable — the key is still visible on Show.
-    }
-  };
-
-  const toggleVisible = (id: string) =>
-    setVisibleIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-
-  const iconButton =
-    "rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800";
+  const rows: { label: string; saved: number; masked: string | null; status: KeyStatus["status"] }[] = [
+    {
+      label: "Gemini",
+      saved: gemini.keys.length,
+      masked: gemini.keys.find((k) => k.id === gemini.activeId)?.key
+        ? maskKeyLast4(gemini.keys.find((k) => k.id === gemini.activeId)!.key)
+        : null,
+      status: getKeyStatus("gemini").status,
+    },
+    {
+      label: "Mistral",
+      saved: mistral.keys.length,
+      masked: mistral.keys.find((k) => k.id === mistral.activeId)?.key
+        ? maskKeyLast4(mistral.keys.find((k) => k.id === mistral.activeId)!.key)
+        : null,
+      status: getKeyStatus("mistral").status,
+    },
+    {
+      label: "OpenAI (ChatGPT)",
+      saved: openAiLast4 ? 1 : 0,
+      masked: openAiLast4 ? `…••••${openAiLast4}` : null,
+      status: openAiStatus?.status ?? "untested",
+    },
+  ];
 
   return (
     <div
@@ -351,7 +215,8 @@ export function GeminiKeyModal({
         className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-700 bg-slate text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-end border-b border-slate-800 px-4 py-3">
+        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <p className="text-sm font-semibold text-white">Your AI API keys</p>
           <button
             type="button"
             onClick={onClose}
@@ -363,12 +228,41 @@ export function GeminiKeyModal({
         </div>
 
         <div className="px-5 py-4">
-          <div className="flex gap-1 rounded-xl border border-slate-700 bg-slate p-1" role="tablist" aria-label="AI provider">
+          <p className="text-sm text-slate-400">
+            Your keys are managed in one place now — Dashboard → API Key Settings. Add, test, change or remove them there;
+            every studio reads the same keys. Keys are stored in this browser only — not encrypted.
+          </p>
+
+          <div className="mt-4 space-y-2">
+            {rows.map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-2 rounded-xl border border-slate-700 bg-slate px-3 py-2">
+                <span className="text-sm font-semibold text-slate-200">{row.label}</span>
+                {row.masked ? (
+                  <span className="font-mono text-sm text-slate-300">{row.masked}</span>
+                ) : (
+                  <span className="text-sm text-slate-500">No key saved</span>
+                )}
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    row.status === "connected"
+                      ? "bg-emerald-400/20 text-emerald-300"
+                      : row.status === "failed"
+                        ? "bg-red-400/20 text-red-300"
+                        : "bg-slate-800 text-slate-400"
+                  }`}
+                >
+                  {row.status === "connected" ? "Connected ✓" : row.status === "failed" ? "Failed" : row.saved > 0 ? "Not tested" : "No key"}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex gap-1 rounded-xl border border-slate-700 bg-slate p-1" role="tablist" aria-label="AI provider">
             <button
               type="button"
               role="tab"
               aria-selected={provider === "gemini"}
-              onClick={() => switchProvider("gemini")}
+              onClick={() => onProviderChange("gemini")}
               className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
                 provider === "gemini" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
               }`}
@@ -379,7 +273,7 @@ export function GeminiKeyModal({
               type="button"
               role="tab"
               aria-selected={provider === "mistral"}
-              onClick={() => switchProvider("mistral")}
+              onClick={() => onProviderChange("mistral")}
               className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
                 provider === "mistral" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
               }`}
@@ -387,343 +281,39 @@ export function GeminiKeyModal({
               Mistral
             </button>
           </div>
+          <p className="mt-2 text-xs text-slate-500">
+            The tab above selects the provider used for generation in Metadata + Prompts.
+          </p>
 
-          {provider === "mistral" ? (
-            <div className="mt-4">
-              <h2 className="text-lg font-bold text-white">Your Mistral API key (contributor&apos;s key)</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                This is your own key, for your own generation — each contributor adds their own key here. Please set up
-                2 Mistral API keys to start generation.
-              </p>
+          <a
+            href="/dashboard#api-key-settings"
+            className="mt-4 block rounded-xl border border-cyan/60 px-4 py-3 text-center text-sm font-semibold text-cyan hover:bg-cyan/10"
+          >
+            Manage keys in Dashboard → API Key Settings
+          </a>
+          <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            That section also imports several Gemini keys at once from a .txt file (one key per line) — the import no longer lives
+            in this dialog.
+          </p>
 
-              {mistral.keys.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
-                  No keys saved yet — add your first Mistral API key below.
-                </p>
-              ) : (
-                <ul className="mt-4 space-y-2">
-                  {mistral.keys.map((k) => {
-                    const visible = visibleIds.includes(k.id);
-                    const isActive = k.id === mistral.activeId;
-                    return (
-                      <li
-                        key={k.id}
-                        onClick={() => mistral.setActive(k.id)}
-                        title="Click to make this key Active"
-                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${
-                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate"
-                        }`}
-                      >
-                        <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-200">
-                          {visible ? k.key : maskKey(k.key)}
-                        </span>
-                        {isActive && <span className="shrink-0 text-xs font-semibold text-emerald-300">✓ Active</span>}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleVisible(k.id);
-                          }}
-                          aria-label={visible ? "Hide key" : "Show key"}
-                          title={visible ? "Hide key" : "Show key"}
-                          className={iconButton}
-                        >
-                          <EyeIcon off={visible} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void copyKey(k.id, k.key);
-                          }}
-                          aria-label="Copy key"
-                          title={copiedId === k.id ? "Copied!" : "Copy key"}
-                          className={`${iconButton} ${copiedId === k.id ? "border-emerald-400/60 text-emerald-300" : ""}`}
-                        >
-                          <CopyIcon />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            mistral.removeKey(k.id);
-                          }}
-                          aria-label="Delete key"
-                          title="Delete key"
-                          className={`${iconButton} hover:border-red-400/60 hover:text-red-300`}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {copiedId && <p className="mt-2 text-xs font-medium text-emerald-300">Key copied ✓</p>}
-
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="password"
-                  value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") saveNewKey(mistral);
-                  }}
-                  placeholder="Paste a Mistral API key"
-                  autoComplete="off"
-                  aria-label="Add a Mistral API key"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => saveNewKey(mistral)}
-                  className="shrink-0 rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
-                >
-                  Save key
-                </button>
-              </div>
-              {newKeyError && <p className="mt-2 text-xs font-medium text-red-300">{newKeyError}</p>}
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                Keys are stored in this browser only — never on our server. Click a key to make it Active. If the Active key hits its
-                Mistral quota, generation automatically tries your next saved key.
-              </p>
-
-              <a
-                href="https://console.mistral.ai"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 block rounded-xl border border-cyan/60 px-4 py-3 text-center text-sm font-semibold text-cyan hover:bg-cyan/10"
-              >
-                ↗ Open Mistral Console to Get Free API
-              </a>
-
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowHowTo((v) => !v)}
-                  className="flex-1 rounded-xl border border-rose-400/60 px-4 py-2 text-sm font-semibold text-rose-300 hover:bg-rose-400/10"
-                >
-                  ▶ How to Set API
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-                >
-                  Close
-                </button>
-              </div>
-              {showHowTo && (
-                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
-                  <li>Open Mistral Console and sign in with your Mistral account (create one free if you do not have one).</li>
-                  <li>Go to API Keys and click “Create new key”, then copy the key.</li>
-                  <li>Paste the key in the field above and press “Save key”.</li>
-                  <li>Add a second key the same way, so generation can switch keys if one hits its quota.</li>
-                </ol>
-              )}
-
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
-                <p className="text-xs text-slate-400">Need help creating an API key?</p>
-                <a
-                  href="https://wa.me/8801778742446"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-lg border border-emerald-400/60 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/10"
-                >
-                  WhatsApp Help
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-4">
-              <h2 className="text-lg font-bold text-white">Your Gemini API key (contributor&apos;s key)</h2>
-              <p className="mt-1 text-sm text-slate-400">
-                This is your own key, for your own generation — each contributor adds their own key here. Please set up
-                2 Gemini API keys to start generation.
-              </p>
-
-              {gemini.keys.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-slate-800 bg-slate px-3 py-3 text-sm text-slate-400">
-                  No keys saved yet — add your first Gemini API key below.
-                </p>
-              ) : (
-                <ul className="mt-4 space-y-2">
-                  {gemini.keys.map((k) => {
-                    const visible = visibleIds.includes(k.id);
-                    const isActive = k.id === gemini.activeId;
-                    return (
-                      <li
-                        key={k.id}
-                        onClick={() => gemini.setActive(k.id)}
-                        title="Click to make this key Active"
-                        className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 ${
-                          isActive ? "border-emerald-400/60 bg-emerald-400/5" : "border-slate-700 bg-slate"
-                        }`}
-                      >
-                        <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-200">
-                          {visible ? k.key : maskKey(k.key)}
-                        </span>
-                        {isActive && <span className="shrink-0 text-xs font-semibold text-emerald-300">✓ Active</span>}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleVisible(k.id);
-                          }}
-                          aria-label={visible ? "Hide key" : "Show key"}
-                          title={visible ? "Hide key" : "Show key"}
-                          className={iconButton}
-                        >
-                          <EyeIcon off={visible} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void copyKey(k.id, k.key);
-                          }}
-                          aria-label="Copy key"
-                          title={copiedId === k.id ? "Copied!" : "Copy key"}
-                          className={`${iconButton} ${copiedId === k.id ? "border-emerald-400/60 text-emerald-300" : ""}`}
-                        >
-                          <CopyIcon />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            gemini.removeKey(k.id);
-                          }}
-                          aria-label="Delete key"
-                          title="Delete key"
-                          className={`${iconButton} hover:border-red-400/60 hover:text-red-300`}
-                        >
-                          <TrashIcon />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {copiedId && <p className="mt-2 text-xs font-medium text-emerald-300">Key copied ✓</p>}
-
-              <div className="mt-3 flex gap-2">
-                <input
-                  type="password"
-                  value={newKey}
-                  onChange={(e) => setNewKey(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") saveNewKey(gemini);
-                  }}
-                  placeholder="AIza… — paste a Gemini API key"
-                  autoComplete="off"
-                  aria-label="Add a Gemini API key"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => saveNewKey(gemini)}
-                  className="shrink-0 rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
-                >
-                  Save key
-                </button>
-              </div>
-              {newKeyError && <p className="mt-2 text-xs font-medium text-red-300">{newKeyError}</p>}
-
-              <div className="mt-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".txt,text/plain"
-                  className="hidden"
-                  aria-label="Import Gemini API keys from a .txt file"
-                  onChange={(e) => importKeysFromFile(e.target.files?.[0])}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
-                >
-                  ⭳ Import keys from .txt file
-                </button>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  One key per line. The file is read in this browser only and never uploaded. Keys already saved are
-                  skipped — imported keys stay saved across logout and login, like keys added by hand.
-                </p>
-                {importResult && (
-                  <p
-                    className={`mt-2 text-xs font-medium ${
-                      importResult.added > 0 ? "text-emerald-300" : "text-slate-400"
-                    }`}
-                  >
-                    {importResult.added > 0
-                      ? `Added ${importResult.added} key${importResult.added === 1 ? "" : "s"} ✓`
-                      : "No new keys added."}
-                    {importResult.duplicates > 0 &&
-                      ` ${importResult.duplicates} duplicate${importResult.duplicates === 1 ? "" : "s"} skipped.`}
-                    {importResult.invalid > 0 &&
-                      ` ${importResult.invalid} invalid line${importResult.invalid === 1 ? "" : "s"} ignored.`}
-                  </p>
-                )}
-                {importError && <p className="mt-2 text-xs font-medium text-red-300">{importError}</p>}
-              </div>
-
-              <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                Keys are stored in this browser only — never on our server. Click a key to make it Active. If the Active key hits its
-                Google quota, generation automatically tries your next saved key. Your generation always uses your own key here first —
-                the owner manages a separate admin Gemini key from the admin dashboard. If your own key fails, generation tries the
-                admin key once (Gemini only); that use runs on the owner&apos;s key. It does not unlock site features — those are
-                gated by your plan.
-              </p>
-
-              <a
-                href="https://aistudio.google.com"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 block rounded-xl border border-cyan/60 px-4 py-3 text-center text-sm font-semibold text-cyan hover:bg-cyan/10"
-              >
-                ↗ Open Google AI Studio to Get Free API
-              </a>
-
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowHowTo((v) => !v)}
-                  className="flex-1 rounded-xl border border-rose-400/60 px-4 py-2 text-sm font-semibold text-rose-300 hover:bg-rose-400/10"
-                >
-                  ▶ How to Set API
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-                >
-                  Close
-                </button>
-              </div>
-              {showHowTo && (
-                <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-xs leading-relaxed text-slate-400">
-                  <li>Open Google AI Studio and sign in with your Google account.</li>
-                  <li>Click “Create API key” and copy the key.</li>
-                  <li>Paste the key in the field above and press “Save key”.</li>
-                  <li>Add a second key the same way, so generation can switch keys if one hits its quota.</li>
-                  <li>Or import several keys at once from a .txt file (one key per line) with “Import keys from .txt file” above.</li>
-                </ol>
-              )}
-
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
-                <p className="text-xs text-slate-400">Need help creating an API key?</p>
-                <a
-                  href="https://wa.me/8801778742446"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="rounded-lg border border-emerald-400/60 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/10"
-                >
-                  WhatsApp Help
-                </a>
-              </div>
-            </div>
-          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-800 pt-4">
+            <p className="text-xs text-slate-400">Need help creating an API key?</p>
+            <a
+              href="https://wa.me/8801778742446"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg border border-emerald-400/60 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/10"
+            >
+              WhatsApp Help
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="ml-auto rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>

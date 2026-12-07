@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  callGeminiWithPoolAndFallback,
+  callGeminiWithPoolOnly,
   makeSampleImage,
   maskKey,
   prepareForApi,
 } from "@/lib/gemini";
-import { callAdminGeminiFallback } from "@/lib/geminiFallback";
 import { getSupabase } from "@/lib/supabase/client";
 import {
   GeminiKeyModal,
@@ -18,14 +17,33 @@ import {
 import { drawMotionFrame, type MotionDrawOpts, type MotionStyle } from "@/components/MotionStudio";
 import { sceneIsUsable } from "@/components/referenceMotion";
 import { detectMp4Mime, exportCanvasVideo, type ExportFormat } from "@/lib/motionExport";
+// CH-03/CH-32/CH-34/CH-50/CH-53 (Gate 1 / P2): duration floor,
+// 1440p tiers via getExportDimensions, capability probe.
+import {
+  MIN_EXPORT_DURATION_SEC,
+  clampDurationSeconds,
+  validateDurationSeconds,
+  type ExportRatio,
+  type ExportSettings,
+} from "@/lib/renderConfig";
+import {
+  probeDecisionFor,
+  recordProbeDecision,
+  runRenderProbe,
+  type ProbeChoice,
+  type ProbeDecision,
+  type RenderProbeResult,
+} from "@/lib/renderProbe";
+import { MOV_NOT_AVAILABLE_REASON, getMovAvailability } from "@/lib/webcodecsExport";
 import {
   MOTION_CATEGORIES,
   MOTION_DURATIONS,
   MOTION_STAGES,
-  MOTION_TIER_LONG_SIDE,
+  categoryToStyle,
   detectMotionPlanPrompt,
   generateMotionPromptPrompt,
   improveMotionPromptPrompt,
+  localFallbackPlan,
   motionDims,
   motionPreviewDims,
   parseMotionPlan,
@@ -36,6 +54,12 @@ import {
   type MotionStat,
   type MotionTier,
 } from "@/lib/imageToMotion";
+// CH-05/CH-31/CH-33 (Gate 1 / P3): scorer for the planning stage.
+import {
+  planCategoryToSceneCategory,
+  scoreTemplate,
+  type TemplateScore,
+} from "@/lib/templateScore";
 
 /**
  * Image-to-Motion Graphics — new mode INSIDE Video Studio (owner,
@@ -46,7 +70,9 @@ import {
  * Two stages, visibly separate:
  *  STAGE A — AI ANALYSIS: Gemini Vision reads the image, classifies
  *  it into one of the 4 MVP categories and returns a motion plan
- *  (detected elements + stats). Own key first, admin key fallback.
+ *  (detected elements + stats). Own key only — Gate 2 (CH-54) removed
+ *  the admin-key fallback: a failed own key is an error, never a
+ *  silent substitution.
  *  STAGE B — VIDEO RENDERING: the canvas engine draws the plan and
  *  MediaRecorder exports a real video. The engine never sees the
  *  Gemini key, and Gemini never sees the video.
@@ -80,9 +106,15 @@ export default function ImageToMotionStudio() {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const rafRef = useRef<number>(0);
   const startRef = useRef<number>(0);
-  const loopSecondsRef = useRef(10);
+  const loopSecondsRef = useRef(30);
   const analysisAbortRef = useRef<AbortController | null>(null);
   const renderAbortRef = useRef<AbortController | null>(null);
+  // CH-31 — auto-analysis on upload: one analysis per image identity,
+  // and the key modal opens at most once per image.
+  const analyzedUrlRef = useRef("");
+  const keyModalShownRef = useRef(false);
+  /** CH-36 — sample-image seed, one higher per click. */
+  const sampleSeedRef = useRef(1);
 
   const [hasImage, setHasImage] = useState(false);
   const [imageName, setImageName] = useState("");
@@ -96,13 +128,18 @@ export default function ImageToMotionStudio() {
   const [analyzing, setAnalyzing] = useState(false);
   const [promptWorking, setPromptWorking] = useState<"generate" | "improve" | "regenerate" | null>(null);
   const [planNote, setPlanNote] = useState("");
+  /** CH-31/CH-33 — where the current plan came from ("gemini" or the
+      local fallback), and its scorer result from the planning stage. */
+  const [analysisSource, setAnalysisSource] = useState<"gemini" | "local" | null>(null);
+  const [analysisScore, setAnalysisScore] = useState<TemplateScore | null>(null);
 
   // Stage machine — each stage is set only when its step really starts.
   const [stage, setStage] = useState<MotionStage>("idle");
   const [stageError, setStageError] = useState("");
 
-  // Settings.
-  const [duration, setDuration] = useState(10);
+  // Settings. Duration default is 30 s (CH-32, the 30 s floor, R7).
+  const [duration, setDuration] = useState(30);
+  const [durationError, setDurationError] = useState("");
   const [ratio, setRatio] = useState<MotionRatio>("16:9");
   const [customW, setCustomW] = useState(1280);
   const [customH, setCustomH] = useState(720);
@@ -113,8 +150,10 @@ export default function ImageToMotionStudio() {
   const [intensity, setIntensity] = useState(1);
   const [abstractVariant, setAbstractVariant] = useState<"starfield" | "flow">("starfield");
   const [format, setFormat] = useState<ExportFormat>("webm");
+  const formatTouchedRef = useRef(false);
   const [mp4Mime, setMp4Mime] = useState("");
   const mp4Supported = mp4Mime !== "";
+  const movAvailability = getMovAvailability();
 
   // Preview.
   const [playing, setPlaying] = useState(false);
@@ -135,13 +174,41 @@ export default function ImageToMotionStudio() {
   const [historyReady, setHistoryReady] = useState(true);
   const [historyNote, setHistoryNote] = useState("");
 
+  // Capability probe (CH-03/CH-50): measured draw time at the real
+  // export size, shown next to 60 FPS and 4K. Advisory only — the
+  // user chooses render-anyway or a lower setting; never auto-downgraded.
+  const [probe, setProbe] = useState<RenderProbeResult | null>(null);
+  const [probeBusy, setProbeBusy] = useState(false);
+  const [probeDecision, setProbeDecision] = useState<ProbeDecision | null>(null);
+  /** Tier a blocked render was aiming at, so "Render anyway" resumes it. */
+  const [probePendingTier, setProbePendingTier] = useState<MotionTier | null>(null);
+  const probeBusyRef = useRef(false);
+
   useEffect(() => {
-    setMp4Mime(detectMp4Mime());
+    const mime = detectMp4Mime();
+    setMp4Mime(mime);
+    // CH-19: MP4 is the default where this browser can record it.
+    if (mime && !formatTouchedRef.current) setFormat("mp4");
   }, []);
 
   useEffect(() => {
     loopSecondsRef.current = duration;
   }, [duration]);
+
+  /**
+   * Custom duration entry (CH-53): below 30 s is REJECTED with the
+   * exact message — never silently clamped up.
+   */
+  const requestDuration = useCallback((value: number): boolean => {
+    const checked = validateDurationSeconds(value);
+    if (!checked.ok) {
+      setDurationError(checked.error);
+      return false;
+    }
+    setDurationError("");
+    setDuration(checked.value);
+    return true;
+  }, []);
 
   const effectiveCategory: MotionCategory | null = manualCategory ?? plan?.category ?? null;
   const scene = plan?.scene ?? null;
@@ -171,7 +238,70 @@ export default function ImageToMotionStudio() {
     style === "pan-right" || style === "drift" || style === "festive" || (style === "reference" && !sceneUsable);
   const previewDims = motionPreviewDims(ratio, { w: customW, h: customH });
   const drawOpts: MotionDrawOpts = { speed, intensity };
+  // CH-22/CH-33 — scorer result for the plan's style, from the plan
+  // category (the scene explicitly IS that content, so a
+  // photo-discarding template is allowed here — finchart for a chart
+  // plan, infographic for an infographic plan). The draw guard
+  // without this would fall back to Zoom+Pan for every such plan.
+  const drawScore = (s: MotionStyle) =>
+    scoreTemplate(s, {
+      hasPhoto: !!imgRef.current,
+      sceneCategory: planCategoryToSceneCategory(effectiveCategory),
+      sceneUsable,
+      ratio: (ratio === "custom" ? "16:9" : ratio) as ExportRatio,
+      imageAspect: sourceSize ? sourceSize.w / sourceSize.h : null,
+      probeMedianDrawMs: probe?.medianDrawMs ?? null,
+      fps,
+    });
   const stageIndex = stage === "idle" ? -1 : stage === "done" ? MOTION_STAGES.length : MOTION_STAGES.findIndex((s) => s.id === stage);
+
+  // Probe key + runner (CH-03/CH-50) — defined after `style`,
+  // `palette`, `scene` and `drawOpts`, which the probe draws with.
+  const probeKeyFor = useCallback(
+    (renderTier: MotionTier) => `${renderTier}|${ratio}|${fps}|${style}|${duration}`,
+    [ratio, fps, style, duration],
+  );
+
+  const runProbeFor = useCallback(
+    async (renderTier: MotionTier): Promise<RenderProbeResult | null> => {
+      if (probeBusyRef.current) return null;
+      const dims = motionDims(ratio, renderTier, { w: customW, h: customH });
+      const key = probeKeyFor(renderTier);
+      probeBusyRef.current = true;
+      setProbeBusy(true);
+      try {
+        const result = await runRenderProbe({
+          key,
+          tier: renderTier,
+          fps,
+          width: dims.w,
+          height: dims.h,
+          format,
+          durationSec: duration,
+          bitrateMbps: qualityMbps,
+          drawFrame: (ctx, t01) =>
+            drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t01, palette, scene, duration, plan, drawOpts, drawScore(style)),
+        });
+        setProbe(result);
+        setProbeDecision(probeDecisionFor(result.key) ?? null);
+        return result;
+      } catch {
+        setProbe(null);
+        return null;
+      } finally {
+        probeBusyRef.current = false;
+        setProbeBusy(false);
+      }
+    },
+    [ratio, customW, customH, probeKeyFor, fps, format, duration, qualityMbps, style, palette, scene, plan, drawOpts, effectiveCategory, sourceSize, probe],
+  );
+
+  // Re-probe whenever a 60 FPS / 4K render is configured.
+  useEffect(() => {
+    if (fps !== 60 && tier !== "4k") return;
+    if (styleNeedsImage && !hasImage) return;
+    void runProbeFor(tier);
+  }, [fps, tier, hasImage, styleNeedsImage, runProbeFor]);
 
   const drawPreview = useCallback(
     (t: number) => {
@@ -185,10 +315,10 @@ export default function ImageToMotionStudio() {
         ctx.fillRect(0, 0, previewDims.w, previewDims.h);
         return;
       }
-      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, palette, scene, loopSecondsRef.current, plan, drawOpts);
+      drawMotionFrame(ctx, img, previewDims.w, previewDims.h, style, t, palette, scene, loopSecondsRef.current, plan, drawOpts, drawScore(style));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [previewDims.w, previewDims.h, style, palette, scene, plan, speed, intensity, styleNeedsImage]
+    [previewDims.w, previewDims.h, style, palette, scene, plan, speed, intensity, styleNeedsImage, effectiveCategory, ratio, fps, sourceSize, probe]
   );
 
   const stopLoop = useCallback(() => {
@@ -236,9 +366,19 @@ export default function ImageToMotionStudio() {
         setHasImage(true);
         setPlan(null);
         setManualCategory(null);
+        setAnalysisSource(null);
+        setAnalysisScore(null);
         setStage("idle");
         setProgress(0);
         drawPreview(0);
+        // CH-31: auto-analysis on upload — once per image identity.
+        // A new image gets a fresh key-modal allowance (one modal
+        // per image, not one per render) and its own analysis.
+        keyModalShownRef.current = false;
+        if (analyzedUrlRef.current !== dataUrl) {
+          analyzedUrlRef.current = dataUrl;
+          void analyzeImage(undefined, dataUrl);
+        }
       };
       im.onerror = () => {
         setStageError("That image could not be read. Try a different file.");
@@ -254,7 +394,9 @@ export default function ImageToMotionStudio() {
   };
 
   const useSampleImage = () => {
-    const sample = makeSampleImage();
+    // CH-36: one higher seed per click — each sample is visibly
+    // different, and the same seed always draws the same image.
+    const sample = makeSampleImage(sampleSeedRef.current++);
     const im = new Image();
     im.onload = () => {
       imgRef.current = im;
@@ -264,20 +406,51 @@ export default function ImageToMotionStudio() {
       setHasImage(true);
       setPlan(null);
       setManualCategory(null);
+      setAnalysisSource(null);
+      setAnalysisScore(null);
       setStage("idle");
       setProgress(0);
       drawPreview(0);
+      // CH-31: the sample is an upload too — analyse it once.
+      keyModalShownRef.current = false;
+      if (analyzedUrlRef.current !== sample.dataUrl) {
+        analyzedUrlRef.current = sample.dataUrl;
+        void analyzeImage(undefined, sample.dataUrl);
+      }
     };
     im.src = sample.dataUrl;
   };
 
   /* ---------------- Stage A: AI analysis ---------------- */
 
-  const analyzeImage = async (guidance?: string) => {
-    if (!hasImage || !imageDataUrl || analyzing) return;
+  const analyzeImage = async (guidance?: string, imageDataUrlOverride?: string) => {
+    // CH-31: auto-analysis passes the just-loaded image directly —
+    // state setters from loadFile have not landed yet, so the
+    // override is the image. Manual calls use the loaded state.
+    const url = imageDataUrlOverride ?? imageDataUrl;
+    if (!url || analyzing) return;
+    if (!imageDataUrlOverride && !hasImage) return;
     if (!gemini.keySaved) {
-      setKeyOpen(true);
-      setStageError("Add your own Gemini API key first — it stays in this browser. The key setup opened for you.");
+      // CH-31: no key → the key modal opens ONCE per image, and the
+      // local fallback analysis runs immediately (labelled "Local
+      // analysis (no Gemini key)") — never a permanent loading
+      // screen, never a dead end. Add a key and re-analyze for the
+      // AI plan.
+      if (!keyModalShownRef.current) {
+        keyModalShownRef.current = true;
+        setKeyOpen(true);
+      }
+      setStageError("");
+      setPlanNote(
+        "Local analysis (no Gemini key) — the image was not read by AI. Zoom + Pan camera motion is used on your photo. Add your Gemini key and re-analyze for an AI plan.",
+      );
+      setPlan(localFallbackPlan(guidance ?? prompt));
+      setManualCategory(null);
+      setAnalysisSource("local");
+      setAnalysisScore(null);
+      setStage("previewing");
+      setProgress(0);
+      drawPreview(0);
       return;
     }
     const ctrl = new AbortController();
@@ -286,32 +459,57 @@ export default function ImageToMotionStudio() {
     setAnalyzing(true);
     setStageError("");
     setPlanNote("");
-    setStage("analyzing");
+    // CH-33: each stage awaits real work. "detecting" IS the provider
+    // call (Gemini detects the elements); "planning" is parse +
+    // validation + scorer; "previewing" is the first preview draw.
+    // The old generic "analyzing" stage had no awaitable work of its
+    // own, so it is not set any more — no two stages fire
+    // synchronously back-to-back.
+    setStage("detecting");
     try {
-      const image = await prepareForApi(imageDataUrl);
+      const image = await prepareForApi(url);
       const instruction = detectMotionPlanPrompt(guidance ?? prompt);
-      const result = await callGeminiWithPoolAndFallback(
+      const result = await callGeminiWithPoolOnly(
         gemini.keys,
         gemini.activeId,
         instruction,
         image,
-        () => callAdminGeminiFallback(getSupabase(), instruction, image, ctrl.signal),
         ctrl.signal
       );
       if (ctrl.signal.aborted) return;
-      setStage("detecting");
+      setStage("planning");
       const parsed = parseMotionPlan(result.text, guidance ?? prompt);
       if (!parsed) {
         throw new Error("Gemini replied, but no usable motion plan could be read from its answer. Try again, or pick a category by hand.");
       }
-      setStage("planning");
+      // Planning work: validate the plan's style and score it for
+      // this photo (the scorer is part of the planning stage).
+      const planStyle = categoryToStyle(parsed.category);
+      const planScore = scoreTemplate(planStyle, {
+        hasPhoto: true,
+        sceneCategory: planCategoryToSceneCategory(parsed.category),
+        sceneUsable: sceneIsUsable(parsed.scene),
+        ratio: (ratio === "custom" ? "16:9" : ratio) as ExportRatio,
+        imageAspect: sourceSize ? sourceSize.w / sourceSize.h : null,
+        fps,
+      });
+      setAnalysisScore(planScore);
+      // Let the UI paint the planning stage before the preview draw.
+      await new Promise((r) => setTimeout(r, 0));
+      if (ctrl.signal.aborted) return;
       setPlan(parsed);
       setManualCategory(null);
+      setAnalysisSource("gemini");
       setStage("previewing");
       setProgress(0);
       drawPreview(0);
-      if (result.usedFallback) {
-        setPlanNote("This analysis used the owner's admin key (fallback) because your own key failed — it only lifts Google's limit for this analysis, it does not unlock features.");
+      // The first preview draw is the previewing work — wait a frame
+      // so the stage is real, not a flash.
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      if (!planScore.photoUsed) {
+        setPlanNote(
+          `Note: this plan does not use your photo's pixels — the engine redraws what Gemini described (${planScore.reason}).`,
+        );
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
@@ -360,12 +558,11 @@ export default function ImageToMotionStudio() {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(new DOMException("Timed out", "TimeoutError")), ANALYSIS_TIMEOUT_MS);
       try {
-        const result = await callGeminiWithPoolAndFallback(
+        const result = await callGeminiWithPoolOnly(
           gemini.keys,
           gemini.activeId,
           instruction,
           image,
-          () => callAdminGeminiFallback(getSupabase(), instruction, image, ctrl.signal),
           ctrl.signal
         );
         const text = result.text.trim().replace(/^["']|["']$/g, "");
@@ -402,8 +599,52 @@ export default function ImageToMotionStudio() {
       setRenderError("Upload an image first — this look needs one.");
       return;
     }
+    // CH-53: the 30 s floor is enforced at the export, not just in
+    // the UI — a duration below 30 s can never reach the encoder.
+    if (duration < MIN_EXPORT_DURATION_SEC) {
+      setRenderError("Minimum duration is 30 seconds");
+      return;
+    }
+    // CH-19: MOV can never be queued (the picker disables it) — fail
+    // honestly here too, never as a WebM file.
+    if (format === "mov") {
+      setRenderError(MOV_NOT_AVAILABLE_REASON);
+      return;
+    }
+    // CH-50: for a 60 FPS / 4K render, a warning probe result blocks
+    // the render until the user chooses render-anyway (or switches).
+    // Download 4K with a lower tier selected probes 4K on demand.
+    if (fps === 60 || renderTier === "4k") {
+      const key = probeKeyFor(renderTier);
+      let p = probe?.key === key ? probe : null;
+      if (!p && (hasImage || !styleNeedsImage)) {
+        p = await runProbeFor(renderTier);
+      }
+      if (p && p.rating !== "sustainable" && probeDecisionFor(key)?.choice !== "render-anyway") {
+        setProbePendingTier(renderTier);
+        setRenderError(
+          `This machine measured a median draw of ${p.medianDrawMs.toFixed(1)} ms/frame at ${p.width}×${p.height}, ${p.fps} FPS — ${p.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} (est. wall ${Math.round(p.estimatedWallSec)}s for a ${p.durationSec}s clip). Choose "Render anyway" below, or switch to 30 FPS / a lower tier first.`,
+        );
+        return;
+      }
+      setProbePendingTier(null);
+    }
     const dims = motionDims(ratio, renderTier, { w: customW, h: customH });
     const outFormat: ExportFormat = mp4Supported ? format : "webm";
+    // CH-18/CH-32: the ExportSettings snapshot — tier + ratio, with
+    // dimensions from getExportDimensions via motionDims (CH-34).
+    const exportSettings: ExportSettings = {
+      template: style,
+      duration,
+      fps,
+      tier: renderTier,
+      ratio: (ratio === "custom" ? "16:9" : ratio) as ExportRatio,
+      format: outFormat,
+      bitrate: qualityMbps,
+      imageHash: "",
+      sceneId: "",
+      ...(ratio === "custom" ? { customRatio: { w: customW, h: customH } } : {}),
+    };
     const ctrl = new AbortController();
     renderAbortRef.current = ctrl;
     setRenderState("rendering");
@@ -417,8 +658,12 @@ export default function ImageToMotionStudio() {
         durationSec: duration,
         format: outFormat,
         qualityMbps,
+        // CH-20: the FPS buttons write the fps the scheduler enforces
+        // — the export used to ignore this and always render at 30.
+        fps,
+        settings: exportSettings,
         drawFrame: (ctx, t) =>
-          drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t, palette, scene, duration, plan, drawOpts),
+          drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t, palette, scene, duration, plan, drawOpts, drawScore(style)),
         onProgress: (p) => setRenderProgress(p),
         onStage: (s) => setStage(s),
         signal: ctrl.signal,
@@ -451,9 +696,45 @@ export default function ImageToMotionStudio() {
     renderAbortRef.current?.abort();
   };
 
+  /**
+   * Record the user's probe choice (CH-50) and act on it. "Render
+   * anyway" records the choice and resumes the blocked render
+   * (at the tier it was aiming at); the other choices switch the
+   * setting and re-probe.
+   */
+  const chooseProbeAction = (choice: ProbeChoice) => {
+    if (!probe) return;
+    const decision: ProbeDecision = {
+      key: probe.key,
+      choice,
+      at: new Date().toISOString(),
+      rating: probe.rating,
+      medianDrawMs: probe.medianDrawMs,
+      tier: probe.tier,
+      fps: probe.fps,
+    };
+    recordProbeDecision(decision);
+    setProbeDecision(decision);
+    setRenderError("");
+    if (choice === "render-anyway") {
+      const pending = probePendingTier ?? undefined;
+      setProbePendingTier(null);
+      void startRender(pending);
+    } else if (choice === "switch-30") {
+      setFps(30);
+    } else if (choice === "retry-1440p") {
+      setTier("1440p");
+    } else if (choice === "retry-1080p") {
+      setTier("1080p");
+    }
+  };
+
   /** The visible Download 4K button (owner, 2026-12-06): if a 4K
       render is already done, it downloads that file at once; otherwise
-      it renders the current plan at 4K and downloads it when done. */
+      it renders the current plan at 4K and downloads it when done.
+      CH-32: the 4K render goes through `startRender("4k")`, so it
+      uses the format picker (MP4/WebM; MOV honestly unavailable)
+      and the probe warning, exactly like a normal render. */
   const download4K = async () => {
     if (fourKUrl) {
       triggerDownload(fourKUrl, fourKFormat, "4k");
@@ -522,7 +803,9 @@ export default function ImageToMotionStudio() {
     setPlan(savedPlan);
     setManualCategory(null);
     const s = (p.settings ?? {}) as Record<string, unknown>;
-    if (typeof s.duration === "number") setDuration(Math.min(60, Math.max(5, s.duration)));
+    // CH-53: projects saved before the floor are clamped into
+    // 30–120 s here (a stored value, not something just typed).
+    if (typeof s.duration === "number") setDuration(clampDurationSeconds(s.duration));
     if (typeof s.ratio === "string") setRatio(s.ratio as MotionRatio);
     if (typeof s.customW === "number") setCustomW(s.customW);
     if (typeof s.customH === "number") setCustomH(s.customH);
@@ -570,6 +853,12 @@ export default function ImageToMotionStudio() {
   }, [drawPreview, playing]);
 
   const activeKey = gemini.keys.find((k) => k.id === gemini.activeId);  const exportDims = motionDims(ratio, tier, { w: customW, h: customH });
+  // CH-33 (C13): the panel warning uses the SAME expression the
+  // frame tag uses in drawMotionFrame — so the two can never disagree
+  // again. (The raw `plan.statsIllustrative` flag alone would lie
+  // after the user deletes every stat: the frame still shows the
+  // tag, while the flag says "not illustrative".)
+  const statsAreIllustrative = plan ? !(plan.stats.length > 0 && !plan.statsIllustrative) : false;
   const fourKDims = motionDims(ratio, "4k", { w: customW, h: customH });
   const smallSource = hasImage && sourceSize !== null && (sourceSize.w < 1920 || sourceSize.h < 1080);
   const currentStageLabel =
@@ -696,13 +985,13 @@ export default function ImageToMotionStudio() {
 
           <section className="rounded-xl border border-slate-800 bg-[#101827] p-4">
             <p className="mb-3 text-sm font-semibold text-white">3 · Settings</p>
-            <p className="mb-1 text-xs font-semibold text-slate-300">Duration</p>
+            <p className="mb-1 text-xs font-semibold text-slate-300">Duration <span className="text-rose-300">Min 30s</span></p>
             <div className="mb-3 flex flex-wrap gap-2">
               {MOTION_DURATIONS.map((d) => (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setDuration(d)}
+                  onClick={() => { setDuration(d); setDurationError(""); }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${duration === d ? "bg-cyan-500 text-white" : "border border-slate-700 bg-slate-800 text-slate-300"}`}
                 >
                   {d}s
@@ -712,15 +1001,19 @@ export default function ImageToMotionStudio() {
                 Custom
                 <input
                   type="number"
-                  min={5}
-                  max={60}
+                  min={30}
+                  max={120}
                   value={duration}
-                  onChange={(e) => setDuration(Math.min(60, Math.max(5, Number(e.target.value) || 5)))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isNaN(v)) requestDuration(v);
+                  }}
                   className="w-16 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white"
                 />
-                s
+                s (30–120)
               </label>
             </div>
+            {durationError && <p className="mb-3 text-xs font-medium text-red-300">{durationError}</p>}
 
             <p className="mb-1 text-xs font-semibold text-slate-300">Aspect ratio</p>
             <div className="mb-3 flex flex-wrap gap-2">
@@ -767,21 +1060,29 @@ export default function ImageToMotionStudio() {
 
             <p className="mb-1 text-xs font-semibold text-slate-300">Export resolution (paid)</p>
             <div className="mb-1 flex flex-wrap gap-2">
-              {(["720p", "1080p", "4k"] as MotionTier[]).map((t) => (
+              {(["720p", "1080p", "1440p", "4k"] as MotionTier[]).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTier(t)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tier === t ? "bg-emerald-500 text-white" : "border border-slate-700 bg-slate-800 text-slate-300"}`}
                 >
-                  {t === "4k" ? "4K" : t}
+                  {t === "4k" ? "4K" : t === "1440p" ? "1440p (2K)" : t}
                 </button>
               ))}
             </div>
             <p className="mb-3 text-xs text-slate-400">
-              Exports at {exportDims.w}×{exportDims.h}. 4K = {MOTION_TIER_LONG_SIDE["4k"]}px on the long side
-              ({fourKDims.w}×{fourKDims.h} at {ratio}).
+              Exports at {exportDims.w}×{exportDims.h} ({ratio}). 4K at this ratio: {fourKDims.w}×{fourKDims.h}.
             </p>
+            {tier === "4k" && (
+              <p className="mb-3 text-xs text-slate-400">
+                {probeBusy
+                  ? "Measuring this machine for 4K…"
+                  : probe && probe.key === probeKeyFor("4k")
+                    ? probe.summary
+                    : "4K probe runs when the render is configured."}
+              </p>
+            )}
 
             <p className="mb-1 text-xs font-semibold text-slate-300">Frame rate</p>
             <div className="mb-3 flex gap-2">
@@ -796,6 +1097,15 @@ export default function ImageToMotionStudio() {
                 </button>
               ))}
             </div>
+            {fps === 60 && (
+              <p className="mb-3 text-xs text-slate-400">
+                {probeBusy
+                  ? "Measuring this machine for 60 FPS…"
+                  : probe && probe.key === probeKeyFor(tier)
+                    ? probe.summary
+                    : "60 FPS probe runs when the render is configured."}
+              </p>
+            )}
 
             <p className="mb-1 text-xs font-semibold text-slate-300">Quality</p>
             <select
@@ -906,14 +1216,82 @@ export default function ImageToMotionStudio() {
               <span>Format:</span>
               <select
                 value={format}
-                onChange={(e) => setFormat(e.target.value as ExportFormat)}
+                onChange={(e) => {
+                  formatTouchedRef.current = true;
+                  setFormat(e.target.value as ExportFormat);
+                }}
                 className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-white"
               >
                 <option value="webm">WebM</option>
-                {mp4Supported && <option value="mp4">MP4</option>}
+                <option value="mp4" disabled={!mp4Supported}>
+                  MP4{!mp4Supported ? " — not available in this browser" : ""}
+                </option>
+                <option value="mov" disabled={!movAvailability.available}>
+                  MOV{!movAvailability.available ? " — not yet available" : ""}
+                </option>
               </select>
               {!mp4Supported && <span className="text-slate-500">MP4 recording is not available in this browser — WebM is used instead.</span>}
+              {!movAvailability.available && movAvailability.reason && (
+                <span className="text-slate-500">MOV: {movAvailability.reason}</span>
+              )}
             </div>
+            {/* CH-50 probe warning: measured numbers + the user's
+                choice. Never auto-downgrades, never silently forces
+                30 FPS — the render waits for one of these buttons. */}
+            {probe && probe.rating !== "sustainable" && probeDecision?.key !== probe.key &&
+              probeDecision?.choice !== "render-anyway" &&
+              (fps === 60 || probe.tier === "4k") &&
+              (probe.key === probeKeyFor(tier) || probe.key === probeKeyFor("4k")) && (
+              <div className="mb-3 rounded-xl border border-amber-400/60 bg-amber-400/10 p-3">
+                <p className="text-xs font-bold text-amber-200">
+                  This machine may struggle with {probe.fps} FPS{probe.tier === "4k" ? " at 4K" : ""} — measured, not guessed
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-amber-100/90">{probe.summary}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => chooseProbeAction("render-anyway")}
+                    className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-300"
+                  >
+                    Render anyway
+                  </button>
+                  {fps === 60 && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("switch-30")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Switch to 30 FPS
+                    </button>
+                  )}
+                  {probe.tier === "4k" && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("retry-1440p")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Retry at 1440p (2K)
+                    </button>
+                  )}
+                  {(probe.tier === "4k" || probe.tier === "1440p") && (
+                    <button
+                      type="button"
+                      onClick={() => chooseProbeAction("retry-1080p")}
+                      className="rounded-lg border border-amber-400/60 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-slate-800"
+                    >
+                      Retry at 1080p
+                    </button>
+                  )}
+                </div>
+                <p className="mt-2 text-[11px] text-amber-100/60">Your choice is recorded in this browser for these settings.</p>
+              </div>
+            )}
+            {probeDecision?.choice === "render-anyway" && probe && probe.key === probeKeyFor(tier) && (
+              <p className="mb-3 rounded-md bg-slate-800 px-3 py-2 text-xs text-slate-300">
+                Probe said {probe.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} for these settings — you
+                chose “Render anyway” ({probe.medianDrawMs.toFixed(1)} ms/frame measured).
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -998,6 +1376,8 @@ export default function ImageToMotionStudio() {
                 <p className="mt-1 text-slate-400">
                   Category: <span className="text-emerald-400">{MOTION_CATEGORIES.find((c) => c.id === plan.category)?.name}</span>
                   {" · "}Confidence: {plan.confidence}
+                  {analysisSource === "local" ? " · Local analysis (no Gemini key)" : ""}
+                  {analysisScore ? ` · Template scored ${analysisScore.score}/100` : ""}
                 </p>
                 {plan.detected.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
@@ -1021,7 +1401,7 @@ export default function ImageToMotionStudio() {
           {plan && plan.stats.length > 0 && (
             <section className="rounded-xl border border-slate-800 bg-[#101827] p-4">
               <p className="mb-1 text-sm font-semibold text-white">Numbers in this video</p>
-              {plan.statsIllustrative ? (
+              {statsAreIllustrative ? (
                 <p className="mb-2 text-xs text-amber-300">
                   These numbers are illustrative samples — Gemini did not read real numbers from the image. Type your own below, or leave them as samples.
                 </p>

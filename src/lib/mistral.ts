@@ -1,11 +1,18 @@
 /**
  * Mistral as a working provider alongside Gemini (owner, 2026-11-30).
  * Same pattern as src/lib/gemini.ts: the contributor's own Mistral
- * API key(s) live in their browser only (localStorage pool
- * itcs_mistral_api_keys), calls go straight from the browser to
- * Mistral's API, and the site never sees the key. Generation in the
- * Metadata + Prompts studios uses the SELECTED provider's active key
- * (see callWithProvider). The IP Risk Checker stays Gemini-only.
+ * API key(s) live in apiKeyStore (the single source of truth).
+ *
+ * CH-41 (Gate 1 / P5 — P0 DECISION): Mistral's official docs forbid
+ * browser keys ("your API key must never reach the browser"), so
+ * calls go through the provider proxy (src/lib/providerProxy.ts +
+ * supabase/functions/provider-proxy), which attaches the key
+ * server-side. The direct browser-to-Mistral call below stays ONLY
+ * as a labelled interim fallback until the proxy is deployed
+ * (Gate 2, A6), and the code prefers the proxy whenever it is
+ * available. Generation in the Metadata + Prompts studios uses the
+ * SELECTED provider's active key (see callWithProvider). The IP Risk
+ * Checker stays Gemini-only.
  *
  * Model: mistral-medium-3 (Mistral Medium 3) — multimodal, it
  * accepts text AND image input, so the same model serves both the
@@ -16,7 +23,7 @@
 import {
   API_TIMEOUT_MS,
   callGeminiWithPool,
-  callGeminiWithPoolAndFallback,
+  callGeminiWithPoolOnly,
   geminiRetryDelayMs,
   getKeyCooldownUntil,
   maskKey,
@@ -26,19 +33,21 @@ import {
   GEMINI_MAX_RETRIES,
   GEMINI_RETRY_MAX_MS,
   type ApiImage,
-  type GeminiFallbackFn,
   type GeminiQuotaKind,
   type PoolKey,
   type PoolResult,
 } from "./gemini";
+
+import { MISTRAL_POOL_STORAGE, readKeyPool } from "./apiKeyStore";
+import { callProviderViaProxy, tryProxyThen } from "./providerProxy";
 
 export type AiProvider = "gemini" | "mistral";
 
 /** Selected provider, persisted in the browser (see useActiveProvider in StudioControls). */
 export const PROVIDER_STORAGE = "itcs_active_provider";
 
-/** Mistral key pool: JSON { keys: [{id, key}], activeId } — mirrors itcs_gemini_api_keys. */
-export const MISTRAL_KEYS_STORAGE = "itcs_mistral_api_keys";
+/** Mistral key pool storage — owned by apiKeyStore (the single source of truth); kept as a re-export for existing importers. */
+export const MISTRAL_KEYS_STORAGE = MISTRAL_POOL_STORAGE;
 
 /** Vision-capable chat model (Mistral Medium 3). */
 export const MISTRAL_MODEL = "mistral-medium-3";
@@ -71,16 +80,45 @@ export class MistralOverloadError extends Error {
 }
 
 /**
- * Sends one instruction (+ optionally one image) to Mistral with the
- * contributor's own key and returns the raw reply text. Pass image as
- * null for a text-only call. Throws plain-language errors for bad
- * keys (401), quota/rate limit (429, as MistralQuotaError), overload
- * (503, as MistralOverloadError), out of credits (402) and other
- * Mistral errors. A call that runs past API_TIMEOUT_MS throws
+ * Sends one instruction (+ optionally one image) to Mistral and
+ * returns the raw reply text. PROXY FIRST (CH-41, P0 decision):
+ * the call goes through the provider proxy, which attaches the
+ * contributor's own key server-side — the key never reaches the
+ * browser on this path. Only when the proxy is unavailable (not
+ * deployed yet — Gate 2, A6) does it fall back to the interim
+ * direct call below. Pass image as null for a text-only call.
+ * Throws plain-language errors for bad keys (401), quota/rate limit
+ * (429, as MistralQuotaError), overload (503, as
+ * MistralOverloadError), out of credits (402) and other Mistral
+ * errors. A call that runs past API_TIMEOUT_MS throws
  * MistralTimeoutError. Network failures surface as TypeError for the
  * caller to translate.
  */
 export async function callMistralText(
+  key: string,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<string> {
+  const { result } = await tryProxyThen(
+    () =>
+      callProviderViaProxy(
+        "mistral",
+        { instruction, image: image ? { mime: image.mime, data: image.data } : null, model: MISTRAL_MODEL },
+        signal,
+      ),
+    () => callMistralTextDirect(key, instruction, image, signal),
+  );
+  return result;
+}
+
+/**
+ * INTERIM DIRECT PATH — labelled fallback only, until the provider
+ * proxy is deployed (Gate 2, A6). This direct browser-to-Mistral
+ * call MUST NOT SHIP as the live path: Mistral's official docs
+ * forbid browser keys. Same behaviour as callMistralText above.
+ */
+export async function callMistralTextDirect(
   key: string,
   instruction: string,
   image: ApiImage | null,
@@ -191,33 +229,64 @@ export async function callMistralText(
 }
 
 /**
- * Reads the contributor's saved Mistral key pool straight from the
- * browser, so a check always uses the latest keys. Returns an empty
- * pool when nothing is saved.
+ * Reads the contributor's saved Mistral key pool through apiKeyStore
+ * (the single source of truth), so a check always uses the latest
+ * keys. Returns an empty pool when nothing is saved.
  */
 export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null } {
-  try {
-    if (typeof window === "undefined") return { keys: [], activeId: null };
-    const raw = window.localStorage.getItem(MISTRAL_KEYS_STORAGE);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { keys?: PoolKey[]; activeId?: string | null };
-      const list = Array.isArray(parsed.keys)
-        ? parsed.keys.filter((k) => k && typeof k.key === "string" && k.key.trim())
-        : [];
-      if (list.length > 0) {
-        return {
-          keys: list,
-          activeId: parsed.activeId && list.some((k) => k.id === parsed.activeId) ? parsed.activeId : list[0]!.id,
-        };
-      }
-    }
-  } catch {
-    // Corrupt storage — no keys.
-  }
-  return { keys: [], activeId: null };
+  return readKeyPool("mistral");
 }
 
 /**
+ * Calls Mistral with the contributor's key pool — PROXY FIRST
+ * (CH-41, P0 decision). When the provider proxy is available the
+ * call goes through it with the server-stored key (the pool's Active
+ * key mask is reported, since the server copy comes from the same
+ * save); only when the proxy is unavailable (not deployed yet —
+ * Gate 2, A6) does the pool fall back to the interim direct path
+ * below. A real proxy error (bad key, quota, billing) is never
+ * retried direct.
+ */
+export async function callMistralWithPool(
+  keys: PoolKey[],
+  activeId: string | null,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<PoolResult> {
+  // Explicit <PoolResult> so the proxy result object literal is checked
+  // as PoolResult (not as a narrower literal type with rotated: false),
+  // which the standalone harness compile (no tsconfig) otherwise rejects
+  // with TS2322. Found in final verification: the pre-existing
+  // test-gemini-retry harness compile broke on this line after P5.
+  const { result } = await tryProxyThen<PoolResult>(
+    async () => {
+      const text = await callProviderViaProxy(
+        "mistral",
+        { instruction, image: image ? { mime: image.mime, data: image.data } : null, model: MISTRAL_MODEL },
+        signal,
+      );
+      const active = keys.find((k) => k.id === activeId) ?? keys[0] ?? null;
+      return {
+        text,
+        usedKeyId: active?.id ?? "proxy",
+        usedKeyMasked: active ? maskKey(active.key) : "••••••••",
+        rotated: false,
+        rotatedFromMasked: null,
+        retried: false,
+      } satisfies PoolResult;
+    },
+    () => callMistralWithPoolDirect(keys, activeId, instruction, image, signal),
+  );
+  return result;
+}
+
+/**
+ * INTERIM DIRECT PATH — labelled fallback only, until the provider
+ * proxy is deployed (Gate 2, A6). This direct browser-to-Mistral
+ * pool call MUST NOT SHIP as the live path: Mistral's official docs
+ * forbid browser keys.
+ *
  * Calls Mistral with the contributor's key pool: the Active key first.
  * Same resilience as callGeminiWithPool (see src/lib/gemini.ts): a 429
  * is retried on the same key with exponential backoff (2s, 4s, 8s,
@@ -231,7 +300,7 @@ export function readMistralKeyPool(): { keys: PoolKey[]; activeId: string | null
  * (bad key, out of credits, network) and a user Cancel stop
  * immediately. Mirrors callGeminiWithPool.
  */
-export async function callMistralWithPool(
+export async function callMistralWithPoolDirect(
   keys: PoolKey[],
   activeId: string | null,
   instruction: string,
@@ -263,7 +332,6 @@ export async function callMistralWithPool(
             rotated: firstMasked !== null,
             rotatedFromMasked: firstMasked,
             retried,
-            usedFallback: false,
           };
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") throw e;
@@ -344,11 +412,10 @@ export type KeyPool = { keys: PoolKey[]; activeId: string | null };
  * Free daily limits count successful generations regardless of
  * provider — the quota logic is untouched by this dispatch.
  *
- * `geminiFallback` (optional) is the admin-key fallback for the
- * Gemini path only (owner decision 2026-12-03 ~18:06): it is tried
- * once, after the contributor's own Gemini key pool has failed
- * entirely. The Mistral path has no fallback — the admin key is a
- * Gemini key, so a Mistral caller keeps their own key only.
+ * Gate 2 (CH-54): the admin-key fallback is REMOVED — the Gemini
+ * path is pool-only now (callGeminiWithPoolOnly). A failed own key
+ * is an error, never a silent substitution with the owner's key.
+ * The Mistral path never had a fallback.
  */
 export async function callWithProvider(
   provider: AiProvider,
@@ -357,14 +424,11 @@ export async function callWithProvider(
   instruction: string,
   image: ApiImage | null,
   signal?: AbortSignal,
-  geminiFallback?: GeminiFallbackFn,
 ): Promise<PoolResult & { provider: AiProvider }> {
   if (provider === "mistral") {
     const result = await callMistralWithPool(mistral.keys, mistral.activeId, instruction, image, signal);
     return { ...result, provider: "mistral" };
   }
-  const result = geminiFallback
-    ? await callGeminiWithPoolAndFallback(gemini.keys, gemini.activeId, instruction, image, geminiFallback, signal)
-    : await callGeminiWithPool(gemini.keys, gemini.activeId, instruction, image, signal);
+  const result = await callGeminiWithPoolOnly(gemini.keys, gemini.activeId, instruction, image, signal);
   return { ...result, provider: "gemini" };
 }

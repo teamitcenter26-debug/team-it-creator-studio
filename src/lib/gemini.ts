@@ -13,47 +13,88 @@ export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export type ApiImage = { mime: string; data: string };
 
-/** Draws a small sample scene (mountain lake at sunset) for trying the tools. */
-export function makeSampleImage(): { dataUrl: string; mime: string } {
+/** Deterministic PRNG for the sample scene (same seed → same image). */
+function sampleRnd(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Sample-scene palettes, picked by seed (CH-36 / T-RND-2). */
+const SAMPLE_PALETTES = [
+  { sky: ["#f59e0b", "#fda4af", "#bae6fd"], sun: "#fef3c7", lake: "#0ea5e9", lakeLine: "#0369a1" },
+  { sky: ["#7c3aed", "#f472b6", "#fde68a"], sun: "#fef9c3", lake: "#2563eb", lakeLine: "#1e40af" },
+  { sky: ["#0ea5e9", "#67e8f9", "#e0f2fe"], sun: "#fff7ed", lake: "#0284c7", lakeLine: "#075985" },
+  { sky: ["#134e4a", "#f59e0b", "#fcd34d"], sun: "#fef3c7", lake: "#0f766e", lakeLine: "#115e59" },
+];
+
+/**
+ * Draws a small sample scene (mountain lake at sunset) for trying the tools.
+ *
+ * CH-36 (C18 fix, owner decision A16 — seeded variations): the scene
+ * varies deterministically per `seed` — palette, mountain seed and
+ * sun position — so each "Random Image" click is visibly different
+ * but reproducible: the same seed always draws the same image.
+ * Called without a seed it picks a random one (same behaviour as
+ * before for any caller that does not pass one).
+ */
+export function makeSampleImage(seed?: number): { dataUrl: string; mime: string } {
+  const s = seed ?? Math.floor(Math.random() * 0x7fffffff);
+  const rnd = sampleRnd(s);
+  const palette = SAMPLE_PALETTES[s % SAMPLE_PALETTES.length]!;
   const canvas = document.createElement("canvas");
   canvas.width = 800;
   canvas.height = 600;
   const ctx = canvas.getContext("2d");
   if (!ctx) return { dataUrl: "", mime: "image/png" };
   const sky = ctx.createLinearGradient(0, 0, 0, 420);
-  sky.addColorStop(0, "#f59e0b");
-  sky.addColorStop(0.6, "#fda4af");
-  sky.addColorStop(1, "#bae6fd");
+  sky.addColorStop(0, palette.sky[0]!);
+  sky.addColorStop(0.6, palette.sky[1]!);
+  sky.addColorStop(1, palette.sky[2]!);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, 800, 420);
-  ctx.fillStyle = "#fef3c7";
+  // Sun position varies per seed.
+  const sunX = 200 + rnd() * 400;
+  const sunY = 90 + rnd() * 90;
+  const sunR = 45 + rnd() * 25;
+  ctx.fillStyle = palette.sun;
   ctx.beginPath();
-  ctx.arc(600, 150, 60, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
   ctx.fill();
+  // Mountain peaks vary per seed (same seed → same peaks).
+  const peak1 = 150 + rnd() * 120;
+  const peak2 = 120 + rnd() * 120;
+  const base1 = 160 + rnd() * 120;
+  const base2 = 460 + rnd() * 120;
   ctx.fillStyle = "#475569";
   ctx.beginPath();
   ctx.moveTo(0, 420);
-  ctx.lineTo(220, 180);
+  ctx.lineTo(base1, peak1);
   ctx.lineTo(430, 420);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "#334155";
   ctx.beginPath();
   ctx.moveTo(300, 420);
-  ctx.lineTo(540, 140);
+  ctx.lineTo(base2, peak2);
   ctx.lineTo(800, 420);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.moveTo(540, 140);
-  ctx.lineTo(490, 220);
-  ctx.lineTo(590, 220);
+  ctx.moveTo(base2, peak2);
+  ctx.lineTo(base2 - 50, peak2 + 80);
+  ctx.lineTo(base2 + 50, peak2 + 80);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "#0ea5e9";
+  ctx.fillStyle = palette.lake;
   ctx.fillRect(0, 420, 800, 180);
-  ctx.fillStyle = "#0369a1";
+  ctx.fillStyle = palette.lakeLine;
   ctx.fillRect(0, 420, 800, 6);
   ctx.fillStyle = "#14532d";
   ctx.fillRect(120, 330, 14, 90);
@@ -303,10 +344,15 @@ export async function callGeminiText(
   let res: Response;
   try {
     res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // CH-08 / R4 (Gate 1 / P5): the key is sent as the
+        // `x-goog-api-key` header, NEVER as a `?key=` URL query
+        // parameter — a key in a URL lands in logs, history and
+        // referrers. This is the interim direct path only; the
+        // proxy path never carries the key at all.
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{ parts }],
           generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
@@ -418,8 +464,10 @@ export type PoolResult = {
   rotatedFromMasked: string | null;
   /** True when the call only succeeded after a backoff retry — the UI slows the batch down after this so the next files do not hit the same limit. */
   retried: boolean;
-  /** True when the reply came from the owner's admin key (fallback) instead of the contributor's own key. */
-  usedFallback: boolean;
+  // Gate 2 (CH-54): the admin-key fallback is REMOVED. There is no
+  // `usedFallback` field any more — a reply comes only from the
+  // contributor's own key, and a failed own key is an error, never
+  // a silent substitution.
 };
 
 /**
@@ -517,7 +565,6 @@ export async function callGeminiWithPool(
             rotated: firstMasked !== null,
             rotatedFromMasked: firstMasked,
             retried,
-            usedFallback: false,
           };
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") throw e;
@@ -627,58 +674,33 @@ export async function callGeminiWithPool(
   throw lastRetryableError ?? new Error("No Gemini API key is saved.");
 }
 
-/** One fallback attempt through the owner's admin key (see src/lib/geminiFallback.ts). Implemented by the caller — kept as a callback so this module never imports the Supabase client and stays testable with a stub. */
-export type GeminiFallbackFn = () => Promise<{ text: string; model: string }>;
-
 /**
- * Own key first, admin key second (owner decision 2026-12-03 ~18:06:
- * FALLBACK). Runs the full pool — retries, backoff, rotation —
- * exactly as callGeminiWithPool does. ONLY when every own key has
- * failed does it call the fallback ONCE. A contributor with no own
- * key saved never reaches the fallback: they must add their own key
- * first (the admin key never replaces that step). A user Cancel is
- * never followed by a fallback call. If the fallback also fails, the
- * error names both failures honestly instead of hiding one of them.
+ * Pool-only Gemini call (Gate 2, CH-54 — the admin-key fallback is
+ * REMOVED). Runs the contributor's own key pool — retries, backoff,
+ * rotation — exactly as callGeminiWithPool does, and nothing else.
+ * A contributor with no own key saved is told to add one in API Key
+ * Settings (Dashboard). When every own key has failed, the error
+ * names the own-key failure and says plainly that no other key is
+ * available — the owner's admin key is NEVER silently substituted.
+ * A user Cancel still throws AbortError, never a wrapped message.
  */
-export async function callGeminiWithPoolAndFallback(
+export async function callGeminiWithPoolOnly(
   keys: PoolKey[],
   activeId: string | null,
   instruction: string,
   image: ApiImage | null,
-  fallback: GeminiFallbackFn,
   signal?: AbortSignal,
 ): Promise<PoolResult> {
   if (keys.length === 0) {
-    throw new Error("No Gemini API key is saved.");
+    throw new Error("No Gemini API key is saved. Add your own key in API Key Settings (Dashboard) — no other key is available.");
   }
-  let ownError: Error;
   try {
-    const result = await callGeminiWithPool(keys, activeId, instruction, image, signal);
-    return { ...result, usedFallback: false };
+    return await callGeminiWithPool(keys, activeId, instruction, image, signal);
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") throw e;
-    ownError = e instanceof Error ? e : new Error("Your own key failed.");
-  }
-  try {
-    const fb = await fallback();
-    return {
-      text: fb.text,
-      usedKeyId: "admin-fallback",
-      usedKeyMasked: "Admin key",
-      rotated: false,
-      rotatedFromMasked: null,
-      retried: false,
-      usedFallback: true,
-    };
-  } catch (fbError) {
-    if (fbError instanceof DOMException && fbError.name === "AbortError") throw fbError;
-    const fbMessage = fbError instanceof Error ? fbError.message : "The admin key also failed.";
-    // Sentence break between the two failures: the own-key message
-    // may or may not already end with one (2026-12-06 screenshot
-    // showed "signal timed out The admin key…" with no break).
-    const ownMessage = ownError.message.trim();
+    const ownMessage = (e instanceof Error ? e.message : "Your own key failed.").trim();
     const join = /[.!?]$/.test(ownMessage) ? " " : ". ";
-    throw new Error(`Your own key failed: ${ownMessage}${join}The admin key was tried too and also failed: ${fbMessage}`);
+    throw new Error(`Your own key failed: ${ownMessage}${join}Add or fix your key in API Key Settings — no other key is available.`);
   }
 }
 

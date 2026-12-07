@@ -49,11 +49,18 @@
 //      gemini_api_key row + its owner-only policies are already live
 //      (supabase-admin-gemini-key.sql ran 2026-12-03 ~18:10).
 //   2. Deploy this function.
-//   3. Deploy the rewired website code (src/lib/geminiFallback.ts +
+//   3. Deploy the rewired website code (the client fallback module +
 //      MetadataStudio). Until then nothing calls this function.
 //   Running the website code before the function is deployed only
 //   makes the fallback report "unreachable" — the contributor's own
 //   key still works exactly as before.
+//
+// GATE 2 NOTE (2026-12-07, CH-54–CH-57): the admin-key fallback is
+// REMOVED from the client — no code calls this function any more and
+// the cap is set to 0 (CH-56), so this function is deployed but
+// unreachable. It is deleted only under CH-58 (separate approval
+// A8, after one release at cap 0 proves clean). Do NOT re-wire a
+// client call to it without that approval.
 //
 // SECURITY NOTES
 //   - The admin key is read with the service-role client, which
@@ -80,10 +87,12 @@ const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
  * auth + database checks that run before the Google call. It is
  * longer than the browser-side timeout (60 s) on purpose: the
  * fallback only rescues slow responses if the server waits longer
- * than the browser would. The browser-side fallback timeout (90 s,
- * see src/lib/geminiFallback.ts) still bounds what the contributor
- * waits for. Raised from 60 s on 2026-12-06: with both timeouts at
- * 60 s the fallback could never rescue a slow Google response. */
+ * than the browser would. (Gate 2 note: the client fallback was
+ * removed in CH-54–CH-57, so no contributor waits on this path any
+ * more; the timeout stays as written for the deployed-but-unreachable
+ * function until CH-58 deletes it.) Raised from 60 s on 2026-12-06:
+ * with both timeouts at 60 s the fallback could never rescue a slow
+ * Google response. */
 const UPSTREAM_TIMEOUT_MS = 120_000;
 
 // Origins allowed to call this function from a browser. The site

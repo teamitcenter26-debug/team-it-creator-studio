@@ -17,6 +17,9 @@ const PANEL_LINKS = [
   { href: "/vector-scripts", label: "Script Collection" },
   { href: "/image-upscaler", label: "Image Upscaler" },
   { href: "/metadata-remover", label: "Metadata Remover" },
+  // IP Risk Checker (owner, voice call 2026-12-06): its own tool page
+  // beside the Metadata Remover — moved out of /metadata-generator.
+  { href: "/ip-risk-checker", label: "IP Risk Checker" },
 ];
 
 /**
@@ -48,6 +51,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     pathname === "/event-calendar" ||
     pathname === "/prompt-engineering" ||
     pathname === "/metadata-remover" ||
+    pathname === "/ip-risk-checker" ||
     pathname === "/vector-scripts" ||
     pathname === "/image-upscaler";
 
@@ -83,7 +87,18 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       <>
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <Link href="/admin" className="flex items-center gap-2" aria-label="Team IT Creator Studio — admin dashboard">
+            {/* Owner (2026-12-06): clicking the logo in the admin header
+              returns to the admin home — Overview open, top of page — no
+              matter which tab is open. The Link to /admin is a no-op when
+              already on /admin, so the click also dispatches this event
+              and the admin page resets itself. Brand links to /admin only,
+              never to the public homepage. */}
+            <Link
+              href="/admin"
+              onClick={() => window.dispatchEvent(new CustomEvent("admin:go-home"))}
+              className="flex items-center gap-2"
+              aria-label="Team IT Creator Studio — admin dashboard"
+            >
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>

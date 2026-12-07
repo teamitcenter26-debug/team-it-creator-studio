@@ -13,7 +13,17 @@
  *
  * Pure functions only — no React, no storage access here — so the
  * harness `scripts/test-key-import.ts` can test them in plain Node.
+ *
+ * CH-42 (Gate 1 / P5): the parser below is UNCHANGED. The UI entry
+ * point for TXT import moved into the Dashboard API Key Settings
+ * section (src/components/ApiKeySettings.tsx) as the bulk-add path;
+ * `bulkImportGeminiKeys` below is that path — it merges a file's keys
+ * against the apiKeyStore pool and saves the fresh ones there. The
+ * Video Studio dialog keeps a link to the Dashboard section, not a
+ * copy of the import UI.
  */
+
+import { readKeyPool, saveKey, type KeyValueStorage } from "./apiKeyStore";
 
 export type KeyImportParse = {
   /** Trimmed lines that look like Gemini keys, in file order. */
@@ -72,4 +82,23 @@ export function mergeKeyImport(existingKeys: string[], text: string): KeyImportR
     fresh.push(candidate);
   }
   return { added: fresh.length, duplicates, invalid, fresh };
+}
+
+/**
+ * Bulk-add path for the Dashboard API Key Settings section (CH-42):
+ * merges a .txt file's Gemini keys against the stored pool and saves
+ * the fresh ones through apiKeyStore (one key per line, duplicates
+ * skipped, per-line counts in the returned report). The file itself
+ * is read client-side by the caller and is never uploaded.
+ */
+export function bulkImportGeminiKeys(text: string, storage?: KeyValueStorage | null): KeyImportResult {
+  const pool = readKeyPool("gemini", storage);
+  const result = mergeKeyImport(
+    pool.keys.map((k) => k.key),
+    text,
+  );
+  for (const key of result.fresh) {
+    saveKey("gemini", key, storage);
+  }
+  return result;
 }

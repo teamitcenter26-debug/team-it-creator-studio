@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import ApiKeySettings from "@/components/ApiKeySettings";
 import ReferralSection from "@/components/ReferralSection";
 import DashboardPaidClasses from "@/components/DashboardPaidClasses";
 import SetPasswordForm from "@/components/SetPasswordForm";
@@ -237,6 +238,10 @@ export default function DashboardPage() {
             Download for Windows
           </a>
         </div>
+        {/* API Key Settings (CH-39, Gate 1 / P5) — after the plan
+            strip, before the referral section. The contributor's own
+            Gemini / Mistral / OpenAI keys, managed in one place. */}
+        <ApiKeySettings />
         {/* My Referral Link (Phase 3) — above the PanelWorkspace, never
             as workspace children. Serves every active-plan user (Free or
             paid, contributor or approved customer). */}
