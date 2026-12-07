@@ -16,6 +16,7 @@ import {
   referenceScenePrompt,
   resolveFrameStyle,
   sceneIsUsable,
+  sceneTimelineEnd,
   type ObservedScene,
 } from "@/components/referenceMotion";
 import { ILLUSTRATIVE_STATS, type MotionPlan } from "@/lib/imageToMotion";
@@ -885,10 +886,15 @@ function drawFinChartFrame(
   const centers = FINCHART_LABELS.map((_, i) => cardX0 + cardW * 0.18 + i * spacing);
   const barW = cardW * 0.062;
 
-  // Bars, rising one by one.
+  // Bars, rising one by one — stretched across the whole clip
+  // (owner, voice call 2026-12-07: the chart animation must span the
+  // full video, not finish early and freeze). Q1 0.05–0.25, Q2
+  // 0.27–0.47, Q3 0.49–0.69, Q4 0.71–0.91 — the last bar finishes
+  // near the end, with the same 0.02 gap and ease as before. The
+  // frame at t = 1 is unchanged: every bar is at full height.
   for (let i = 0; i < 4; i++) {
-    const start = 0.05 + i * 0.2;
-    const prog = Math.min(1, Math.max(0, (t - start) / 0.18));
+    const start = 0.05 + i * 0.22;
+    const prog = Math.min(1, Math.max(0, (t - start) / 0.2));
     const e = 1 - Math.pow(1 - prog, 3);
     const h = FINCHART_HEIGHTS[i]! * chartH * e;
     if (h <= 0) continue;
@@ -974,7 +980,12 @@ function drawFinChartFrame(
     }
   }
   linePts.push(ctrl[ctrl.length - 1]!);
-  const lineT = Math.min(1, Math.max(0, (t - 0.18) / 0.72));
+  // Trend line draws progressively across the whole clip (owner,
+  // 2026-12-07): it starts as Q1 rises and finishes at t = 0.97, so
+  // the line is still drawing in the last seconds instead of sitting
+  // finished from t = 0.90. It still STOPS at the top of Q3, like
+  // the owner's reference (it never goes to Q4).
+  const lineT = Math.min(1, Math.max(0, (t - 0.15) / 0.82));
   const total = linePts.length - 1;
   const drawn = lineT * total;
   if (drawn > 0) {
@@ -2108,8 +2119,14 @@ export function drawMotionFrame(
     // so its own elements animate with the observed timing
     // (data-driven, no per-reference template). With no image and no
     // scene there is nothing to draw — plain navy frame.
+    // The scene's timings are seconds within the OBSERVED clip
+    // (scene.duration, typically 10 s) — not seconds within the
+    // export. Scaling the scene's timeline across the export
+    // (sceneTimelineEnd) keeps the animation moving for the whole
+    // clip; feeding the export clock froze the frame after the first
+    // seconds (owner, voice call 2026-12-07).
     if (scene && sceneIsUsable(scene)) {
-      drawObservedFrame(ctx, W, H, scene, t * clipSeconds);
+      drawObservedFrame(ctx, W, H, scene, t * sceneTimelineEnd(scene));
       return;
     }
     ctx.fillStyle = "#08276a";
