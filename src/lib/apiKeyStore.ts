@@ -212,8 +212,8 @@ export function keyShapeError(provider: ApiProvider, key: string): string | null
     if (provider === "mistral") return "Paste a Mistral API key first — get one from Mistral Console.";
     return "Paste your ChatGPT API key first — get one from platform.openai.com (API keys).";
   }
-  if (provider === "gemini" && !k.startsWith("AIza")) {
-    return "That does not look like a Gemini API key — Gemini keys start with \"AIza\".";
+  if (provider === "gemini" && !k.startsWith("AIza") && !k.startsWith("AQ.")) {
+    return "That does not look like a Gemini API key — Gemini keys start with \"AIza\" or \"AQ.\".";
   }
   if (provider === "openai" && !k.startsWith("sk-")) {
     return "That does not look like an OpenAI API key — OpenAI keys start with \"sk-\".";

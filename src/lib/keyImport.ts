@@ -42,11 +42,12 @@ export type KeyImportResult = {
 };
 
 /**
- * A line looks like a Gemini API key when it starts with "AIza" and has
- * more than just the prefix (a bare "AIza" line is not a key).
+ * A line looks like a Gemini API key when it starts with "AIza" or "AQ."
+ * (Google AI Studio now also issues keys starting with "AQ.") and has
+ * more than just the prefix (a bare prefix line is not a key).
  */
 export function looksLikeGeminiKey(line: string): boolean {
-  return line.startsWith("AIza") && line.length > 4;
+  return (line.startsWith("AIza") || line.startsWith("AQ.")) && line.length > 4;
 }
 
 export function parseKeyImportText(text: string): KeyImportParse {

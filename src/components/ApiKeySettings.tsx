@@ -308,7 +308,7 @@ export default function ApiKeySettings() {
                   }}
                   placeholder={
                     provider === "gemini"
-                      ? "AIza… — paste a Gemini API key"
+                      ? "AIza… or AQ.… — paste a Gemini API key"
                       : provider === "mistral"
                         ? "Paste a Mistral API key"
                         : "sk-… — paste your OpenAI API key"

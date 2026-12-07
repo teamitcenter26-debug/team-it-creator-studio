@@ -387,7 +387,7 @@ export async function callGeminiText(
     }
     if (res.status === 400) {
       throw new Error(
-        'Google rejected this API key. Check the key you pasted — it should start with "AIza" — and try again.' +
+        'Google rejected this API key. Check the key you pasted — it should start with "AIza" or "AQ." — and try again.' +
           (detail ? ` (${detail})` : "")
       );
     }
