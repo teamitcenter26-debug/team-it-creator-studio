@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { claimFreePlan } from "@/lib/plan";
+import { writeSessionCookie } from "@/lib/sessionCookie";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -62,6 +63,11 @@ export default function AuthCallbackPage() {
       if (!done) setError("Google sign-in took too long — please go back and try again.");
     }, 20000);
     supabase.auth.getSession().then(({ data }) => {
+      // Mirror the session into the ti_session cookie right away
+      // (M1, 2026-12-07): the Edge middleware reads it to gate the
+      // paid-only tools, and a redirect straight to one of them (via
+      // ?next=) must not race the SessionCookieSync listener.
+      if (data.session?.access_token) writeSessionCookie(data.session.access_token);
       if (data.session?.user) finish(data.session.user.id, data.session.user.email);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {

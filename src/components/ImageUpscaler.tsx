@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { DESKTOP_APP_DOWNLOAD_URL } from "./DownloadCard";
+import { useUpscaleDailyQuota } from "@/lib/upscaleQuota";
 
 const FACTORS = [2, 3, 4];
 const MAX_SIDE = 8000;
@@ -32,6 +33,12 @@ export default function ImageUpscaler() {
   const [downloadName, setDownloadName] = useState("upscaled.png");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Free-plan daily upscale quota (H1, 2026-12-07): 50/day for Free,
+  // unlimited for paid/owner — enforced server-side through the
+  // check_upscale_use / record_upscale_use RPCs (same counter the
+  // Windows desktop app uses). The gate runs in gatedUpscale below,
+  // so every upscale path (file, sample, button) is counted once.
+  const quota = useUpscaleDailyQuota();
 
   const sharpenCanvas = (canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext("2d");
@@ -61,17 +68,17 @@ export default function ImageUpscaler() {
     ctx.putImageData(dst, 0, 0);
   };
 
-  const runUpscale = useCallback((img: HTMLImageElement, f: number, doSharpen: boolean) => {
+  const runUpscale = useCallback((img: HTMLImageElement, f: number, doSharpen: boolean): boolean => {
     const orig = origCanvasRef.current;
     const up = upCanvasRef.current;
-    if (!orig || !up) return;
+    if (!orig || !up) return false;
     const ow = img.width;
     const oh = img.height;
     const nw = ow * f;
     const nh = oh * f;
     if (nw > MAX_SIDE || nh > MAX_SIDE || nw * nh > 64_000_000) {
       setError(`That image is too large to upscale ${f}× in the browser (over ${MAX_SIDE}px on a side). Try a smaller factor or a smaller image.`);
-      return;
+      return false;
     }
     setError("");
     setOrigSize(`${ow} × ${oh}`);
@@ -92,7 +99,28 @@ export default function ImageUpscaler() {
       if (doSharpen) sharpenCanvas(up);
     }
     setDownloadUrl("");
+    return true;
   }, []);
+
+  /**
+   * The only upscale entry point: checks the Free daily quota
+   * server-side before upscaling, and records one use after a
+   * successful upscale. Paid/owner users skip the gate entirely.
+   * A failed quota check blocks the upscale (fail closed) instead
+   * of letting it through on a guess; a too-large image costs
+   * nothing because runUpscale returns false and nothing is recorded.
+   */
+  const gatedUpscale = useCallback(async (img: HTMLImageElement, f: number, doSharpen: boolean) => {
+    if (quota.isFree && quota.userId) {
+      const check = await quota.checkLimit();
+      if (!check.allowed) {
+        setError(`You have reached today's limit of ${check.limit} free image upscales. It resets tomorrow — or upgrade to a paid plan for unlimited upscales.`);
+        return;
+      }
+    }
+    const ok = runUpscale(img, f, doSharpen);
+    if (ok && quota.isFree && quota.userId) await quota.recordOne();
+  }, [quota, runUpscale]);
 
   const loadImage = useCallback((src: string, name: string) => {
     const img = new Image();
@@ -101,11 +129,11 @@ export default function ImageUpscaler() {
       setHasImage(true);
       setImageName(name);
       setDownloadName(name.replace(/\.[^.]+$/, "") + `-upscaled-${factor}x.png`);
-      runUpscale(img, factor, sharpen);
+      void gatedUpscale(img, factor, sharpen);
     };
     img.onerror = () => setError("That image could not be read. Please try a JPG or PNG file.");
     img.src = src;
-  }, [factor, runUpscale, sharpen]);
+  }, [factor, gatedUpscale, sharpen]);
 
   const onFile = (file: File | undefined) => {
     if (!file) return;
@@ -145,7 +173,7 @@ export default function ImageUpscaler() {
     if (!img) return;
     setBusy(true);
     setTimeout(() => {
-      runUpscale(img, factor, sharpen);
+      void gatedUpscale(img, factor, sharpen);
       setBusy(false);
     }, 30);
   };
@@ -213,6 +241,13 @@ export default function ImageUpscaler() {
         </label>
 
         {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+
+        {quota.isFree && quota.planKnown && (
+          <p className="mt-3 text-xs text-slate-500">
+            Free plan — today: {quota.used === null ? "—" : quota.used} / {quota.limit} upscales
+            {quota.used !== null && quota.used >= quota.limit ? " — limit reached, resets tomorrow." : ""}
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={applySettings} disabled={!hasImage || busy} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">

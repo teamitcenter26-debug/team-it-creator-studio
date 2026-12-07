@@ -22,9 +22,11 @@ type Filter = "pending" | "approved" | "rejected" | "all";
  * through the activate_plan() SECURITY DEFINER function (owner,
  * 2026-11-30 — direct profile writes are closed to the
  * authenticated role, finding F4) — and the payment is marked
- * approved. Reject → the payment is marked rejected.
- * The login/dashboard gate is untouched: approval is what lets a
- * contributor log in afterwards.
+ * approved. Reject → the payment is marked rejected, and a student
+ * discount code used on it is released (used_by/used_at cleared, L4,
+ * 2026-12-07) so the student can use it again — the code used to
+ * stay burned after a rejection. The login/dashboard gate is
+ * untouched: approval is what lets a contributor log in afterwards.
  */
 export default function AdminPaymentsPage() {
   const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
@@ -108,7 +110,29 @@ export default function AdminPaymentsPage() {
       setError(payError.message);
       return;
     }
-    setMessage(`Rejected — ${p.email || p.user_id}.`);
+    // L4 (2026-12-07): a student discount code stays burned when the
+    // payment is rejected — release it so the student can use it
+    // again. Only the code THIS contributor burned is touched
+    // (used_by = them, case-insensitive code match); a release
+    // failure never blocks the rejection itself, it is reported in
+    // the message instead. No new SQL needed: the owner-only UPDATE
+    // policy on discount_codes (supabase-discount-codes.sql) already
+    // allows this page (owner only) to clear used_by/used_at.
+    let releaseNote = "";
+    if (p.discount_code) {
+      const pattern = p.discount_code.replace(/([\\%_])/g, "\\$1");
+      const { error: releaseError } = await supabase
+        .from("discount_codes")
+        .update({ used_by: null, used_at: null })
+        .eq("used_by", p.user_id)
+        .ilike("code", pattern);
+      if (releaseError) {
+        releaseNote = ` The student code could not be released (${releaseError.message}) — it stays used.`;
+      } else {
+        releaseNote = " The student code was released and can be used again.";
+      }
+    }
+    setMessage(`Rejected — ${p.email || p.user_id}.${releaseNote}`);
     await load();
   };
 

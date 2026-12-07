@@ -8,6 +8,7 @@ import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { writeSessionCookie } from "@/lib/sessionCookie";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -76,6 +77,11 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
+    // Mirror the session into the ti_session cookie right away
+    // (M1, 2026-12-07): the Edge middleware reads it to gate the
+    // paid-only tools, and a redirect straight to one of them (via
+    // ?next=) must not race the SessionCookieSync listener.
+    if (data.session?.access_token) writeSessionCookie(data.session.access_token);
     // Owner bypass: the owner has no bought plan and must still reach
     // /admin, so the plan check is skipped for OWNER_EMAIL.
     if (data.user.email && data.user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {

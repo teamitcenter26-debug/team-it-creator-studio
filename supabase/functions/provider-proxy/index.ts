@@ -16,8 +16,10 @@
 //       of the allowed models for that provider (defaults to the
 //       provider's primary model).
 //   Every call requires a signed-in user (401 without a valid JWT)
-//   with an ACTIVE plan (403 for free / plan-less users; the owner
-//   account bypasses, same as everywhere else).
+//   with an ACTIVE plan (403 for plan-less users — the Free plan
+//   counts: the proxy spends the caller's own key, not the owner's,
+//   and the tools that call it (Metadata Generator, Image to Prompt)
+//   are Free-allowed; the owner account bypasses, same as elsewhere).
 //   The caller's key is loaded by JWT `sub` ONLY — service role,
 //   `contributor_api_keys` where user_id = the caller and provider =
 //   the requested provider — decrypted in memory and never stored,
@@ -406,8 +408,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
   });
 
   // 3. Plan gate (server-side): the proxy spends the contributor's
-  //    own key, but the AI tools are a plan benefit — free / plan-less
-  //    callers are refused. Owner email bypasses, same as elsewhere.
+  //    own key, not the owner's — so ANY active plan counts, Free
+  //    included (M3, 2026-12-07: the tools that call this proxy,
+  //    Metadata Generator and Image to Prompt, are Free-allowed, and
+  //    refusing Free callers here locked them out of their own-key
+  //    tools). Only a plan-less caller is refused: no plan row, an
+  //    empty plan, or plan_active = false. A paid plan past its
+  //    expiry reads as Free (same rule as getEffectivePlan), which
+  //    is still an active plan — so no expiry check is needed here.
+  //    Owner email bypasses, same as elsewhere.
   const email = (user.email ?? "").toLowerCase();
   const isOwner = email === OWNER_EMAIL;
   if (!isOwner) {
@@ -419,13 +428,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const p = profile as
       | { plan?: string | null; plan_active?: boolean | null; plan_expires_at?: string | null }
       | null;
-    const paid =
-      !!p &&
-      !!p.plan &&
-      p.plan !== "Free" &&
-      p.plan_active === true &&
-      (!p.plan_expires_at || new Date(p.plan_expires_at).getTime() > Date.now());
-    if (!paid) return fail(origin, 403, "plan_not_active");
+    const active = !!p && !!p.plan && p.plan_active === true;
+    if (!active) return fail(origin, 403, "plan_not_active");
   }
 
   // 4. Per-user rate cap (30 calls/min, starting value — U-18).
