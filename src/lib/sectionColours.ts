@@ -137,7 +137,8 @@ const LIME: SectionColour = {
  * Metadata Remover = indigo, IP Risk Checker = teal,
  * Script Collection = rose, FAQ = teal, Creator Blog = orange,
  * About = green, Certificate and ID Card = green (the certificates
- * section colour, same as its admin tab). Every link a different
+ * section colour, same as its admin tab). Creator Studio page =
+ * brand indigo (the product's own colour). Every link a dif
  * colour, all readable on white, all fitting the navy/cyan brand,
  * except Certificate and ID Card which deliberately shares green
  * with About so the certificates section keeps one colour
@@ -161,6 +162,7 @@ export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
   "/faq": TEAL,
   "/prompt-engineering": LIME,
   "/event-calendar": GREEN,
+  "/creator-studio": INDIGO,
   "/blog": ORANGE,
   "/about": GREEN,
   "/certificate": GREEN,
