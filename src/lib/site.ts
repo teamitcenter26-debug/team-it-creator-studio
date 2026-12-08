@@ -26,6 +26,17 @@ export const SITE_DESCRIPTION =
 
 export const NAV_LINKS: { label: string; href: string; external?: boolean; key?: string }[] = [
   { label: "Home", href: "/" },
+  // Studio Home (owner, voice call 2026-12-08 ~20:51-20:52, corrected
+  // ~20:52): the FIRST item of the Team IT Creator Studio dropdown,
+  // directly ABOVE Video Studio. It is labelled "Home" (key
+  // "nav.home" → Home / হোম, same as the Centre group's Home) but
+  // links ONLY to the Studio's own home page "/creator-studio" —
+  // NOT to the Centre homepage "/". The top-level header Home link
+  // above stays href "/". This entry exists so the header's
+  // data-driven group rendering (TOP_NAV_LINKS.find by href) can
+  // resolve "/creator-studio" as a dropdown item; the footer only
+  // picks its five listed hrefs, so this entry never appears there.
+  { label: "Home", href: "/creator-studio", key: "nav.home" },
   // Offline Admission (owner, voice call 2026-12-08 ~18:08): the
   // in-person Team IT Centre course — sits between Home and Online
   // Admission, visible to signed-out visitors too.
@@ -71,9 +82,12 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * ~18:38-18:40): the header groups the links under two clickable
  * headings. "Team IT Center" holds the centre's own pages — Home,
  * Offline Admission, Online Admission, Paid Class, Certificate and
- * ID Card. "Team IT Creator Studio" holds the tools — Video Studio,
+ * ID Card. "Team IT Creator Studio" holds Home (first, owner voice
+ * call 2026-12-08 ~20:51-20:52) and the tools — Video Studio,
  * Script Collection, Image Upscaler, Metadata Generator, Metadata
- * Remover, IP Risk Checker, Prompt Engineering, Event Calendar.
+ * Remover, IP Risk Checker, Prompt Engineering, Event Calendar —
+ * plus Creator Blog, last in the dropdown below Event Calendar
+ * (owner, voice call 2026-12-08 ~20:29: the blog is Studio-related).
  * Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
  * "Team IT Creator Studio" heading is a LINK to /creator-studio —
  * the old Studio homepage, public for students and visitors alike.
@@ -82,7 +96,7 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * heading stays a click-to-open dropdown button with no href. The
  * logo (owner, voice call 2026-12-08 ~19:08) reads only
  * "Team IT Center" — one line, no tagline under it. Links NOT in
- * any group (Creator Blog, About) stay as plain top-level items.
+ * any group (About only) stay as plain top-level items.
  */
 export type NavGroup = {
   id: string;
@@ -106,7 +120,20 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "creator-studio",
     labelKey: "nav.groupCreatorStudio",
     href: "/creator-studio",
-    hrefs: ["/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"],
+    // Home (owner, voice call 2026-12-08 ~20:51-20:52, destination
+    // corrected ~20:52): the Studio dropdown had NO Home button,
+    // while the Team IT Center dropdown has one — so Home is the
+    // FIRST item here too, directly ABOVE Video Studio. Clicking it
+    // goes ONLY to the Team IT Creator Studio home page
+    // "/creator-studio" — NOT to the Centre homepage "/". It reuses
+    // the "nav.home" key (Home / হোম), so label and colour match
+    // the Centre group's Home, and it is public (not a tool route,
+    // so never locked to /login for signed-out visitors).
+    // Creator Blog (owner, voice call 2026-12-08 ~20:29 — he first
+    // floated Team IT Center, then decided Studio because the blog
+    // is Studio-related): moved from the top-level header into this
+    // dropdown, directly BELOW Event Calendar (last item).
+    hrefs: ["/creator-studio", "/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar", "/blog"],
   },
 ];
 

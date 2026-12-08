@@ -18,6 +18,10 @@ export const admin: Dict = {
   "admin.common.adding": { en: "Adding…", bn: "যোগ করা হচ্ছে…" },
   "admin.common.approve": { en: "Approve", bn: "অনুমোদন করুন" },
   "admin.common.reject": { en: "Reject", bn: "প্রত্যাখ্যান করুন" },
+  "admin.common.print": { en: "Print", bn: "প্রিন্ট" },
+  "admin.common.pdf": { en: "PDF", bn: "পিডিএফ" },
+  "admin.common.generatingPdf": { en: "Making PDF…", bn: "পিডিএফ তৈরি হচ্ছে…" },
+  "admin.common.status": { en: "Status", bn: "অবস্থা" },
   "admin.common.approved": { en: "Approved", bn: "অনুমোদিত" },
   "admin.common.rejected": { en: "Rejected", bn: "প্রত্যাখ্যাত" },
   "admin.common.pending": { en: "Pending", bn: "মুলতুবি" },
@@ -56,7 +60,7 @@ export const admin: Dict = {
   // group name, no tagline text.
   "admin.tabs.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
   "admin.tabs.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
-  "admin.tabs.admission": { en: "ভর্তি / Admission", bn: "ভর্তি" },
+  "admin.tabs.admission": { en: "অনলাইন ভর্তি / Online Admission", bn: "অনলাইন ভর্তি" },
   "admin.tabs.paidClasses": { en: "পেইড ক্লাস / Paid Classes", bn: "পেইড ক্লাস" },
   "admin.tabs.certificates": { en: "সার্টিফিকেট ও আইডি কার্ড / Certificates & ID Cards", bn: "সার্টিফিকেট ও আইডি কার্ড" },
   "admin.tabs.contributors": { en: "Contributor", bn: "কন্ট্রিবিউটর" },
@@ -124,6 +128,16 @@ export const admin: Dict = {
   "admin.admission.notConfirmed": { en: "Not confirmed", bn: "নিশ্চিত নয়" },
   "admin.admission.bothLines": { en: "Type both lines first — the admission period and the class start.", bn: "আগে দুটি লাইনই লিখুন — ভর্তির সময়কাল এবং ক্লাস শুরুর তারিখ।" },
   "admin.admission.textSaved": { en: "Admission page text saved — the public admission page now shows the new dates.", bn: "ভর্তি পৃষ্ঠার লেখা সংরক্ষিত হয়েছে — পাবলিক ভর্তি পৃষ্ঠায় এখন নতুন তারিখ দেখাচ্ছে।" },
+  // ---- Online student count + Student Information submenu (owner,
+  // voice call 2026-12-08 ~20:05): the count is approved online
+  // students only — the same number as the homepage online count. ----
+  "admin.admission.onlineCountTitle": { en: "Total online students", bn: "অনলাইনে মোট শিক্ষার্থী" },
+  "admin.admission.onlineCountDesc": { en: "Approved online admission students — the same number shown on the homepage.", bn: "অনুমোদিত অনলাইন ভর্তির শিক্ষার্থী — হোম পেজে দেখানো সংখ্যার সমান।" },
+  "admin.admission.studentInfo": { en: "Student Information", bn: "শিক্ষার্থী তথ্য" },
+  "admin.admission.studentInfoName": { en: "Name", bn: "নাম" },
+  "admin.admission.studentInfoCourse": { en: "Course", bn: "কোর্স" },
+  "admin.admission.studentInfoCourseName": { en: "Microstock Contributor Training", bn: "Microstock Contributor Training" },
+  "admin.admission.studentInfoDate": { en: "Admission date", bn: "ভর্তির তারিখ" },
 
   // ---- Offline Admission (owner, 2026-12-08 ~18:18): a SEPARATE
   // admin panel from Online Admission — its own tab, box and list. ----

@@ -3,6 +3,29 @@
 @tailwind utilities;
 
 /* Brand base — lightweight, no heavy animation libraries. */
+
+/* Homepage hero logo entrance (owner, voice call 2026-12-08 ~20:58,
+   refined ~20:59): the logo SLIDES in from inside — it starts slightly
+   down and inside its box, small and faded, and slides up into place
+   once on page load. Hero logo only. */
+@keyframes hero-logo-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.hero-logo-in {
+  animation: hero-logo-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo-in {
+    animation: none;
+  }
+}
 html {
   scroll-behavior: smooth;
 }
@@ -19,7 +42,15 @@ body {
   color: #ffffff;
 }
 
-/* Accessible focus outline */
+/* Print — a filled form prints as a clean A4 sheet (owner, 2026-12-08):
+   site chrome is hidden on print via Tailwind `print:hidden` classes. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}
+
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,

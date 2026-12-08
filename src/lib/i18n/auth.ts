@@ -561,7 +561,7 @@ export const auth: Dict = {
     bn: "দক্ষতা ও বিশ্বস্ততায় আমরা প্রতিজ্ঞাবদ্ধ",
   },
   "offlineAdmission.heroDesc": {
-    en: "In-person admission at Team IT Centre — learn computer basics, graphic design, stock marketplaces, AI tools and digital marketing, with hands-on training at the centre.",
+    en: "In-person admission at Team IT Center — learn computer basics, graphic design, stock marketplaces, AI tools and digital marketing, with hands-on training at the centre.",
     bn: "টিম আইটি সেন্টারে সরাসরি ভর্তি — কম্পিউটার বেসিক, গ্রাফিক ডিজাইন, স্টক মার্কেটপ্লেস, AI টুলস ও ডিজিটাল মার্কেটিং শিখুন, সেন্টারে হাতে-কলমে প্রশিক্ষণ সহ।",
   },
   "offlineAdmission.addressLabel": { en: "Address", bn: "ঠিকানা" },
@@ -634,7 +634,7 @@ export const auth: Dict = {
   "offlineAdmission.terms2": { en: "You must attend regularly, following the course routine.", bn: "কোর্সের রুটিন অনুযায়ী নিয়মিত উপস্থিত থাকতে হবে।" },
   "offlineAdmission.conductTitle": { en: "Student Code of Conduct, Discipline & Undertaking", bn: "শিক্ষার্থী আচরণবিধি, শৃঙ্খলা ও অঙ্গীকারনামা" },
   "offlineAdmission.conductIntro": {
-    en: "To keep a safe, disciplined, respectful and harassment-free learning environment at Team IT Centre, every student must follow the rules below.",
+    en: "To keep a safe, disciplined, respectful and harassment-free learning environment at Team IT Center, every student must follow the rules below.",
     bn: "টিম আইটি সেন্টারে একটি নিরাপদ, সুশৃঙ্খল, সম্মানজনক ও হয়রানিমুক্ত শিক্ষার পরিবেশ বজায় রাখার লক্ষ্যে প্রত্যেক শিক্ষার্থীকে নিম্নলিখিত নিয়মাবলি মেনে চলতে হবে।",
   },
   "offlineAdmission.conductS1Title": { en: "1. Behaviour & Discipline", bn: "১. আচরণ ও শৃঙ্খলা" },
@@ -703,7 +703,7 @@ export const auth: Dict = {
   },
   "offlineAdmission.conductS5Title": { en: "5. Student's Undertaking & Consent", bn: "৫. শিক্ষার্থীর অঙ্গীকার ও সম্মতি" },
   "offlineAdmission.conductS5P1": {
-    en: "I declare that I have read and understood the above code of conduct, discipline rules and undertaking of Team IT Centre, and I agree to follow them.",
+    en: "I declare that I have read and understood the above code of conduct, discipline rules and undertaking of Team IT Center, and I agree to follow them.",
     bn: "আমি ঘোষণা করছি যে, আমি টিম আইটি সেন্টারের উপরোক্ত আচরণবিধি, শৃঙ্খলাসংক্রান্ত নিয়মাবলি ও অঙ্গীকারনামা পড়েছি, বুঝেছি এবং তা মেনে চলতে সম্মত হয়েছি।",
   },
   "offlineAdmission.conductS5P2": {
@@ -727,6 +727,14 @@ export const auth: Dict = {
   "offlineAdmission.formDob": { en: "Date of birth", bn: "জন্ম তারিখ" },
   "offlineAdmission.formDobHint": { en: "In words", bn: "কথায় লিখুন" },
   "offlineAdmission.formAddress": { en: "Address", bn: "ঠিকানা" },
+  "offlineAdmission.formVillage": { en: "Village", bn: "গ্রাম" },
+  "offlineAdmission.formVillagePlaceholder": { en: "Village", bn: "গ্রাম" },
+  "offlineAdmission.formPostOffice": { en: "Post Office", bn: "পোস্ট অফিস" },
+  "offlineAdmission.formPostOfficePlaceholder": { en: "Post Office", bn: "পোস্ট অফিস" },
+  "offlineAdmission.formUpazila": { en: "Upazila", bn: "উপজেলা" },
+  "offlineAdmission.formUpazilaPlaceholder": { en: "Upazila", bn: "উপজেলা" },
+  "offlineAdmission.formDistrict": { en: "District", bn: "জেলা" },
+  "offlineAdmission.formDistrictPlaceholder": { en: "District", bn: "জেলা" },
   "offlineAdmission.formEducation": { en: "Educational qualification", bn: "শিক্ষাগত যোগ্যতা" },
   "offlineAdmission.formMobile": { en: "Mobile number", bn: "মোবাইল নম্বর" },
   "offlineAdmission.formEmail": { en: "Email address", bn: "ইমেইল ঠিকানা" },

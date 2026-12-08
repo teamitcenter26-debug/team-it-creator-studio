@@ -5,24 +5,28 @@ import OfflineAdmissionApplyForm from "@/components/OfflineAdmissionApplyForm";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
-  title: "অফলাইন ভর্তি — Computer Basics with Graphics Design + AI Course",
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global Studio template does not append Studio
+  // branding to this Centre page's search result.
+  title: { absolute: "অফলাইন ভর্তি — Computer Basics with Graphics Design + AI Course | Team IT Center" },
   description:
-    "Team IT Centre-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
+    "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
+  keywords: ["অফলাইন ভর্তি", "offline admission", "Team IT Center", "টিম আইটি সেন্টার", "Computer Basics with Graphics Design", "AI course", "গ্রাফিক ডিজাইন কোর্স", "computer basics course Habiganj", "কম্পিউটার বেসিক কোর্স", "Photoshop", "Illustrator", "T-shirt design", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার"],
   alternates: { canonical: "/offline-admission" },
   openGraph: {
     url: "/offline-admission",
     type: "website",
-    siteName: "Team IT Creator Studio",
-    title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Creator Studio",
+    siteName: "Team IT Center",
+    title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Center",
     description:
-      "Team IT Centre-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
+      "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
     images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Creator Studio",
+    title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Center",
     description:
-      "Team IT Centre-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
+      "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
     images: ["/team-it-centre-logo.jpg"],
   },
 };
@@ -104,8 +108,8 @@ const CONDUCT: {
 export default function OfflineAdmissionPage() {
   return (
     <>
-      {/* Hero */}
-      <section className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
+      {/* Hero — hidden when printing (only the form prints). */}
+      <section className="bg-gradient-to-br from-navy via-navy to-indigo text-white print:hidden">
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
           <div className="rounded-2xl bg-white p-2 shadow-xl">
             <Image
@@ -145,8 +149,8 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Mission & Vision + Principles */}
-      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+      {/* Mission & Vision + Principles — hidden when printing. */}
+      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8 print:hidden">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="offlineAdmission.missionEyebrow" /></p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="offlineAdmission.missionTitle" /></h2>
@@ -187,8 +191,8 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Course contents */}
-      <section className="bg-bg">
+      {/* Course contents — hidden when printing. */}
+      <section className="bg-bg print:hidden">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="offlineAdmission.contentsEyebrow" /></p>
@@ -205,8 +209,8 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Terms — money part dropped (owner, 2026-12-08). */}
-      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+      {/* Terms — money part dropped (owner, 2026-12-08). Hidden when printing. */}
+      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8 print:hidden">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="offlineAdmission.termsTitle" /></h2>
         </div>
@@ -220,8 +224,8 @@ export default function OfflineAdmissionPage() {
         </ul>
       </section>
 
-      {/* Code of conduct (paper form page 3). */}
-      <section className="bg-bg">
+      {/* Code of conduct (paper form page 3). Hidden when printing. */}
+      <section className="bg-bg print:hidden">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="offlineAdmission.conductTitle" /></h2>
@@ -251,8 +255,8 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Application form */}
-      <section id="offline-admission-form" className="mx-auto max-w-[1600px] scroll-mt-20 px-4 py-14 sm:px-6 lg:px-8">
+      {/* Application form — the ONLY section that prints. */}
+      <section id="offline-admission-form" className="mx-auto max-w-[1600px] scroll-mt-20 px-4 py-14 print:py-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="offlineAdmission.formEyebrow" /></p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="offlineAdmission.formTitle" /></h2>
@@ -263,8 +267,8 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Closing CTA */}
-      <section className="bg-navy text-white">
+      {/* Closing CTA — hidden when printing. */}
+      <section className="bg-navy text-white print:hidden">
         <div className="mx-auto max-w-[1600px] px-4 py-14 text-center sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold"><T k="offlineAdmission.closingTitle" /></h2>
           <p className="mx-auto mt-3 max-w-2xl text-white/85">

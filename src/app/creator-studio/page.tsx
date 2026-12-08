@@ -9,7 +9,7 @@ import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
 import { T } from "@/lib/language";
-import { FAQS } from "@/lib/site";
+import { FAQS, SITE_URL } from "@/lib/site";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
 // old homepage moved here — the Team IT Creator Studio page. The
@@ -22,10 +22,33 @@ import { FAQS } from "@/lib/site";
 // The student-counts band and the Paid Classes section did NOT move
 // — they stay on / (Centre things).
 export const metadata: Metadata = {
-  title: { absolute: "Video, Image, Metadata & Vector Tools for Creators | Team IT Creator Studio" },
-  description: "Video Studio, Image Upscaler, Metadata Generator with CSV export and IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — from Team IT Center.",
+  // Brand-name SEO (owner, voice call 2026-12-08 ~20:46): brand name
+  // FIRST in the title so this page is the obvious result for a
+  // "Team IT Creator Studio" search; product line kept in the OG
+  // title. Absolute so the global template does not append anything.
+  title: { absolute: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators" },
+  description: "Team IT Creator Studio — a product of Team IT Center. Video Studio, Image Upscaler, Metadata Generator with CSV export, IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for stock contributors and designers.",
+  keywords: ["Team IT Creator Studio", "টিম আইটি ক্রিয়েটর স্টুডিও", "Team IT Center", "টিম আইটি সেন্টার", "video studio", "image upscaler", "metadata generator", "IP risk checker", "script collection", "metadata remover", "prompt engineering", "event calendar", "creator blog", "Adobe Stock", "Shutterstock", "Dreamstime", "creator tools Bangladesh"],
   alternates: { canonical: "/creator-studio" },
-  openGraph: { url: "/creator-studio", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
+  openGraph: { url: "/creator-studio", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio — A product of Team IT Center", description: "Video Studio, Image Upscaler, Metadata Generator with CSV export, IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — creator tools for stock contributors and designers.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] },
+  twitter: { card: "summary_large_image", title: "Team IT Creator Studio — A product of Team IT Center", description: "Video Studio, Image Upscaler, Metadata Generator with CSV export, IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — creator tools for stock contributors and designers.", images: ["/team-it-centre-logo.jpg"] },
+};
+
+// Brand-name SEO (owner 2026-12-08 ~20:46): Organization structured
+// data naming the Studio as a product of Team IT Center. No invented
+// sameAs links — no social profiles have been supplied.
+const studioJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Team IT Creator Studio",
+  url: `${SITE_URL}/creator-studio`,
+  logo: `${SITE_URL}/team-it-centre-logo.jpg`,
+  description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, IP Risk Checker, Prompt Engineering, Event Calendar and Creator Blog.",
+  parentOrganization: {
+    "@type": "EducationalOrganization",
+    name: "Team IT Center",
+    url: SITE_URL,
+  },
 };
 
 const HOW_IT_WORKS = [
@@ -44,6 +67,7 @@ const BENEFITS = [
 export default function CreatorStudioPage() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(studioJsonLd) }} />
       <Hero
         title={<T k="home.heroTitle" />}
         subtitle={<T k="home.heroSubtitle" />}

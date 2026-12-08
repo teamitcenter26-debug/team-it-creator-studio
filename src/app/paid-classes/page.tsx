@@ -4,24 +4,28 @@ import PaidClassList from "@/components/PaidClassList";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
-  title: "Paid Classes | Team IT Creator Studio",
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global Studio template does not append Studio
+  // branding to this Centre page's search result.
+  title: { absolute: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center" },
   description:
-    "Video classes from Team IT Center — pay with bKash and watch online from home once your payment is approved. Every class stays locked until approval.",
+    "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
+  keywords: ["paid classes", "পেইড ক্লাস", "Adobe Stock Advance", "Shutterstock Advance", "Dreamstime Advance", "video classes", "ভিডিও ক্লাস", "Team IT Center", "টিম আইটি সেন্টার", "online course", "অনলাইন কোর্স", "microstock course"],
   alternates: { canonical: "/paid-classes" },
   openGraph: {
     url: "/paid-classes",
     type: "website",
-    siteName: "Team IT Creator Studio",
-    title: "Paid Classes | Team IT Creator Studio",
+    siteName: "Team IT Center",
+    title: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center",
     description:
-      "Video classes from Team IT Center — pay with bKash and watch online from home once your payment is approved.",
+      "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
     images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Paid Classes | Team IT Creator Studio",
+    title: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center",
     description:
-      "Video classes from Team IT Center — pay with bKash and watch online from home once your payment is approved.",
+      "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
     images: ["/team-it-centre-logo.jpg"],
   },
 };

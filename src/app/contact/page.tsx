@@ -5,7 +5,16 @@ import CtaSection from "@/components/CtaSection";
 import { T } from "@/lib/language";
 import { CONTACT_PHONES, DIRECTOR_NAME } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Contact Us", description: "Contact Team IT Creator Studio — a product of Team IT Center. Reach the team for questions about the Studio, pricing and support.", alternates: { canonical: "/contact" }, openGraph: { url: "/contact", type: "website", siteName: "Team IT Creator Studio", title: "Contact Us | Team IT Creator Studio", description: "Reach the Team IT Creator Studio team with questions about the Studio, pricing and support.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Contact Us | Team IT Creator Studio", description: "Reach the Team IT Creator Studio team with questions about the Studio, pricing and support.", images: ["/team-it-centre-logo.jpg"] } };
+export const metadata: Metadata = {
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global Studio template does not append Studio
+  // branding to this Centre page's search result.
+  title: { absolute: "Contact Team IT Center — Habiganj, Bangladesh" },
+  description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org. Send a message through the contact form for questions about admissions, classes and support.",
+  keywords: ["contact Team IT Center", "Team IT Center phone", "টিম আইটি সেন্টার যোগাযোগ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ", "Aushkandi Bazar", "teamitcenter.org"],
+  alternates: { canonical: "/contact" },
+  openGraph: { url: "/contact", type: "website", siteName: "Team IT Center", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }] },
+  twitter: { card: "summary_large_image", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org.", images: ["/team-it-centre-logo.jpg"] } };
 
 export default function ContactPage() {
   return (

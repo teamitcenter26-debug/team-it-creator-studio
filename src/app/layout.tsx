@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import ReferralCapture from "@/components/ReferralCapture";
@@ -33,9 +34,26 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Google Analytics (owner, voice call 2026-12-08 ~20:32 — Team IT
+  // Center SEO): GA4 loads ONLY when NEXT_PUBLIC_GA_MEASUREMENT_ID is
+  // set in the environment. No measurement ID exists yet — do NOT
+  // hard-code one; Analytics stays inactive until the owner supplies
+  // his G- measurement ID.
+  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col bg-bg text-slate">
+        {gaId ? (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
+            <Script id="google-analytics" strategy="afterInteractive">
+              {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', '${gaId}');`}
+            </Script>
+          </>
+        ) : null}
         <ReferralCapture />
         <SessionCookieSync />
         <LanguageProvider>

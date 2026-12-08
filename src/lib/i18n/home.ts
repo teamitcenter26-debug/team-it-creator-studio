@@ -272,6 +272,31 @@ export const home: Dict = {
     bn: "Video Studio, Image Upscaler (ডেস্কটপ অ্যাপ), Adobe Stock, Shutterstock, Freepik ও Dreamstime-এর জন্য Metadata Generator, Script Collection, Metadata Remover, Event Calendar এবং Prompt Engineering।",
   },
 
+  // ---- About page: Team IT Center section (owner, voice call 2026-12-08 ~20:35) ----
+  "about.centreTitle": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
+  "about.centreIntro": { en: "A freelancing training centre in Bangladesh.", bn: "বাংলাদেশের একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার।" },
+  "about.centreMotto": { en: "Committed through skill and trust", bn: "দক্ষতা ও বিশ্বস্ততায় আমরা প্রতিজ্ঞাবদ্ধ" },
+  "about.centreAddressLabel": { en: "Address", bn: "ঠিকানা" },
+  "about.centreAddress": { en: "Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj", bn: "সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ" },
+  "about.centrePhoneLabel": { en: "Phone", bn: "ফোন" },
+  "about.centreEmailLabel": { en: "Email", bn: "ইমেইল" },
+  "about.centreWebsiteLabel": { en: "Website", bn: "ওয়েবসাইট" },
+  "about.centreCoursesTitle": { en: "Our courses", bn: "আমাদের কোর্সসমূহ" },
+  "about.centreCourse1": { en: "Graphic Design with AI", bn: "এআইসহ গ্রাফিক ডিজাইন" },
+  "about.centreCourse2": { en: "Digital Marketing", bn: "ডিজিটাল মার্কেটিং" },
+  "about.centreCourse3": { en: "Video Editing", bn: "ভিডিও এডিটিং" },
+  "about.centreCourse4": { en: "POD Dropshipping", bn: "পিওডি ড্রপশিপিং" },
+  "about.centreCourse5": { en: "Computer Basics with Graphics Design + AI", bn: "গ্রাফিক্স ডিজাইন + এআইসহ কম্পিউটার বেসিকস" },
+  "about.centreCourse6": { en: "Microstock Contributor Training (Adobe Stock, Shutterstock, Dreamstime)", bn: "মাইক্রোস্টক কন্ট্রিবিউটর ট্রেনিং (Adobe Stock, Shutterstock, Dreamstime)" },
+  "about.centreMissionTitle": { en: "Our mission", bn: "আমাদের লক্ষ্য" },
+  "about.centreMission": {
+    en: "To create skilled designers and freelancers who can work in Bangladesh and abroad, with modern technology and an AI-based skilled workforce.",
+    bn: "আধুনিক প্রযুক্তি ও এআই-ভিত্তিক দক্ষ জনশক্তি দিয়ে বাংলাদেশে ও বিদেশে কাজ করতে পারে এমন দক্ষ ডিজাইনার ও ফ্রিল্যান্সার তৈরি করা।",
+  },
+  "about.centreAdmissionsTitle": { en: "Admissions", bn: "ভর্তি" },
+  "about.centreOnlineAdmission": { en: "Online Admission — Microstock Contributor Training", bn: "অনলাইন ভর্তি — মাইক্রোস্টক কন্ট্রিবিউটর ট্রেনিং" },
+  "about.centreOfflineAdmission": { en: "Offline Admission — Computer Basics with Graphics Design + AI Course", bn: "অফলাইন ভর্তি — কম্পিউটার বেসিকস উইথ গ্রাফিক্স ডিজাইন + এআই কোর্স" },
+
   // ---- Features page ----
   "features.eyebrow": { en: "Features", bn: "ফিচার" },
   "features.title": { en: "Everything in the Studio", bn: "স্টুডিওর সবকিছু" },

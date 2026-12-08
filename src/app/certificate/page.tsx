@@ -4,24 +4,28 @@ import CertificateLookup from "@/components/CertificateLookup";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
-  title: "Certificate | Team IT Creator Studio",
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global Studio template does not append Studio
+  // branding to this Centre page's search result.
+  title: { absolute: "Certificate & ID Card — Download | Team IT Center" },
   description:
-    "Download your Team IT Center certificate — enter your registration number and download your certificate file.",
+    "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
+  keywords: ["certificate download", "সার্টিফিকেট", "ID card download", "আইডি কার্ড", "Team IT Center", "টিম আইটি সেন্টার", "student certificate", "registration number", "রেজিস্ট্রেশন নম্বর"],
   alternates: { canonical: "/certificate" },
   openGraph: {
     url: "/certificate",
     type: "website",
-    siteName: "Team IT Creator Studio",
-    title: "Certificate | Team IT Creator Studio",
+    siteName: "Team IT Center",
+    title: "Certificate & ID Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate — enter your registration number and download your certificate file.",
+      "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
     images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Certificate | Team IT Creator Studio",
+    title: "Certificate & ID Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate — enter your registration number and download your certificate file.",
+      "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
     images: ["/team-it-centre-logo.jpg"],
   },
 };

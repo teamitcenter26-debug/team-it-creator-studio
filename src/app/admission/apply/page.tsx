@@ -6,22 +6,26 @@ import { T } from "@/lib/language";
 import { AdmissionApplyHeroLine } from "@/components/AdmissionDates";
 
 export const metadata: Metadata = {
-  title: "ভর্তির আবেদন — Microstock Contributor Training",
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global Studio template does not append Studio
+  // branding to this Centre page's search result.
+  title: { absolute: "ভর্তির আবেদন — Microstock Contributor Training | Team IT Center" },
   description:
     "Team IT Center-এর Microstock Contributor Training-এ ভর্তির আবেদন করুন — ১৬–৩০ ডিসেম্বর ২০২৬। ভর্তি ফি এককালীন ৳৩,০০০ (bKash Personal)।",
+  keywords: ["ভর্তির আবেদন", "admission apply", "Microstock Contributor Training", "মাইক্রোস্টক", "Adobe Stock", "Shutterstock", "Dreamstime", "Team IT Center", "টিম আইটি সেন্টার", "অনলাইন ভর্তি", "online admission"],
   alternates: { canonical: "/admission/apply" },
   openGraph: {
     url: "/admission/apply",
     type: "website",
-    siteName: "Team IT Creator Studio",
-    title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Creator Studio",
+    siteName: "Team IT Center",
+    title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Center",
     description:
       "Microstock Contributor Training-এ ভর্তির আবেদন করুন — ১৬–৩০ ডিসেম্বর ২০২৬। ভর্তি ফি এককালীন ৳৩,০০০ (bKash Personal)।",
     images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Creator Studio",
+    title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Center",
     description:
       "Microstock Contributor Training-এ ভর্তির আবেদন করুন — ১৬–৩০ ডিসেম্বর ২০২৬। ভর্তি ফি এককালীন ৳৩,০০০ (bKash Personal)।",
     images: ["/team-it-centre-logo.jpg"],

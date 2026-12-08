@@ -4,6 +4,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
 import { T } from "@/lib/language";
+import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
@@ -25,6 +26,14 @@ export const dynamic = "force-dynamic";
 
 type StudentCounts = { online: number; offline: number; total: number };
 
+/** Owner-supplied base counts (owner, voice call 2026-12-08 ~20:49):
+ *  students from earlier batches. The RPC counts only this intake's
+ *  approved applications, so the base is added on top of the RPC
+ *  numbers below — new approvals still increase the displayed
+ *  numbers. */
+const BASE_ONLINE_STUDENTS = 23;
+const BASE_OFFLINE_STUDENTS = 26;
+
 /** Approved students only — public.get_student_counts() returns just
  *  the three numbers (no names, no personal data). Returns null when
  *  Supabase is not configured, the SQL has not run yet, or the call
@@ -35,9 +44,11 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
     if (!supabase) return null;
     const { data, error } = await supabase.rpc("get_student_counts");
     if (error || !data) return null;
-    const online = Number((data as { online?: unknown }).online);
-    const offline = Number((data as { offline?: unknown }).offline);
-    if (!Number.isFinite(online) || !Number.isFinite(offline) || online < 0 || offline < 0) return null;
+    const rpcOnline = Number((data as { online?: unknown }).online);
+    const rpcOffline = Number((data as { offline?: unknown }).offline);
+    if (!Number.isFinite(rpcOnline) || !Number.isFinite(rpcOffline) || rpcOnline < 0 || rpcOffline < 0) return null;
+    const online = rpcOnline + BASE_ONLINE_STUDENTS;
+    const offline = rpcOffline + BASE_OFFLINE_STUDENTS;
     return { online, offline, total: online + offline };
   } catch {
     return null;
@@ -45,16 +56,69 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
 }
 
 export const metadata: Metadata = {
-  title: "Team IT Center — Admissions & Paid Classes",
-  description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes. Online, offline and total student counts.",
+  // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
+  // title so the global " | Team IT Creator Studio" template does not
+  // append Studio branding to the Centre's search result.
+  title: { absolute: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj" },
+  description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes. Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj.",
+  keywords: ["Team IT Center", "টিম আইটি সেন্টার", "Team IT Centre", "freelancing training centre Habiganj", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার হবিগঞ্জ", "graphic design course Habiganj", "গ্রাফিক ডিজাইন কোর্স", "digital marketing course", "ডিজিটাল মার্কেটিং", "video editing course", "ভিডিও এডিটিং", "POD dropshipping", "microstock contributor training", "মাইক্রোস্টক", "online admission", "অনলাইন ভর্তি", "offline admission", "অফলাইন ভর্তি", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার", "Adobe Stock", "Shutterstock", "Dreamstime"],
   alternates: { canonical: "/" },
-  openGraph: { url: "/", type: "website", siteName: "Team IT Center", title: "Team IT Center", description: "Team IT Center admissions — online and offline courses, paid video classes, and student counts." },
+  openGraph: {
+    url: "/",
+    type: "website",
+    siteName: "Team IT Center",
+    title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
+    description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
+    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
+    description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
+    images: ["/team-it-centre-logo.jpg"],
+  },
+};
+
+// JSON-LD structured data (Team IT Center SEO, owner 2026-12-08
+// ~20:32; brand-name SEO ~20:46): EducationalOrganization with
+// verified Centre facts only. alternateName covers both spellings
+// of the Centre name plus the Studio brand; subOrganization names
+// Team IT Creator Studio so both brand names are in the data.
+const centreJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "EducationalOrganization",
+  name: "Team IT Center",
+  alternateName: ["Team IT Centre", "Team IT Creator Studio"],
+  url: SITE_URL,
+  logo: `${SITE_URL}/team-it-centre-logo.jpg`,
+  description: "Team IT Center is a freelancing training centre in Nabiganj, Habiganj, Bangladesh, offering Graphic Design with AI, Digital Marketing, Video Editing, POD Dropshipping, Computer Basics with Graphics Design + AI, and Microstock Contributor Training (Adobe Stock, Shutterstock, Dreamstime), with online and offline admissions.",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Saudia Mansion, Aushkandi Bazar",
+    addressLocality: "Nabiganj",
+    addressRegion: "Habiganj",
+    addressCountry: "BD",
+  },
+  contactPoint: {
+    "@type": "ContactPoint",
+    telephone: "+8801618422240",
+    email: "teamitcenter26@gmail.com",
+    contactType: "admissions",
+  },
+  sameAs: ["https://teamitcenter.org"],
+  subOrganization: {
+    "@type": "Organization",
+    name: "Team IT Creator Studio",
+    url: `${SITE_URL}/creator-studio`,
+    description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, IP Risk Checker, Prompt Engineering, Event Calendar and Creator Blog.",
+  },
 };
 
 export default async function HomePage() {
   const counts = await getStudentCounts();
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
       {/* Centre hero — logo, name and motto only (same hero pattern
           as the admission pages). No Studio content here. */}
       <section className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
@@ -65,7 +129,7 @@ export default async function HomePage() {
               alt="Team IT Center"
               width={96}
               height={96}
-              className="h-20 w-20 rounded-xl sm:h-24 sm:w-24"
+              className="hero-logo-in h-20 w-20 rounded-xl sm:h-24 sm:w-24"
               priority
             />
           </div>

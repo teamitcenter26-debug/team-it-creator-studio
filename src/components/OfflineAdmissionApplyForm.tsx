@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/language";
@@ -200,7 +201,11 @@ export default function OfflineAdmissionApplyForm() {
     const fatherName = String(data.get("father_name") || "").trim();
     const motherName = String(data.get("mother_name") || "").trim();
     const dobWords = String(data.get("dob_words") || "").trim();
-    const address = String(data.get("address") || "").trim();
+    const village = String(data.get("village") || "").trim();
+    const postOffice = String(data.get("post_office") || "").trim();
+    const upazila = String(data.get("upazila") || "").trim();
+    const district = String(data.get("district") || "").trim();
+    const address = [village, postOffice, upazila, district].filter(Boolean).join(", ");
     const education = String(data.get("education") || "").trim();
     const mobile = String(data.get("mobile") || "").trim();
     const email = String(data.get("email") || "").trim();
@@ -210,7 +215,7 @@ export default function OfflineAdmissionApplyForm() {
       setSent(true);
       return;
     }
-    if (!name || !fatherName || !motherName || !dobWords || !address || !mobile || !photoData || !hasSignature || !signatureData || !declaration) {
+    if (!name || !fatherName || !motherName || !dobWords || !village || !postOffice || !upazila || !district || !mobile || !photoData || !hasSignature || !signatureData || !declaration) {
       setError(t("offlineAdmission.formIncomplete"));
       return;
     }
@@ -257,7 +262,7 @@ export default function OfflineAdmissionApplyForm() {
             setPhotoName("");
             clearPad();
           }}
-          className="mt-4 rounded-lg border border-green-700 px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-100"
+          className="mt-4 rounded-lg border border-green-700 px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-100 print:hidden"
         >
           {t("offlineAdmission.formAnother")}
         </button>
@@ -269,7 +274,42 @@ export default function OfflineAdmissionApplyForm() {
   const labelClass = "block text-base font-semibold text-navy";
 
   return (
-    <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" onSubmit={handleSubmit}>
+    <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none sm:p-8" onSubmit={handleSubmit}>
+      {/* Form header — like the paper form (3-page.pdf): Team IT Center
+          logo + name first, passport-size photo place top-right. On
+          mobile the photo box stacks above the fields. */}
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={64} height={64} className="h-14 w-14 rounded-xl sm:h-16 sm:w-16" />
+          <p className="text-2xl font-bold text-navy sm:text-3xl">Team IT Center</p>
+        </div>
+        <div className="shrink-0">
+          <p className={labelClass}>{t("offlineAdmission.formPhoto")}</p>
+          <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formPhotoHint")}</p>
+          {photoData ? (
+            <div className="mt-3 flex items-start gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photoData} alt={photoName || "photo"} className="h-32 w-28 rounded-lg border border-slate-300 object-cover" />
+              <div className="flex flex-col gap-2 print:hidden">
+                <p className="break-all text-sm text-slate-600">{photoName}</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => photoInputRef.current?.click()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
+                    {t("offlineAdmission.formPhotoChange")}
+                  </button>
+                  <button type="button" onClick={() => { setPhotoData(null); setPhotoName(""); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50">
+                    {t("offlineAdmission.formPhotoRemove")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-3 flex h-32 w-28 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 px-2 text-center text-sm font-semibold text-navy hover:border-cyan hover:bg-bg">
+              {t("offlineAdmission.formPhoto")}
+            </button>
+          )}
+          <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={onPhotoChange} className="hidden" aria-label={t("offlineAdmission.formPhoto")} />
+        </div>
+      </div>
       <div>
         <p className={labelClass}>{t("offlineAdmission.formDate")}</p>
         <p className="mt-1 rounded-lg border border-slate-200 bg-bg px-3 py-2 text-base text-slate-700">{todayDisplay}</p>
@@ -293,8 +333,25 @@ export default function OfflineAdmissionApplyForm() {
         <input id="oa-dob" name="dob_words" required className={inputClass} />
       </div>
       <div>
-        <label htmlFor="oa-address" className={labelClass}>{t("offlineAdmission.formAddress")}</label>
-        <textarea id="oa-address" name="address" required rows={2} className={inputClass} />
+        <p className={labelClass}>{t("offlineAdmission.formAddress")}</p>
+        <div className="mt-1 grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="oa-village" className={labelClass}>{t("offlineAdmission.formVillage")}</label>
+            <input id="oa-village" name="village" required placeholder={t("offlineAdmission.formVillagePlaceholder")} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="oa-post-office" className={labelClass}>{t("offlineAdmission.formPostOffice")}</label>
+            <input id="oa-post-office" name="post_office" required placeholder={t("offlineAdmission.formPostOfficePlaceholder")} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="oa-upazila" className={labelClass}>{t("offlineAdmission.formUpazila")}</label>
+            <input id="oa-upazila" name="upazila" required placeholder={t("offlineAdmission.formUpazilaPlaceholder")} className={inputClass} />
+          </div>
+          <div>
+            <label htmlFor="oa-district" className={labelClass}>{t("offlineAdmission.formDistrict")}</label>
+            <input id="oa-district" name="district" required placeholder={t("offlineAdmission.formDistrictPlaceholder")} className={inputClass} />
+          </div>
+        </div>
       </div>
       <div>
         <label htmlFor="oa-education" className={labelClass}>{t("offlineAdmission.formEducation")} <span className="font-normal text-slate-500">{t("admission.formOptional")}</span></label>
@@ -311,32 +368,15 @@ export default function OfflineAdmissionApplyForm() {
         </div>
       </div>
 
-      {/* Passport-size photo (max 2 MB). */}
+      {/* Declaration — paper form order (3-page.pdf): declaration
+          first, then the signature below it. */}
       <div>
-        <p className={labelClass}>{t("offlineAdmission.formPhoto")}</p>
-        <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formPhotoHint")}</p>
-        {photoData ? (
-          <div className="mt-3 flex items-start gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoData} alt={photoName || "photo"} className="h-32 w-28 rounded-lg border border-slate-300 object-cover" />
-            <div className="flex flex-col gap-2">
-              <p className="break-all text-sm text-slate-600">{photoName}</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => photoInputRef.current?.click()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
-                  {t("offlineAdmission.formPhotoChange")}
-                </button>
-                <button type="button" onClick={() => { setPhotoData(null); setPhotoName(""); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50">
-                  {t("offlineAdmission.formPhotoRemove")}
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-3 w-full rounded-lg border-2 border-dashed border-slate-300 px-4 py-6 text-base font-semibold text-navy hover:border-cyan hover:bg-bg">
-            {t("offlineAdmission.formPhoto")}
-          </button>
-        )}
-        <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={onPhotoChange} className="hidden" aria-label={t("offlineAdmission.formPhoto")} />
+        <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <input id="oa-declaration" name="declaration" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
+          <span className="text-base text-slate-700">
+            {t("offlineAdmission.formDeclaration")}
+          </span>
+        </label>
       </div>
 
       {/* Signature pad — draw with finger or mouse; or upload. */}
@@ -359,7 +399,7 @@ export default function OfflineAdmissionApplyForm() {
             <img src={signatureData} alt="signature" className="h-20 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
           </div>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2 print:hidden">
           <button type="button" onClick={clearPad} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
             {t("offlineAdmission.formSignatureClear")}
           </button>
@@ -369,22 +409,13 @@ export default function OfflineAdmissionApplyForm() {
         </div>
         <input ref={signatureInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={onSignatureUpload} className="hidden" aria-label={t("offlineAdmission.formSignatureUpload")} />
       </div>
-
-      <div>
-        <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <input id="oa-declaration" name="declaration" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
-          <span className="text-base text-slate-700">
-            {t("offlineAdmission.formDeclaration")}
-          </span>
-        </label>
-      </div>
       {/* Honeypot — hidden from real visitors, catches bots. */}
       <div aria-hidden="true" className="hidden">
         <label htmlFor="oa-website">Website</label>
         <input id="oa-website" name="website" autoComplete="off" tabIndex={-1} />
       </div>
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-base font-medium text-red-700">{error}</p>}
-      <button type="submit" disabled={sending} className="w-full rounded-lg bg-cyan px-6 py-3 text-lg font-semibold text-white shadow-lg shadow-cyan/30 transition hover:bg-cyan-dark disabled:opacity-50">
+      <button type="submit" disabled={sending} className="w-full rounded-lg bg-cyan px-6 py-3 text-lg font-semibold text-white shadow-lg shadow-cyan/30 transition hover:bg-cyan-dark disabled:opacity-50 print:hidden">
         {sending ? t("offlineAdmission.formSending") : t("offlineAdmission.formSubmit")}
       </button>
     </form>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -261,10 +261,16 @@ function AdmissionApplicationCard({
   a,
   reviewingId,
   onReview,
+  onPrint,
+  onDownloadPdf,
+  pdfBusyId,
 }: {
   a: AdmissionApplication;
   reviewingId: string | null;
   onReview: (id: string, status: "approved" | "rejected") => void;
+  onPrint: (a: AdmissionApplication) => void;
+  onDownloadPdf: (a: AdmissionApplication) => void;
+  pdfBusyId: string | null;
 }) {
   const { t } = useLanguage();
   return (
@@ -291,16 +297,24 @@ function AdmissionApplicationCard({
       {a.reviewed_at && (
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
-      {a.status === "pending" && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
-          </button>
-          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
-          </button>
-        </div>
-      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {t("admin.common.print")}
+        </button>
+        <button type="button" onClick={() => onDownloadPdf(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {pdfBusyId === a.id ? t("admin.common.generatingPdf") : t("admin.common.pdf")}
+        </button>
+        {a.status === "pending" && (
+          <>
+            <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+              {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
+            </button>
+            <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+              {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
+            </button>
+          </>
+        )}
+      </div>
     </article>
   );
 }
@@ -340,10 +354,16 @@ function OfflineAdmissionApplicationCard({
   a,
   reviewingId,
   onReview,
+  onPrint,
+  onDownloadPdf,
+  pdfBusyId,
 }: {
   a: OfflineAdmissionApplication;
   reviewingId: string | null;
   onReview: (id: string, status: "approved" | "rejected") => void;
+  onPrint: (a: OfflineAdmissionApplication) => void;
+  onDownloadPdf: (a: OfflineAdmissionApplication) => void;
+  pdfBusyId: string | null;
 }) {
   const { t } = useLanguage();
   return (
@@ -382,17 +402,130 @@ function OfflineAdmissionApplicationCard({
       {a.reviewed_at && (
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
-      {a.status === "pending" && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
-          </button>
-          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
-          </button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {t("admin.common.print")}
+        </button>
+        <button type="button" onClick={() => onDownloadPdf(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {pdfBusyId === a.id ? t("admin.common.generatingPdf") : t("admin.common.pdf")}
+        </button>
+        {a.status === "pending" && (
+          <>
+            <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+              {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
+            </button>
+            <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+              {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
+            </button>
+          </>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** One student's filled admission form, chosen for printing (owner,
+ *  voice call 2026-12-08 ~20:20): the owner prints any student's
+ *  form whenever he wishes — a Print button on each application
+ *  card sets this; the print sheet renders and window.print()
+ *  opens; afterprint clears it again. Null = nothing printing. */
+type PrintTarget =
+  | { kind: "online"; a: AdmissionApplication }
+  | { kind: "offline"; a: OfflineAdmissionApplication };
+
+/** The clean print sheet for one student's filled admission form
+ *  (owner, voice call 2026-12-08 ~20:20): Team IT Center logo +
+ *  name header like the paper PDF form, the student's photo at the
+ *  top-right (offline only), all the application's fields in order,
+ *  and the signature (offline only). Rendered off-screen; the
+ *  @media print rules at the end of this page show only this sheet
+ *  when printing. */
+function AdmissionPrintSheet({ target }: { target: PrintTarget }) {
+  const { t } = useLanguage();
+  const statusText =
+    target.a.status === "approved"
+      ? t("admin.common.approved")
+      : target.a.status === "rejected"
+        ? t("admin.common.rejected")
+        : t("admin.common.pending");
+  const rows: { label: string; value: string }[] = [];
+  if (target.kind === "offline") {
+    const a = target.a;
+    rows.push(
+      { label: t("admin.offlineAdmission.applicationDate"), value: a.application_date },
+      { label: t("admin.admission.studentInfoName"), value: a.name },
+      { label: t("admin.offlineAdmission.father"), value: a.father_name },
+      { label: t("admin.offlineAdmission.mother"), value: a.mother_name },
+      { label: t("admin.offlineAdmission.dob"), value: a.dob_words },
+      { label: t("admin.offlineAdmission.address"), value: a.address },
+      { label: t("admin.offlineAdmission.education"), value: a.education || "—" },
+      { label: t("admin.offlineAdmission.mobile"), value: a.mobile },
+      { label: t("admin.offlineAdmission.email"), value: a.email || "—" },
+      { label: t("admin.offlineAdmission.declaration"), value: a.declaration ? t("admin.admission.confirmed") : t("admin.admission.notConfirmed") },
+      { label: t("admin.common.submitted"), value: new Date(a.submitted_at).toLocaleString("en-GB") },
+      ...(a.reviewed_at ? [{ label: t("admin.common.reviewed"), value: new Date(a.reviewed_at).toLocaleString("en-GB") }] : []),
+      { label: t("admin.common.status"), value: statusText },
+    );
+  } else {
+    const a = target.a;
+    rows.push(
+      { label: t("admin.admission.studentInfoName"), value: a.name },
+      { label: t("admin.admission.mobile"), value: a.mobile },
+      { label: t("admin.admission.email"), value: a.email || "—" },
+      { label: t("admin.admission.district"), value: a.district },
+      { label: t("admin.admission.device"), value: a.device },
+      { label: t("admin.admission.paymentMethod"), value: a.payment_method },
+      { label: t("admin.admission.senderNumber"), value: a.sender_number },
+      { label: "TrxID", value: a.trx_id },
+      { label: t("admin.admission.confirmation"), value: a.confirmed ? t("admin.admission.confirmed") : t("admin.admission.notConfirmed") },
+      { label: t("admin.common.submitted"), value: new Date(a.submitted_at).toLocaleString("en-GB") },
+      ...(a.reviewed_at ? [{ label: t("admin.common.reviewed"), value: new Date(a.reviewed_at).toLocaleString("en-GB") }] : []),
+      { label: t("admin.common.status"), value: statusText },
+    );
+  }
+  return (
+    <div className="bg-white p-6 text-black">
+      <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
+        <div className="flex items-start gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/team-it-centre-logo.jpg" alt="Team IT Center" className="h-16 w-16 shrink-0 rounded-full object-cover" />
+          <div>
+            <p className="text-2xl font-bold">Team IT Center</p>
+            <p className="mt-1 text-sm font-semibold">
+              {target.kind === "offline" ? t("offlineAdmission.courseTitle") : t("admin.admission.studentInfoCourseName")}
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              {t("offlineAdmission.address")} · 01618-422240 · teamitcenter26@gmail.com
+            </p>
+          </div>
+        </div>
+        {target.kind === "offline" && (
+          <div className="shrink-0 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={target.a.photo_data} alt={target.a.name} className="h-32 w-28 rounded border border-slate-400 object-cover" />
+            <p className="mt-1 text-xs text-slate-600">{t("admin.offlineAdmission.photo")}</p>
+          </div>
+        )}
+      </div>
+      <h2 className="mt-4 text-center text-lg font-bold">
+        {target.kind === "offline" ? t("admin.tabs.offlineAdmission") : t("admin.tabs.admission")}
+      </h2>
+      <dl className="mt-4">
+        {rows.map((r) => (
+          <div key={r.label} className="flex justify-between gap-4 border-b border-slate-200 py-2 text-sm">
+            <dt className="font-semibold text-slate-600">{r.label}</dt>
+            <dd className="text-right">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {target.kind === "offline" && (
+        <div className="mt-6">
+          <p className="text-sm font-semibold text-slate-600">{t("admin.offlineAdmission.signature")}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={target.a.signature_data} alt={t("admin.offlineAdmission.signature")} className="mt-2 h-16 w-auto border border-slate-300 bg-white object-contain" />
         </div>
       )}
-    </article>
+    </div>
   );
 }
 
@@ -435,6 +568,88 @@ export default function AdminDashboardPage() {
   const [offlineApplicationsMissing, setOfflineApplicationsMissing] = useState(false);
   const [offlineApplicationsError, setOfflineApplicationsError] = useState("");
   const [offlineReviewingId, setOfflineReviewingId] = useState<string | null>(null);
+  // Print one student's filled admission form (owner, voice call
+  // 2026-12-08 ~20:20): a Print button on each application card
+  // sets the target; the effect opens the print dialog once the
+  // sheet has rendered, and afterprint clears the target again.
+  const [printTarget, setPrintTarget] = useState<PrintTarget | null>(null);
+  useEffect(() => {
+    if (!printTarget) return;
+    const clear = () => setPrintTarget(null);
+    window.addEventListener("afterprint", clear);
+    const id = window.setTimeout(() => window.print(), 100);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("afterprint", clear);
+    };
+  }, [printTarget]);
+  // Download one student's filled admission form as a PDF file
+  // (owner, voice call 2026-12-08 ~20:26): a PDF button beside Print
+  // on each application card sets the target; the effect renders the
+  // same clean sheet to a canvas and saves it as an A4 PDF named
+  // after the student. The sheet is moved on-screen for the capture
+  // (html2canvas cannot read an off-screen element reliably) and
+  // moved back afterwards. While a PDF is being made, the Print and
+  // PDF buttons on every card are disabled so the sheet cannot be
+  // switched to another student mid-capture.
+  const [pdfTarget, setPdfTarget] = useState<PrintTarget | null>(null);
+  const printSheetRef = useRef<HTMLDivElement | null>(null);
+  const pdfBusyId = pdfTarget ? pdfTarget.a.id : null;
+  // The one sheet rendered off-screen serves both actions: Print
+  // (printTarget) and PDF download (pdfTarget); print wins if both
+  // are ever set at once.
+  const sheetTarget = printTarget ?? pdfTarget;
+  useEffect(() => {
+    if (!pdfTarget) return;
+    let cancelled = false;
+    const run = async () => {
+      const el = printSheetRef.current;
+      if (!el) return;
+      const prev = { position: el.style.position, left: el.style.left, top: el.style.top, zIndex: el.style.zIndex };
+      el.style.position = "fixed";
+      el.style.left = "0";
+      el.style.top = "0";
+      el.style.zIndex = "9999";
+      try {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const { default: html2canvas } = await import("html2canvas");
+        const { jsPDF } = await import("jspdf");
+        if (cancelled) return;
+        const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+        if (cancelled) return;
+        const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+        const pageWidth = 210;
+        const pageHeight = 297;
+        const margin = 10;
+        const imgWidth = pageWidth - margin * 2;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        const img = canvas.toDataURL("image/jpeg", 0.95);
+        let heightLeft = imgHeight;
+        let position = margin;
+        pdf.addImage(img, "JPEG", margin, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight - margin * 2;
+        while (heightLeft > 0) {
+          position = margin - (imgHeight - heightLeft);
+          pdf.addPage();
+          pdf.addImage(img, "JPEG", margin, position, imgWidth, imgHeight);
+          heightLeft -= pageHeight - margin * 2;
+        }
+        pdf.save(`admission-form-${sanitizeFileName(pdfTarget.a.name)}.pdf`);
+      } catch (err) {
+        console.error("Failed to generate admission form PDF", err);
+      } finally {
+        el.style.position = prev.position;
+        el.style.left = prev.left;
+        el.style.top = prev.top;
+        el.style.zIndex = prev.zIndex;
+        if (!cancelled) setPdfTarget(null);
+      }
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfTarget]);
   // Admission page text (owner, 2026-12-06 ~15:03): the two date lines
   // on the public /admission page — "ভর্তি চলবে" and "ক্লাস শুরু" —
   // editable here, stored in app_config, read by the public pages.
@@ -655,6 +870,10 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<AdminSectionId | null>("overview");
   // Admission sub-tabs: Pending / Approved / Rejected — Pending first.
   const [admissionSubTab, setAdmissionSubTab] = useState<AdmissionSubTab>("pending");
+  // Student Information submenu (owner, voice call 2026-12-08 ~20:05):
+  // inside Online Admission — one click opens the approved-student
+  // info list, one click closes it. Same toggle rule as the sections.
+  const [showStudentInfo, setShowStudentInfo] = useState(false);
   // Offline admission sub-tabs — same three lists, own state.
   const [offlineAdmissionSubTab, setOfflineAdmissionSubTab] = useState<AdmissionSubTab>("pending");
   /** Switch tabs. Opening a tab always starts at its top: Admission
@@ -673,7 +892,10 @@ export default function AdminDashboardPage() {
       setPnView(null);
       clearPnForm();
     }
-    if (id === "admission") setAdmissionSubTab("pending");
+    if (id === "admission") {
+      setAdmissionSubTab("pending");
+      setShowStudentInfo(false);
+    }
     if (id === "offlineAdmission") setOfflineAdmissionSubTab("pending");
     setActiveTab(id);
   };
@@ -751,6 +973,7 @@ export default function AdminDashboardPage() {
     const goHome = () => {
       setActiveTab("overview");
       setAdmissionSubTab("pending");
+      setShowStudentInfo(false);
       setOfflineAdmissionSubTab("pending");
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -2531,14 +2754,14 @@ export default function AdminDashboardPage() {
               onClick={() => setProfileOpen((v) => !v)}
               aria-haspopup="true"
               aria-expanded={profileOpen}
-              aria-label="Team IT Centre — admin box"
+              aria-label="Team IT Center — admin box"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00ADF1] text-base font-bold text-white ring-2 ring-white/30 hover:bg-[#0093CE]"
             >
               M
             </button>
             {profileOpen && (
               <div className="absolute bottom-12 left-3 z-50 w-64 rounded-xl border border-slate-200 bg-white p-4 text-navy shadow-xl lg:bottom-0 lg:left-[140px]">
-                <p className="text-sm font-bold text-navy">Team IT Centre</p>
+                <p className="text-sm font-bold text-navy">Team IT Center</p>
                 <p className="mt-0.5 break-all text-xs text-slate-500">{OWNER_EMAIL}</p>
                 <button
                   type="button"
@@ -2609,6 +2832,70 @@ export default function AdminDashboardPage() {
             <>
             <p className="text-sm text-slate-600">{t("admin.admission.intro")}</p>
 
+            {!applicationsMissing && (
+              <>
+                {/* Online student count panel (owner, voice call
+                    2026-12-08 ~20:05): approved online students
+                    only — the same number as the homepage online
+                    count. Reuses the applications already loaded
+                    for this section; no new query, no new SQL. */}
+                <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+                  <p className="text-sm font-medium text-slate-600">{t("admin.admission.onlineCountTitle")}</p>
+                  <p className="mt-2 text-3xl font-bold text-navy">{approvedApplicationList.length}</p>
+                  <p className="mt-1 text-sm text-slate-600">{t("admin.admission.onlineCountDesc")}</p>
+                </div>
+
+                {/* Student Information submenu (owner, voice call
+                    2026-12-08 ~20:05): one click opens the approved
+                    online students' info list, one click closes it.
+                    The Pending/Approved/Rejected review sub-tabs
+                    below are untouched. Admission date is the
+                    approval date (reviewed_at); course is the
+                    section's course for every student. */}
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    aria-expanded={showStudentInfo}
+                    onClick={() => setShowStudentInfo((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-xl border-2 border-navy bg-white px-5 py-3 text-left text-base font-bold text-navy hover:bg-bg"
+                  >
+                    <span>{t("admin.admission.studentInfo")} ({approvedApplicationList.length})</span>
+                    <span aria-hidden="true" className={`text-xl leading-none transition-transform ${showStudentInfo ? "rotate-90" : ""}`}>›</span>
+                  </button>
+                  {showStudentInfo && (
+                    approvedApplicationList.length === 0 ? (
+                      <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.admission.noApproved")}</p>
+                    ) : (
+                      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <table className="w-full min-w-[640px] text-left text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-bg text-navy">
+                              <th scope="col" className="px-4 py-3 font-bold">{t("admin.admission.studentInfoName")}</th>
+                              <th scope="col" className="px-4 py-3 font-bold">{t("admin.admission.mobile")}</th>
+                              <th scope="col" className="px-4 py-3 font-bold">{t("admin.admission.email")}</th>
+                              <th scope="col" className="px-4 py-3 font-bold">{t("admin.admission.studentInfoCourse")}</th>
+                              <th scope="col" className="px-4 py-3 font-bold">{t("admin.admission.studentInfoDate")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {approvedApplicationList.map((a) => (
+                              <tr key={a.id} className="border-b border-slate-100 last:border-0">
+                                <td className="px-4 py-3 font-semibold text-navy">{a.name}</td>
+                                <td className="px-4 py-3 text-slate-700">{a.mobile}</td>
+                                <td className="px-4 py-3 text-slate-700">{a.email || "—"}</td>
+                                <td className="px-4 py-3 text-slate-700">{t("admin.admission.studentInfoCourseName")}</td>
+                                <td className="px-4 py-3 text-slate-700">{new Date(a.reviewed_at ?? a.submitted_at).toLocaleDateString("en-GB")}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )
+                  )}
+                </div>
+              </>
+            )}
+
             {/* Admission page text (owner, 2026-12-06 ~15:03): the two
                 date lines on the public admission page — change them
                 here whenever the dates change, no code change needed. */}
@@ -2678,7 +2965,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -2689,7 +2976,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -2700,7 +2987,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -2747,7 +3034,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -2758,7 +3045,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -2769,7 +3056,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -3922,6 +4209,22 @@ export default function AdminDashboardPage() {
           </div>
         </section>
       </div>
+      {/* Print one admission form (owner, voice call 2026-12-08
+          ~20:20): when printing, hide the whole admin panel and
+          show only the selected student's form sheet. The sheet
+          itself sits off-screen while on screen, so its images
+          are already loaded when the print dialog opens. Page
+          size/margins come from globals.css (@page A4, 12mm). */}
+      <style>{`@media print {
+  body * { visibility: hidden !important; }
+  #admin-print-sheet, #admin-print-sheet * { visibility: visible !important; }
+  #admin-print-sheet { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+}`}</style>
+      {sheetTarget && (
+        <div id="admin-print-sheet" ref={printSheetRef} className="fixed left-[-10000px] top-0 w-[210mm] bg-white">
+          <AdmissionPrintSheet target={sheetTarget} />
+        </div>
+      )}
     </div>
   );
 }

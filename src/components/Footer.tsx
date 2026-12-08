@@ -1,21 +1,35 @@
 import Image from "next/image";
 import Link from "next/link";
-import { FOOTER_LINKS, NAV_LINKS, SITE_NAME } from "@/lib/site";
+import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
 
-/** Site footer — all policy/support links required by the brief. */
-export default function Footer() {
+/**
+ * Site footer — all policy/support links required by the brief.
+ *
+ * Footer brand rule (owner, voice call 2026-12-08 ~20:10): on the
+ * homepage (/) the footer shows ONLY "Team IT Center" — no
+ * "Team IT Creator Studio" and no "A product of Team IT Center"
+ * line anywhere in it (the Studio-specific tagline is hidden there
+ * too). On /creator-studio (the Studio panel) and every other page
+ * the footer stays exactly as before.
+ */
+export default function Footer({ centreOnly = false }: { centreOnly?: boolean }) {
+  const brandName = centreOnly ? SITE_PARENT : SITE_NAME;
   return (
-    <footer className="bg-navy text-white">
+    <footer className="bg-navy text-white print:hidden">
       <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <div className="flex items-center gap-2">
             <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
-            <p className="text-lg font-bold">{SITE_NAME}</p>
+            <p className="text-lg font-bold">{brandName}</p>
           </div>
-          <p className="mt-2 text-sm text-white/80"><T k="footer.tagline" /></p>
-          <p className="mt-3 text-sm text-white/70"><T k="nav.productOf" />.</p>
+          {!centreOnly && (
+            <>
+              <p className="mt-2 text-sm text-white/80"><T k="footer.tagline" /></p>
+              <p className="mt-3 text-sm text-white/70"><T k="nav.productOf" />.</p>
+            </>
+          )}
         </div>
         <nav aria-label="Products">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/70"><T k="footer.products" /></p>
@@ -46,8 +60,10 @@ export default function Footer() {
       </div>
       <div className="border-t border-white/15">
         <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-white/80 sm:flex-row sm:px-6 lg:px-8">
-          <p>© 2026 {SITE_NAME}. <T k="footer.rights" /></p>
-          <p><T k="nav.productOf" />.</p>
+          <p>© 2026 {brandName}. <T k="footer.rights" /></p>
+          {!centreOnly && (
+            <p><T k="nav.productOf" />.</p>
+          )}
         </div>
       </div>
     </footer>

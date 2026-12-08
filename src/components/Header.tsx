@@ -35,7 +35,8 @@ export default function Header() {
   // Script Collection and Metadata Generator top-bar links are visible
   // ONLY to logged-in customers/contributors — a signed-out visitor
   // never sees them. Signed-out visitors see only Home, About,
-  // Creator Blog, plus the Login button and logo.
+  // Creator Blog (inside the Team IT Creator Studio dropdown),
+  // plus the Login button and logo.
   // Default false (signed-out) until a session is confirmed, so the
   // links are never flashed to a visitor while the session is loading.
   // Supabase not configured (getSupabase() null) also means signed-out.
@@ -98,7 +99,9 @@ export default function Header() {
       .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
       .map((l): GroupLink => ({ ...l, locked: !loggedIn && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
   }));
-  // Top-level links: visible links in no group (Creator Blog, About).
+  // Top-level links: visible links in no group (About only —
+  // Creator Blog moved into the Team IT Creator Studio dropdown,
+  // owner voice call 2026-12-08 ~20:29).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
   // Top-level Home button (owner, voice call 2026-12-08 ~19:06):
@@ -172,7 +175,7 @@ export default function Header() {
       renderNavLink(l, onNavigate)
     );
   return (
-    <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
           <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />

@@ -99,7 +99,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     }
     return (
       <>
-        <header className="border-b border-slate-200 bg-white">
+        <header className="border-b border-slate-200 bg-white print:hidden">
           {/* Owner (2026-12-07, voice call): the admin header is
             left-aligned — the "Team IT Creator Studio / Admin" brand
             sits on the left side, and the Sign out button sits
@@ -141,7 +141,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   if (isPanel) {
     return (
       <>
-        <header className="border-b border-slate-200 bg-white">
+        <header className="border-b border-slate-200 bg-white print:hidden">
           <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Center — contributor dashboard">
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
@@ -195,7 +195,10 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
     <>
       <Header />
       <main className="flex-1">{children}</main>
-      <Footer />
+      {/* Footer brand rule (owner, voice call 2026-12-08 ~20:10):
+        on the homepage (/) the footer shows only "Team IT Center";
+        on /creator-studio and every other page it stays as before. */}
+      <Footer centreOnly={pathname === "/"} />
     </>
   );
 }
