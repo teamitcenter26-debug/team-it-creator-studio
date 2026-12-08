@@ -29,6 +29,23 @@ export const auth: Dict = {
     en: "Could not log in. Check your email and password.",
     bn: "লগইন করা যায়নি। আপনার ইমেইল ও পাসওয়ার্ড যাচাই করুন।",
   },
+  // Shown under the login error when Supabase says "Invalid login
+  // credentials" (owner, 2026-12-08 — email/password login fix):
+  // an account created with "Continue with Google" has NO password
+  // in Supabase Auth, so no password can ever match. The hint points
+  // to the two ways forward — Google sign-in, or set a password
+  // first (Forgot password? / dashboard) and then use it here and
+  // in the desktop upscaler. It says "may have been" because the
+  // same error also appears for a wrong password — it never claims
+  // to know which case this is.
+  "auth.noPasswordHintTitle": {
+    en: "No password on this account?",
+    bn: "এই অ্যাকাউন্টে কি পাসওয়ার্ড সেট করা নেই?",
+  },
+  "auth.noPasswordHint": {
+    en: "If this account was created with “Continue with Google”, it has no password yet — no password will ever match. Sign in with Google below, or set a password first and then use it here and in the desktop upscaler:",
+    bn: "এই অ্যাকাউন্টটি “Continue with Google” দিয়ে তৈরি হয়ে থাকলে এতে এখনো কোনো পাসওয়ার্ড নেই — কোনো পাসওয়ার্ডই মিলবে না। নিচে Google দিয়ে সাইন ইন করুন, অথবা আগে পাসওয়ার্ড সেট করে তারপর এখানে ও ডেস্কটপ আপস্কেলারে ব্যবহার করুন:",
+  },
   "auth.checkingBusy": { en: "Checking…", bn: "যাচাই করা হচ্ছে…" },
   "auth.loginButton": { en: "Login", bn: "লগইন" },
   "auth.forgotPassword": { en: "Forgot password?", bn: "পাসওয়ার্ড ভুলে গেছেন?" },

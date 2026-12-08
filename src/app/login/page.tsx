@@ -49,6 +49,13 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState("");
+  // Shown when the sign-in fails with "Invalid login credentials"
+  // (email/password login fix, owner 2026-12-08): an account created
+  // with "Continue with Google" has NO password in Supabase Auth, so
+  // no password can ever match — the user needs the hint below, not
+  // just the raw error. It is only a hint ("may have been"): the same
+  // error also appears for a mistyped password.
+  const [showNoPasswordHint, setShowNoPasswordHint] = useState(false);
 
   useEffect(() => {
     const rawNext = safeNext(new URLSearchParams(window.location.search).get("next"));
@@ -74,15 +81,26 @@ export default function LoginPage() {
     e.preventDefault();
     setError("");
     setNotice("");
+    setShowNoPasswordHint(false);
     const supabase = getSupabase();
     if (!supabase) {
       setNotice(t("auth.loginSetupNotice"));
       return;
     }
     setBusy(true);
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    // Trim the email: Supabase does not trim it, and a stray space
+    // fails the lookup. The password is passed exactly as typed —
+    // passwords are never trimmed.
+    const cleanEmail = email.trim();
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (signInError || !data.user) {
       setError(signInError?.message || t("auth.loginFailed"));
+      // "Invalid login credentials" is also what Supabase returns
+      // when the account has no password at all (created with
+      // Google) — show the hint so the user is not left guessing.
+      if (signInError?.message?.includes("Invalid login credentials")) {
+        setShowNoPasswordHint(true);
+      }
       setBusy(false);
       return;
     }
@@ -127,6 +145,12 @@ export default function LoginPage() {
           <input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
           <PasswordField id="login-password" label={t("auth.passwordLabel")} value={password} onChange={setPassword} placeholder={t("auth.passwordPlaceholder")} wrapperClassName="mt-4" />
           {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+          {showNoPasswordHint && (
+            <p className="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+              <span className="font-semibold">{t("auth.noPasswordHintTitle")}</span> {t("auth.noPasswordHint")}{" "}
+              <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">{t("auth.forgotPassword")}</Link>
+            </p>
+          )}
           {notice && <p className="mt-4 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{notice}</p>}
           <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
             {busy ? t("auth.checkingBusy") : t("auth.loginButton")}

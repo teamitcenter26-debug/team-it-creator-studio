@@ -104,7 +104,10 @@ export default function SignupPage() {
       }
     }
     const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
+      // Trim the email: Supabase does not trim it, and a stray space
+      // fails the lookup later at login. The password is passed
+      // exactly as typed — passwords are never trimmed.
+      email: email.trim(),
       password,
       options: { data: { full_name: name.trim() } },
     });
