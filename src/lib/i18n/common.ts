@@ -65,7 +65,7 @@ export const common: Dict = {
   "nav.copyright": { en: "Copyright & IP Policy", bn: "কপিরাইট ও আইপি পলিসি" },
   "nav.dashboard": { en: "Dashboard", bn: "ড্যাশবোর্ড" },
   "nav.login": { en: "Login", bn: "লগইন" },
-  "nav.signup": { en: "Sign up", bn: "সাইন আপ" },
+  "nav.signup": { en: "Sign Up", bn: "সাইন আপ" },
   // Two-group header navigation (owner, voice call 2026-12-08
   // ~18:38-18:40): the group headings carry just the menu name —
   // no tagline text under them. The logo itself (owner, voice call
@@ -77,10 +77,12 @@ export const common: Dict = {
   "nav.promptEngineering": { en: "Prompt Engineering", bn: "প্রম্পট ইঞ্জিনিয়ারিং" },
   "nav.menu": { en: "Menu", bn: "মেনু" },
   "nav.closeMenu": { en: "Close menu", bn: "মেনু বন্ধ করুন" },
+  "nav.openGroupMenu": { en: "Open {name} menu", bn: "{name} মেনু খুলুন" },
   "nav.signOut": { en: "Sign out", bn: "সাইন আউট" },
   "nav.contributorPanel": { en: "Contributor Panel", bn: "কন্ট্রিবিউটর প্যানেল" },
   "nav.admin": { en: "Admin", bn: "অ্যাডমিন" },
-  "nav.productOf": { en: "A product of Team IT Center", bn: "Team IT Center-এর একটি পণ্য" },
+  "nav.productOf": { en: "A product of Team IT Center", bn: "টিম আইটি সেন্টারের একটি প্রোডাক্ট" },
+
 
   // Footer
   "footer.tagline": {
@@ -92,26 +94,28 @@ export const common: Dict = {
   "footer.legal": { en: "Legal", bn: "আইনি" },
   "footer.rights": { en: "All rights reserved.", bn: "সর্বস্বত্ব সংরক্ষিত।" },
 
+
   // Generic buttons / words used across the site
   "common.save": { en: "Save", bn: "সংরক্ষণ করুন" },
   "common.cancel": { en: "Cancel", bn: "বাতিল" },
   "common.delete": { en: "Delete", bn: "মুছুন" },
   "common.download": { en: "Download", bn: "ডাউনলোড" },
   "common.copy": { en: "Copy", bn: "কপি" },
-  "common.copied": { en: "Copied ✓", bn: "কপি হয়েছে ✓" },
+  "common.copied": { en: "Copied", bn: "কপি হয়েছে" },
   "common.close": { en: "Close", bn: "বন্ধ করুন" },
   "common.back": { en: "Back", bn: "ফিরে যান" },
-  "common.loading": { en: "Loading…", bn: "লোড হচ্ছে…" },
+  "common.loading": { en: "Loading...", bn: "লোড হচ্ছে..." },
   "common.search": { en: "Search", bn: "খুঁজুন" },
   "common.upload": { en: "Upload", bn: "আপলোড" },
   "common.submit": { en: "Submit", bn: "জমা দিন" },
   "common.continue": { en: "Continue", bn: "চালিয়ে যান" },
-  "common.seePricing": { en: "See pricing →", bn: "প্রাইসিং দেখুন →" },
+  "common.seePricing": { en: "See pricing", bn: "প্রাইসিং দেখুন" },
   "common.learnMore": { en: "Learn more", bn: "আরও জানুন" },
 
+
   // ToolGate (paid-only / locked tool screens)
-  "toolgate.checking": { en: "Checking your plan…", bn: "আপনার প্ল্যান যাচাই করা হচ্ছে…" },
-  "toolgate.paidOnlyTitle": { en: "This tool is on paid plans", bn: "এই টুলটি শুধু পেইড প্ল্যানে" },
+  "toolgate.checking": { en: "Checking your access...", bn: "আপনার অ্যাক্সেস যাচাই করা হচ্ছে..." },
+  "toolgate.paidOnlyTitle": { en: "Paid plan required", bn: "পেইড প্ল্যান প্রয়োজন" },
   "toolgate.paidOnlyDesc": {
     en: "This tool is available on paid plans only.",
     bn: "এই টুলটি শুধুমাত্র পেইড প্ল্যানে ব্যবহার করা যায়।",
@@ -120,8 +124,8 @@ export const common: Dict = {
     en: "Signed in as {email} on the Contributor Free Plan — {tool} needs a paid plan.",
     bn: "{email} হিসেবে সাইন ইন করেছেন, Contributor Free Plan-এ আছেন — {tool} ব্যবহার করতে পেইড প্ল্যান লাগবে।",
   },
-  "toolgate.upgrade": { en: "Upgrade to a paid plan to unlock it.", bn: "আনলক করতে পেইড প্ল্যানে আপগ্রেড করুন।" },
-  "toolgate.lockedTitle": { en: "This tool is locked", bn: "এই টুলটি লক করা আছে" },
+  "toolgate.upgrade": { en: "Upgrade to a paid plan", bn: "পেইড প্ল্যানে আপগ্রেড করুন" },
+  "toolgate.lockedTitle": { en: "Log in to use this tool", bn: "এই টুলটি ব্যবহার করতে লগইন করুন" },
   "toolgate.lockedDesc": {
     en: "Log in with an active plan to unlock this tool — a paid plan, or the free Contributor Free Plan (৳0).",
     bn: "এই টুলটি আনলক করতে একটি সক্রিয় প্ল্যান দিয়ে লগইন করুন — পেইড প্ল্যান, অথবা ফ্রি Contributor Free Plan (৳0)।",
@@ -142,10 +146,7 @@ export const common: Dict = {
     en: "Buy a plan, or sign up free, to unlock this tool.",
     bn: "এই টুলটি আনলক করতে একটি প্ল্যান কিনুন, অথবা ফ্রিতে সাইন আপ করুন।",
   },
-  "toolgate.loginBtn": { en: "Login →", bn: "লগইন →" },
-  "toolgate.noAccount": { en: "No account yet?", bn: "এখনও অ্যাকাউন্ট নেই?" },
-  "toolgate.signupFree": { en: "Sign up free →", bn: "ফ্রিতে সাইন আপ করুন →" },
-
-  // Language toggle
-  "lang.switchLabel": { en: "Switch language", bn: "ভাষা বদলান" },
+  "toolgate.loginBtn": { en: "Log in", bn: "লগইন করুন" },
+  "toolgate.noAccount": { en: "No account? Sign up free (Free Plan, ৳0) — no payment needed.", bn: "অ্যাকাউন্ট নেই? ফ্রিতে সাইন আপ করুন (Free Plan, ৳0) — কোনো পেমেন্ট লাগবে না।" },
+  "toolgate.signupFree": { en: "Sign up free", bn: "ফ্রিতে সাইন আপ করুন" },
 };
