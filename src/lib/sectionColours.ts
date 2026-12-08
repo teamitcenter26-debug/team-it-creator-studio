@@ -138,7 +138,7 @@ const LIME: SectionColour = {
  * Script Collection = rose, FAQ = teal, Creator Blog = orange,
  * About = green, Certificate and ID Card = green (the certificates
  * section colour, same as its admin tab). Creator Studio page =
- * brand indigo (the product's own colour). Every link a dif
+ * brand indigo (the product's own colour). Every link a different
  * colour, all readable on white, all fitting the navy/cyan brand,
  * except Certificate and ID Card which deliberately shares green
  * with About so the certificates section keeps one colour
