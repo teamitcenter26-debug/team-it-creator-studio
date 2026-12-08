@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase, type MasterPromptPdf } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 /**
  * "Master Prompt" box (owner, voice call 2026-12-07) — sits under the
@@ -45,6 +46,7 @@ function downloadFileName(title: string): string {
 }
 
 export default function MasterPromptBox() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [pdfs, setPdfs] = useState<MasterPromptPdf[] | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export default function MasterPromptBox() {
       .createSignedUrl(pdf.file_path, 3600, { download: downloadFileName(pdf.title) });
     setDownloadingId(null);
     if (urlError || !data?.signedUrl) {
-      setError(urlError?.message || "This PDF could not be downloaded right now — please try again.");
+      setError(urlError?.message || t("dash.pdfDownloadFailed"));
       return;
     }
     const a = document.createElement("a");
@@ -105,7 +107,7 @@ export default function MasterPromptBox() {
       {open && (
         <div className="border-t border-slate-200 px-4 py-4">
           {pdfs.length === 0 ? (
-            <p className="text-sm text-slate-600">No master prompt PDFs yet — the owner will add them here.</p>
+            <p className="text-sm text-slate-600">{t("dash.noMasterPdfs")}</p>
           ) : (
             <ul className="space-y-3">
               {pdfs.map((pdf) => (
@@ -122,7 +124,7 @@ export default function MasterPromptBox() {
                     disabled={downloadingId === pdf.id}
                     className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
                   >
-                    {downloadingId === pdf.id ? "Preparing…" : "Download"}
+                    {downloadingId === pdf.id ? t("dash.preparing") : t("dash.download")}
                   </button>
                 </li>
               ))}

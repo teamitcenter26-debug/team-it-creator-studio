@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/language";
 import {
   CAMERA_ANGLES,
   CATEGORIES,
@@ -12,7 +13,7 @@ import {
   generatePrompts,
   type PromptLength,
 } from "@/lib/prompt-engine-data";
-import { TOOL_USE_NOUNS, useToolDailyQuota } from "@/lib/toolQuota";
+import { useToolDailyQuota } from "@/lib/toolQuota";
 
 /**
  * Prompt Engineering — Stock Image Prompt Generator (owner, 2026-12-02).
@@ -26,9 +27,6 @@ import { TOOL_USE_NOUNS, useToolDailyQuota } from "@/lib/toolQuota";
  * every prompt; Clear All empties the list; Export CSV / Export TXT
  * download the list. Copy shows "Copied ✓" feedback.
  */
-
-const ADDITIONAL_DIRECTION_PLACEHOLDER =
-  "Example: emphasize luxury styling, no people, centered composition, generous white margins, realistic texture detail.";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -72,6 +70,7 @@ const selectClass =
 const labelClass = "mb-1.5 block text-sm font-semibold text-white";
 
 export default function PromptEngineeringTool() {
+  const { t } = useLanguage();
   const [category, setCategory] = useState<string>("Business");
   const [type, setType] = useState<string>("Photo");
   const [length, setLength] = useState<PromptLength>("Detailed");
@@ -129,7 +128,7 @@ export default function PromptEngineeringTool() {
       const check = await quota.checkLimit();
       if (!check.allowed) {
         setLimitError(
-          `You have reached today's free limit of ${check.limit} ${TOOL_USE_NOUNS["prompt-engineering"]}. It resets tomorrow — upgrade to a paid plan for unlimited prompt generation.`,
+          t("prompts.limitError", { limit: check.limit }),
         );
         return;
       }
@@ -194,7 +193,7 @@ export default function PromptEngineeringTool() {
       <div className="rounded-2xl border border-slate-800 bg-slate p-5">
         <div>
           <label htmlFor="pe-category" className={labelClass}>
-            Category / Niche
+            {t("prompts.category")}
           </label>
           <select
             id="pe-category"
@@ -212,7 +211,7 @@ export default function PromptEngineeringTool() {
 
         <div className="mt-4">
           <label htmlFor="pe-type" className={labelClass}>
-            Type
+            {t("prompts.type")}
           </label>
           <select
             id="pe-type"
@@ -231,7 +230,7 @@ export default function PromptEngineeringTool() {
         <div className="mt-4 grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="pe-length" className={labelClass}>
-              Prompt Length
+              {t("prompts.length")}
             </label>
             <select
               id="pe-length"
@@ -248,7 +247,7 @@ export default function PromptEngineeringTool() {
           </div>
           <div>
             <label htmlFor="pe-count" className={labelClass}>
-              Number of Prompts
+              {t("prompts.count")}
             </label>
             <input
               id="pe-count"
@@ -265,7 +264,7 @@ export default function PromptEngineeringTool() {
         <div className="mt-4 grid grid-cols-3 gap-3">
           <div>
             <label htmlFor="pe-style" className={labelClass}>
-              Style
+              {t("prompts.style")}
             </label>
             <select
               id="pe-style"
@@ -282,7 +281,7 @@ export default function PromptEngineeringTool() {
           </div>
           <div>
             <label htmlFor="pe-lighting" className={labelClass}>
-              Lighting
+              {t("prompts.lighting")}
             </label>
             <select
               id="pe-lighting"
@@ -299,7 +298,7 @@ export default function PromptEngineeringTool() {
           </div>
           <div>
             <label htmlFor="pe-angle" className={labelClass}>
-              Camera Angle
+              {t("prompts.cameraAngle")}
             </label>
             <select
               id="pe-angle"
@@ -318,13 +317,13 @@ export default function PromptEngineeringTool() {
 
         <div className="mt-4">
           <label htmlFor="pe-direction" className={labelClass}>
-            Additional Direction
+            {t("prompts.additionalDirection")}
           </label>
           <textarea
             id="pe-direction"
             value={direction}
             onChange={(e) => setDirection(e.target.value)}
-            placeholder={ADDITIONAL_DIRECTION_PLACEHOLDER}
+            placeholder={t("prompts.directionPlaceholder")}
             rows={4}
             className="w-full resize-y rounded-lg border border-slate-700 bg-slate px-3 py-2.5 text-sm text-white placeholder:text-slate-500 outline-none focus:border-[#00ADF1]"
           />
@@ -335,12 +334,11 @@ export default function PromptEngineeringTool() {
           onClick={() => void handleGenerate()}
           className="mt-5 w-full rounded-xl border border-[#00ADF1] bg-[#00ADF1]/15 px-4 py-3 text-sm font-bold tracking-widest text-white transition hover:bg-[#00ADF1]/25"
         >
-          ✨ GENERATE PROMPTS
+          {t("prompts.generate")}
         </button>
         {eventName !== "" && (
           <p className="mt-3 rounded-lg border border-[#00ADF1]/40 bg-[#00ADF1]/10 px-3 py-2 text-xs leading-relaxed text-cyan-200">
-            Prompts for event: <span className="font-semibold text-white">{eventName}</span> — the
-            event name and keywords are filled in above; edit them or press Generate.
+            {t("prompts.eventNoteStart")} <span className="font-semibold text-white">{eventName}</span> {t("prompts.eventNoteEnd")}
           </p>
         )}
         {/* Free-plan daily usage (paid plans are unlimited, so no
@@ -348,14 +346,14 @@ export default function PromptEngineeringTool() {
             user_daily_tool_usage table is missing). */}
         {quota.isFree && (
           <p className="mt-3 text-center text-xs font-semibold text-slate-300">
-            Today: {quota.used === null ? "—" : quota.used} / {quota.limit} {TOOL_USE_NOUNS["prompt-engineering"]}
+            {t("prompts.today", { used: quota.used === null ? "—" : quota.used, limit: quota.limit })}
           </p>
         )}
         {quota.isFree && quota.used !== null && quota.used >= quota.limit && (
           <p className="mt-1 text-center text-xs text-slate-400">
-            Free daily limit reached —{" "}
+            {t("prompts.limitReached")}{" "}
             <Link href="/pricing" className="font-semibold text-[#00ADF1] hover:underline">
-              upgrade to a paid plan for unlimited prompt generation →
+              {t("prompts.upgradeUnlimited")}
             </Link>
           </p>
         )}
@@ -369,7 +367,7 @@ export default function PromptEngineeringTool() {
       {/* RIGHT — generated prompts */}
       <div className="rounded-2xl border border-slate-800 bg-slate p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-white">Generated Prompts</h2>
+          <h2 className="text-lg font-bold text-white">{t("prompts.generatedTitle")}</h2>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -381,7 +379,7 @@ export default function PromptEngineeringTool() {
               disabled={!hasPrompts}
               className="rounded-lg border border-rose-500/50 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Clear All
+              {t("prompts.clearAll")}
             </button>
             <button
               type="button"
@@ -389,7 +387,7 @@ export default function PromptEngineeringTool() {
               disabled={!hasPrompts}
               className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#00ADF1] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {copiedAll ? "Copied ✓" : "Copy All"}
+              {copiedAll ? t("prompts.copied") : t("prompts.copyAll")}
             </button>
             <button
               type="button"
@@ -397,7 +395,7 @@ export default function PromptEngineeringTool() {
               disabled={!hasPrompts}
               className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#00ADF1] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              ⬇ Export CSV
+              {t("prompts.exportCsv")}
             </button>
             <button
               type="button"
@@ -405,7 +403,7 @@ export default function PromptEngineeringTool() {
               disabled={!hasPrompts}
               className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#00ADF1] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              ⬇ Export TXT
+              {t("prompts.exportTxt")}
             </button>
           </div>
         </div>
@@ -415,9 +413,9 @@ export default function PromptEngineeringTool() {
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00ADF1]/40 bg-[#00ADF1]/10 text-xl text-[#00ADF1]">
               ✨
             </div>
-            <p className="mt-4 text-base font-bold text-white">No prompts generated yet</p>
+            <p className="mt-4 text-base font-bold text-white">{t("prompts.emptyTitle")}</p>
             <p className="mt-1 max-w-md text-sm text-slate-400">
-              Choose a category and type, then generate prompts from the local prompt engine.
+              {t("prompts.emptyText")}
             </p>
           </div>
         ) : (
@@ -437,7 +435,7 @@ export default function PromptEngineeringTool() {
                     onClick={() => handleCopyOne(i)}
                     className="shrink-0 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#00ADF1]"
                   >
-                    {copiedIndex === i ? "Copied ✓" : "Copy"}
+                    {copiedIndex === i ? t("prompts.copied") : t("prompts.copy")}
                   </button>
                 </div>
               </div>

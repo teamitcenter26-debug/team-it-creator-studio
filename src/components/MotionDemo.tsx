@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/lib/language";
 
 /**
  * Auto-playing motion demo for the homepage Video Studio overview.
@@ -21,6 +22,7 @@ const LOOP_MS = 12000;
 type Particle = { bx: number; by: number; r: number; ax: number; ay: number; ph: number; a: number };
 
 export default function MotionDemo() {
+  const { t } = useLanguage();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<HTMLCanvasElement | null>(null);
@@ -284,7 +286,7 @@ export default function MotionDemo() {
   }, [paused]);
 
   return (
-    <div ref={wrapRef} className="relative mt-4 overflow-hidden rounded-xl shadow-[0_0_60px_rgba(0,173,241,0.25)]" aria-label="Motion demo: a glowing aurora scene with orbiting rings and drifting particles, made with Video Studio">
+    <div ref={wrapRef} className="relative mt-4 overflow-hidden rounded-xl shadow-[0_0_60px_rgba(0,173,241,0.25)]" aria-label={t("home.motionAria")}>
       <canvas ref={canvasRef} className="aspect-video w-full bg-navy" aria-hidden="true" />
       {/* Glass-morphism frame: frosted edge + sheen over the glow. */}
       <div className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-white/30" aria-hidden="true" />
@@ -293,10 +295,10 @@ export default function MotionDemo() {
       <button
         type="button"
         onClick={() => setPaused((p) => !p)}
-        aria-label={paused ? "Play motion demo" : "Pause motion demo"}
+        aria-label={paused ? t("home.motionPlay") : t("home.motionPause")}
         className="absolute bottom-2 right-2 rounded-md bg-navy/70 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur hover:bg-navy"
       >
-        {paused ? "▶ Play" : "❚❚ Pause"}
+        {paused ? t("home.motionPlayBtn") : t("home.motionPauseBtn")}
       </button>
     </div>
   );

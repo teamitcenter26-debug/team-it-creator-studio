@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "@/lib/language";
 
 type PasswordFieldProps = {
   id: string;
@@ -31,6 +32,7 @@ export default function PasswordField({
   required = true,
   wrapperClassName = "",
 }: PasswordFieldProps) {
+  const { t } = useLanguage();
   const [show, setShow] = useState(false);
   return (
     <div className={wrapperClassName}>
@@ -52,11 +54,11 @@ export default function PasswordField({
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
-          aria-label={show ? "Hide password" : "Show password"}
+          aria-label={show ? t("auth.hidePasswordLabel") : t("auth.showPasswordLabel")}
           aria-pressed={show}
           className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-cyan-dark hover:text-navy"
         >
-          {show ? "Hide" : "Show"}
+          {show ? t("auth.hidePassword") : t("auth.showPassword")}
         </button>
       </div>
     </div>

@@ -30,6 +30,7 @@ import {
   type GeminiKeyState,
   type MistralKeyState,
 } from "@/components/StudioControls";
+import { useLanguage } from "@/lib/language";
 
 type MediaType = "None / Auto-detect" | "Photo" | "Video" | "Vector" | "Illustration" | "Transparent PNG";
 const MEDIA_TYPES: MediaType[] = ["None / Auto-detect", "Photo", "Video", "Vector", "Illustration", "Transparent PNG"];
@@ -50,9 +51,12 @@ type MetaFile = {
   removedKeywords: string[];
   /** Non-fatal notes from parsing/validation (e.g. fewer keywords than requested, no description). */
   warning: string;
-  // Gate 2 (CH-54): the admin-key fallback is REMOVED, so there is
-  // no `usedFallback` field any more — a file's metadata comes only
-  // from the contributor's own key.
+  /** True when this file's metadata came from the owner's paid key
+   * through the server-side fallback (owner order 2026-12-08,
+   * paid-plan only) — set by generateOne when the contributor's own
+   * key pool had failed with a daily-quota error. Restored 2026-12-08;
+   * Gate 2 (CH-54) had removed this field. */
+  usedFallback?: boolean;
   error: string;
 };
 
@@ -177,6 +181,7 @@ export default function MetadataStudio({
   setAiGenerated: (v: boolean) => void;
   onShowPrompts: () => void;
 }) {
+  const { t } = useLanguage();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stopRef = useRef(false);
@@ -201,6 +206,20 @@ export default function MetadataStudio({
   const [showHowTo, setShowHowTo] = useState(false);
   const [editing, setEditing] = useState<{ id: string; field: "title" | "keywords" } | null>(null);
   const [editDraft, setEditDraft] = useState("");
+
+  /** Display label for a media-type option; the option value stays English (it feeds the AI instruction). */
+  const mediaTypeLabel = (m: MediaType) =>
+    m === "None / Auto-detect"
+      ? t("meta.mediaTypeNone")
+      : m === "Photo"
+        ? t("meta.mediaTypePhoto")
+        : m === "Video"
+          ? t("meta.mediaTypeVideo")
+          : m === "Vector"
+            ? t("meta.mediaTypeVector")
+            : m === "Illustration"
+              ? t("meta.mediaTypeIllustration")
+              : t("meta.mediaTypeTransparentPng");
   // CSV EXPORT AS dropdown: only "Original" is known (from the CSVGen demo).
   // More options can be added only when the owner supplies them — never invent.
   const [csvExportAs, setCsvExportAs] = useState("");
@@ -227,7 +246,7 @@ export default function MetadataStudio({
     ]);
     void prepareForApi(dataUrl)
       .then((prepared) => updateFile(id, { apiImage: prepared }))
-      .catch(() => updateFile(id, { status: "error", error: "That image could not be read. Please try a JPG, PNG or WebP file." }));
+      .catch(() => updateFile(id, { status: "error", error: t("meta.errUnreadable") }));
   };
 
   const addFiles = (list: FileList | File[] | null | undefined) => {
@@ -236,9 +255,7 @@ export default function MetadataStudio({
     if (incoming.length === 0) return;
     const rejected = incoming.filter((f) => !ACCEPTED_TYPES.includes(f.type)).map((f) => f.name);
     if (rejected.length > 0) {
-      setError(
-        `Only JPG, PNG and WebP images can be used for metadata generation right now — EPS, AI and video files are not supported here and were not added. Skipped: ${rejected.join(", ")}`
-      );
+      setError(t("meta.errOnlyImages", { names: rejected.join(", ") }));
     } else {
       setError("");
     }
@@ -250,7 +267,7 @@ export default function MetadataStudio({
           const dataUrl = String(reader.result ?? "");
           if (dataUrl) addDataUrl(dataUrl, file.name, file.type);
         };
-        reader.onerror = () => setError("An image could not be read. Please try another file.");
+        reader.onerror = () => setError(t("meta.errReadFile"));
         reader.readAsDataURL(file);
       });
   };
@@ -258,7 +275,7 @@ export default function MetadataStudio({
   const useSample = () => {
     const sample = makeSampleImage();
     if (!sample.dataUrl) {
-      setError("Could not create the sample image in this browser.");
+      setError(t("meta.errSample"));
       return;
     }
     setError("");
@@ -274,12 +291,17 @@ export default function MetadataStudio({
   };
 
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
-    if (!file.apiImage) throw new Error("That image could not be read. Please try a JPG, PNG or WebP file.");
-    // Gate 2 (CH-54): the admin-key fallback is REMOVED. Generation
-    // uses the contributor's own key pool only (callWithProvider →
-    // callGeminiWithPoolOnly on the Gemini path); a failed own key
-    // is an error, never a silent substitution with the owner's key.
-    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
+    if (!file.apiImage) throw new Error(t("meta.errUnreadable"));
+    // Owner-key fallback (restored 2026-12-08, owner order — paid-plan
+    // contributors only): callWithProvider gets allowFallback when this
+    // contributor is NOT on the Free plan. Their own key pool runs
+    // first; only a daily-quota failure continues once through the
+    // owner's paid key, server-side (the Edge Function re-checks the
+    // plan, so a Free caller is refused there). Free contributors
+    // stay on their own key only, with the 50/day site cap as before.
+    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal, {
+      allowFallback: !quota.isFree,
+    });
     // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
     // VALIDATE before anything is shown as a success. A reply with no
     // title or no keywords is an error, never a "Done" card.
@@ -294,7 +316,10 @@ export default function MetadataStudio({
     const validation = validateMetadata(parsed, keywordsCount, finalKeywords.length);
     if (!validation.valid) {
       throw new Error(
-        `${provider === "mistral" ? "Mistral" : "Gemini"} returned an incomplete result — ${validation.errors.join(" ")} Try the image again.`
+        t("meta.errIncomplete", {
+          provider: provider === "mistral" ? "Mistral" : "Gemini",
+          errors: validation.errors.join(" "),
+        })
       );
     }
     // Title: AI Generated prefix + affixes, then cut to the platform's title length.
@@ -323,6 +348,7 @@ export default function MetadataStudio({
       rotated: result.rotated,
       rotatedFromMasked: result.rotatedFromMasked,
       retried: result.retried,
+      usedFallback: result.usedFallback,
       provider: result.provider,
     };
   };
@@ -337,16 +363,12 @@ export default function MetadataStudio({
     setEmbedNote("");
     setCopied("");
     if (files.length === 0) {
-      setError("Upload at least one image first — or try the sample image.");
+      setError(t("meta.errNoFiles"));
       return;
     }
     const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
     if (activeKeys.length === 0) {
-      setError(
-        provider === "mistral"
-          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
-          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
-      );
+      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
       return;
     }
     // A re-run targets only files that still need metadata — done
@@ -356,14 +378,14 @@ export default function MetadataStudio({
     // targets only the error cards.
     const readable = files.filter((f) => f.apiImage);
     if (readable.length === 0) {
-      setError("The uploaded images could not be read. Please try JPG, PNG or WebP files.");
+      setError(t("meta.errUnreadableBatch"));
       return;
     }
     const targets = onlyFailed
       ? readable.filter((f) => f.status === "error")
       : readable.filter((f) => f.status !== "done");
     if (targets.length === 0) {
-      setError(onlyFailed ? "No failed files to retry." : "All images already have metadata.");
+      setError(onlyFailed ? t("meta.errNoFailed") : t("meta.errAllDone"));
       return;
     }
     // Free-plan daily limit (N3, server-side): check today's usage
@@ -376,7 +398,7 @@ export default function MetadataStudio({
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
-        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
+        setError(t("meta.errDailyLimit", { limit: check.limit }));
         return;
       }
       batchAllowance = check.used === null ? null : Math.max(0, check.limit - check.used);
@@ -444,11 +466,20 @@ export default function MetadataStudio({
         updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
         try {
           const result = await generateOne(file, instruction, controller.signal);
-          // Rotation to another own key is still a global note: it
-          // describes the whole batch's key situation.
-          if (result.rotated) {
+          // The fallback note wins over the rotation / slow notes: it
+          // describes the whole batch's key situation — the own key's
+          // daily quota is gone and the site's paid key is carrying
+          // the batch now. The slow-down still applies when the file
+          // was retried, but the note stays the fallback one.
+          if (result.usedFallback) {
+            setPoolNote(t("meta.poolFallback"));
+          } else if (result.rotated) {
             setPoolNote(
-              `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
+              t("meta.poolRotated", {
+                from: result.rotatedFromMasked ?? "…",
+                provider: result.provider === "mistral" ? "Mistral" : "Google",
+                to: result.usedKeyMasked,
+              })
             );
           }
           if (result.retried) {
@@ -458,9 +489,9 @@ export default function MetadataStudio({
             // hitting the same limit on the next file.
             slowMode = true;
             paceGapMs = 10000;
-            if (!result.rotated) {
+            if (!result.rotated && !result.usedFallback) {
               setPoolNote(
-                "Google slowed this key down for a moment (per-minute rate limit) — the batch is continuing more slowly so it finishes instead of stopping."
+                t("meta.poolSlow")
               );
             }
           }
@@ -476,12 +507,10 @@ export default function MetadataStudio({
           }
           const message =
             e instanceof TypeError
-              ? provider === "mistral"
-                ? "Could not reach Mistral — check your internet connection and try again."
-                : "Could not reach Google — check your internet connection and try again."
+              ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
               : e instanceof Error
                 ? e.message
-                : "Something went wrong. Please try again.";
+                : t("meta.errGeneric");
           updateFile(file.id, { status: "error", error: message });
           failedCount += 1;
           // A daily-quota failure halts the batch: no retry or pacing
@@ -527,9 +556,7 @@ export default function MetadataStudio({
       // what actually happened — a transient failure no longer means
       // the batch stopped.
       if (!stopRef.current && !halted && failedCount > 0) {
-        setError(
-          `${failedCount} file${failedCount > 1 ? "s" : ""} failed — the rest finished. Press "Retry failed" to try the failed ones again.`,
-        );
+        setError(t("meta.errFailedSummary", { n: failedCount }));
       }
     } finally {
       busyRef.current = false;
@@ -541,7 +568,7 @@ export default function MetadataStudio({
   const stopGeneration = () => {
     stopRef.current = true;
     abortRef.current?.abort();
-    setError("Stopped — the remaining images were not processed.");
+    setError(t("meta.errStopped"));
   };
 
   // Per-file Regenerate (demo card button): re-runs Gemini for one file
@@ -552,17 +579,13 @@ export default function MetadataStudio({
     setPoolNote("");
     const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
     if (activeKeys.length === 0) {
-      setError(
-        provider === "mistral"
-          ? "Add your own Mistral API key first — click “Set Mistral key” in the controls panel to open the key setup."
-          : "Add your own Gemini API key first — click “Set Gemini key” in the controls panel to open the key setup.",
-      );
+      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
       return;
     }
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
-        setError(`You have reached today's limit of ${check.limit} metadata generations. It resets tomorrow.`);
+        setError(t("meta.errDailyLimit", { limit: check.limit }));
         return;
       }
     }
@@ -575,9 +598,15 @@ export default function MetadataStudio({
     updateFile(file.id, { status: "generating", title: "", description: "", keywords: [], negativeKeywords: [], dropped: [], removedKeywords: [], warning: "", error: "" });
     try {
       const result = await generateOne(file, instruction, controller.signal);
-      if (result.rotated) {
+      if (result.usedFallback) {
+        setPoolNote(t("meta.poolFallback"));
+      } else if (result.rotated) {
         setPoolNote(
-          `The Active key (${result.rotatedFromMasked ?? "…"}) hit its ${result.provider === "mistral" ? "Mistral" : "Google"} quota, so generation continued with your next saved key (${result.usedKeyMasked}).`
+          t("meta.poolRotated", {
+            from: result.rotatedFromMasked ?? "…",
+            provider: result.provider === "mistral" ? "Mistral" : "Google",
+            to: result.usedKeyMasked,
+          })
         );
       }
       updateFile(file.id, { status: "done", ...result });
@@ -588,12 +617,10 @@ export default function MetadataStudio({
       } else {
         const message =
           e instanceof TypeError
-            ? provider === "mistral"
-              ? "Could not reach Mistral — check your internet connection and try again."
-              : "Could not reach Google — check your internet connection and try again."
+            ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
             : e instanceof Error
               ? e.message
-              : "Something went wrong. Please try again.";
+              : t("meta.errGeneric");
         updateFile(file.id, { status: "error", error: message });
         setError(message);
       }
@@ -670,7 +697,7 @@ export default function MetadataStudio({
         for (const d of outcome.downloads) downloadBlob(d.blob, d.filename);
         if (outcome.note) notes.push(outcome.note);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not embed metadata into that file.");
+        setError(e instanceof Error ? e.message : t("meta.errEmbed"));
         return;
       }
     }
@@ -689,13 +716,13 @@ export default function MetadataStudio({
         {/* LEFT — Generation Controls */}
         <div className="border-b border-slate-800 bg-slate p-4 sm:p-5 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-base font-semibold text-white">Generation Controls</p>
+            <p className="text-base font-semibold text-white">{t("meta.controlsTitle")}</p>
             <button
               type="button"
               onClick={resetControls}
               className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
             >
-              Reset Controls
+              {t("meta.resetControls")}
             </button>
           </div>
 
@@ -706,9 +733,9 @@ export default function MetadataStudio({
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-4">
             <div className="py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-base text-slate-200">Title Length (max)</span>
+                <span className="text-base text-slate-200">{t("meta.titleLength")}</span>
                 <span className="text-sm text-slate-400">
-                  {titleLength} chars (Max {p.titleMax})
+                  {t("meta.titleLengthValue", { n: titleLength, max: p.titleMax })}
                 </span>
               </div>
               <input
@@ -718,16 +745,16 @@ export default function MetadataStudio({
                 step={1}
                 value={titleLength}
                 onChange={(e) => setTitleLength(Number(e.target.value))}
-                aria-label="Title Length"
+                aria-label={t("meta.titleLengthAria")}
                 className="mt-2 w-full accent-cyan"
               />
             </div>
 
             <div className="py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-base text-slate-200">Keywords Count</span>
+                <span className="text-base text-slate-200">{t("meta.keywordsCount")}</span>
                 <span className="text-sm text-slate-400">
-                  {keywordsCount} keywords ({p.kwMin}–{p.kwMax})
+                  {t("meta.keywordsCountValue", { n: keywordsCount, min: p.kwMin, max: p.kwMax })}
                 </span>
               </div>
               <input
@@ -737,16 +764,16 @@ export default function MetadataStudio({
                 step={1}
                 value={keywordsCount}
                 onChange={(e) => setKeywordsCount(Number(e.target.value))}
-                aria-label="Keywords Count"
+                aria-label={t("meta.keywordsCount")}
                 className="mt-2 w-full accent-cyan"
               />
             </div>
 
-            <Toggle label="Single-word keywords" checked={controls.singleWord} onChange={(v) => setControl("singleWord", v)} />
+            <Toggle label={t("meta.singleWord")} checked={controls.singleWord} onChange={(v) => setControl("singleWord", v)} />
 
             <div className="py-2">
               <label htmlFor="meta-media-type" className="text-base text-slate-200">
-                Media Type Hint
+                {t("meta.mediaType")}
               </label>
               <select
                 id="meta-media-type"
@@ -756,57 +783,57 @@ export default function MetadataStudio({
               >
                 {MEDIA_TYPES.map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {mediaTypeLabel(m)}
                   </option>
                 ))}
               </select>
             </div>
 
-            <Toggle label="Prefix" checked={controls.prefixOn} onChange={(v) => setControl("prefixOn", v)} />
+            <Toggle label={t("meta.prefix")} checked={controls.prefixOn} onChange={(v) => setControl("prefixOn", v)} />
             {controls.prefixOn && (
               <input
                 type="text"
                 value={controls.prefixText}
                 onChange={(e) => setControl("prefixText", e.target.value)}
-                placeholder="Text added before every title"
-                aria-label="Prefix text"
+                placeholder={t("meta.prefixPlaceholder")}
+                aria-label={t("meta.prefixTextAria")}
                 className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
-            <Toggle label="Suffix" checked={controls.suffixOn} onChange={(v) => setControl("suffixOn", v)} />
+            <Toggle label={t("meta.suffix")} checked={controls.suffixOn} onChange={(v) => setControl("suffixOn", v)} />
             {controls.suffixOn && (
               <input
                 type="text"
                 value={controls.suffixText}
                 onChange={(e) => setControl("suffixText", e.target.value)}
-                placeholder="Text added after every title"
-                aria-label="Suffix text"
+                placeholder={t("meta.suffixPlaceholder")}
+                aria-label={t("meta.suffixTextAria")}
                 className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
-            <Toggle label="Negative Words for Title" checked={controls.negativeTitleOn} onChange={(v) => setControl("negativeTitleOn", v)} />
+            <Toggle label={t("meta.negativeTitle")} checked={controls.negativeTitleOn} onChange={(v) => setControl("negativeTitleOn", v)} />
             {controls.negativeTitleOn && (
               <input
                 type="text"
                 value={controls.negativeTitleWords}
                 onChange={(e) => setControl("negativeTitleWords", e.target.value)}
-                placeholder="Words to keep out of the title, comma separated"
-                aria-label="Negative words for title"
+                placeholder={t("meta.negativeTitlePlaceholder")}
+                aria-label={t("meta.negativeTitleAria")}
                 className="mb-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             )}
-            <Toggle label="Negative Keywords" checked={controls.negativeKeywords} onChange={(v) => setControl("negativeKeywords", v)} />
+            <Toggle label={t("meta.negativeKeywords")} checked={controls.negativeKeywords} onChange={(v) => setControl("negativeKeywords", v)} />
 
             <div className="py-2">
               <label htmlFor="custom-meta-instruction" className="text-base text-slate-200">
-                Custom Metadata Instruction
+                {t("meta.customInstruction")}
               </label>
               <textarea
                 id="custom-meta-instruction"
                 value={controls.customInstruction}
                 onChange={(e) => setControl("customInstruction", e.target.value)}
                 rows={3}
-                placeholder="Example: Titles must start with 'AI Generated'. Use short SEO keywords."
+                placeholder={t("meta.customInstructionPlaceholder")}
                 className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500"
               />
             </div>
@@ -834,16 +861,13 @@ export default function MetadataStudio({
             addFiles(e.dataTransfer.files);
           }}
         >
-          <h2 className="text-xl font-bold text-white">Upload Files</h2>
-          <p className="mt-1 text-base text-slate-400">
-            Upload preview images from your stock batch. The Metadata tool will generate a long SEO title, keywords and a description for
-            each image.
-          </p>
+          <h2 className="text-xl font-bold text-white">{t("meta.uploadTitle")}</h2>
+          <p className="mt-1 text-base text-slate-400">{t("meta.uploadDesc")}</p>
 
           <div
             role="button"
             tabIndex={0}
-            aria-label="Upload image files"
+            aria-label={t("meta.uploadAria")}
             onClick={() => fileRef.current?.click()}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
@@ -866,11 +890,8 @@ export default function MetadataStudio({
             <svg className="h-10 w-10 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v1.5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1.5M7 10l5-5 5 5M12 5v11" />
             </svg>
-            <p className="mt-3 text-base font-semibold text-slate-200">Drag &amp; drop files here, or click to select</p>
-            <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">
-              JPG, PNG and WebP only. Only image files are supported for metadata generation right now — EPS, AI and video files are not
-              converted.
-            </p>
+            <p className="mt-3 text-base font-semibold text-slate-200">{t("meta.dropHint")}</p>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-slate-500">{t("meta.dropNote")}</p>
           </div>
           <input
             ref={fileRef}
@@ -884,28 +905,28 @@ export default function MetadataStudio({
             }}
           />
           <button type="button" onClick={useSample} className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">
-            Or try a sample image
+            {t("meta.sampleImage")}
           </button>
 
 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate px-4 py-3">
             <p className="mr-auto text-base text-slate-400">
               {busy
-                ? `Generating metadata… ${doneTotal} of ${files.length} done`
+                ? t("meta.generatingStatus", { done: doneTotal, total: files.length })
                 : files.length === 0
-                  ? "No files uploaded yet."
-                  : `${files.length} file(s) loaded.`}
+                  ? t("meta.noFiles")
+                  : t("meta.filesLoaded", { n: files.length })}
             </p>
             {/* Phase 5 — Free-plan daily usage (from the DB row; "—" while
                 the user_daily_usage table is missing). Paid plans are
                 unlimited, so no counter is shown for them. */}
             {quota.isFree && (
               <p className="text-base font-semibold text-slate-300">
-                Today: {quota.used === null ? "—" : quota.used} / {quota.limit}
+                {t("meta.today", { used: quota.used === null ? "—" : quota.used, limit: quota.limit })}
               </p>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-300">
-              CSV EXPORT AS:
+              {t("meta.csvExportAs")}
               <select
                 value={csvExportAs}
                 disabled={generatedCount === 0}
@@ -916,10 +937,10 @@ export default function MetadataStudio({
                   }
                 }}
                 className="rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
-                title="CSV EXPORT AS"
+                title={t("meta.csvExportAsTitle")}
               >
                 <option value="" disabled>
-                  Select…
+                  {t("meta.csvSelect")}
                 </option>
                 <option value="Original">Original</option>
               </select>
@@ -930,7 +951,7 @@ export default function MetadataStudio({
               disabled={busy || files.length === 0}
               className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
-              Clear All
+              {t("meta.clearAll")}
             </button>
             <button
               type="button"
@@ -938,7 +959,7 @@ export default function MetadataStudio({
               disabled={!busy}
               className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
             >
-              Stop
+              {t("meta.stop")}
             </button>
             <button
               type="button"
@@ -950,7 +971,7 @@ export default function MetadataStudio({
                   : "rounded-lg bg-cyan px-5 py-2 text-base font-semibold text-white hover:bg-cyan-dark disabled:opacity-40"
               }
             >
-              {busy ? "Generating…" : allDone ? "Metadata generated" : "Generate Metadata"}
+              {busy ? t("meta.generatingBtn") : allDone ? t("meta.generatedBtn") : t("meta.generate")}
             </button>
             {errorCount > 0 && (
               <button
@@ -959,7 +980,7 @@ export default function MetadataStudio({
                 disabled={busy}
                 className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-40"
               >
-                Retry failed ({errorCount})
+                {t("meta.retryFailed", { n: errorCount })}
               </button>
             )}
             <button
@@ -968,7 +989,7 @@ export default function MetadataStudio({
               disabled={generatedCount === 0}
               className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
-              Download CSV
+              {t("meta.downloadCsv")}
             </button>
             <button
               type="button"
@@ -976,19 +997,19 @@ export default function MetadataStudio({
               disabled={generatedCount === 0}
               className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
             >
-              Download Embedded File
+              {t("meta.downloadEmbedded")}
             </button>
           </div>
           {files.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-800 bg-slate px-4 py-3 text-base">
-              <p className="font-semibold text-white">Summary:</p>
-              <p className="font-medium text-emerald-400">✓ {doneTotal} done</p>
-              <p className="font-medium text-amber-300">⏳ {pendingCount} pending</p>
-              <p className="font-medium text-red-400">✗ {errorCount} error</p>
+              <p className="font-semibold text-white">{t("meta.summary")}</p>
+              <p className="font-medium text-emerald-400">{t("meta.summaryDone", { n: doneTotal })}</p>
+              <p className="font-medium text-amber-300">{t("meta.summaryPending", { n: pendingCount })}</p>
+              <p className="font-medium text-red-400">{t("meta.summaryError", { n: errorCount })}</p>
             </div>
           )}
           <p className="mt-2 text-sm text-slate-500">
-            The images and your keys go straight from your browser to {provider === "mistral" ? "Mistral AI" : "Google Gemini"}. No call is made until you press Generate Metadata.
+            {t("meta.privacyNote", { provider: provider === "mistral" ? "Mistral AI" : "Google Gemini" })}
           </p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-base font-medium text-red-300">{error}</p>}
@@ -997,14 +1018,14 @@ export default function MetadataStudio({
 
           {files.length === 0 ? (
             <div className="mt-6 rounded-xl border border-slate-800 bg-slate px-4 py-12 text-center">
-              <p className="text-base font-medium text-slate-300">Your generated results will appear here.</p>
-              <p className="mt-1 text-sm text-slate-500">Upload some images and click &ldquo;Generate Metadata&rdquo;.</p>
+              <p className="text-base font-medium text-slate-300">{t("meta.emptyResults")}</p>
+              <p className="mt-1 text-sm text-slate-500">{t("meta.emptyResultsHint")}</p>
             </div>
           ) : (
             <div className="mt-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-base font-semibold text-white">
-                  {files.length} file{files.length > 1 ? "s" : ""} — {p.name}
+                  {t("meta.filesHeading", { n: files.length, platform: p.name })}
                 </p>
                 {doneFiles.length > 0 && (
                 <button
@@ -1023,7 +1044,7 @@ export default function MetadataStudio({
                       : "border-slate-700 text-slate-300 hover:bg-slate-800"
                   }`}
                 >
-                  {copied === "all-results" ? "Copied all ✓" : "Copy all results"}
+                  {copied === "all-results" ? t("meta.copiedAll") : t("meta.copyAllResults")}
                 </button>
                 )}
               </div>
@@ -1038,7 +1059,7 @@ export default function MetadataStudio({
                       {f.name}
                     </p>
                     <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-sm font-semibold text-emerald-300">
-                      Done
+                      {t("meta.statusDone")}
                     </span>
                     <button
                       type="button"
@@ -1046,7 +1067,7 @@ export default function MetadataStudio({
                       disabled={busy}
                       className="shrink-0 rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-40"
                     >
-                      Regenerate
+                      {t("meta.regenerate")}
                     </button>
                   </div>
                   <div className="mt-3 flex gap-4">
@@ -1057,8 +1078,8 @@ export default function MetadataStudio({
                         <button
                           type="button"
                           onClick={() => removeFile(f.id)}
-                          aria-label={`Remove ${f.name}`}
-                          title="Remove this file"
+                          aria-label={t("meta.removeNamed", { name: f.name })}
+                          title={t("meta.removeFile")}
                           className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
                         >
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
@@ -1076,7 +1097,7 @@ export default function MetadataStudio({
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-                        Title ({f.title.length}/{titleLength})
+                        {t("meta.titleLabel", { len: f.title.length, max: titleLength })}
                       </p>
                       <button
                         type="button"
@@ -1087,12 +1108,12 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `title-${f.id}` ? "Copied ✓" : "Copy"}
+                        {copied === `title-${f.id}` ? t("common.copied") : t("common.copy")}
                       </button>
                       <button
                         type="button"
                         onClick={() => startEdit(f, "title")}
-                        aria-label="Edit title"
+                        aria-label={t("meta.editTitle")}
                         className="rounded-lg border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         ✎
@@ -1112,14 +1133,14 @@ export default function MetadataStudio({
                             onClick={() => saveEdit(f)}
                             className="rounded-lg bg-cyan px-3 py-1 text-sm font-semibold text-white hover:bg-cyan-dark"
                           >
-                            Save
+                            {t("common.save")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditing(null)}
                             className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                           >
-                            Cancel
+                            {t("common.cancel")}
                           </button>
                         </div>
                       </div>
@@ -1130,7 +1151,7 @@ export default function MetadataStudio({
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Description</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">{t("meta.descriptionLabel")}</p>
                       <button
                         type="button"
                         onClick={() => void copyText(`desc-${f.id}`, f.description)}
@@ -1140,17 +1161,17 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `desc-${f.id}` ? "Copied ✓" : "Copy"}
+                        {copied === `desc-${f.id}` ? t("common.copied") : t("common.copy")}
                       </button>
                     </div>
                     <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-200">
-                      {f.description || "No description was returned — regenerate to try again."}
+                      {f.description || t("meta.noDescription")}
                     </p>
                   </div>
 
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">{t("meta.keywordsLabel")}</p>
                       <button
                         type="button"
                         onClick={() => void copyText(`kw-${f.id}`, f.keywords.join(", "))}
@@ -1160,18 +1181,18 @@ export default function MetadataStudio({
                             : "border-slate-700 text-slate-300 hover:bg-slate-800"
                         }`}
                       >
-                        {copied === `kw-${f.id}` ? "Copied ✓" : "Copy"}
+                        {copied === `kw-${f.id}` ? t("common.copied") : t("common.copy")}
                       </button>
                       <button
                         type="button"
                         onClick={() => startEdit(f, "keywords")}
-                        aria-label="Edit keywords"
+                        aria-label={t("meta.editKeywords")}
                         className="rounded-lg border border-slate-700 px-2 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                       >
                         ✎
                       </button>
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">{f.keywords.length} keywords</p>
+                    <p className="mt-1 text-sm text-slate-500">{t("meta.keywordsCountLabel", { n: f.keywords.length })}</p>
                     {editing?.id === f.id && editing.field === "keywords" ? (
                       <div className="mt-2">
                         <textarea
@@ -1180,21 +1201,21 @@ export default function MetadataStudio({
                           rows={3}
                           className="w-full rounded-lg border border-cyan/60 bg-slate px-3 py-2 text-base text-slate-200"
                         />
-                        <p className="mt-1 text-sm text-slate-500">Separate keywords with commas.</p>
+                        <p className="mt-1 text-sm text-slate-500">{t("meta.keywordsHint")}</p>
                         <div className="mt-2 flex gap-2">
                           <button
                             type="button"
                             onClick={() => saveEdit(f)}
                             className="rounded-lg bg-cyan px-3 py-1 text-sm font-semibold text-white hover:bg-cyan-dark"
                           >
-                            Save
+                            {t("common.save")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditing(null)}
                             className="rounded-lg border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                           >
-                            Cancel
+                            {t("common.cancel")}
                           </button>
                         </div>
                       </div>
@@ -1212,19 +1233,19 @@ export default function MetadataStudio({
                     )}
                     {f.removedKeywords.length > 0 && (
                       <p className="mt-2 text-sm text-slate-400">
-                        Removed while cleaning: {f.removedKeywords.join(", ")}
+                        {t("meta.removedCleaning", { list: f.removedKeywords.join(", ") })}
                       </p>
                     )}
                     {f.dropped.length > 0 && (
                       <p className="mt-2 text-sm text-amber-300">
-                        {f.dropped.length} keyword(s) left out — {p.name} allows {p.keywordCap}. Dropped: {f.dropped.join(", ")}
+                        {t("meta.droppedKeywords", { n: f.dropped.length, platform: p.name, cap: p.keywordCap, list: f.dropped.join(", ") })}
                       </p>
                     )}
                   </div>
 
                   {f.negativeKeywords.length > 0 && (
                     <div className="mt-3">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Negative keywords</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">{t("meta.negativeKeywordsLabel")}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {f.negativeKeywords.map((k) => (
                           <span key={k} className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-1 text-sm text-red-300">
@@ -1245,7 +1266,7 @@ export default function MetadataStudio({
                         copied === "all-" + f.id ? "bg-emerald-500 hover:bg-emerald-600" : "bg-cyan hover:bg-cyan-dark"
                       }`}
                     >
-                      {copied === `all-${f.id}` ? "Copied all ✓" : "Copy all"}
+                      {copied === `all-${f.id}` ? t("meta.copiedAll") : t("meta.copyAll")}
                     </button>
                   </div>
                     </div>
@@ -1261,7 +1282,7 @@ export default function MetadataStudio({
                       {f.name}
                     </p>
                     <span className="shrink-0 rounded-full border border-slate-700 px-3 py-1 text-sm font-semibold text-slate-300">
-                      {f.status === "generating" ? "Generating…" : f.status === "error" ? "Failed" : "Pending"}
+                      {f.status === "generating" ? t("meta.statusGenerating") : f.status === "error" ? t("meta.statusFailed") : t("meta.statusPending")}
                     </span>
                   </div>
                   <div className="mt-3 flex gap-4">
@@ -1272,8 +1293,8 @@ export default function MetadataStudio({
                         <button
                           type="button"
                           onClick={() => removeFile(f.id)}
-                          aria-label={`Remove ${f.name}`}
-                          title="Remove this file"
+                          aria-label={t("meta.removeNamed", { name: f.name })}
+                          title={t("meta.removeFile")}
                           className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-300 shadow-md hover:border-red-500 hover:bg-red-500 hover:text-white"
                         >
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
@@ -1287,43 +1308,40 @@ export default function MetadataStudio({
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">Title</p>
+                      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">{t("meta.titlePlain")}</p>
                       <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">
                         {f.status === "error" ? f.error : "—"}
                       </p>
-                      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Keywords</p>
-                      <p className="mt-1 text-sm text-slate-500">0 keywords</p>
+                      <p className="mt-3 text-sm font-semibold uppercase tracking-wide text-slate-400">{t("meta.keywordsLabel")}</p>
+                      <p className="mt-1 text-sm text-slate-500">{t("meta.keywordsCountLabel", { n: 0 })}</p>
                       <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-base text-slate-500">—</p>
                     </div>
                   </div>
                 </article>
                 )
               ))}
-              <p className="text-sm text-slate-500">
-                Review every word before you submit — you are responsible for the rights to your work, and each marketplace makes its own
-                decision.
-              </p>
+              <p className="text-sm text-slate-500">{t("meta.reviewNote")}</p>
             </div>
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4">
-            <p className="text-sm text-slate-500">No API keys are stored on any server.</p>
+            <p className="text-sm text-slate-500">{t("meta.noKeysNote")}</p>
             <button
               type="button"
               onClick={() => setShowHowTo((v) => !v)}
               className="rounded-full border border-cyan/60 px-3 py-1 text-sm font-semibold text-cyan hover:bg-cyan/10"
             >
-              How to use
+              {t("meta.howToUse")}
             </button>
           </div>
           {showHowTo && (
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-sm leading-relaxed text-slate-400">
-              <li>Pick a platform — General, Adobe Stock, Shutterstock, Freepik or Dreamstime — to switch the whole mode.</li>
-              <li>Upload one or more JPG, PNG or WebP images (drag &amp; drop, click, or try the sample).</li>
-              <li>Add one or more of your own free {provider === "mistral" ? "Mistral" : "Gemini"} API keys — click “Set {provider === "mistral" ? "Mistral" : "Gemini"} key” in the controls panel, paste a key from {provider === "mistral" ? "Mistral Console" : "Google AI Studio"} and save it.</li>
-              <li>Adjust the Generation Controls — title length, keywords count, media type, prefix/suffix and your own instruction.</li>
-              <li>Press Generate Metadata. Each image is sent to Gemini from your browser, one at a time.</li>
-              <li>Copy a title, description or keywords, download all results as CSV, or download the image with its metadata embedded.</li>
+              <li>{t("meta.howTo1")}</li>
+              <li>{t("meta.howTo2")}</li>
+              <li>{t("meta.howToAddKey", { provider: provider === "mistral" ? "Mistral" : "Gemini", source: provider === "mistral" ? "Mistral Console" : "Google AI Studio" })}</li>
+              <li>{t("meta.howTo4")}</li>
+              <li>{t("meta.howTo5")}</li>
+              <li>{t("meta.howTo6")}</li>
             </ol>
           )}
         </div>

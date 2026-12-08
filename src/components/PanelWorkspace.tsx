@@ -1,6 +1,7 @@
 "use client";
 
 import { Children, useEffect, useState, type ReactNode } from "react";
+import { useLanguage } from "@/lib/language";
 
 /**
  * PanelWorkspace — the contributor panel's full-screen, rearrangeable
@@ -59,6 +60,18 @@ export default function PanelWorkspace({
   titleClassName?: string;
   children: ReactNode;
 }) {
+  const { t } = useLanguage();
+  // Visible panel titles are translated via lookup (integration pass,
+  // owner 2026-12-08): the titles/hideHeaderFor props keep matching
+  // on the English string, so callers stay unchanged and only the
+  // displayed header text switches language.
+  const PANEL_TITLE_KEYS: Record<string, string> = {
+    "Script Library": "dash.panelTitle.scriptLibrary",
+    "How to use a script": "dash.panelTitle.howToUseScript",
+    "Prompt Engineering": "dash.panelTitle.promptEngineering",
+  };
+  const displayTitle = (title: string) =>
+    PANEL_TITLE_KEYS[title] ? t(PANEL_TITLE_KEYS[title]) : title;
   const items = Children.toArray(children);
   const count = items.length;
   const [order, setOrder] = useState<number[]>(() => items.map((_, i) => i));
@@ -113,13 +126,14 @@ export default function PanelWorkspace({
 
       <div className={`grid items-start gap-4 ${bleed ? "p-0" : "p-4 sm:p-6"} ${columns}`}>
         {order.map((panelIndex, pos) => {
-          const title = titles[panelIndex] ?? `Panel ${panelIndex + 1}`;
+          const title = titles[panelIndex] ?? t("dash.panelFallback", { n: panelIndex + 1 });
+          const shownTitle = displayTitle(title);
           const isWide = wide[panelIndex] === true;
           const isDropTarget = dropTarget === pos && dragged !== null && dragged !== pos;
           return (
             <section
               key={panelIndex}
-              aria-label={title}
+              aria-label={shownTitle}
               onDragOver={(e) => {
                 // Owner (2026-11-30): files dropped anywhere in a panel must
                 // NEVER reorder panels and NEVER let the browser open the
@@ -175,8 +189,8 @@ export default function PanelWorkspace({
                   draggable
                   role="button"
                   tabIndex={0}
-                  aria-label={`Drag to move the ${title} panel`}
-                  title="Drag to move this panel"
+                  aria-label={t("dash.dragPanel", { title: shownTitle })}
+                  title={t("dash.dragPanelTitle")}
                   onDragStart={(e) => {
                     e.stopPropagation();
                     e.dataTransfer.setData("text/plain", String(pos));
@@ -194,15 +208,15 @@ export default function PanelWorkspace({
                   ⋮⋮
                 </span>
                 <span className={`min-w-0 flex-1 truncate ${titleClassName} ${dark ? "text-white" : "text-navy"}`}>
-                  {title}
+                  {shownTitle}
                 </span>
                 <span className="flex shrink-0 gap-1">
                   <button
                     type="button"
                     onClick={() => move(pos, pos - 1)}
                     disabled={pos === 0}
-                    aria-label={`Move ${title} left`}
-                    title="Move panel left"
+                    aria-label={t("dash.moveLeft", { title: shownTitle })}
+                    title={t("dash.movePanelLeft")}
                     className={`rounded-md border px-2 py-1 text-xs font-bold disabled:opacity-30 ${
                       dark
                         ? "border-slate-700 text-slate-300 hover:bg-slate-800"
@@ -215,8 +229,8 @@ export default function PanelWorkspace({
                     type="button"
                     onClick={() => move(pos, pos + 1)}
                     disabled={pos === count - 1}
-                    aria-label={`Move ${title} right`}
-                    title="Move panel right"
+                    aria-label={t("dash.moveRight", { title: shownTitle })}
+                    title={t("dash.movePanelRight")}
                     className={`rounded-md border px-2 py-1 text-xs font-bold disabled:opacity-30 ${
                       dark
                         ? "border-slate-700 text-slate-300 hover:bg-slate-800"

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import IpRiskBadge, { type IpRiskLevel } from "./IpRiskBadge";
+import { useLanguage } from "@/lib/language";
 import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "./StudioControls";
 import { callGeminiWithPool, prepareForApi, ACCEPTED_TYPES } from "@/lib/gemini";
 import { maskKeyLast4, readKeyPool } from "@/lib/apiKeyStore";
@@ -87,6 +88,7 @@ function parseAiIpReply(reply: string): { level: IpRiskLevel; terms: string[]; r
 }
 
 export default function IpRiskDemo() {
+  const { t } = useLanguage();
   const gemini = useGeminiKey();
   // The key modal is shared with the studios: it needs the Mistral
   // pool and the provider selector too. The checker itself stays
@@ -182,7 +184,7 @@ export default function IpRiskDemo() {
   const onImageFile = async (file: File | undefined) => {
     if (!file) return;
     if (!ACCEPTED_TYPES.includes(file.type as (typeof ACCEPTED_TYPES)[number])) {
-      setImageAiError("Please upload a JPG, PNG or WebP image.");
+      setImageAiError(t("iprisk.uploadTypeError"));
       return;
     }
     setImageAiError("");
@@ -200,7 +202,7 @@ export default function IpRiskDemo() {
       reader.readAsDataURL(file);
     }).catch(() => "");
     if (!dataUrl) {
-      setImageAiError("Could not read this image. Try a JPG, PNG or WebP file.");
+      setImageAiError(t("iprisk.readImageError"));
       return;
     }
     setImageDataUrl(dataUrl);
@@ -223,7 +225,7 @@ export default function IpRiskDemo() {
       }
       const parsed = parseAiIpReply(reply);
       if (!parsed) {
-        setImageAiError(`${provider === "gemini" ? "Gemini" : "ChatGPT"}'s reply could not be read. Try the image again.`);
+        setImageAiError(t("iprisk.aiReplyError", { provider: provider === "gemini" ? "Gemini" : "ChatGPT" }));
         return;
       }
       setImageAiProvider(provider === "gemini" ? "Gemini" : "ChatGPT");
@@ -231,7 +233,7 @@ export default function IpRiskDemo() {
       setImageAiTerms(parsed.terms);
       setImageAiReason(parsed.reason);
     } catch (e) {
-      setImageAiError(e instanceof Error ? e.message : "The AI check could not be reached. Try again.");
+      setImageAiError(e instanceof Error ? e.message : t("iprisk.aiUnreachable"));
     } finally {
       setImageChecking(false);
     }
@@ -274,15 +276,15 @@ export default function IpRiskDemo() {
         const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IP_PROMPT(text), null);
         const parsed = parseAiIpReply(result.text);
         if (!parsed) {
-          setAiError("Gemini's reply could not be read. Try again.");
+          setAiError(t("iprisk.geminiReplyError"));
           return;
         }
         setAiLevel(parsed.level);
         setAiTerms(parsed.terms);
         setAiReason(parsed.reason);
-        setAiUsed(`Checked with Gemini · key ${result.usedKeyMasked}${result.rotated ? " (switched key after quota)" : ""}`);
+        setAiUsed(t("iprisk.checkedGemini", { masked: result.usedKeyMasked }) + (result.rotated ? t("iprisk.switchedKey") : ""));
       } catch (e) {
-        setAiError(e instanceof Error ? e.message : "Gemini could not be reached. Try again.");
+        setAiError(e instanceof Error ? e.message : t("iprisk.geminiUnreachable"));
       } finally {
         setCheckingAi(false);
       }
@@ -301,15 +303,15 @@ export default function IpRiskDemo() {
       const result = await callOpenAiWithRetry(openAiKey, GEMINI_IP_PROMPT(text), null);
       const parsed = parseAiIpReply(result.text);
       if (!parsed) {
-        setAiError("ChatGPT's reply could not be read. Try again.");
+        setAiError(t("iprisk.chatgptReplyError"));
         return;
       }
       setAiLevel(parsed.level);
       setAiTerms(parsed.terms);
       setAiReason(parsed.reason);
-      setAiUsed(`Checked with ChatGPT · key ${result.usedKeyMasked}`);
+      setAiUsed(t("iprisk.checkedChatgpt", { masked: result.usedKeyMasked }));
     } catch (e) {
-      setAiError(e instanceof Error ? e.message : "ChatGPT could not be reached. Try again.");
+      setAiError(e instanceof Error ? e.message : t("iprisk.chatgptUnreachable"));
     } finally {
       setCheckingAi(false);
     }
@@ -335,16 +337,16 @@ export default function IpRiskDemo() {
   if (paid === false) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
-        <p className="mt-1 text-xs text-slate-500">Scans your words against a built-in list of well-known brands, logos and protected characters — in your browser, nothing uploaded. Or check with AI using your own key — Gemini (free) or ChatGPT — for a deeper scan.</p>
+        <p className="text-sm font-semibold text-navy">{t("iprisk.title")}</p>
+        <p className="mt-1 text-xs text-slate-500">{t("iprisk.intro")}</p>
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-semibold text-navy">IP Risk Checker is on paid plans</p>
-          <p className="mt-1 text-sm text-slate-600">This checker is available on paid plans only. Upgrade to a paid plan to use it.</p>
+          <p className="text-sm font-semibold text-navy">{t("iprisk.paidOnlyTitle")}</p>
+          <p className="mt-1 text-sm text-slate-600">{t("iprisk.paidOnlyText")}</p>
           <Link href="/pricing" className="mt-2 inline-block text-sm font-semibold text-cyan-dark hover:underline">
-            See pricing →
+            {t("iprisk.seePricing")}
           </Link>
         </div>
-        <p className="mt-4 text-sm text-slate-600"><strong>Important:</strong> This checker is a warning aid only. It does not clear intellectual property rights and does not guarantee that Adobe Stock or any other marketplace will accept a file. Always review rights yourself before submitting.</p>
+        <p className="mt-4 text-sm text-slate-600"><strong>{t("iprisk.important")}</strong> {t("iprisk.importantText")}</p>
       </div>
     );
   }
@@ -352,16 +354,16 @@ export default function IpRiskDemo() {
   if (paid === null) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
-        <p className="mt-3 text-sm text-slate-500">Checking your plan…</p>
+        <p className="text-sm font-semibold text-navy">{t("iprisk.title")}</p>
+        <p className="mt-3 text-sm text-slate-500">{t("iprisk.checkingPlan")}</p>
       </div>
     );
   }
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <p className="text-sm font-semibold text-navy">IP Risk Checker — paste your title and keywords</p>
-      <p className="mt-1 text-xs text-slate-500">Scans your words against a built-in list of well-known brands, logos and protected characters — in your browser, nothing uploaded. Or check with AI using your own key — Gemini (free) or ChatGPT — for a deeper scan.</p>
+      <p className="text-sm font-semibold text-navy">{t("iprisk.title")}</p>
+      <p className="mt-1 text-xs text-slate-500">{t("iprisk.intro")}</p>
 
       {/* Two API-key buttons (owner, voice call 2026-12-06): the
           contributor uses whichever key they have — their Gemini key
@@ -374,28 +376,28 @@ export default function IpRiskDemo() {
           onClick={() => setKeyModalOpen(true)}
           className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
         >
-          {gemini.keySaved ? `Gemini API key ✓ (${gemini.keys.length} saved)` : "Gemini API key"}
+          {gemini.keySaved ? t("iprisk.geminiKeySaved", { count: gemini.keys.length }) : t("iprisk.geminiKey")}
         </button>
         <button
           type="button"
           onClick={() => { setOpenAiKeyError(""); setOpenAiKeyInput(""); setOpenAiDialogOpen(true); }}
           className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
         >
-          {openAiKey ? `ChatGPT API key ✓ (${maskKeyLast4(openAiKey)})` : "ChatGPT API key"}
+          {openAiKey ? t("iprisk.chatgptKeySaved", { masked: maskKeyLast4(openAiKey) }) : t("iprisk.chatgptKey")}
         </button>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Your keys stay in this browser only — they are never uploaded or shared. Manage them in{" "}
-        <Link href="/dashboard#api-key-settings" className="font-semibold text-cyan-dark hover:underline">
-          Dashboard → API Key Settings
-        </Link>
-        . A Gemini key is free from Google AI Studio; a ChatGPT key needs an OpenAI account with API credits (a free ChatGPT account alone does not include API access).
+        {t("iprisk.keysNoteStart")}{" "}
+        <button type="button" onClick={() => setKeyModalOpen(true)} className="font-semibold text-cyan-dark hover:underline">
+          {t("iprisk.keysNoteLink")}
+        </button>
+        {t("iprisk.keysNoteEnd")}
       </p>
 
       {/* Image upload — IP risks appear automatically after upload. */}
       <div className="mt-4 rounded-lg border border-slate-200 bg-bg p-4">
-        <p className="text-sm font-semibold text-navy">Or upload an image — IP risks appear automatically</p>
-        <p className="mt-1 text-xs text-slate-500">The file name is scanned at once. With your own Gemini or ChatGPT key saved, the AI also looks at the image itself and flags visible brands, logos, emblems, flags, characters and people.</p>
+        <p className="text-sm font-semibold text-navy">{t("iprisk.uploadTitle")}</p>
+        <p className="mt-1 text-xs text-slate-500">{t("iprisk.uploadText")}</p>
         <input
           ref={fileRef}
           type="file"
@@ -412,7 +414,7 @@ export default function IpRiskDemo() {
             onClick={() => fileRef.current?.click()}
             className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark"
           >
-            Upload an image
+            {t("iprisk.uploadImage")}
           </button>
           {imageDataUrl && (
             <button
@@ -420,7 +422,7 @@ export default function IpRiskDemo() {
               onClick={clearImage}
               className="rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
             >
-              Delete image
+              {t("iprisk.deleteImage")}
             </button>
           )}
         </div>
@@ -430,7 +432,7 @@ export default function IpRiskDemo() {
             <img src={imageDataUrl} alt={imageName} className="h-20 w-20 shrink-0 rounded-lg border border-slate-300 object-cover" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-slate-700" title={imageName}>{imageName}</p>
-              <p className="mt-1 text-xs text-slate-500">{imageChecking ? "The AI is looking at the image…" : "Upload another image to check it instead."}</p>
+              <p className="mt-1 text-xs text-slate-500">{imageChecking ? t("iprisk.imageChecking") : t("iprisk.uploadAnother")}</p>
             </div>
           </div>
         )}
@@ -439,34 +441,34 @@ export default function IpRiskDemo() {
             <IpRiskBadge level={imageVerdict.level} />
             <p className="mt-2 text-sm text-slate-600">{imageVerdict.explanation}</p>
             {imageScan && imageScan.red.length > 0 && (
-              <p className="mt-2 text-sm text-red-700"><strong>Flagged in the file name:</strong> {imageScan.red.map((m) => m.term).join(", ")}</p>
+              <p className="mt-2 text-sm text-red-700"><strong>{t("iprisk.flaggedFileName")}</strong> {imageScan.red.map((m) => m.term).join(", ")}</p>
             )}
             {imageScan && imageScan.red.length === 0 && imageScan.yellow.length > 0 && (
               <p className="mt-2 text-sm text-amber-700">
-                <strong>Unclear in the file name:</strong>{" "}
-                {imageScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} — review these by hand before submitting.
+                <strong>{t("iprisk.unclearFileName")}</strong>{" "}
+                {imageScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} {t("iprisk.reviewByHand")}
               </p>
             )}
             {imageScan && imageScan.red.length === 0 && imageScan.yellow.length === 0 && (
               <p className="mt-2 text-sm text-slate-600">
                 {gemini.keySaved || openAiKey
-                  ? "No obvious IP indicators in the file name — the image itself is checked below."
-                  : "No obvious IP indicators in the file name. The image itself has not been checked — add a Gemini or ChatGPT key above to check it."}
+                  ? t("iprisk.noIndicatorsFileName")
+                  : t("iprisk.noIndicatorsNoKey")}
               </p>
             )}
             {imageAiCheck && imageAiCheck.terms.length > 0 && (
-              <p className="mt-2 text-sm text-red-700"><strong>Flagged by {imageAiProvider ?? "the AI"} in the image:</strong> {imageAiCheck.terms.join(", ")}</p>
+              <p className="mt-2 text-sm text-red-700"><strong>{t("iprisk.flaggedByImage", { provider: imageAiProvider ?? t("iprisk.theAi") })}</strong> {imageAiCheck.terms.join(", ")}</p>
             )}
             {imageAiCheck && imageAiCheck.level === "green" && imageAiCheck.terms.length === 0 && (
-              <p className="mt-2 text-sm text-slate-600">{imageAiProvider ?? "The AI"} saw no obvious IP risk in this image. This is not a clearance — review the rights yourself.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("iprisk.aiNoRiskImage", { provider: imageAiProvider ?? t("iprisk.theAi") })}</p>
             )}
           </div>
         )}
         {!gemini.keySaved && !openAiKey && imageDataUrl && (
           <p className="mt-3 text-sm text-slate-600">
-            For the automatic image look, add a key above — a free Gemini key, or your ChatGPT key.{" "}
+            {t("iprisk.addKeyForImage")}{" "}
             <button type="button" onClick={() => setKeyModalOpen(true)} className="font-semibold text-cyan-dark hover:underline">
-              Add a Gemini key
+              {t("iprisk.addGeminiKey")}
             </button>
           </p>
         )}
@@ -484,7 +486,7 @@ export default function IpRiskDemo() {
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={check} disabled={!text.trim()} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-          Check IP risk
+          {t("iprisk.checkButton")}
         </button>
         <button
           type="button"
@@ -492,7 +494,7 @@ export default function IpRiskDemo() {
           disabled={!text.trim() || checkingAi}
           className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
         >
-          {checkingAi && aiProvider === "Gemini" ? "Checking with Gemini…" : "Check with Gemini"}
+          {checkingAi && aiProvider === "Gemini" ? t("iprisk.checkingGemini") : t("iprisk.checkGemini")}
         </button>
         <button
           type="button"
@@ -500,29 +502,29 @@ export default function IpRiskDemo() {
           disabled={!text.trim() || checkingAi}
           className="rounded-lg bg-slate px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
         >
-          {checkingAi && aiProvider === "ChatGPT" ? "Checking with ChatGPT…" : "Check with ChatGPT"}
+          {checkingAi && aiProvider === "ChatGPT" ? t("iprisk.checkingChatgpt") : t("iprisk.checkChatgpt")}
         </button>
       </div>
       <p className="mt-3 text-xs text-slate-500">
         {gemini.keySaved
-          ? `Gemini check uses your saved key (${gemini.keys.length} ${gemini.keys.length === 1 ? "key" : "keys"} in this browser) — the Active key is tried first.`
-          : "The Gemini check uses your own free Gemini key (stored in this browser only)."}
+          ? t("iprisk.geminiUsesKey", { count: gemini.keys.length })
+          : t("iprisk.geminiNoKey")}
         {!gemini.keySaved && (
           <>
             {" "}
             <button type="button" onClick={() => setKeyModalOpen(true)} className="font-semibold text-cyan-dark hover:underline">
-              Add a Gemini key
+              {t("iprisk.addGeminiKey")}
             </button>
           </>
         )}
         {openAiKey
-          ? " ChatGPT check uses your saved ChatGPT key."
-          : " The ChatGPT check uses your own OpenAI key (stored in this browser only)."}
+          ? ` ${t("iprisk.chatgptUsesKey")}`
+          : ` ${t("iprisk.chatgptNoKey")}`}
         {!openAiKey && (
           <>
             {" "}
             <button type="button" onClick={() => { setOpenAiKeyError(""); setOpenAiKeyInput(""); setOpenAiDialogOpen(true); }} className="font-semibold text-cyan-dark hover:underline">
-              Add a ChatGPT key
+              {t("iprisk.addChatgptKey")}
             </button>
           </>
         )}
@@ -545,7 +547,7 @@ export default function IpRiskDemo() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">ChatGPT API key</h2>
+              <h2 className="text-lg font-bold text-white">{t("iprisk.dialogTitle")}</h2>
               <button type="button" onClick={() => setOpenAiDialogOpen(false)} aria-label="Close" className="rounded-full border border-slate-700 px-3 py-1 text-sm text-slate-300 hover:bg-slate-800">
                 ✕
               </button>
@@ -553,31 +555,31 @@ export default function IpRiskDemo() {
             {openAiKey ? (
               <>
                 <p className="mt-3 text-sm text-slate-300">
-                  Saved in this browser only: <span className="font-mono">{maskKeyLast4(openAiKey)}</span>
+                  {t("iprisk.dialogSaved")} <span className="font-mono">{maskKeyLast4(openAiKey)}</span>
                 </p>
-                <p className="mt-1 text-xs text-slate-400">The key is used only for IP checks from your browser, and is never uploaded or logged.</p>
+                <p className="mt-1 text-xs text-slate-400">{t("iprisk.dialogSavedNote")}</p>
                 <div className="mt-4 flex gap-2">
                   <button
                     type="button"
                     onClick={() => { clearOpenAiKey(); setOpenAiKey(null); setOpenAiDialogOpen(false); }}
                     className="rounded-lg border border-red-400 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-950"
                   >
-                    Delete key
+                    {t("iprisk.deleteKey")}
                   </button>
                   <button type="button" onClick={() => setOpenAiDialogOpen(false)} className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark">
-                    Done
+                    {t("iprisk.done")}
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <p className="mt-3 text-sm text-slate-300">Paste your own OpenAI API key (starts with “sk-”). Get one at platform.openai.com → API keys.</p>
-                <p className="mt-1 text-xs text-slate-400">A ChatGPT key is not free — your OpenAI account needs API credits. A free ChatGPT account alone does not include API access.</p>
+                <p className="mt-3 text-sm text-slate-300">{t("iprisk.dialogIntro")}</p>
+                <p className="mt-1 text-xs text-slate-400">{t("iprisk.dialogIntroNote")}</p>
                 <input
                   type="password"
                   value={openAiKeyInput}
                   onChange={(e) => setOpenAiKeyInput(e.target.value)}
-                  placeholder="sk-… — paste your OpenAI API key"
+                  placeholder={t("iprisk.keyPlaceholder")}
                   aria-label="Add a ChatGPT API key"
                   className="mt-3 w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white placeholder:text-slate-500"
                 />
@@ -598,10 +600,10 @@ export default function IpRiskDemo() {
                     }}
                     className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
                   >
-                    Save key
+                    {t("iprisk.saveKey")}
                   </button>
                   <button type="button" onClick={() => setOpenAiDialogOpen(false)} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800">
-                    Cancel
+                    {t("iprisk.cancel")}
                   </button>
                 </div>
               </>
@@ -615,22 +617,22 @@ export default function IpRiskDemo() {
           <IpRiskBadge level={textVerdict.level} />
           <p className="mt-2 text-sm text-slate-600">{textVerdict.explanation}</p>
           {textScan && textScan.red.length > 0 && (
-            <p className="mt-3 text-sm text-red-700"><strong>Flagged:</strong> {textScan.red.map((m) => m.term).join(", ")} — these look like protected brands or characters. Remove them or do not submit work containing them.</p>
+            <p className="mt-3 text-sm text-red-700"><strong>{t("iprisk.flagged")}</strong> {textScan.red.map((m) => m.term).join(", ")} {t("iprisk.flaggedText")}</p>
           )}
           {textScan && textScan.red.length === 0 && textScan.yellow.length > 0 && (
             <p className="mt-3 text-sm text-amber-700">
-              <strong>Unclear words:</strong>{" "}
-              {textScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} — review these by hand before submitting.
+              <strong>{t("iprisk.unclearWords")}</strong>{" "}
+              {textScan.yellow.map((m) => (m.hint ? `${m.term} (style hint)` : m.term)).join(", ")} {t("iprisk.reviewByHand")}
             </p>
           )}
           {textScan && textScan.red.length === 0 && textScan.yellow.length === 0 && (
-            <p className="mt-3 text-sm text-slate-600">No obvious IP indicators were found in the words you pasted. This is not a clearance — check the image itself too.</p>
+            <p className="mt-3 text-sm text-slate-600">{t("iprisk.noIndicatorsText")}</p>
           )}
           {textAiCheck && textAiCheck.terms.length > 0 && (
-            <p className="mt-3 text-sm text-red-700"><strong>Flagged by {aiProvider ?? "the AI"}:</strong> {textAiCheck.terms.join(", ")}</p>
+            <p className="mt-3 text-sm text-red-700"><strong>{t("iprisk.flaggedBy", { provider: aiProvider ?? t("iprisk.theAi") })}</strong> {textAiCheck.terms.join(", ")}</p>
           )}
           {textAiCheck && textAiCheck.level === "green" && textAiCheck.terms.length === 0 && (
-            <p className="mt-2 text-sm text-slate-600">{aiProvider ?? "The AI"} found no obvious IP risk in these words. This is not a clearance — check the image itself too.</p>
+            <p className="mt-2 text-sm text-slate-600">{t("iprisk.aiNoRiskText", { provider: aiProvider ?? t("iprisk.theAi") })}</p>
           )}
           {aiUsed && <p className="mt-2 text-xs text-slate-500">{aiUsed}</p>}
         </div>
@@ -640,7 +642,7 @@ export default function IpRiskDemo() {
         <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{aiError}</p>
       )}
 
-      <p className="mt-4 text-sm text-slate-600"><strong>Important:</strong> This checker is a warning aid only. It does not clear intellectual property rights and does not guarantee that Adobe Stock or any other marketplace will accept a file. Always review rights yourself before submitting.</p>
+      <p className="mt-4 text-sm text-slate-600"><strong>{t("iprisk.important")}</strong> {t("iprisk.importantText")}</p>
     </div>
   );
 }

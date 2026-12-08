@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase, type NichePdf } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 /**
  * "All Niche" box (owner, voice call 2026-12-07) — sits under the
@@ -38,6 +39,7 @@ function downloadFileName(title: string): string {
 }
 
 export default function NichePdfBox() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [pdfs, setPdfs] = useState<NichePdf[] | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -67,7 +69,7 @@ export default function NichePdfBox() {
       .createSignedUrl(pdf.file_path, 3600, { download: downloadFileName(pdf.title) });
     setDownloadingId(null);
     if (urlError || !data?.signedUrl) {
-      setError(urlError?.message || "This PDF could not be downloaded right now — please try again.");
+      setError(urlError?.message || t("dash.pdfDownloadFailed"));
       return;
     }
     const a = document.createElement("a");
@@ -93,7 +95,13 @@ export default function NichePdfBox() {
         <span>
           <span className="block text-lg font-bold text-navy">{NICHE_BOX_TITLE}</span>
           <span className="mt-1 block text-sm text-slate-600">
-            {pdfs.length} PDF{pdfs.length === 1 ? "" : "s"} from the owner — click to {open ? "close" : "open"}.
+            {pdfs.length === 1
+              ? open
+                ? t("dash.nichePdfOneClose")
+                : t("dash.nichePdfOneOpen")
+              : open
+                ? t("dash.nichePdfManyClose", { count: pdfs.length })
+                : t("dash.nichePdfManyOpen", { count: pdfs.length })}
           </span>
         </span>
         <span aria-hidden="true" className="shrink-0 text-2xl font-bold leading-none text-navy">
@@ -103,7 +111,7 @@ export default function NichePdfBox() {
       {open && (
         <div className="border-t border-slate-200 px-4 py-4">
           {pdfs.length === 0 ? (
-            <p className="text-sm text-slate-600">No niche PDFs yet — the owner will add them here.</p>
+            <p className="text-sm text-slate-600">{t("dash.noNichePdfs")}</p>
           ) : (
             <ul className="space-y-3">
               {pdfs.map((pdf) => (
@@ -120,7 +128,7 @@ export default function NichePdfBox() {
                     disabled={downloadingId === pdf.id}
                     className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
                   >
-                    {downloadingId === pdf.id ? "Preparing…" : "Download"}
+                    {downloadingId === pdf.id ? t("dash.preparing") : t("dash.download")}
                   </button>
                 </li>
               ))}

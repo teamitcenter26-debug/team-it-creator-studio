@@ -1,6 +1,7 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-type Props = { icon: string; title: string; description: string; href: string; linkLabel: string; note?: string };
+type Props = { icon: string; title: ReactNode; description: ReactNode; href: string; linkLabel: ReactNode; note?: ReactNode };
 
 /** Product overview card used on the homepage and Features page. */
 export default function ProductCard({ icon, title, description, href, linkLabel, note }: Props) {

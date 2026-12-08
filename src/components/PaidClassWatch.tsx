@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import { useLanguage } from "@/lib/language";
 import { getSupabase, isSupabaseConfigured, type ClassPayment, type PaidClass, type PaidClassVideo } from "@/lib/supabase/client";
 import { BKASH_PERSONAL_NUMBER } from "@/lib/site";
 import { youTubeEmbedUrl } from "@/lib/paidClasses";
@@ -33,6 +34,7 @@ type VideoWithUrl = PaidClassVideo & { signedUrl?: string };
  * page renders no video markup at all while locked.
  */
 export default function PaidClassWatch() {
+  const { t } = useLanguage();
   const params = useParams();
   const classId = typeof params?.id === "string" ? params.id : "";
   const [cls, setCls] = useState<PaidClass | null | undefined>(undefined);
@@ -150,12 +152,12 @@ export default function PaidClassWatch() {
     if (!supabase || !user || !cls) return;
     const sender = senderNumber.replace(/[\s-]/g, "");
     if (!/^01[3-9]\d{8}$/.test(sender)) {
-      setError("Enter your 11-digit bKash number, for example 017XXXXXXXX.");
+      setError(t("classes.errSender"));
       return;
     }
     const trx = trxId.trim();
     if (trx.length < 6) {
-      setError("Enter your bKash Transaction ID (TrxID) from the payment message.");
+      setError(t("classes.errTrx"));
       return;
     }
     setBusy(true);
@@ -189,7 +191,7 @@ export default function PaidClassWatch() {
   if (cls === undefined || !authChecked) {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Loading…</p>
+        <p className="text-sm text-slate-600">{t("classes.loadingPage")}</p>
       </section>
     );
   }
@@ -198,8 +200,8 @@ export default function PaidClassWatch() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Paid Class" title="Class not found" description="This class does not exist, or paid classes are not set up yet." />
-          <Link href="/paid-classes" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See all paid classes →</Link>
+          <SectionHeading align="left" eyebrow={t("classes.pageEyebrow")} title={t("classes.notFound")} description={t("classes.notFoundDesc")} />
+          <Link href="/paid-classes" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("classes.seeAll")}</Link>
         </div>
       </section>
     );
@@ -209,7 +211,7 @@ export default function PaidClassWatch() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Paid Class" title={cls.title} description="Paid classes are not set up yet — please check back soon." />
+          <SectionHeading align="left" eyebrow={t("classes.pageEyebrow")} title={cls.title} description={t("classes.notSetup")} />
         </div>
       </section>
     );
@@ -222,29 +224,29 @@ export default function PaidClassWatch() {
       <div className="mx-auto max-w-3xl">
         <SectionHeading
           align="left"
-          eyebrow="Paid Class"
+          eyebrow={t("classes.pageEyebrow")}
           title={cls.title}
-          description={cls.description || "Video classes from Team IT Center — watch online from home."}
+          description={cls.description || t("classes.fallbackDesc")}
         />
         <p className="mt-4 text-sm text-slate-600">
-          Price: <strong className="text-navy">৳{cls.price_bdt.toLocaleString("en-US")}</strong> · {cls.video_count} video{cls.video_count === 1 ? "" : "s"} ·{" "}
+          {t("classes.price")} <strong className="text-navy">৳{cls.price_bdt.toLocaleString("en-US")}</strong> · {t(cls.video_count === 1 ? "classes.videoOne" : "classes.videoMany", { count: cls.video_count })} ·{" "}
           {granted ? (
-            <span className="font-semibold text-green-700">Unlocked ✓</span>
+            <span className="font-semibold text-green-700">{t("classes.unlocked")}</span>
           ) : (
-            <span className="font-semibold text-slate-700">🔒 Locked</span>
+            <span className="font-semibold text-slate-700">{t("classes.locked")}</span>
           )}
         </p>
 
         {!isSupabaseConfigured() && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Paid classes are still being set up — please try again very soon.</p>
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("classes.setupWarning")}</p>
         )}
 
         {granted ? (
           <div className="mt-8 space-y-8">
             {videos === null ? (
-              <p className="text-sm text-slate-600">Loading videos…</p>
+              <p className="text-sm text-slate-600">{t("classes.loadingVideos")}</p>
             ) : videos.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No videos in this class yet — the owner is still adding them.</p>
+              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("classes.noVideos")}</p>
             ) : (
               videos.map((v) => (
                 <article key={v.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -252,7 +254,7 @@ export default function PaidClassWatch() {
                     {v.kind === "youtube" && v.youtube_video_id ? (
                       <iframe
                         src={youTubeEmbedUrl(v.youtube_video_id)}
-                        title={v.title || "Class video"}
+                        title={v.title || t("classes.classVideo")}
                         className="h-full w-full"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
@@ -261,12 +263,12 @@ export default function PaidClassWatch() {
                       <video controls preload="metadata" src={v.signedUrl} className="h-full w-full" />
                     ) : (
                       <p className="flex h-full items-center justify-center px-4 text-center text-sm text-white/80">
-                        This video could not be loaded right now — please reload the page.
+                        {t("classes.videoLoadFail")}
                       </p>
                     )}
                   </div>
                   <div className="p-5">
-                    <h3 className="font-semibold text-navy">{v.title || "Class video"}</h3>
+                    <h3 className="font-semibold text-navy">{v.title || t("classes.classVideo")}</h3>
                     {v.description ? <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{v.description}</p> : null}
                   </div>
                 </article>
@@ -275,64 +277,68 @@ export default function PaidClassWatch() {
           </div>
         ) : !user ? (
           <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">This class is locked 🔒</p>
+            <p className="text-sm font-semibold text-navy">{t("classes.lockedTitle")}</p>
             <p className="mt-2 text-sm text-slate-600">
-              Pay ৳{cls.price_bdt.toLocaleString("en-US")} with bKash and the owner will unlock it for you after approval.
-              You need an account first so the payment links to you.
+              {t("classes.lockedNeedAccount", { price: cls.price_bdt.toLocaleString("en-US") })}
             </p>
-            <Link href={`/signup?next=${encodeURIComponent(returnUrl)}`} className="mt-4 block rounded-lg bg-navy px-5 py-3 text-center text-sm font-semibold text-white hover:bg-navyDark">Create an account →</Link>
-            <Link href={`/login?next=${encodeURIComponent(returnUrl)}`} className="mt-3 block rounded-lg border border-navy px-5 py-3 text-center text-sm font-semibold text-navy hover:bg-bg">Log in →</Link>
+            <Link href={`/signup?next=${encodeURIComponent(returnUrl)}`} className="mt-4 block rounded-lg bg-navy px-5 py-3 text-center text-sm font-semibold text-white hover:bg-navyDark">{t("classes.createAccount")}</Link>
+            <Link href={`/login?next=${encodeURIComponent(returnUrl)}`} className="mt-3 block rounded-lg border border-navy px-5 py-3 text-center text-sm font-semibold text-navy hover:bg-bg">{t("classes.loginBtn")}</Link>
           </div>
         ) : pendingPayment && !showPayForm ? (
           <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Payment already submitted</p>
+            <p className="text-sm font-semibold text-navy">{t("classes.paymentSubmitted")}</p>
             <p className="mt-2 text-sm text-slate-600">
-              You already have a pending payment for this class (৳{pendingPayment.amount_bdt.toLocaleString("en-US")},
-              TrxID {pendingPayment.trx_id}, sent from {pendingPayment.sender_bkash_number}).
-              The owner is checking it — the class will unlock here after approval.
+              {t("classes.pendingPayment", {
+                amount: pendingPayment.amount_bdt.toLocaleString("en-US"),
+                trx: pendingPayment.trx_id,
+                sender: pendingPayment.sender_bkash_number,
+              })}
             </p>
             <button type="button" onClick={() => setShowPayForm(true)} className="mt-4 text-sm font-semibold text-cyan-dark hover:underline">
-              I sent a different payment — submit again
+              {t("classes.submitAgain")}
             </button>
           </div>
         ) : submitted && !showPayForm ? (
           <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Payment submitted ✓</p>
+            <p className="text-sm font-semibold text-navy">{t("classes.paymentDone")}</p>
             <p className="mt-2 text-sm text-slate-600">
-              We received your payment for {cls.title} (৳{submitted.amount_bdt.toLocaleString("en-US")}, TrxID {submitted.trx_id}).
-              The owner will check it — the class unlocks here after approval.
+              {t("classes.paymentDoneDesc", {
+                title: cls.title,
+                amount: submitted.amount_bdt.toLocaleString("en-US"),
+                trx: submitted.trx_id,
+              })}
             </p>
-            <Link href="/paid-classes" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Back to paid classes →</Link>
+            <Link href="/paid-classes" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("classes.backToClasses")}</Link>
           </div>
         ) : (
           <>
             <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <p className="text-sm font-semibold text-navy">This class is locked 🔒</p>
-              <p className="mt-2 text-sm text-slate-600">Send this amount via bKash <strong className="text-navy">Send Money</strong> to:</p>
+              <p className="text-sm font-semibold text-navy">{t("classes.lockedTitle")}</p>
+              <p className="mt-2 text-sm text-slate-600">{t("classes.sendMoneyTo")}</p>
               <p className="mt-2 text-2xl font-bold tracking-wide text-navy">{BKASH_PERSONAL_NUMBER}</p>
               <button type="button" onClick={copyNumber} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                {copied ? "Copied ✓" : "Copy number"}
+                {copied ? t("common.copied") : t("classes.copyNumber")}
               </button>
               <p className="mt-4 text-sm text-slate-600">
-                Amount: <strong className="text-navy">৳{cls.price_bdt.toLocaleString("en-US")}</strong> · Class: <strong className="text-navy">{cls.title}</strong>
+                {t("classes.amount")} <strong className="text-navy">৳{cls.price_bdt.toLocaleString("en-US")}</strong> · {t("classes.classLabel")} <strong className="text-navy">{cls.title}</strong>
               </p>
-              <p className="mt-2 text-sm text-slate-600">Signed in as <strong className="text-navy">{user.email}</strong> — the payment will be linked to this account.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("classes.signedInAs", { email: user.email })}</p>
             </div>
             <form onSubmit={submitPayment} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <label className="block text-sm font-semibold text-navy" htmlFor="class-pay-sender">Your bKash number</label>
-              <input id="class-pay-sender" type="tel" required value={senderNumber} onChange={(e) => setSenderNumber(e.target.value)} placeholder="01XXXXXXXXX — the number you sent from" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="class-pay-trxid">bKash Transaction ID (TrxID)</label>
-              <input id="class-pay-trxid" type="text" required value={trxId} onChange={(e) => setTrxId(e.target.value)} placeholder="From your bKash payment message" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+              <label className="block text-sm font-semibold text-navy" htmlFor="class-pay-sender">{t("classes.senderLabel")}</label>
+              <input id="class-pay-sender" type="tel" required value={senderNumber} onChange={(e) => setSenderNumber(e.target.value)} placeholder={t("classes.senderPlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="class-pay-trxid">{t("classes.trxLabel")}</label>
+              <input id="class-pay-trxid" type="text" required value={trxId} onChange={(e) => setTrxId(e.target.value)} placeholder={t("classes.trxPlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
               {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
               {setupMissing && (
                 <p className="mt-4 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">
-                  Class payments are not set up yet. Please try again soon — your money is safe, nothing was recorded.
+                  {t("classes.payNotSetup")}
                 </p>
               )}
               <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {busy ? "Submitting…" : "Submit payment"}
+                {busy ? t("classes.submitting") : t("classes.submitPayment")}
               </button>
-              <p className="mt-3 text-center text-xs text-slate-500">The owner checks every payment by hand. The class unlocks after approval.</p>
+              <p className="mt-3 text-center text-xs text-slate-500">{t("classes.ownerChecks")}</p>
             </form>
           </>
         )}

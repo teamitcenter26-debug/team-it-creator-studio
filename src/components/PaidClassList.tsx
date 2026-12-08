@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase, type PaidClass } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -19,6 +20,7 @@ function isMissingTableError(message: string): boolean {
  * student on the class page after approval.
  */
 export default function PaidClassList({ showEmptyState = false }: { showEmptyState?: boolean }) {
+  const { t } = useLanguage();
   const [classes, setClasses] = useState<PaidClass[] | null>(null);
   const [setupMissing, setSetupMissing] = useState(false);
 
@@ -40,13 +42,13 @@ export default function PaidClassList({ showEmptyState = false }: { showEmptySta
   }, []);
 
   if (classes === null) {
-    return <p className="text-sm text-slate-600">Loading paid classes…</p>;
+    return <p className="text-sm text-slate-600">{t("classes.loading")}</p>;
   }
 
   if (setupMissing) {
     return showEmptyState ? (
       <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-        Paid classes are not set up yet — please check back soon.
+        {t("classes.notSetup")}
       </p>
     ) : null;
   }
@@ -54,7 +56,7 @@ export default function PaidClassList({ showEmptyState = false }: { showEmptySta
   if (classes.length === 0) {
     return showEmptyState ? (
       <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-        No paid classes yet — new classes will appear here when the owner adds them.
+        {t("classes.empty")}
       </p>
     ) : null;
   }
@@ -66,23 +68,23 @@ export default function PaidClassList({ showEmptyState = false }: { showEmptySta
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h3 className="text-lg font-bold text-navy">{c.title}</h3>
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-              🔒 Locked
+              {t("classes.locked")}
             </span>
           </div>
           {c.description ? (
             <p className="mt-2 flex-1 text-sm text-slate-600">{c.description}</p>
           ) : (
-            <p className="mt-2 flex-1 text-sm text-slate-600">Video classes from Team IT Center — watch online from home after payment approval.</p>
+            <p className="mt-2 flex-1 text-sm text-slate-600">{t("classes.fallbackDesc")}</p>
           )}
           <p className="mt-4 text-sm text-slate-600">
-            {c.video_count} video{c.video_count === 1 ? "" : "s"}
+            {t(c.video_count === 1 ? "classes.videoOne" : "classes.videoMany", { count: c.video_count })}
           </p>
           <p className="mt-1 text-xl font-bold text-navy">৳{c.price_bdt.toLocaleString("en-US")}</p>
           <Link
             href={`/paid-classes/${c.id}`}
             className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-center text-sm font-semibold text-white hover:bg-navyDark"
           >
-            View class →
+            {t("classes.viewClass")}
           </Link>
         </article>
       ))}

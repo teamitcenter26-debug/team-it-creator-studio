@@ -23,6 +23,7 @@ import { ILLUSTRATIVE_STATS, type MotionPlan } from "@/lib/imageToMotion";
 import ImageToMotionStudio from "@/components/ImageToMotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
+import { useLanguage } from "@/lib/language";
 // CH-01/CH-02/CH-46 (Gate 1 / P1): frame-index scheduler, read-back
 // verification, and the measured recorder flush.
 import { runFrameScheduler } from "@/lib/renderScheduler";
@@ -82,24 +83,24 @@ type Ratio = "16:9" | "9:16" | "1:1" | "4:5";
 type Resolution = ExportTier;
 type Filter = "all" | "canvas" | "presets";
 
-const TEMPLATES: { id: MotionStyle; name: string; desc: string }[] = [
-  { id: "zoom-in", name: "Slow Zoom In", desc: "Camera pushes in gently — good for landscapes and products." },
-  { id: "zoom-out", name: "Slow Zoom Out", desc: "Camera pulls back to reveal the whole scene." },
-  { id: "pan-left", name: "Pan Left", desc: "Slow horizontal move to the left across the image." },
-  { id: "pan-right", name: "Pan Right", desc: "Slow horizontal move to the right across the image." },
-  { id: "zoom-pan", name: "Zoom + Pan", desc: "Pushes in while drifting sideways — a cinematic combo." },
-  { id: "drift", name: "Gentle Drift", desc: "Slow push-in with a soft vertical drift." },
-  { id: "festive", name: "Festive Lights", desc: "Your festive photo with twinkling lights and gently falling snow — the photo stays, the lights come alive." },
-  { id: "starfield", name: "Glowing Stars Background", desc: "Animated navy starfield with twinkling stars — no photo needed." },
-  { id: "bargraph", name: "Rising Bar Graph", desc: "Animated rising bars with a glowing trend arrow — no photo needed." },
-  { id: "finchart", name: "Financial Growth Chart", desc: "Four quarterly bars rise one by one with a glowing trend arrow — no photo needed." },
-  { id: "infographic", name: "Business Infographic", desc: "Stat cards with animated counters, bars and rings — numbers from your image or your own fields. No photo needed." },
-  { id: "tech", name: "Technology Network", desc: "A glowing node network — connections draw in and pulses travel along them. No photo needed." },
-  { id: "flow", name: "Flowing Shapes", desc: "Soft gradient blobs drift while particles float up — a calm abstract background. No photo needed." },
-  { id: "reference", name: "Reference Match", desc: "Recreates your reference — its own elements animate with the observed timing. No photo needed." },
-  { id: "sale", name: "Sale Banner", desc: "Bold SALE banner slides in with a glowing badge and accent shapes — no photo needed." },
-  { id: "eid", name: "Eid Mubarak", desc: "Crescent moon and twinkling stars glow over a warm greeting — no photo needed." },
-  { id: "newyear", name: "New Year Countdown", desc: "Numbers count down, then fireworks sparkles burst over the greeting — no photo needed." },
+const TEMPLATES: { id: MotionStyle; name: string; descKey: string }[] = [
+  { id: "zoom-in", name: "Slow Zoom In", descKey: "video.tplZoomInDesc" },
+  { id: "zoom-out", name: "Slow Zoom Out", descKey: "video.tplZoomOutDesc" },
+  { id: "pan-left", name: "Pan Left", descKey: "video.tplPanLeftDesc" },
+  { id: "pan-right", name: "Pan Right", descKey: "video.tplPanRightDesc" },
+  { id: "zoom-pan", name: "Zoom + Pan", descKey: "video.tplZoomPanDesc" },
+  { id: "drift", name: "Gentle Drift", descKey: "video.tplDriftDesc" },
+  { id: "festive", name: "Festive Lights", descKey: "video.tplFestiveDesc" },
+  { id: "starfield", name: "Glowing Stars Background", descKey: "video.tplStarfieldDesc" },
+  { id: "bargraph", name: "Rising Bar Graph", descKey: "video.tplBargraphDesc" },
+  { id: "finchart", name: "Financial Growth Chart", descKey: "video.tplFinchartDesc" },
+  { id: "infographic", name: "Business Infographic", descKey: "video.tplInfographicDesc" },
+  { id: "tech", name: "Technology Network", descKey: "video.tplTechDesc" },
+  { id: "flow", name: "Flowing Shapes", descKey: "video.tplFlowDesc" },
+  { id: "reference", name: "Reference Match", descKey: "video.tplReferenceDesc" },
+  { id: "sale", name: "Sale Banner", descKey: "video.tplSaleDesc" },
+  { id: "eid", name: "Eid Mubarak", descKey: "video.tplEidDesc" },
+  { id: "newyear", name: "New Year Countdown", descKey: "video.tplNewyearDesc" },
 ];
 
 /** Preview dimensions at the 720p tier (preview only — export
@@ -255,7 +256,6 @@ export function prepareSourceCanvas(
 /** CH-28: the no-image guard message — shown in the preview instead
     of a black canvas, and by the render path when it refuses to
     queue. One wording everywhere. */
-const NO_IMAGE_MESSAGE = "Choose an image first, or pick a template that doesn't need one";
 
 /** Deterministic PRNG so the procedural backgrounds look identical on every render. */
 function mulberry32(seed: number) {
@@ -2162,6 +2162,7 @@ export function drawMotionFrame(
  * (otherwise WebM); MOV is not yet available — never a fake download.
  */
 export default function MotionStudio() {
+  const { t } = useLanguage();
   const gemini = useGeminiKey();
   // Mistral key pool + selected provider (owner, 2026-11-30): the
   // shared key modal manages both pools. The Motion Suggestion itself
@@ -2268,7 +2269,7 @@ export default function MotionStudio() {
     const checked = scoreTemplate(id, scoreInputRef.current);
     if (hasImage && !checked.photoUsed) {
       const ok = window.confirm(
-        `"${TEMPLATES.find((t) => t.id === id)?.name ?? id}" does not use your photo — the video will show the template's own scene instead. Use it anyway?`,
+        t("video.confirmDiscardPhoto", { name: TEMPLATES.find((t) => t.id === id)?.name ?? id }),
       );
       if (!ok) return;
       confirmedDiscardRef.current = id;
@@ -2300,8 +2301,16 @@ export default function MotionStudio() {
     setAutoNotice(null);
     setRandomNote(
       picked
-        ? `Random: ${TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id} (${finalPick.score}/100 — ${finalPick.reason}).`
-        : `Nothing scored 50+ for this image, so the best-scoring template was used: ${TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id} (${finalPick.score}/100 — ${finalPick.reason}).`,
+        ? t("video.randomNote", {
+            name: TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id,
+            score: finalPick.score,
+            reason: finalPick.reason,
+          })
+        : t("video.randomFallbackNote", {
+            name: TEMPLATES.find((t) => t.id === finalPick.id)?.name ?? finalPick.id,
+            score: finalPick.score,
+            reason: finalPick.reason,
+          }),
     );
     drawPreview(0);
   };
@@ -2323,7 +2332,7 @@ export default function MotionStudio() {
     if (sourceSize) {
       const ac = autoCanvas({ width: sourceSize.w, height: sourceSize.h });
       nextRatio = ac.ratio;
-      ratioNote = ` Ratio ${ac.ratio} (${ac.reason})`;
+      ratioNote = t("video.regenRatioNote", { ratio: ac.ratio, reason: ac.reason });
     }
     confirmedDiscardRef.current = null;
     setStyle(nextStyle);
@@ -2333,7 +2342,12 @@ export default function MotionStudio() {
     clearReferenceLook();
     setAutoNotice(null);
     setRandomNote(
-      `Another version: ${TEMPLATES.find((t) => t.id === nextStyle)?.name ?? nextStyle}, ${nextDuration}s, ${nextRatio}.${ratioNote}`,
+      t("video.regenNote", {
+        name: TEMPLATES.find((t) => t.id === nextStyle)?.name ?? nextStyle,
+        duration: nextDuration,
+        ratio: nextRatio,
+        ratioNote,
+      }),
     );
     drawPreview(0);
   };
@@ -2656,7 +2670,7 @@ export default function MotionStudio() {
         }
         drawPreview(0);
       };
-      img.onerror = () => setError("That image could not be read. Please try a JPG, PNG or WebP file.");
+      img.onerror = () => setError(t("video.errImageUnreadable"));
       img.src = src;
     },
     [drawPreview, resolution]
@@ -2670,14 +2684,14 @@ export default function MotionStudio() {
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Please choose a JPG, PNG or WebP image.");
+      setError(t("video.errChooseImage"));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") loadImage(reader.result, file.name);
     };
-    reader.onerror = () => setError("That file could not be read. Please try again.");
+    reader.onerror = () => setError(t("video.errFileUnreadable"));
     reader.readAsDataURL(file);
   };
 
@@ -2703,9 +2717,9 @@ export default function MotionStudio() {
           return;
         }
       }
-      setError("No image found on the clipboard — copy an image first, then paste.");
+      setError(t("video.errClipboardEmpty"));
     } catch {
-      setError("Your browser blocked clipboard access. Click the drop area and press Ctrl+V (Cmd+V on Mac) to paste.");
+      setError(t("video.errClipboardBlocked"));
     }
   };
 
@@ -2714,17 +2728,17 @@ export default function MotionStudio() {
     // different, and the same seed always draws the same image.
     const sample = makeSampleImage(sampleSeedRef.current++);
     if (!sample.dataUrl) {
-      setError("The sample image could not be made. Please upload your own image.");
+      setError(t("video.errSampleFailed"));
       return;
     }
-    loadImage(sample.dataUrl, "Random sample image");
+    loadImage(sample.dataUrl, t("video.randomSampleImage"));
   };
 
   const suggestMotion = async () => {
     if (!hasImage || !imageDataUrl || suggesting) return;
     if (!gemini.keySaved) {
       setKeyOpen(true);
-      setError("Add your own Gemini API key first — it stays in this browser. The key setup opened for you.");
+      setError(t("video.errNeedGeminiKey"));
       return;
     }
     setSuggesting(true);
@@ -2776,23 +2790,37 @@ export default function MotionStudio() {
         clearReferenceLook();
         drawPreview(0);
         setSuggestion(
-          `Gemini suggests ${TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle}, ${snappedDuration}s` +
+          t("video.suggestApplied", {
+            name: TEMPLATES.find((t) => t.id === pickedStyle)?.name ?? pickedStyle,
+            duration: snappedDuration,
+          }) +
             (reasonMatch?.[1] ? ` — ${reasonMatch[1].trim()}` : "") +
             (swapped
-              ? ` — but the scorer rated that ${checked.score}/100 (${checked.reason}), so ${TEMPLATES.find((t) => t.id === appliedStyle)?.name ?? appliedStyle} was used instead (${appliedScore.reason}).`
+              ? t("video.suggestSwapped", {
+                  score: checked.score,
+                  reason: checked.reason,
+                  name: TEMPLATES.find((t) => t.id === appliedStyle)?.name ?? appliedStyle,
+                  appliedReason: appliedScore.reason,
+                })
               : "") +
-            ` (used key ${result.usedKeyMasked}${result.rotated ? `, switched from ${result.rotatedFromMasked} on quota` : ""}). Applied — preview it, then Start Render.`
+            t("video.suggestKeyUsed", {
+              key: result.usedKeyMasked,
+              switched: result.rotated
+                ? t("video.suggestKeySwitched", { from: result.rotatedFromMasked ?? "" })
+                : "",
+            }) +
+            t("video.suggestAppliedSuffix"),
         );
       } else {
-        setSuggestion(`Gemini replied, but its suggestion could not be applied as-is: ${result.text}`);
+        setSuggestion(t("video.suggestUnusable", { text: result.text }));
       }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
-        setError("The suggestion was stopped.");
+        setError(t("video.errSuggestionStopped"));
       } else if (e instanceof TypeError) {
-        setError("Could not reach Google — check your connection and try again.");
+        setError(t("video.errGoogleUnreachable"));
       } else {
-        setError(e instanceof Error ? e.message : "The suggestion failed. Try again.");
+        setError(e instanceof Error ? e.message : t("video.errSuggestionFailed"));
       }
     } finally {
       setSuggesting(false);
@@ -2813,9 +2841,7 @@ export default function MotionStudio() {
   const observeReference = useCallback(
     async (dataUrl: string, videoDurationSeconds?: number) => {
       if (!gemini.keySaved) {
-        setMatchNote(
-          "Reference matching needs your own Gemini key — save one with “Set Gemini key” above. Until then, pick any template below — the video is still drawn by the motion engine."
-        );
+        setMatchNote(t("video.errMatchNeedsKey"));
         return;
       }
       const seq = ++matchSeqRef.current;
@@ -2921,7 +2947,7 @@ export default function MotionStudio() {
             setReferenceLook((prev) => (prev ? { ...prev, elements: scene.elements.length } : prev));
             appliedStyle = "reference";
             appliedDuration = nearestDuration(scene.duration);
-            appliedReason = "reference scene observed — its own elements animate with the observed timing";
+            appliedReason = t("video.reasonRefScene");
             setStyle(appliedStyle);
             setDuration(appliedDuration);
             setProgress(0);
@@ -2947,16 +2973,14 @@ export default function MotionStudio() {
             previousDuration: previous.duration,
             durationNote:
               appliedDuration !== previous.duration
-                ? ` Duration set to ${appliedDuration}s (was ${previous.duration}s).`
+                ? t("video.autoDurationNote", { duration: appliedDuration, previous: previous.duration })
                 : "",
           });
         }
       } catch (e) {
         if (seq === matchSeqRef.current && !(e instanceof DOMException && e.name === "AbortError")) {
           setMatchNote(
-            matchTimeout.aborted
-              ? "Reference matching took too long, so Zoom + Pan is used on your photo instead. Pick any template below to change it."
-              : "Could not read this reference — Zoom + Pan is used on your photo instead. Pick any template below to change it."
+            matchTimeout.aborted ? t("video.errMatchTimeout") : t("video.errMatchUnreadable"),
           );
           // Never leave the studio on Reference Match with no scene:
           // a photo always gets at least Zoom+Pan motion.
@@ -3014,12 +3038,10 @@ export default function MotionStudio() {
         const sampled = await sampleVideoReference(file);
         const notes: string[] = [];
         if (sampled.darkSource) {
-          notes.push("Source video is dark — frames brightened for analysis");
+          notes.push(t("video.samplerDark"));
         }
         if (sampled.identicalAfterResample) {
-          notes.push(
-            "Some sampled frames look identical even after re-sampling — the video may contain a still section.",
-          );
+          notes.push(t("video.samplerIdentical"));
         }
         setSamplerNote(notes.join(" "));
         lastMatchedUrlRef.current = "";
@@ -3029,7 +3051,7 @@ export default function MotionStudio() {
         setMatchNote("");
         await observeReference(sampled.sheetDataUrl, sampled.duration);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "That video could not be read. Please try an MP4 or WebM file.");
+        setError(e instanceof Error ? e.message : t("video.errVideoUnreadable"));
       }
     },
     [observeReference]
@@ -3038,7 +3060,7 @@ export default function MotionStudio() {
   const savePreset = () => {
     const name = presetName.trim();
     if (!name) {
-      setPresetMsg("Give the preset a name first.");
+      setPresetMsg(t("video.presetNeedName"));
       return;
     }
     const next = [
@@ -3047,7 +3069,7 @@ export default function MotionStudio() {
     ];
     persistPresets(next);
     setPresetName("");
-    setPresetMsg(`Preset "${name}" saved in this browser.`);
+    setPresetMsg(t("video.presetSaved", { name }));
   };
 
   const applyPreset = (p: SavedPreset) => {
@@ -3064,7 +3086,7 @@ export default function MotionStudio() {
     );
     setProgress(0);
     clearReferenceLook();
-    setPresetMsg(`Applied preset "${p.name}".`);
+    setPresetMsg(t("video.presetApplied", { name: p.name }));
     drawPreview(0);
   };
 
@@ -3086,13 +3108,13 @@ export default function MotionStudio() {
     // button is also disabled in this state; this is the render
     // path's own refusal).
     if ((!hasImage || !imageDataUrl) && !isProceduralStyle(style)) {
-      setError(NO_IMAGE_MESSAGE);
+      setError(t("video.noImage"));
       return;
     }
     // CH-53: the floor is enforced at the queue, not just in the UI —
     // a duration below 30 s can never reach the export, however it got set.
     if (duration < MIN_EXPORT_DURATION_SEC) {
-      setError("Minimum duration is 30 seconds");
+      setError(t("video.errMinDuration"));
       return;
     }
     // CH-50: the probe warned about these exact settings and the
@@ -3100,7 +3122,16 @@ export default function MotionStudio() {
     // the warning's choice buttons decide.
     if (probeWarns && !decidedAnyway && allowProbeKey !== probeKey) {
       setError(
-        `This machine measured a median draw of ${probe!.medianDrawMs.toFixed(1)} ms/frame at ${probe!.width}×${probe!.height}, ${probe!.fps} FPS — ${probe!.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} (est. wall ${Math.round(probe!.estimatedWallSec)}s for a ${probe!.durationSec}s clip). Choose "Render anyway" below, or switch to 30 FPS / a lower tier first.`,
+        t("video.errProbeBlocks", {
+          median: probe!.medianDrawMs.toFixed(1),
+          w: probe!.width,
+          h: probe!.height,
+          fps: probe!.fps,
+          rating:
+            probe!.rating === "not-sustainable" ? t("video.ratingNotSustainable") : t("video.ratingSlow"),
+          wall: Math.round(probe!.estimatedWallSec),
+          duration: probe!.durationSec,
+        }),
       );
       return;
     }
@@ -3113,8 +3144,8 @@ export default function MotionStudio() {
     if (!check.allowed) {
       setError(
         check.reason === "paid_only"
-          ? "Video Studio is a paid feature — upgrade to a paid plan to render videos."
-          : `You have reached this month's free limit of ${check.limit} videos. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`,
+          ? t("video.paidFeatureFull")
+          : t("video.errFreeLimit", { limit: check.limit }),
       );
       return;
     }
@@ -3126,7 +3157,11 @@ export default function MotionStudio() {
     const estimateBytes = estimateRenderBytes(duration, qualityMbps);
     if (wouldExceedBudget(usedBytes, estimateBytes)) {
       setError(
-        `This render needs about ${formatBytes(estimateBytes)} and ${formatBytes(usedBytes)} of video is already kept in this tab — the ${formatBytes(BLOB_BUDGET_BYTES)} in-tab budget is full. Download or delete an older video first, then try again.`,
+        t("video.errBudgetFull", {
+          needed: formatBytes(estimateBytes),
+          used: formatBytes(usedBytes),
+          budget: formatBytes(BLOB_BUDGET_BYTES),
+        }),
       );
       return;
     }
@@ -3149,7 +3184,14 @@ export default function MotionStudio() {
     });
     const job: RenderJob = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      label: `Render #${n} — ${TEMPLATES.find((t) => t.id === style)?.name ?? style}, ${duration}s, ${dims.w} × ${dims.h}, ${format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"}`,
+      label: t("video.jobLabel", {
+        n,
+        name: TEMPLATES.find((t) => t.id === style)?.name ?? style,
+        duration,
+        w: dims.w,
+        h: dims.h,
+        format: format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM",
+      }),
       status: "queued",
       progress: 0,
       downloadUrl: "",
@@ -3236,7 +3278,7 @@ export default function MotionStudio() {
     const next: RenderJob = {
       ...job,
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-      label: `${job.label} — retry at ${d.label}`,
+      label: t("video.jobLabelRetry", { label: job.label, tier: d.label }),
       status: "queued",
       progress: 0,
       downloadUrl: "",
@@ -3337,8 +3379,8 @@ export default function MotionStudio() {
             status: "failed",
             error:
               check.reason === "paid_only"
-                ? "Video Studio is a paid feature — upgrade to a paid plan to render videos."
-                : `Monthly free limit of ${check.limit} videos reached. It resets on the 1st of next month — upgrade to a paid plan for unlimited videos.`,
+                ? t("video.paidFeatureFull")
+                : t("video.errMonthlyLimit", { limit: check.limit }),
           });
           return;
         }
@@ -3349,7 +3391,10 @@ export default function MotionStudio() {
         if (wouldExceedBudget(usedBytes, estimateRenderBytes(s.duration, s.bitrate))) {
           setJob({
             status: "failed",
-            error: `In-tab video budget (${formatBytes(BLOB_BUDGET_BYTES)}) is full — ${formatBytes(usedBytes)} already kept. Download or delete an older video first.`,
+            error: t("video.errBudgetFullJob", {
+              budget: formatBytes(BLOB_BUDGET_BYTES),
+              used: formatBytes(usedBytes),
+            }),
           });
           return;
         }
@@ -3361,17 +3406,17 @@ export default function MotionStudio() {
           ? await new Promise<HTMLImageElement>((resolve, reject) => {
               const im = new Image();
               im.onload = () => resolve(im);
-              im.onerror = () => reject(new Error("The queued image could not be read."));
+              im.onerror = () => reject(new Error(t("video.errQueuedImage")));
               im.src = job.imageDataUrl;
             })
           : null;
         if (!img && !isProceduralStyle(s.template)) {
-          throw new Error("The queued image could not be read.");
+          throw new Error(t("video.errQueuedImage"));
         }
         // CH-53: a queued job below the 30 s floor can never render —
         // the queue is the last gate before the export.
         if (s.duration < MIN_EXPORT_DURATION_SEC) {
-          setJob({ status: "failed", error: "Minimum duration is 30 seconds" });
+          setJob({ status: "failed", error: t("video.errMinDuration") });
           return;
         }
         // CH-19: MOV can never be queued (the picker disables it), but
@@ -3390,9 +3435,9 @@ export default function MotionStudio() {
         const octx = off.getContext("2d");
         const previewCanvas = canvasRef.current;
         const pctx = previewCanvas?.getContext("2d") ?? null;
-        if (!octx) throw new Error("This browser cannot render video.");
+        if (!octx) throw new Error(t("video.errCannotRender"));
         if (typeof MediaRecorder === "undefined" || !off.captureStream) {
-          throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
+          throw new Error(t("video.errCannotRecord"));
         }
         const mime =
           s.format === "mp4"
@@ -3420,7 +3465,7 @@ export default function MotionStudio() {
             ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.bitrate * 1_000_000 })
             : new MediaRecorder(stream);
         } catch {
-          throw new Error("Sorry — this browser cannot record video. Please try Chrome or Edge.");
+          throw new Error(t("video.errCannotRecord"));
         }
         recorderRef.current = recorder;
         // CH-46: the flush is measured, not assumed — onstop AND the
@@ -3509,7 +3554,7 @@ export default function MotionStudio() {
         if (!verification.passed) {
           setJob({
             status: "incomplete",
-            error: `Verification failed: ${verification.failures.join(" ")}`,
+            error: t("video.errVerificationFailed", { failures: verification.failures.join(" ") }),
           });
           return;
         }
@@ -3544,10 +3589,10 @@ export default function MotionStudio() {
         setJob({
           status: "failed",
           error: aborted
-            ? "Render cancelled — no video was saved."
+            ? t("video.errRenderCancelled")
             : e instanceof Error
               ? e.message
-              : "Rendering failed.",
+              : t("video.errRenderFailed"),
         });
       } finally {
         // CH-30: cancel releases everything — stop the recorder, stop
@@ -3587,9 +3632,9 @@ export default function MotionStudio() {
   }, [jobs, runJob]);
 
 
-  const visibleTemplates = TEMPLATES.filter((t) => {
+  const visibleTemplates = TEMPLATES.filter((tpl) => {
     const q = search.trim().toLowerCase();
-    return !q || t.name.toLowerCase().includes(q) || t.desc.toLowerCase().includes(q);
+    return !q || tpl.name.toLowerCase().includes(q) || t(tpl.descKey).toLowerCase().includes(q);
   });
   const activeKey = gemini.keys.find((k) => k.id === gemini.activeId);
   const selectedTemplate = TEMPLATES.find((t) => t.id === style);
@@ -3607,24 +3652,22 @@ export default function MotionStudio() {
     <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate text-slate-100 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3 sm:px-6">
         <div>
-          <p className="text-sm font-bold text-white">Video Studio</p>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Runs entirely in your browser. Your image is never uploaded — and the video is made by the motion engine, not AI.
-          </p>
+          <p className="text-sm font-bold text-white">{t("video.toolbarTitle")}</p>
+          <p className="mt-0.5 text-xs text-slate-400">{t("video.toolbarSubtitle")}</p>
         </div>
         <span
           className={`rounded-full px-3 py-1 text-xs font-semibold ${
             isRendering ? "bg-cyan/20 text-cyan" : "bg-slate-800 text-slate-300"
           }`}
         >
-          {isRendering ? "● Rendering…" : "Standby"}
+          {isRendering ? t("video.statusRendering") : t("video.statusStandby")}
         </span>
       </div>
 
       {/* Mode switch: Classic Studio vs Image-to-Motion (owner, 2026-12-06).
           The new mode lives INSIDE Video Studio — same page, same paid-only
           gate — it is not a separate tool or menu entry. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate px-4 py-2 sm:px-6" role="tablist" aria-label="Video Studio mode">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate px-4 py-2 sm:px-6" role="tablist" aria-label={t("video.modeLabel")}>
         <button
           type="button"
           role="tab"
@@ -3634,7 +3677,7 @@ export default function MotionStudio() {
             studioMode === "classic" ? "bg-cyan text-white" : "border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
           }`}
         >
-          Classic Studio
+          {t("video.modeClassic")}
         </button>
         <button
           type="button"
@@ -3645,12 +3688,10 @@ export default function MotionStudio() {
             studioMode === "image-to-motion" ? "bg-emerald-500 text-white" : "border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
           }`}
         >
-          ✦ Image-to-Motion <span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px]">NEW</span>
+          {t("video.modeImageToMotion")}{" "}<span className="ml-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px]">{t("video.modeNewBadge")}</span>
         </button>
         <span className="text-xs text-slate-400">
-          {studioMode === "image-to-motion"
-            ? "AI reads your image, plans the motion, and the engine draws it — 4 categories."
-            : "Camera motion and animation templates for your still image."}
+          {studioMode === "image-to-motion" ? t("video.modeItmDesc") : t("video.modeClassicDesc")}
         </span>
       </div>
 
@@ -3666,7 +3707,7 @@ export default function MotionStudio() {
       >
         {/* ---------- LEFT: upload, key pool, templates ---------- */}
         <div>
-          <p className="text-sm font-semibold text-white">Upload Files</p>
+          <p className="text-sm font-semibold text-white">{t("video.uploadFiles")}</p>
           <div
             role="button"
             tabIndex={0}
@@ -3683,11 +3724,8 @@ export default function MotionStudio() {
             onPaste={onPaste}
             className="mt-2 cursor-pointer rounded-xl border border-dashed border-slate-600 bg-slate px-4 py-8 text-center hover:border-cyan"
           >
-            <p className="text-sm font-semibold text-slate-200">Drag image here, or click to browse</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Supports JPG, PNG, WebP — or a reference video (MP4/WebM): Gemini samples frames across it and the engine
-              redraws its motion.
-            </p>
+            <p className="text-sm font-semibold text-slate-200">{t("video.dropHint")}</p>
+            <p className="mt-1 text-xs text-slate-500">{t("video.dropSupport")}</p>
             <input
               id="vs-file-input"
               type="file"
@@ -3702,14 +3740,12 @@ export default function MotionStudio() {
           </div>
           {hasImage && (
             <p className="mt-2 text-xs text-slate-400">
-              Loaded: {imageName}
+              {t("video.loaded", { name: imageName })}
               {sourceSize ? ` (${sourceSize.w} × ${sourceSize.h})` : ""}
             </p>
           )}
           {videoRefName && !hasImage && (
-            <p className="mt-2 text-xs text-slate-400">
-              Reference video: {videoRefName} — frames sampled for motion timing.
-            </p>
+            <p className="mt-2 text-xs text-slate-400">{t("video.refVideo", { name: videoRefName })}</p>
           )}
           {/* CH-25 — sampler note: dark-source brightening / identical
               frames from the last video reference sample. */}
@@ -3723,14 +3759,14 @@ export default function MotionStudio() {
               onClick={pasteFromClipboard}
               className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
             >
-              Paste Image
+              {t("video.pasteImage")}
             </button>
             <button
               type="button"
               onClick={useRandomImage}
               className="flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
             >
-              Random Image
+              {t("video.randomImage")}
             </button>
           </div>
 
@@ -3739,33 +3775,34 @@ export default function MotionStudio() {
             <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
               {matching ? (
                 <>
-                  <p className="text-sm font-semibold text-slate-200">✦ Matching your reference…</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    Usually a few seconds — if it can&apos;t be read in time, Zoom + Pan is used on your photo instead.
-                  </p>
+                  <p className="text-sm font-semibold text-slate-200">{t("video.matchingTitle")}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{t("video.matchingHint")}</p>
                 </>
               ) : referenceLook ? (
                 <>
-                  <p className="text-sm font-semibold text-slate-200">✦ Reference match</p>
+                  <p className="text-sm font-semibold text-slate-200">{t("video.matchTitle")}</p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                    Reference looks like{" "}
+                    {t("video.refLooksLike")}{" "}
                     {referenceLook.subject === "other"
-                      ? "a photo"
+                      ? t("video.refSubjectPhoto")
                       : referenceLook.subject === "festive"
-                        ? "a festive photo"
-                        : `a ${referenceLook.subject.replace("-", " ")}`}{" "}
+                        ? t("video.refSubjectFestive")
+                        : t("video.refSubjectGeneric", {
+                            subject: referenceLook.subject.replace("-", " "),
+                          })}{" "}
                     — {referenceLook.summary}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    Using: {TEMPLATES.find((t) => t.id === style)?.name ?? style} • {duration}s
-                    {referenceLook.palette.length > 0 && style === "finchart" ? " • bar colours taken from your reference" : ""}
+                    {t("video.refUsing", {
+                      name: TEMPLATES.find((t) => t.id === style)?.name ?? style,
+                      duration,
+                    })}
+                    {referenceLook.palette.length > 0 && style === "finchart" ? t("video.refBarColours") : ""}
                     {style === "reference" && referenceLook.elements
-                      ? ` • ${referenceLook.elements} observed elements animate with the reference timing`
+                      ? t("video.refElements", { count: referenceLook.elements })
                       : ""}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                    Gemini only observes the reference — the video itself is drawn by the motion engine.
-                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">{t("video.refGeminiNote")}</p>
                   {/* CH-24 — auto-analysis notice + revert: what the
                       match picked and why, with Keep / revert. A
                       failed or timed-out match never shows this —
@@ -3775,8 +3812,11 @@ export default function MotionStudio() {
                   {autoNotice && (
                     <div className="mt-2 rounded-lg border border-cyan-800 bg-cyan-950/40 px-3 py-2">
                       <p className="text-xs leading-relaxed text-cyan-100">
-                        Auto: {TEMPLATES.find((t) => t.id === autoNotice.template)?.name ?? autoNotice.template} —{" "}
-                        {autoNotice.reason}.{autoNotice.durationNote}
+                        {t("video.autoNotice", {
+                          name: TEMPLATES.find((t) => t.id === autoNotice.template)?.name ?? autoNotice.template,
+                          reason: autoNotice.reason,
+                        })}
+                        {autoNotice.durationNote}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <button
@@ -3784,14 +3824,14 @@ export default function MotionStudio() {
                           onClick={() => setAutoNotice(null)}
                           className="rounded-lg bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
                         >
-                          Keep
+                          {t("video.keep")}
                         </button>
                         <button
                           type="button"
                           onClick={revertAutoMatch}
                           className="rounded-lg border border-slate-600 bg-slate-900 px-3 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800"
                         >
-                          Use my previous template
+                          {t("video.usePreviousTemplate")}
                         </button>
                       </div>
                     </div>
@@ -3801,13 +3841,12 @@ export default function MotionStudio() {
                     onClick={clearReferenceLook}
                     className="mt-2 rounded-lg border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700"
                   >
-                    Clear match — use my own template choice
+                    {t("video.clearMatch")}
                   </button>
                 </>
               ) : (
                 <p className="text-xs leading-relaxed text-slate-400">
-                  {matchNote ||
-                    "Upload a reference image and Gemini will observe it and pick the template that matches its look."}
+                  {matchNote || t("video.matchDefault")}
                 </p>
               )}
             </div>
@@ -3817,9 +3856,12 @@ export default function MotionStudio() {
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-slate-200">
-                Gemini Key Pool ({gemini.keys.length} {gemini.keys.length === 1 ? "Key" : "Keys"})
+                {t("video.keyPoolTitle")} ({gemini.keys.length}{" "}
+                {gemini.keys.length === 1 ? t("video.keySingular") : t("video.keysPlural")})
                 {activeKey ? (
-                  <span className="ml-2 font-normal text-slate-400">• Active: {maskKey(activeKey.key)}</span>
+                  <span className="ml-2 font-normal text-slate-400">
+                    {t("video.keyActive", { key: maskKey(activeKey.key) })}
+                  </span>
                 ) : null}
               </p>
               <button
@@ -3831,13 +3873,10 @@ export default function MotionStudio() {
                     : "rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-800"
                 }
               >
-                {gemini.keySaved ? "Gemini Ready ✓" : "Set Gemini key"}
+                {gemini.keySaved ? t("video.geminiReady") : t("video.setGeminiKey")}
               </button>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              The same keys you manage on the Metadata page. Add as many of your own keys as you like — generation uses the
-              Active key and switches on quota.
-            </p>
+            <p className="mt-1 text-xs text-slate-500">{t("video.keyPoolNote")}</p>
           </div>
           <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyOpen} onClose={() => setKeyOpen(false)} />
 
@@ -3849,33 +3888,30 @@ export default function MotionStudio() {
               disabled={!hasImage || suggesting || isRendering}
               className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
-              {suggesting ? "Asking Gemini…" : "✦ Suggest motion with Gemini"}
+              {suggesting ? t("video.suggesting") : t("video.suggestButton")}
             </button>
-            <p className="mt-2 text-xs leading-relaxed text-slate-500">
-              Gemini looks at your image and suggests the best motion style and length. The video itself is still made by the
-              motion engine — Gemini only suggests. Uses your own key from the pool above.
-            </p>
+            <p className="mt-2 text-xs leading-relaxed text-slate-500">{t("video.suggestNote")}</p>
             {suggestion && <p className="mt-2 rounded-lg bg-slate px-3 py-2 text-xs leading-relaxed text-slate-300">{suggestion}</p>}
           </div>
 
           {/* Animation Templates */}
           <div className="mt-6">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-white">Animation Templates</p>
+              <p className="text-sm font-semibold text-white">{t("video.templatesTitle")}</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{TEMPLATES.length}</span>
             </div>
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search templates by name or style…"
-              aria-label="Search templates"
+              placeholder={t("video.searchPlaceholder")}
+              aria-label={t("video.searchLabel")}
               className="mt-2 w-full rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
             />
             <div className="mt-2 flex gap-2">
               {(["all", "canvas", "presets"] as Filter[]).map((f) => (
                 <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={chip(filter === f)}>
-                  {f === "all" ? "All" : f === "canvas" ? "Canvas" : "Presets"}
+                  {f === "all" ? t("video.filterAll") : f === "canvas" ? t("video.filterCanvas") : t("video.filterPresets")}
                 </button>
               ))}
               <button
@@ -3883,65 +3919,65 @@ export default function MotionStudio() {
                 onClick={randomTemplate}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
               >
-                Random
+                {t("video.random")}
               </button>
               <button
                 type="button"
                 onClick={regenerateTemplate}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700"
               >
-                ↻ Another version
+                {t("video.anotherVersion")}
               </button>
             </div>
             {randomNote && <p className="mt-2 text-xs leading-relaxed text-slate-400">{randomNote}</p>}
 
             {filter !== "presets" && (
               <div className="mt-3 grid grid-cols-2 gap-2">
-                {visibleTemplates.map((t) => {
+                {visibleTemplates.map((tpl) => {
                   // CH-22: "photo not used" badge on the photo-discarding
                   // templates while a photo is loaded — picking one asks
                   // for a one-line confirm (pickTemplate).
-                  const ts = scoreTemplate(t.id, scoreInput);
+                  const ts = scoreTemplate(tpl.id, scoreInput);
                   const discardsPhoto = hasImage && !ts.photoUsed;
                   return (
                     <button
-                      key={t.id}
+                      key={tpl.id}
                       type="button"
-                      onClick={() => pickTemplate(t.id)}
-                      aria-pressed={style === t.id}
+                      onClick={() => pickTemplate(tpl.id)}
+                      aria-pressed={style === tpl.id}
                       className={`rounded-xl border p-3 text-left ${
-                        style === t.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate hover:border-slate-600"
+                        style === tpl.id ? "border-cyan bg-cyan/10" : "border-slate-800 bg-slate hover:border-slate-600"
                       }`}
                     >
-                      <p className="text-sm font-semibold text-white">{t.name}</p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-400">{t.desc}</p>
+                      <p className="text-sm font-semibold text-white">{tpl.name}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-400">{t(tpl.descKey)}</p>
                       <span className="mt-2 inline-block rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                        Canvas
+                        {t("video.canvasBadge")}
                       </span>
                       {discardsPhoto && (
                         <span className="ml-1 mt-2 inline-block rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                          Photo not used
+                          {t("video.photoNotUsed")}
                         </span>
                       )}
                     </button>
                   );
                 })}
                 {visibleTemplates.length === 0 && (
-                  <p className="col-span-2 text-xs text-slate-500">No template matches “{search}”.</p>
+                  <p className="col-span-2 text-xs text-slate-500">{t("video.noTemplateMatch", { search })}</p>
                 )}
               </div>
             )}
 
             {filter !== "canvas" && (
               <div className="mt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Your presets</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("video.presetsTitle")}</p>
                 <div className="mt-2 flex gap-2">
                   <input
                     type="text"
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
-                    placeholder="Preset name, e.g. Slow product zoom"
-                    aria-label="Preset name"
+                    placeholder={t("video.presetPlaceholder")}
+                    aria-label={t("video.presetNameLabel")}
                     className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                   />
                   <button
@@ -3949,14 +3985,11 @@ export default function MotionStudio() {
                     onClick={savePreset}
                     className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-700"
                   >
-                    Save Preset
+                    {t("video.savePreset")}
                   </button>
                 </div>
                 {presets.length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">
-                    No presets saved yet — set a motion, duration, frame rate and resolution, then save it here. Presets stay in
-                    this browser.
-                  </p>
+                  <p className="mt-2 text-xs text-slate-500">{t("video.noPresets")}</p>
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {presets.map((p) => (
@@ -3971,10 +4004,10 @@ export default function MotionStudio() {
                         <button
                           type="button"
                           onClick={() => persistPresets(presets.filter((x) => x.id !== p.id))}
-                          aria-label={`Delete preset ${p.name}`}
+                          aria-label={t("video.deletePresetLabel", { name: p.name })}
                           className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-400 hover:border-red-400/60 hover:text-red-300"
                         >
-                          Delete
+                          {t("video.delete")}
                         </button>
                       </li>
                     ))}
@@ -3991,12 +4024,12 @@ export default function MotionStudio() {
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold text-white">
               <span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />
-              LIVE PREVIEW
+              {t("video.livePreview")}
             </p>
-            <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">{duration}s loop</span>
+            <span className="rounded-full bg-cyan/20 px-2 py-0.5 text-xs font-semibold text-cyan">{t("video.loopChip", { duration })}</span>
             {selectedTemplate && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">{selectedTemplate.name}</span>}
-            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate p-1" aria-label="Frame ratio">
-              <span className="px-2 text-xs font-semibold text-slate-400">Frame</span>
+            <div className="ml-auto flex items-center gap-1 rounded-lg border border-slate-700 bg-slate p-1" aria-label={t("video.frameRatioLabel")}>
+              <span className="px-2 text-xs font-semibold text-slate-400">{t("video.frameLabel")}</span>
               {(["16:9", "9:16", "1:1", "4:5"] as Ratio[]).map((r) => (
                 <button key={r} type="button" onClick={() => setRatio(r)} aria-pressed={ratio === r} className={chip(ratio === r)}>
                   {r}
@@ -4012,7 +4045,7 @@ export default function MotionStudio() {
               height={previewDims.h}
               className="mx-auto block h-auto max-h-[520px] w-auto max-w-full"
               style={{ transform: `scale(${previewZoom / 100})`, transformOrigin: "center top" }}
-              aria-label="Motion video preview"
+              aria-label={t("video.previewAria")}
             />
             {/* CH-28 — no-image guard: a camera style with no photo
                 shows the guard message over the preview instead of a
@@ -4022,14 +4055,12 @@ export default function MotionStudio() {
                 data-testid="no-image-guard"
                 className="absolute inset-0 flex items-center justify-center bg-black/60 px-6 text-center"
               >
-                <p className="text-sm font-semibold text-slate-100">{NO_IMAGE_MESSAGE}</p>
+                <p className="text-sm font-semibold text-slate-100">{t("video.noImage")}</p>
               </div>
             )}
           </div>
           {!hasImage && isProceduralStyle(style) && (
-            <p className="mt-2 text-sm text-slate-400">
-              No photo needed — this background is drawn by the motion engine. Add a photo to place it over the background.
-            </p>
+            <p className="mt-2 text-sm text-slate-400">{t("video.noPhotoProcedural")}</p>
           )}
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -4039,18 +4070,18 @@ export default function MotionStudio() {
               disabled={(!hasImage && !isProceduralStyle(style)) || isRendering}
               className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
             >
-              {playing ? "Pause preview" : "Play preview"}
+              {playing ? t("video.pausePreview") : t("video.playPreview")}
             </button>
             <div className="min-w-0 flex-1">
               <div className="h-2 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
                 <div className="h-full bg-cyan" style={{ width: `${Math.round(progress * 100)}%` }} />
               </div>
               <p className="mt-1 text-xs text-slate-400">
-                {(progress * duration).toFixed(1)}s / {duration}s loop
+                {t("video.previewProgress", { played: (progress * duration).toFixed(1), total: duration })}
               </p>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-400">
-              Preview zoom
+              {t("video.previewZoom")}
               <input
                 type="range"
                 min={50}
@@ -4058,7 +4089,7 @@ export default function MotionStudio() {
                 step={5}
                 value={previewZoom}
                 onChange={(e) => setPreviewZoom(Number(e.target.value))}
-                aria-label="Preview zoom"
+                aria-label={t("video.previewZoom")}
                 className="w-24 accent-cyan"
               />
               {previewZoom}%
@@ -4068,7 +4099,7 @@ export default function MotionStudio() {
           {/* Export to Video */}
           <div className="mt-6 rounded-xl border border-slate-800 bg-slate p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-bold text-white">Export to Video</p>
+              <p className="text-sm font-bold text-white">{t("video.exportTitle")}</p>
               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
                 {format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"} • {exportDims.w} × {exportDims.h} • {fps} FPS • {duration}s
               </span>
@@ -4077,7 +4108,8 @@ export default function MotionStudio() {
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Duration (seconds) <span className="ml-1 normal-case text-rose-300">Min 30s</span>
+                  {t("video.durationLabel")}{" "}
+                  <span className="ml-1 normal-case text-rose-300">{t("video.minDuration")}</span>
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {DURATIONS.map((d) => (
@@ -4087,7 +4119,7 @@ export default function MotionStudio() {
                   ))}
                 </div>
                 <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
-                  Custom:
+                  {t("video.customLabel")}
                   <input
                     type="number"
                     min={30}
@@ -4097,20 +4129,20 @@ export default function MotionStudio() {
                       const v = parseInt(e.target.value, 10);
                       if (!Number.isNaN(v)) requestDuration(v);
                     }}
-                    aria-label="Custom duration in seconds"
+                    aria-label={t("video.customDurationAria")}
                     className="w-20 rounded-lg border border-slate-700 bg-slate px-2 py-1 text-sm text-slate-100"
                   />
-                  seconds (30–120)
+                  {t("video.customSeconds")}
                 </label>
                 {durationError && <p className="mt-1 text-xs font-medium text-red-300">{durationError}</p>}
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Resolution (tier)</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("video.resolutionLabel")}</p>
                 <select
                   value={resolution}
                   onChange={(e) => setResolution(e.target.value as Resolution)}
-                  aria-label="Export resolution tier"
+                  aria-label={t("video.resolutionAria")}
                   className="mt-2 w-full rounded-lg border border-slate-700 bg-slate px-3 py-2 text-sm text-slate-100"
                 >
                   {RESOLUTIONS.map((r) => (
@@ -4120,27 +4152,25 @@ export default function MotionStudio() {
                   ))}
                 </select>
                 <p className="mt-1 text-xs text-slate-500">
-                  Output: {exportDims.w} × {exportDims.h} ({ratio})
+                  {t("video.outputLine", { w: exportDims.w, h: exportDims.h, ratio })}
                   {!can4k && hasImage && sourceSize
-                    ? ` — 4K needs a source of at least 1920 × 1080 (yours is ${sourceSize.w} × ${sourceSize.h}).`
+                    ? t("video.fourKNeedsSource", { w: sourceSize.w, h: sourceSize.h })
                     : ""}
-                  {!can4k && !hasImage && !isProceduralStyle(style)
-                    ? " — 4K unlocks with a source of at least 1920 × 1080, or a procedural background."
-                    : ""}
+                  {!can4k && !hasImage && !isProceduralStyle(style) ? t("video.fourKUnlocks") : ""}
                 </p>
                 {resolution === "4k" && (
                   <p className="mt-1 text-xs text-slate-400">
                     {probeBusy
-                      ? "Measuring this machine for 4K…"
+                      ? t("video.measuring4k")
                       : probe && probe.key === probeKey
                         ? probe.summary
-                        : "4K probe runs when the render is configured."}
+                        : t("video.probe4kIdle")}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Framerate</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("video.framerateLabel")}</p>
                 <div className="mt-2 flex gap-2">
                   {([30, 60] as const).map((f) => (
                     <button key={f} type="button" onClick={() => setFps(f)} aria-pressed={fps === f} className={bigBtn(fps === f)}>
@@ -4151,21 +4181,21 @@ export default function MotionStudio() {
                 {fps === 60 && (
                   <p className="mt-1 text-xs text-slate-400">
                     {probeBusy
-                      ? "Measuring this machine for 60 FPS…"
+                      ? t("video.measuring60")
                       : probe && probe.key === probeKey
                         ? probe.summary
-                        : "60 FPS probe runs when the render is configured."}
+                        : t("video.probe60Idle")}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Format</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("video.formatLabel")}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={!movAvailability.available}
-                    title={movAvailability.available ? "Export as a real QuickTime MOV file." : movAvailability.reason}
+                    title={movAvailability.available ? t("video.movTitle") : movAvailability.reason}
                     onClick={() => {
                       formatTouchedRef.current = true;
                       setFormat("mov");
@@ -4173,16 +4203,12 @@ export default function MotionStudio() {
                     aria-pressed={format === "mov"}
                     className={`${bigBtn(format === "mov")} disabled:cursor-not-allowed disabled:opacity-40`}
                   >
-                    MOV (QT){!movAvailability.available ? " — not yet available" : ""}
+                    MOV (QT){!movAvailability.available ? t("video.notYetAvailable") : ""}
                   </button>
                   <button
                     type="button"
                     disabled={!mp4Supported}
-                    title={
-                      mp4Supported
-                        ? undefined
-                        : "This browser cannot record MP4 — it can only record WebM, so MP4 stays off here."
-                    }
+                    title={mp4Supported ? undefined : t("video.mp4Unavailable")}
                     onClick={() => {
                       formatTouchedRef.current = true;
                       setFormat("mp4");
@@ -4205,7 +4231,7 @@ export default function MotionStudio() {
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  WebM records in any browser. MP4 is the default where this browser can record it.
+                  {t("video.formatNote")}
                   {!movAvailability.available && movAvailability.reason ? ` MOV: ${movAvailability.reason}` : ""}
                 </p>
               </div>
@@ -4213,7 +4239,7 @@ export default function MotionStudio() {
 
             <div className="mt-5">
               <label className="flex items-center justify-between gap-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Quality level ({qualityMbps} Mbps bitrate)
+                {t("video.qualityLabel", { bitrate: qualityMbps })}
               </label>
               <input
                 type="range"
@@ -4222,10 +4248,10 @@ export default function MotionStudio() {
                 step={1}
                 value={qualityMbps}
                 onChange={(e) => setQualityMbps(Number(e.target.value))}
-                aria-label="Video quality in megabits per second"
+                aria-label={t("video.qualityAria")}
                 className="mt-2 w-full accent-cyan"
               />
-              <p className="text-xs text-slate-500">Higher bitrate = sharper video, bigger file.</p>
+              <p className="text-xs text-slate-500">{t("video.qualityNote")}</p>
             </div>
 
             {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-300">{error}</p>}
@@ -4236,13 +4262,18 @@ export default function MotionStudio() {
             {probeWarns && !decidedAnyway && probe && (
               <div className="mt-4 rounded-xl border border-amber-400/60 bg-amber-400/10 p-4">
                 <p className="text-sm font-bold text-amber-200">
-                  This machine may struggle with {probe.fps} FPS{resolution === "4k" ? " at 4K" : ""} — measured, not guessed
+                  {resolution === "4k"
+                    ? t("video.probeWarnTitle4k", { fps: probe.fps })
+                    : t("video.probeWarnTitle", { fps: probe.fps })}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-amber-100/90">{probe.summary}</p>
                 <p className="mt-1 text-xs leading-relaxed text-amber-100/90">
-                  Median draw {probe.medianDrawMs.toFixed(1)} ms/frame (slot is {probe.slotMs.toFixed(1)} ms) — the render would
-                  take about {Math.round(probe.estimatedWallSec)}s of wall-clock for a {probe.durationSec}s clip. The file itself
-                  would still be the full length; only the wait grows.
+                  {t("video.probeWarnDetail", {
+                    median: probe.medianDrawMs.toFixed(1),
+                    slot: probe.slotMs.toFixed(1),
+                    wall: Math.round(probe.estimatedWallSec),
+                    duration: probe.durationSec,
+                  })}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -4250,7 +4281,7 @@ export default function MotionStudio() {
                     onClick={() => chooseProbeAction("render-anyway")}
                     className="rounded-lg bg-amber-400 px-4 py-2 text-xs font-bold text-amber-950 hover:bg-amber-300"
                   >
-                    Render anyway
+                    {t("video.renderAnyway")}
                   </button>
                   {fps === 60 && (
                     <button
@@ -4258,7 +4289,7 @@ export default function MotionStudio() {
                       onClick={() => chooseProbeAction("switch-30")}
                       className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
                     >
-                      Switch to 30 FPS
+                      {t("video.switch30")}
                     </button>
                   )}
                   {resolution === "4k" && (
@@ -4267,7 +4298,7 @@ export default function MotionStudio() {
                       onClick={() => chooseProbeAction("retry-1440p")}
                       className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
                     >
-                      Retry at 1440p (2K)
+                      {t("video.retry1440")}
                     </button>
                   )}
                   {(resolution === "4k" || resolution === "1440p") && (
@@ -4276,7 +4307,7 @@ export default function MotionStudio() {
                       onClick={() => chooseProbeAction("retry-1080p")}
                       className="rounded-lg border border-amber-400/60 bg-slate-900 px-4 py-2 text-xs font-semibold text-amber-100 hover:bg-slate-800"
                     >
-                      Retry at 1080p
+                      {t("video.retry1080")}
                     </button>
                   )}
                   <button
@@ -4285,17 +4316,20 @@ export default function MotionStudio() {
                     disabled={probeBusy}
                     className="rounded-lg border border-slate-600 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
                   >
-                    {probeBusy ? "Measuring…" : "Re-run probe"}
+                    {probeBusy ? t("video.measuring") : t("video.rerunProbe")}
                   </button>
                 </div>
-                <p className="mt-2 text-[11px] text-amber-100/60">Your choice is recorded in this browser for these settings.</p>
+                <p className="mt-2 text-[11px] text-amber-100/60">{t("video.probeChoiceNote")}</p>
               </div>
             )}
             {decidedAnyway && probe && probeApplies && (
               <p className="mt-4 rounded-md bg-slate-800 px-3 py-2 text-xs text-slate-300">
-                Probe said {probe.rating === "not-sustainable" ? "not sustainable" : "slow but possible"} for these settings — you
-                chose “Render anyway” ({probe.medianDrawMs.toFixed(1)} ms/frame measured). The render will take about{" "}
-                {Math.round(probe.estimatedWallSec)}s of wall-clock.
+                {t("video.probeDecided", {
+                  rating:
+                    probe.rating === "not-sustainable" ? t("video.ratingNotSustainable") : t("video.ratingSlow"),
+                  median: probe.medianDrawMs.toFixed(1),
+                  wall: Math.round(probe.estimatedWallSec),
+                })}
               </p>
             )}
 
@@ -4305,19 +4339,16 @@ export default function MotionStudio() {
               disabled={!hasImage && !isProceduralStyle(style)}
               className="mt-5 w-full rounded-xl bg-cyan px-5 py-4 text-base font-bold text-white hover:bg-cyan-dark disabled:opacity-50"
             >
-              ▶  Start Render
+              {t("video.startRender")}
             </button>
-            <p className="mt-2 text-xs text-slate-500">
-              Renders run one at a time, in order. Keep this tab visible while rendering. Each video downloads directly when
-              its render finishes.
-            </p>
+            <p className="mt-2 text-xs text-slate-500">{t("video.renderNote")}</p>
             {/* Free-plan video usage — Video Studio is paid-only, so a
                 Free user sees the paid notice, never a monthly count. */}
             {videoQuota.isFree && (
               <p className="mt-2 text-xs text-slate-400">
-                Video Studio is a paid feature —{" "}
+                {t("video.paidFeaturePrefix")}{" "}
                 <Link href="/pricing" className="font-semibold text-cyan hover:underline">
-                  upgrade to a paid plan to render videos →
+                  {t("video.paidFeatureLink")}
                 </Link>
               </p>
             )}
@@ -4325,21 +4356,24 @@ export default function MotionStudio() {
             {/* Render Queue System (Sequential) */}
             <div className="mt-5 rounded-xl border border-slate-800 bg-slate p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-300">Render Queue System (Sequential)</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-300">{t("video.queueTitle")}</p>
                 <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
-                  {activeCount}/1 active{queuedCount > 0 ? ` • ${queuedCount} queued` : ""}
+                  {t("video.queueActive", { active: activeCount })}
+                  {queuedCount > 0 ? t("video.queueQueued", { queued: queuedCount }) : ""}
                 </span>
               </div>
               {/* CH-30 — in-tab video budget: videos kept in this tab
                   (their blobs) against the 500 MB budget. */}
               <p data-testid="blob-budget" className="mt-2 text-xs text-slate-400">
-                Videos kept in this tab:{" "}
-                {jobs.filter((j) => j.blob).length} •{" "}
-                {formatBytes(jobs.reduce((n, j) => n + (j.blob?.size ?? 0), 0))} / {formatBytes(BLOB_BUDGET_BYTES)} • at most{" "}
-                {MAX_LIVE_OBJECT_URLS} live downloads
+                {t("video.blobBudget", {
+                  count: jobs.filter((j) => j.blob).length,
+                  used: formatBytes(jobs.reduce((n, j) => n + (j.blob?.size ?? 0), 0)),
+                  budget: formatBytes(BLOB_BUDGET_BYTES),
+                  max: MAX_LIVE_OBJECT_URLS,
+                })}
               </p>
               {jobs.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">No renders in queue. Click Start Render to begin rendering.</p>
+                <p className="mt-2 text-xs text-slate-500">{t("video.queueEmpty")}</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {jobs.map((job) => (
@@ -4360,16 +4394,16 @@ export default function MotionStudio() {
                           }`}
                         >
                           {job.verifying
-                            ? "Measuring…"
+                            ? t("video.measuring")
                             : job.status === "rendering"
-                              ? `Rendering… ${Math.round(job.progress * 100)}%`
+                              ? t("video.jobRendering", { pct: Math.round(job.progress * 100) })
                               : job.status === "done"
-                                ? "Done ✓"
+                                ? t("video.jobDone")
                                 : job.status === "failed"
-                                  ? "Failed"
+                                  ? t("video.jobFailed")
                                   : job.status === "incomplete"
-                                    ? "Incomplete"
-                                    : "Queued"}
+                                    ? t("video.jobIncomplete")
+                                    : t("video.jobQueued")}
                         </span>
                       </div>
                       {job.status === "rendering" && (
@@ -4381,9 +4415,18 @@ export default function MotionStudio() {
                           settings: what this job renders, fixed at
                           queue time, whatever the controls say now. */}
                       <p data-testid="job-settings" className="mt-1 text-xs text-slate-400">
-                        Queued with: {TEMPLATES.find((t) => t.id === job.settings.template)?.name ?? job.settings.template} •{" "}
-                        {job.settings.duration}s • {job.settings.fps} FPS • {job.settings.tier} • {job.settings.ratio} •{" "}
-                        {job.settings.format.toUpperCase()} • {job.settings.bitrate} Mbps • {job.settings.w}×{job.settings.h}
+                        {t("video.jobSettings", {
+                          template:
+                            TEMPLATES.find((t) => t.id === job.settings.template)?.name ?? job.settings.template,
+                          duration: job.settings.duration,
+                          fps: job.settings.fps,
+                          tier: job.settings.tier,
+                          ratio: job.settings.ratio,
+                          format: job.settings.format.toUpperCase(),
+                          bitrate: job.settings.bitrate,
+                          w: job.settings.w,
+                          h: job.settings.h,
+                        })}
                       </p>
                       {/* CH-30 — cancel a rendering or queued job. */}
                       {(job.status === "rendering" || job.status === "queued") && (
@@ -4394,25 +4437,39 @@ export default function MotionStudio() {
                             onClick={() => cancelJob(job.id)}
                             className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
                           >
-                            Cancel render
+                            {t("video.cancelRender")}
                           </button>
                         </div>
                       )}
                       {job.error && <p className="mt-1 text-xs font-medium text-red-300">{job.error}</p>}
                       {job.verifying && (
-                        <p className="mt-1 text-xs text-cyan">Measuring the exported file — duration, frame rate, frames and resolution…</p>
+                        <p className="mt-1 text-xs text-cyan">{t("video.verifyingFile")}</p>
                       )}
                       {/* CH-29: measured values from verification — never
                           the selected settings stated as fact. */}
                       {job.measured && (
                         <p className="mt-1 text-xs text-slate-400">
-                          Measured: {job.measured.durationSec !== null ? `${job.measured.durationSec.toFixed(2)} s` : "—"} (expected{" "}
-                          {job.measured.expectedDurationSec} s) •{" "}
-                          {job.measured.fpsMeasured !== null ? `${job.measured.fpsMeasured.toFixed(1)} FPS` : "fps not measured"} (selected{" "}
-                          {job.settings.fps} FPS) • frames {job.measured.framesEstimated ?? "—"} / {job.measured.framesExpected}
-                          {job.measured.framesEstimated !== null
-                            ? ` (${job.measured.framesEstimated - job.measured.framesExpected >= 0 ? "+" : ""}${job.measured.framesEstimated - job.measured.framesExpected})`
-                            : ""}{" "}
+                          {t("video.measuredDuration", {
+                            duration:
+                              job.measured.durationSec !== null ? job.measured.durationSec.toFixed(2) : "—",
+                            expected: job.measured.expectedDurationSec,
+                          })}{" "}
+                          •{" "}
+                          {job.measured.fpsMeasured !== null
+                            ? t("video.measuredFps", {
+                                fps: job.measured.fpsMeasured.toFixed(1),
+                                selected: job.settings.fps,
+                              })
+                            : t("video.measuredFpsMissing", { selected: job.settings.fps })}{" "}
+                          •{" "}
+                          {t("video.measuredFrames", {
+                            got: job.measured.framesEstimated ?? "—",
+                            expected: job.measured.framesExpected,
+                            diff:
+                              job.measured.framesEstimated !== null
+                                ? ` (${job.measured.framesEstimated - job.measured.framesExpected >= 0 ? "+" : ""}${job.measured.framesEstimated - job.measured.framesExpected})`
+                                : "",
+                          })}{" "}
                           • {job.measured.width ?? "—"}×{job.measured.height ?? "—"}
                           {job.measured.container !== "unknown" ? ` • ${job.measured.container.toUpperCase()} / ${job.measured.codec}` : ""}
                         </p>
@@ -4425,7 +4482,7 @@ export default function MotionStudio() {
                             onClick={() => retryJob(job)}
                             className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            {job.retryCount >= 1 ? "Retry used" : "Retry"}
+                            {job.retryCount >= 1 ? t("video.retryUsed") : t("video.retry")}
                           </button>
                           {downgradeDims(job) && (
                             <button
@@ -4433,7 +4490,7 @@ export default function MotionStudio() {
                               onClick={() => downgradeJob(job)}
                               className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
                             >
-                              Retry at {downgradeDims(job)!.label} ↓
+                              {t("video.retryAt", { tier: downgradeDims(job)!.label })}
                             </button>
                           )}
                         </div>
@@ -4445,7 +4502,7 @@ export default function MotionStudio() {
                             download={job.settings.format === "mp4" ? "team-it-motion-video.mp4" : "team-it-motion-video.webm"}
                             className="inline-block rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
                           >
-                            Download video ({job.settings.format === "mp4" ? ".mp4" : ".webm"}) ↓
+                            {t("video.downloadVideo", { ext: job.settings.format === "mp4" ? ".mp4" : ".webm" })}
                           </a>
                           <button
                             type="button"
@@ -4455,7 +4512,7 @@ export default function MotionStudio() {
                             }}
                             className="rounded-lg border border-red-900/60 bg-red-950/60 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-900/60"
                           >
-                            Delete
+                            {t("video.delete")}
                           </button>
                         </div>
                       )}
@@ -4467,11 +4524,10 @@ export default function MotionStudio() {
                             onClick={() => redownloadJob(job)}
                             className="rounded-lg bg-cyan px-4 py-2 text-xs font-semibold text-white hover:opacity-90"
                           >
-                            Re-download
+                            {t("video.redownload")}
                           </button>
                           <span className="text-xs text-slate-500">
-                            Download link expired (at most {MAX_LIVE_OBJECT_URLS} live downloads) — the video is still kept in this
-                            tab, re-download is free.
+                            {t("video.linkExpired", { max: MAX_LIVE_OBJECT_URLS })}
                           </span>
                           <button
                             type="button"
@@ -4481,7 +4537,7 @@ export default function MotionStudio() {
                             }}
                             className="rounded-lg border border-red-900/60 bg-red-950/60 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-900/60"
                           >
-                            Delete
+                            {t("video.delete")}
                           </button>
                         </div>
                       )}
@@ -4492,9 +4548,14 @@ export default function MotionStudio() {
             </div>
 
             <p className="mt-3 text-xs text-slate-500">
-              Export settings: {exportDims.w} × {exportDims.h} ({ratio}), {duration} seconds, {fps} FPS,{" "}
-              {format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM"} — the measured duration, frame rate, frame count and
-              resolution appear on each finished job card after verification. Check the file before you submit it anywhere.
+              {t("video.exportSettingsNote", {
+                w: exportDims.w,
+                h: exportDims.h,
+                ratio,
+                duration,
+                fps,
+                format: format === "mp4" ? "MP4" : format === "mov" ? "MOV" : "WebM",
+              })}
             </p>
           </div>
         </div>
