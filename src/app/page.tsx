@@ -11,6 +11,34 @@ import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
 import { T } from "@/lib/language";
 import { FAQS } from "@/lib/site";
+import { getSupabase } from "@/lib/supabase/client";
+
+/** Student counts are read LIVE on every visit (owner, 2026-12-08
+ *  ~18:42-18:43): as soon as the owner approves a student in the admin
+ *  panel, the homepage must show the new number. A static prerender
+ *  would freeze the counts at build time, so this page is dynamic. */
+export const dynamic = "force-dynamic";
+
+type StudentCounts = { online: number; offline: number; total: number };
+
+/** Approved students only — public.get_student_counts() returns just
+ *  the three numbers (no names, no personal data). Returns null when
+ *  Supabase is not configured, the SQL has not run yet, or the call
+ *  fails — the section is then hidden and the page never errors. */
+async function getStudentCounts(): Promise<StudentCounts | null> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const { data, error } = await supabase.rpc("get_student_counts");
+    if (error || !data) return null;
+    const online = Number((data as { online?: unknown }).online);
+    const offline = Number((data as { offline?: unknown }).offline);
+    if (!Number.isFinite(online) || !Number.isFinite(offline) || online < 0 || offline < 0) return null;
+    return { online, offline, total: online + offline };
+  } catch {
+    return null;
+  }
+}
 
 export const metadata: Metadata = {
   title: { absolute: "Video, Image, Metadata & Vector Tools for Creators | Team IT Creator Studio" },
@@ -32,7 +60,8 @@ const BENEFITS = [
   { tk: "home.benefit4Title", dk: "home.benefit4Desc" },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const counts = await getStudentCounts();
   return (
     <>
       <Hero
@@ -40,6 +69,33 @@ export default function HomePage() {
         subtitle={<T k="home.heroSubtitle" />}
         primaryHref="/pricing" primaryLabel={<T k="home.heroPrimary" />} secondaryHref="/features" secondaryLabel={<T k="home.heroSecondary" />}
       />
+
+      {/* Student counts (owner, 2026-12-08 ~18:42-18:43) — JUST the
+          numbers, approved students only: online, offline and total.
+          Hidden until supabase-student-counts.sql runs (getStudentCounts
+          returns null), so the page never errors before then. */}
+      {counts && (
+        <section className="bg-navy" aria-labelledby="students-title">
+          <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
+            <h2 id="students-title" className="text-center text-2xl font-bold text-white sm:text-3xl"><T k="home.studentsTitle" /></h2>
+            <p className="mt-2 text-center text-sm text-white/80"><T k="home.studentsDesc" /></p>
+            <div className="mx-auto mt-8 grid max-w-3xl gap-4 sm:grid-cols-3">
+              <div className="rounded-xl bg-white/10 px-6 py-6 text-center">
+                <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.online}</p>
+                <p className="mt-2 text-sm font-medium text-cyan"><T k="home.studentsOnline" /></p>
+              </div>
+              <div className="rounded-xl bg-white/10 px-6 py-6 text-center">
+                <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.offline}</p>
+                <p className="mt-2 text-sm font-medium text-cyan"><T k="home.studentsOffline" /></p>
+              </div>
+              <div className="rounded-xl bg-cyan px-6 py-6 text-center">
+                <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.total}</p>
+                <p className="mt-2 text-sm font-semibold text-white"><T k="home.studentsTotal" /></p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated

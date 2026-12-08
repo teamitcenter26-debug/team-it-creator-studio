@@ -2,9 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { NAV_LINKS, SITE_NAME } from "@/lib/site";
+import { NAV_GROUPS, NAV_LINKS, SITE_NAME } from "@/lib/site";
 import { NAV_LINK_COLOURS } from "@/lib/sectionColours";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
@@ -15,6 +15,16 @@ import { getSupabase } from "@/lib/supabase/client";
 export default function Header() {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
+  // Two-group navigation (owner, voice call 2026-12-08 ~18:38-18:40):
+  // "Team IT Center" (Home, Offline Admission, Online Admission,
+  // Paid Class, Certificate and ID Card) and "Team IT Creator
+  // Studio" (Video Studio, Script Collection and all the other
+  // tools). One group open at a time; clicking its heading opens
+  // its dropdown (desktop) or accordion (mobile); clicking an item
+  // goes to that page. The heading is a button, not a link, and
+  // carries no tagline text — just the menu name.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
   // Script Collection and Metadata Generator top-bar links are visible
   // ONLY to logged-in customers/contributors — a signed-out visitor
@@ -41,6 +51,7 @@ export default function Header() {
   // background and a small coloured bar underneath. Sub-pages count
   // too (e.g. /admission/apply still lights up Admission). Inactive
   // links keep the plain slate style. Same on desktop and mobile.
+  // A group heading takes the colour of its active item, if any.
   const pathname = usePathname() ?? "";
   const isActiveLink = (href: string) =>
     pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
@@ -62,12 +73,72 @@ export default function Header() {
   // bar — the pages and their footer links stay, only the top-bar entries
   // (desktop and mobile) are gone.
   const TOP_NAV_LINKS = NAV_LINKS.filter((l) => l.href !== "/features" && l.href !== "/faq");
-  const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker"];
+  const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"];
   const VISIBLE_LINKS = loggedIn
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
+  const byHref = new Map(VISIBLE_LINKS.map((l) => [l.href, l]));
+  // Groups of visible links, in group order. A group with no visible
+  // link is dropped — the Creator Studio group holds only tool links,
+  // so it is hidden from signed-out visitors entirely.
+  const VISIBLE_GROUPS = NAV_GROUPS.map((g) => ({
+    ...g,
+    links: g.hrefs
+      .map((href) => byHref.get(href))
+      .filter((l): l is (typeof VISIBLE_LINKS)[number] => l !== undefined),
+  })).filter((g) => g.links.length > 0);
+  // Top-level links: visible links in no group (Creator Blog, About).
+  const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
+  const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
+  // Close any open group when the route changes, when the visitor
+  // clicks outside the header, or on Escape.
+  useEffect(() => {
+    setOpenGroup(null);
+  }, [pathname]);
+  useEffect(() => {
+    if (!openGroup) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpenGroup(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenGroup(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openGroup]);
+  /** Group heading style — the active item's colour when the visitor
+   *  is on a page inside this group, plain slate otherwise. */
+  const groupButtonClassName = (links: typeof VISIBLE_LINKS) => {
+    const active = links.find((l) => isActiveLink(l.href));
+    const c = active ? NAV_LINK_COLOURS[active.href] : undefined;
+    if (c && active) {
+      return `relative flex items-center gap-1 rounded-md px-3 py-2 text-sm font-bold transition-colors ${c.text} ${c.tint}`;
+    }
+    return "relative flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-bg hover:text-navy";
+  };
+  const groupBar = (links: typeof VISIBLE_LINKS) => {
+    const active = links.find((l) => isActiveLink(l.href));
+    const c = active ? NAV_LINK_COLOURS[active.href] : undefined;
+    if (!c || !active) return null;
+    return <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${c.bar}`} />;
+  };
+  const chevron = (isOpen: boolean) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true">
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  );
+  const renderNavLink = (l: (typeof VISIBLE_LINKS)[number], onNavigate?: () => void) =>
+    l.external ? (
+      <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" onClick={onNavigate} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
+    ) : (
+      <Link key={l.href} href={l.href} onClick={onNavigate} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
+    );
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} — home`}>
           <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
@@ -77,13 +148,31 @@ export default function Header() {
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-          {VISIBLE_LINKS.map((l) =>
-            l.external ? (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
-            ) : (
-              <Link key={l.href} href={l.href} aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
-            ),
-          )}
+          {VISIBLE_GROUPS.map((g) => (
+            <div key={g.id} className="relative">
+              <button
+                type="button"
+                aria-expanded={openGroup === g.id}
+                aria-haspopup="true"
+                onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+                className={groupButtonClassName(g.links)}
+              >
+                {t(g.labelKey)}
+                {chevron(openGroup === g.id)}
+                {groupBar(g.links)}
+              </button>
+              {openGroup === g.id && (
+                <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-200 bg-white py-2 shadow-xl">
+                  {g.links.map((l) => (
+                    <div key={l.href} className="px-1">
+                      {renderNavLink(l, () => setOpenGroup(null))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {TOP_LEVEL_LINKS.map((l) => renderNavLink(l))}
           <LanguageToggle />
           {loggedIn ? (
             <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("nav.dashboard")}</Link>
@@ -93,7 +182,7 @@ export default function Header() {
         </nav>
         <div className="flex items-center gap-2 lg:hidden">
           <LanguageToggle />
-          <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
+          <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium" aria-expanded={open} aria-controls="mobile-menu" onClick={() => { if (open) setOpenGroup(null); setOpen(!open); }}>
             {open ? t("nav.closeMenu") : t("nav.menu")}
           </button>
         </div>
@@ -101,7 +190,33 @@ export default function Header() {
       {open && (
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           <ul className="space-y-1">
-            {VISIBLE_LINKS.map((l) => (
+            {VISIBLE_GROUPS.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  aria-expanded={openGroup === g.id}
+                  onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                >
+                  {t(g.labelKey)}
+                  {chevron(openGroup === g.id)}
+                </button>
+                {openGroup === g.id && (
+                  <ul className="mb-1 ml-3 mt-1 space-y-1 border-l-2 border-slate-200 pl-3">
+                    {g.links.map((l) => (
+                      <li key={l.href}>
+                        {l.external ? (
+                          <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
+                        ) : (
+                          <Link href={l.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+            {TOP_LEVEL_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (
                   <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>

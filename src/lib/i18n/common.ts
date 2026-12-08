@@ -4,6 +4,7 @@ import type { Dict } from "./types";
 export const NAV_KEY_BY_HREF: Record<string, string> = {
   "/": "nav.home",
   "/admission": "nav.admission",
+  "/offline-admission": "nav.offlineAdmission",
   "/paid-classes": "nav.paidClass",
   "/features": "nav.features",
   "/video-studio": "nav.videoStudio",
@@ -38,7 +39,8 @@ export const NAV_KEY_BY_HREF: Record<string, string> = {
 export const common: Dict = {
   // Navigation labels
   "nav.home": { en: "Home", bn: "হোম" },
-  "nav.admission": { en: "Admission", bn: "ভর্তি" },
+  "nav.admission": { en: "Online Admission", bn: "অনলাইন ভর্তি" },
+  "nav.offlineAdmission": { en: "Offline Admission", bn: "অফলাইন ভর্তি" },
   "nav.paidClass": { en: "Paid Class", bn: "পেইড ক্লাস" },
   "nav.features": { en: "Features", bn: "ফিচার" },
   "nav.videoStudio": { en: "Video Studio", bn: "ভিডিও স্টুডিও" },
@@ -64,6 +66,12 @@ export const common: Dict = {
   "nav.dashboard": { en: "Dashboard", bn: "ড্যাশবোর্ড" },
   "nav.login": { en: "Login", bn: "লগইন" },
   "nav.signup": { en: "Sign up", bn: "সাইন আপ" },
+  // Two-group header navigation (owner, voice call 2026-12-08
+  // ~18:38-18:40): the group headings carry just the menu name —
+  // no tagline text under them. The logo's own tagline
+  // ("A product of Team IT Center") stays on the logo itself.
+  "nav.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
+  "nav.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
   "nav.eventCalendar": { en: "Event Calendar", bn: "ইভেন্ট ক্যালেন্ডার" },
   "nav.promptEngineering": { en: "Prompt Engineering", bn: "প্রম্পট ইঞ্জিনিয়ারিং" },
   "nav.menu": { en: "Menu", bn: "মেনু" },

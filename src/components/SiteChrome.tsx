@@ -87,6 +87,16 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   };
 
   if (isAdmin) {
+    // Owner (2026-12-08): on the /admin page itself the panel
+    // carries its own left-sidebar chrome — logo, language toggle,
+    // profile circle / Sign out all live in the sidebar — so no top
+    // header is rendered here. The /admin/* sub-pages keep the
+    // minimal header below (brand + Sign out).
+    if (pathname === "/admin") {
+      return (
+        <main className="flex-1">{children}</main>
+      );
+    }
     return (
       <>
         <header className="border-b border-slate-200 bg-white">

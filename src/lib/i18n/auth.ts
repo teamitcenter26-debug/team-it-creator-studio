@@ -370,8 +370,8 @@ export const auth: Dict = {
   "cert.eyebrow": { en: "Certificate", bn: "সার্টিফিকেট" },
   "cert.title": { en: "Download your certificate", bn: "আপনার সার্টিফিকেট ডাউনলোড করুন" },
   "cert.desc": {
-    en: "Enter the registration number and mobile number the owner gave you, and your certificate file will download.",
-    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো দিন, আপনার সার্টিফিকেট ফাইল ডাউনলোড হবে।",
+    en: "Enter the registration number and mobile number the owner gave you, in the certificate box or the ID card box, and your file will download.",
+    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো সার্টিফিকেটের ঘরে অথবা আইডি কার্ডের ঘরে দিন, আপনার ফাইল ডাউনলোড হবে।",
   },
   "cert.note": {
     en: "Your registration number is on the certificate notice from Team IT Center. If the number does not work, contact the centre.",
@@ -408,6 +408,28 @@ export const auth: Dict = {
   },
   "cert.downloadButton": { en: "Download certificate ↓", bn: "সার্টিফিকেট ডাউনলোড করুন ↓" },
   "cert.idCardDownloadButton": { en: "Download ID card (PDF) ↓", bn: "আইডি কার্ড (PDF) ডাউনলোড করুন ↓" },
+  // ---- Certificate + ID card split (owner, 2026-12-08): two fully
+  // separate lookup boxes on /certificate, one per file ----
+  "cert.boxTitle": { en: "Certificate", bn: "সার্টিফিকেট" },
+  "cert.idCardBoxTitle": { en: "ID Card", bn: "আইডি কার্ড" },
+  "cert.idCardFindButton": { en: "Find my ID card", bn: "আমার আইডি কার্ড খুঁজুন" },
+  "cert.idCardSetupError": {
+    en: "ID card lookup is not set up yet — please try again soon.",
+    bn: "আইডি কার্ড খোঁজার ব্যবস্থা এখনো সেটআপ হয়নি — অনুগ্রহ করে শীঘ্রই আবার চেষ্টা করুন।",
+  },
+  "cert.idCardNotFound": {
+    en: "No ID card found for this registration number. Check the number and try again.",
+    bn: "এই রেজিস্ট্রেশন নম্বরে কোনো আইডি কার্ড পাওয়া যায়নি। নম্বরটি যাচাই করে আবার চেষ্টা করুন।",
+  },
+  "cert.idCardLinkFailed": {
+    en: "Your ID card was found but the download link could not be made — please try again.",
+    bn: "আপনার আইডি কার্ড পাওয়া গেছে, কিন্তু ডাউনলোড লিংক তৈরি করা যায়নি — অনুগ্রহ করে আবার চেষ্টা করুন।",
+  },
+  "cert.idCardFoundTitle": { en: "ID card found ✓", bn: "আইডি কার্ড পাওয়া গেছে ✓" },
+  "cert.idCardFoundDesc": {
+    en: "Your ID card is ready to download. The link expires in 5 minutes.",
+    bn: "আপনার আইডি কার্ড ডাউনলোডের জন্য প্রস্তুত। লিংকটি 5 মিনিট পর মেয়াদ শেষ হবে।",
+  },
 
   // ---- Admission (pages were already in Bengali; en is the English
   // version so the toggle shows English in English mode) ----
@@ -524,4 +546,236 @@ export const auth: Dict = {
   "admission.formAnother": { en: "Submit another application", bn: "আরেকটি আবেদন করুন" },
   "admission.formSending": { en: "Submitting…", bn: "জমা দেওয়া হচ্ছে…" },
   "admission.formSubmit": { en: "Submit application", bn: "আবেদন জমা দিন" },
+
+  // ---- Offline Admission (Team IT Centre in-person course,
+  // owner, voice call 2026-12-08 ~18:19: the page shows the paper
+  // admission form's content exactly as in 3-page.pdf, EXCEPT the
+  // money part of the terms — no fee amounts, no payment text.
+  // Students apply themselves on the website, no sign-in.) ----
+  "offlineAdmission.courseTitle": {
+    en: "Computer Basics with Graphics Design + AI Course",
+    bn: "Computer Basics with Graphics Design + AI Course",
+  },
+  "offlineAdmission.motto": {
+    en: "Committed through skill and trust",
+    bn: "দক্ষতা ও বিশ্বস্ততায় আমরা প্রতিজ্ঞাবদ্ধ",
+  },
+  "offlineAdmission.heroDesc": {
+    en: "In-person admission at Team IT Centre — learn computer basics, graphic design, stock marketplaces, AI tools and digital marketing, with hands-on training at the centre.",
+    bn: "টিম আইটি সেন্টারে সরাসরি ভর্তি — কম্পিউটার বেসিক, গ্রাফিক ডিজাইন, স্টক মার্কেটপ্লেস, AI টুলস ও ডিজিটাল মার্কেটিং শিখুন, সেন্টারে হাতে-কলমে প্রশিক্ষণ সহ।",
+  },
+  "offlineAdmission.addressLabel": { en: "Address", bn: "ঠিকানা" },
+  "offlineAdmission.address": {
+    en: "Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj",
+    bn: "সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ",
+  },
+  "offlineAdmission.phoneLabel": { en: "Mobile", bn: "মোবাইল" },
+  "offlineAdmission.emailLabel": { en: "Email", bn: "ইমেইল" },
+  "offlineAdmission.missionEyebrow": { en: "TEAM IT Center's Mission & Vision", bn: "TEAM IT Center এর লক্ষ্য ও উদ্দেশ্য" },
+  "offlineAdmission.missionTitle": { en: "Our Mission & Vision", bn: "আমাদের লক্ষ্য ও উদ্দেশ্য" },
+  "offlineAdmission.missionHeading": { en: "Our Mission", bn: "আমাদের লক্ষ্য" },
+  "offlineAdmission.mission1": {
+    en: "Build a skilled workforce based on modern technology and artificial intelligence (AI).",
+    bn: "আধুনিক প্রযুক্তি ও কৃত্রিম বুদ্ধিমত্তা (AI) ভিত্তিক দক্ষ জনশক্তি তৈরি করা।",
+  },
+  "offlineAdmission.mission2": {
+    en: "Make young people ready for self-employment through graphic design and digital skills.",
+    bn: "গ্রাফিক ডিজাইন ও ডিজিটাল স্কিলের মাধ্যমে তরুণদের আত্মকর্মসংস্থানের উপযোগী করে তোলা।",
+  },
+  "offlineAdmission.mission3": {
+    en: "Provide quality training and practical, hands-on education.",
+    bn: "মানসম্মত প্রশিক্ষণ ও বাস্তবভিত্তিক শিক্ষা প্রদান।",
+  },
+  "offlineAdmission.mission4": {
+    en: "Serve with honesty, trust and professionalism.",
+    bn: "সততা, বিশ্বস্ততা ও পেশাদারিত্ব বজায় রেখে সেবা প্রদান।",
+  },
+  "offlineAdmission.mission5": {
+    en: "Make technology easy and accessible for everyone.",
+    bn: "প্রযুক্তিকে সহজ ও সবার জন্য গ্রহণযোগ্য করে তোলা।",
+  },
+  "offlineAdmission.visionHeading": { en: "Our Vision", bn: "আমাদের উদ্দেশ্য" },
+  "offlineAdmission.vision1": {
+    en: "Create skilled designers and freelancers who can work at home and abroad.",
+    bn: "দক্ষ ডিজাইনার ও ফ্রিল্যান্সার তৈরি করা যারা দেশ-বিদেশে কাজ করতে সক্ষম।",
+  },
+  "offlineAdmission.vision2": {
+    en: "Reduce unemployment through digital education.",
+    bn: "ডিজিটাল শিক্ষার মাধ্যমে বেকারত্ব কমানো।",
+  },
+  "offlineAdmission.vision3": {
+    en: "Give students training based on real projects and marketplaces.",
+    bn: "শিক্ষার্থীদের বাস্তব প্রজেক্ট ও মার্কেটপ্লেস ভিত্তিক প্রশিক্ষণ দেওয়া।",
+  },
+  "offlineAdmission.vision4": {
+    en: "Build a trusted IT platform locally, for a technology-driven future.",
+    bn: "প্রযুক্তিনির্ভর ভবিষ্যৎ গড়ার জন্য স্থানীয় পর্যায়ে একটি নির্ভরযোগ্য আইটি প্ল্যাটফর্ম তৈরি করা।",
+  },
+  "offlineAdmission.vision5": {
+    en: "Create professionals with ethics and a sense of responsibility.",
+    bn: "নৈতিকতা ও দায়িত্ববোধ সম্পন্ন পেশাজীবী তৈরি করা।",
+  },
+  "offlineAdmission.principlesHeading": { en: "Our Principles", bn: "আমাদের মূলনীতি" },
+  "offlineAdmission.principle1": { en: "Skill", bn: "দক্ষতা" },
+  "offlineAdmission.principle2": { en: "Integrity", bn: "সততা" },
+  "offlineAdmission.principle3": { en: "Trust", bn: "বিশ্বস্ততা" },
+  "offlineAdmission.principle4": { en: "Quality Service", bn: "মানসম্পন্ন সেবা" },
+  "offlineAdmission.principle5": { en: "Professionalism", bn: "পেশাদারিত্ব" },
+  "offlineAdmission.contentsEyebrow": { en: "Course contents", bn: "কোর্সের বিষয়বস্তু" },
+  "offlineAdmission.contentsTitle": { en: "What our course covers", bn: "আমাদের কোর্সে যা যা থাকছে" },
+  "offlineAdmission.contents1": { en: "Computer Basics (MS Word, MS Excel)", bn: "কম্পিউটার বেসিক (MS Word, MS Excel)" },
+  "offlineAdmission.contents2": { en: "Basic Graphic Design (Adobe Photoshop, Adobe Illustrator, T-Shirt)", bn: "বেসিক গ্রাফিক ডিজাইন (Adobe Photoshop, Adobe Illustrator, T-Shirt)" },
+  "offlineAdmission.contents3": { en: "Stock Market accounts (Adobe Stock, Shutterstock, Dreamstime)", bn: "স্টক মার্কেট অ্যাকাউন্ট (Adobe Stock, Shutterstock, Dreamstime)" },
+  "offlineAdmission.contents4": { en: "AI Tools (ChatGPT, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)", bn: "AI Tools (ChatGPT, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)" },
+  "offlineAdmission.contents5": { en: "Digital Marketing (Behance, Dribbble, Facebook, Instagram, Pinterest)", bn: "ডিজিটাল মার্কেটিং (Behance, Dribbble, Facebook, Instagram, Pinterest)" },
+  "offlineAdmission.contents6": { en: "Fiverr.com / Freelancer.com marketplace introduction and work guidelines", bn: "Fiverr.com / Freelancer.com মার্কেটপ্লেস পরিচিতি ও কাজের গাইড লাইন" },
+  "offlineAdmission.termsTitle": { en: "Our Terms", bn: "আমাদের শর্তাবলী" },
+  "offlineAdmission.terms1": { en: "Course duration 6 months, 3 days a week.", bn: "কোর্স সময়সীমা ৬ মাস, সপ্তাহে ৩ দিন।" },
+  "offlineAdmission.terms2": { en: "You must attend regularly, following the course routine.", bn: "কোর্সের রুটিন অনুযায়ী নিয়মিত উপস্থিত থাকতে হবে।" },
+  "offlineAdmission.conductTitle": { en: "Student Code of Conduct, Discipline & Undertaking", bn: "শিক্ষার্থী আচরণবিধি, শৃঙ্খলা ও অঙ্গীকারনামা" },
+  "offlineAdmission.conductIntro": {
+    en: "To keep a safe, disciplined, respectful and harassment-free learning environment at Team IT Centre, every student must follow the rules below.",
+    bn: "টিম আইটি সেন্টারে একটি নিরাপদ, সুশৃঙ্খল, সম্মানজনক ও হয়রানিমুক্ত শিক্ষার পরিবেশ বজায় রাখার লক্ষ্যে প্রত্যেক শিক্ষার্থীকে নিম্নলিখিত নিয়মাবলি মেনে চলতে হবে।",
+  },
+  "offlineAdmission.conductS1Title": { en: "1. Behaviour & Discipline", bn: "১. আচরণ ও শৃঙ্খলা" },
+  "offlineAdmission.conductS1P1": {
+    en: "Every student must behave respectfully and politely towards teachers, officers, staff, classmates, visitors and everyone connected to the centre.",
+    bn: "প্রত্যেক শিক্ষার্থীকে শিক্ষক, কর্মকর্তা, কর্মচারী, সহপাঠী, দর্শনার্থী এবং সংশ্লিষ্ট সকল ব্যক্তির প্রতি সম্মানজনক ও শালীন আচরণ করতে হবে।",
+  },
+  "offlineAdmission.conductS1P2": {
+    en: "No one may take part in any act that harms the institution's environment, reputation, safety or discipline.",
+    bn: "প্রতিষ্ঠানের পরিবেশ, সুনাম, নিরাপত্তা ও শৃঙ্খলা ক্ষুণ্ণ করে এমন কোনো কর্মকাণ্ডে জড়িত হওয়া যাবে না।",
+  },
+  "offlineAdmission.conductS2Title": { en: "2. Preventing Sexual Harassment & Misconduct", bn: "২. যৌন হয়রানি ও অসদাচরণ প্রতিরোধ" },
+  "offlineAdmission.conductS2P1": {
+    en: "Sexual harassment, indecent remarks, unwanted sexual proposals, indecent hints or insulting behaviour towards any student or person is completely prohibited.",
+    bn: "কোনো শিক্ষার্থী বা ব্যক্তির প্রতি যৌন হয়রানি, অশালীন মন্তব্য, অনাকাঙ্ক্ষিত যৌন প্রস্তাব, অশোভন ইঙ্গিত কিংবা অপমানজনক আচরণ করা সম্পূর্ণ নিষিদ্ধ।",
+  },
+  "offlineAdmission.conductS2P2": {
+    en: "Touching anyone's body, physically harassing, following, or intimidating anyone is not allowed in any situation.",
+    bn: "কোনো অবস্থায় কারও শরীরে স্পর্শ করা, শারীরিকভাবে হয়রানি করা, অনুসরণ করা বা ভয়ভীতি প্রদর্শন করা যাবে না।",
+  },
+  "offlineAdmission.conductS2P3": {
+    en: "Sexual harassment, blackmail, threats or harassing messages by mobile phone, social media or any other medium are prohibited.",
+    bn: "মোবাইল ফোন, সামাজিক যোগাযোগমাধ্যম বা অন্য কোনো মাধ্যমে যৌন হয়রানি, ব্ল্যাকমেইল, হুমকি কিংবা হয়রানিমূলক বার্তা পাঠানো নিষিদ্ধ।",
+  },
+  "offlineAdmission.conductS2P4": {
+    en: "No one's personal photos, videos or private information may be collected, published or shared without permission or a lawful basis.",
+    bn: "কোনো ব্যক্তির ব্যক্তিগত ছবি, ভিডিও বা গোপনীয় তথ্য অনুমতি বা আইনসম্মত ভিত্তি ব্যতীত সংগ্রহ, প্রকাশ কিংবা প্রচার করা যাবে না।",
+  },
+  "offlineAdmission.conductS2P5": {
+    en: "Inside the institution, in institution-related activities, or in online communication where applicable, no one may harass or misbehave towards any outsider, visitor or anyone else.",
+    bn: "প্রতিষ্ঠানের অভ্যন্তরে, প্রতিষ্ঠান-সংশ্লিষ্ট কার্যক্রমে কিংবা প্রযোজ্য ক্ষেত্রে অনলাইন যোগাযোগে কোনো বহিরাগত ব্যক্তি, দর্শনার্থী বা অন্য কারও প্রতি হয়রানি ও অসদাচরণ করা যাবে না।",
+  },
+  "offlineAdmission.conductS3Title": { en: "3. Rules on Entry of Outsiders", bn: "৩. বহিরাগত ব্যক্তি প্রবেশসংক্রান্ত নিয়ম" },
+  "offlineAdmission.conductS3P1": {
+    en: "Without the institution's full consent, no student may bring an outsider into the classroom, office, computer lab or any other controlled place of the institution.",
+    bn: "প্রতিষ্ঠানের পূর্ণসম্মতি ব্যতীত কোনো শিক্ষার্থী বহিরাগত ব্যক্তিকে শ্রেণিকক্ষ, অফিস, কম্পিউটার ল্যাব বা প্রতিষ্ঠানের অন্য কোনো নিয়ন্ত্রিত স্থানে প্রবেশ করাতে পারবে না।",
+  },
+  "offlineAdmission.conductS3P2": {
+    en: "If an outsider must be brought to the institution for a special need, prior permission from the concerned authority is required.",
+    bn: "বিশেষ প্রয়োজনে বহিরাগত ব্যক্তিকে প্রতিষ্ঠানে আনতে হলে সংশ্লিষ্ট কর্তৃপক্ষের পূর্বানুমতি গ্রহণ করতে হবে।",
+  },
+  "offlineAdmission.conductS3P3": {
+    en: "If an outsider invited by a student misbehaves or causes disorder, the student's role and responsibility will be examined, and necessary action will be taken as per evidence and applicable rules.",
+    bn: "কোনো শিক্ষার্থীর আমন্ত্রণে আগত বহিরাগত ব্যক্তির অসদাচরণ বা বিশৃঙ্খলার ঘটনায় সংশ্লিষ্ট শিক্ষার্থীর ভূমিকা ও দায়বদ্ধতা যাচাই করা হবে। প্রমাণ ও প্রযোজ্য বিধি অনুযায়ী প্রয়োজনীয় ব্যবস্থা গ্রহণ করা হবে।",
+  },
+  "offlineAdmission.conductS4Title": { en: "4. Complaints & Disciplinary Action", bn: "৪. অভিযোগ ও শাস্তিমূলক ব্যবস্থা" },
+  "offlineAdmission.conductS4P1": {
+    en: "If a complaint is raised about breaking this undertaking or any applicable rule of the institution, the authority will verify it properly and give the concerned person a chance to present their statement.",
+    bn: "এই অঙ্গীকারনামা বা প্রতিষ্ঠানের প্রযোজ্য নিয়মাবলি লঙ্ঘনের অভিযোগ উত্থাপিত হলে কর্তৃপক্ষ যথাযথভাবে তা যাচাই করবে এবং সংশ্লিষ্ট ব্যক্তিকে বক্তব্য উপস্থাপনের সুযোগ দেবে।",
+  },
+  "offlineAdmission.conductS4P2": {
+    en: "If the complaint is proven, the following action may be taken considering the nature and seriousness of the incident —",
+    bn: "অভিযোগ প্রমাণিত হলে ঘটনার প্রকৃতি ও গুরুত্ব বিবেচনায় নিম্নলিখিত ব্যবস্থা গ্রহণ করা যেতে পারে —",
+  },
+  "offlineAdmission.conductS4M1": { en: "Verbal or written warning;", bn: "মৌখিক বা লিখিত সতর্কবার্তা প্রদান;" },
+  "offlineAdmission.conductS4M2": { en: "Written explanation demanded;", bn: "লিখিত ব্যাখ্যা তলব;" },
+  "offlineAdmission.conductS4M3": { en: "Temporarily suspending participation in classes or activities for a fixed period;", bn: "নির্দিষ্ট সময়ের জন্য ক্লাস বা কার্যক্রমে অংশগ্রহণ সাময়িকভাবে স্থগিত করা;" },
+  "offlineAdmission.conductS4M4": { en: "In serious cases, permanent expulsion from the institution, following the applicable rules.", bn: "গুরুতর ক্ষেত্রে প্রযোজ্য বিধি অনুসরণ করে প্রতিষ্ঠান থেকে স্থায়ী বহিষ্কার।" },
+  "offlineAdmission.conductS4P3": {
+    en: "In serious or possibly law-breaking incidents, the guardian and the concerned law-enforcement authority may be informed as needed.",
+    bn: "গুরুতর বা সম্ভাব্য আইনভঙ্গকারী ঘটনার ক্ষেত্রে প্রয়োজন অনুযায়ী অভিভাবক এবং সংশ্লিষ্ট আইনশৃঙ্খলা রক্ষাকারী কর্তৃপক্ষকে অবহিত করা হতে পারে।",
+  },
+  "offlineAdmission.conductS4P4": {
+    en: "All disciplinary action will be taken following the applicable law, the institution's approved rules and a fair process.",
+    bn: "সকল শাস্তিমূলক ব্যবস্থা প্রযোজ্য আইন, প্রতিষ্ঠানের অনুমোদিত বিধিমালা এবং ন্যায্য প্রক্রিয়া অনুসরণ করে গ্রহণ করা হবে।",
+  },
+  "offlineAdmission.conductS5Title": { en: "5. Student's Undertaking & Consent", bn: "৫. শিক্ষার্থীর অঙ্গীকার ও সম্মতি" },
+  "offlineAdmission.conductS5P1": {
+    en: "I declare that I have read and understood the above code of conduct, discipline rules and undertaking of Team IT Centre, and I agree to follow them.",
+    bn: "আমি ঘোষণা করছি যে, আমি টিম আইটি সেন্টারের উপরোক্ত আচরণবিধি, শৃঙ্খলাসংক্রান্ত নিয়মাবলি ও অঙ্গীকারনামা পড়েছি, বুঝেছি এবং তা মেনে চলতে সম্মত হয়েছি।",
+  },
+  "offlineAdmission.conductS5P2": {
+    en: "I will try to keep the institution's safe, disciplined and respectful environment, and I will not be involved in any harassment, misconduct, threat or unauthorised entry.",
+    bn: "আমি প্রতিষ্ঠানের নিরাপদ, সুশৃঙ্খল ও সম্মানজনক পরিবেশ বজায় রাখতে সচেষ্ট থাকব এবং কোনো ধরনের হয়রানি, অসদাচরণ, হুমকি বা অননুমোদিত প্রবেশের সঙ্গে জড়িত হব না।",
+  },
+  "offlineAdmission.conductS5P3": {
+    en: "I also agree that if any complaint is raised against me, it will be verified properly, and if proven, I will face the decision taken under the applicable law and the institution's rules.",
+    bn: "আমি আরও সম্মত হচ্ছি যে, আমার বিরুদ্ধে কোনো অভিযোগ উত্থাপিত হলে তা যথাযথভাবে যাচাই করা হবে এবং অভিযোগ প্রমাণিত হলে প্রযোজ্য আইন ও প্রতিষ্ঠানের বিধিমালা অনুযায়ী গৃহীত সিদ্ধান্তের মুখোমুখি হব।",
+  },
+  "offlineAdmission.formEyebrow": { en: "Apply", bn: "আবেদন করুন" },
+  "offlineAdmission.formTitle": { en: "Admission application form", bn: "ভর্তি আবেদন ফরম" },
+  "offlineAdmission.formDesc": {
+    en: "Fill in the form below with your own details — from your mobile or computer. No sign-in is needed.",
+    bn: "নিচের ফরমটি আপনার নিজের তথ্য দিয়ে পূরণ করুন — মোবাইল বা কম্পিউটার থেকে। সাইন ইন করার প্রয়োজন নেই।",
+  },
+  "offlineAdmission.formDate": { en: "Date", bn: "তারিখ" },
+  "offlineAdmission.formName": { en: "Name", bn: "নাম" },
+  "offlineAdmission.formFather": { en: "Father's name", bn: "পিতার নাম" },
+  "offlineAdmission.formMother": { en: "Mother's name", bn: "মাতার নাম" },
+  "offlineAdmission.formDob": { en: "Date of birth", bn: "জন্ম তারিখ" },
+  "offlineAdmission.formDobHint": { en: "In words", bn: "কথায় লিখুন" },
+  "offlineAdmission.formAddress": { en: "Address", bn: "ঠিকানা" },
+  "offlineAdmission.formEducation": { en: "Educational qualification", bn: "শিক্ষাগত যোগ্যতা" },
+  "offlineAdmission.formMobile": { en: "Mobile number", bn: "মোবাইল নম্বর" },
+  "offlineAdmission.formEmail": { en: "Email address", bn: "ইমেইল ঠিকানা" },
+  "offlineAdmission.formDeclaration": {
+    en: "I declare that all the information above is correct, and I am bound to follow all the rules and terms of TEAM IT Center.",
+    bn: "আমি এই মর্মে অঙ্গীকার করছি যে, উপরোক্ত সকল তথ্য সঠিক এবং TEAM IT Center-এর সকল নিয়মাবলী ও শর্তাবলী মেনে চলতে বাধ্য থাকব।",
+  },
+  "offlineAdmission.formIncomplete": {
+    en: "Please fill in all the required fields, add your photo and signature, and tick the declaration.",
+    bn: "সব প্রয়োজনীয় ঘর পূরণ করুন, ছবি ও স্বাক্ষর দিন এবং অঙ্গীকারে টিক দিন।",
+  },
+  "offlineAdmission.formPhoto": { en: "Passport-size photo", bn: "পাসপোর্ট সাইজ ছবি" },
+  "offlineAdmission.formPhotoHint": { en: "JPG, PNG or WebP, maximum 2 MB", bn: "JPG, PNG অথবা WebP, সর্বোচ্চ 2 MB" },
+  "offlineAdmission.formPhotoTooBig": {
+    en: "The photo is too big — maximum 2 MB. Please choose a smaller photo.",
+    bn: "ছবিটি অনেক বড় — সর্বোচ্চ 2 MB। ছোট একটি ছবি বেছে নিন।",
+  },
+  "offlineAdmission.formPhotoInvalid": {
+    en: "Please choose a JPG, PNG or WebP photo.",
+    bn: "JPG, PNG অথবা WebP ছবি বেছে নিন।",
+  },
+  "offlineAdmission.formPhotoChange": { en: "Change photo", bn: "ছবি বদলান" },
+  "offlineAdmission.formPhotoRemove": { en: "Remove", bn: "সরান" },
+  "offlineAdmission.formSignature": { en: "Your signature", bn: "আপনার স্বাক্ষর" },
+  "offlineAdmission.formSignatureHint": {
+    en: "Draw your signature below with your finger or mouse — or upload a signature image instead.",
+    bn: "নিচে আঙুল বা মাউস দিয়ে আপনার স্বাক্ষর আঁকুন — অথবা স্বাক্ষরের ছবি আপলোড করুন।",
+  },
+  "offlineAdmission.formSignatureClear": { en: "Clear", bn: "মুছুন" },
+  "offlineAdmission.formSignatureUpload": { en: "Upload signature image", bn: "স্বাক্ষরের ছবি আপলোড করুন" },
+  "offlineAdmission.formUnavailable": {
+    en: "The form is unavailable right now. Please try again later.",
+    bn: "ফরমটি এখন ব্যবহার করা যাচ্ছে না। পরে আবার চেষ্টা করুন।",
+  },
+  "offlineAdmission.formFailed": {
+    en: "Your application could not be submitted. Please try again.",
+    bn: "আপনার আবেদন জমা দেওয়া যায়নি। আবার চেষ্টা করুন।",
+  },
+  "offlineAdmission.formSentTitle": { en: "Application submitted.", bn: "আবেদন জমা হয়েছে।" },
+  "offlineAdmission.formSentDesc": {
+    en: "Thank you — your offline admission application has been submitted. The centre will contact you.",
+    bn: "ধন্যবাদ — আপনার অফলাইন ভর্তির আবেদন জমা হয়েছে। সেন্টার থেকে আপনার সঙ্গে যোগাযোগ করা হবে।",
+  },
+  "offlineAdmission.formAnother": { en: "Submit another application", bn: "আরেকটি আবেদন করুন" },
+  "offlineAdmission.formSending": { en: "Submitting…", bn: "জমা দেওয়া হচ্ছে…" },
+  "offlineAdmission.formSubmit": { en: "Submit application", bn: "আবেদন জমা দিন" },
+  "offlineAdmission.closingTitle": { en: "Admissions are open — apply today", bn: "ভর্তি চলছে — আজই আবেদন করুন" },
+  "offlineAdmission.closingDesc": {
+    en: "Visit the centre or fill in the form above to apply for the Computer Basics with Graphics Design + AI Course.",
+    bn: "Computer Basics with Graphics Design + AI Course-এ ভর্তির জন্য সেন্টারে আসুন অথবা উপরের ফরমটি পূরণ করুন।",
+  },
 };

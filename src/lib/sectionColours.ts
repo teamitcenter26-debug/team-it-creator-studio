@@ -48,6 +48,16 @@ const CYAN: SectionColour = {
   bar: "bg-[#00ADF1]",
   border: "border-[#00ADF1]",
 };
+/** Darker cyan — the offline sibling of the online Admission (cyan):
+ *  same family, its own shade, so the two admission links/tabs never
+ *  share a colour. */
+const CYAN_DARK: SectionColour = {
+  hex: "#0891B2",
+  text: "text-[#0E7490]",
+  tint: "bg-[#0891B2]/10",
+  bar: "bg-[#0891B2]",
+  border: "border-[#0891B2]",
+};
 const INDIGO: SectionColour = {
   hex: "#4F46E5",
   text: "text-[#4F46E5]",
@@ -139,6 +149,7 @@ const LIME: SectionColour = {
 export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
   "/": NAVY,
   "/admission": CYAN,
+  "/offline-admission": CYAN_DARK,
   "/paid-classes": AMBER,
   "/features": INDIGO,
   "/video-studio": VIOLET,
@@ -148,6 +159,8 @@ export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
   "/ip-risk-checker": TEAL,
   "/vector-scripts": ROSE,
   "/faq": TEAL,
+  "/prompt-engineering": LIME,
+  "/event-calendar": GREEN,
   "/blog": ORANGE,
   "/about": GREEN,
   "/certificate": GREEN,
@@ -163,6 +176,7 @@ export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
  */
 export const ADMIN_TAB_COLOURS: Record<string, SectionColour> = {
   admission: CYAN,
+  offlineAdmission: CYAN_DARK,
   paidClasses: AMBER,
   certificates: GREEN,
   contributors: INDIGO,

@@ -21,6 +21,15 @@ export const home: Dict = {
   "home.heroNext": { en: "Next slide", bn: "পরের স্লাইড" },
   "home.heroGoTo": { en: "Go to slide {n}: {title}", bn: "{n} নম্বর স্লাইডে যান: {title}" },
   "home.heroSlideOf": { en: "{n} of {total}", bn: "{total}-এর মধ্যে {n}" },
+
+  // ---- Homepage: student counts (owner, 2026-12-08 ~18:42-18:43) ----
+  // Just the numbers — approved students only, read live from the
+  // database (get_student_counts). No names, no personal details.
+  "home.studentsTitle": { en: "Our students", bn: "আমাদের শিক্ষার্থী" },
+  "home.studentsDesc": { en: "Students admitted so far — online and offline.", bn: "এখন পর্যন্ত ভর্তি হওয়া শিক্ষার্থী — অনলাইন ও অফলাইন।" },
+  "home.studentsOnline": { en: "Online students", bn: "অনলাইন শিক্ষার্থী" },
+  "home.studentsOffline": { en: "Offline students", bn: "অফলাইন শিক্ষার্থী" },
+  "home.studentsTotal": { en: "Total students", bn: "মোট শিক্ষার্থী" },
   "home.slideVideoEyebrow": { en: "Video", bn: "ভিডিও" },
   "home.slideVideoSub": {
     en: "Make a motion video from your image — pick a motion style, preview it, and export a real video file in your browser.",

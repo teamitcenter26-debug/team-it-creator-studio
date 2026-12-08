@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import LanguageToggle from "@/components/LanguageToggle";
 import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
@@ -11,7 +14,6 @@ import {
   setAdmissionText,
 } from "@/lib/admissionText";
 import { OWNER_EMAIL } from "@/lib/site";
-import { ADMIN_TAB_COLOURS } from "@/lib/sectionColours";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import {
@@ -34,70 +36,155 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact";
+type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact";
 
 /**
- * Top-tab navigation (owner, 2026-12-06): the admin panel must NOT
- * stack its sections one below another. Every section is a tab in a
- * top bar; clicking a tab opens that section full-page, big. The
- * tabs are grouped (owner, 2026-12-06 ~15:46, arrangement delegated
- * to my judgment; FINAL grouping 2026-12-06): bar 1 is the student
- * side (ভর্তি, Paid Class, Certificate); bar 2 is the CONTRIBUTOR
- * bar — it holds ONLY contributor-related tabs (Contributor,
- * Overview, Plan & Payment, Referrals, Codes), so Contributor stays
- * separate from ভর্তি / Paid Class while its related tabs sit
- * together with it; bar 3 is tools & content (Gemini key, Scripts,
- * Contact). Each bar is its own visually distinct box (see
- * barClassName / labelClassName), so the three bars read as three
- * separate rows, not one long bar. Bar backgrounds are SOLID pale
- * tints (not translucent) so the sticky bars stay readable while
- * the page scrolls underneath them.
+ * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
+ * call): the admin panel is arranged like the reference image — a
+ * dark narrow sidebar on the left, logo at top, icon + label items
+ * stacked vertically, profile circle at the bottom. The reference
+ * app's own items are NOT ours; only Team IT Creator Studio's own
+ * admin sections are listed here.
+ *
+ * Two-group arrangement (owner, voice call 2026-12-08 ~18:38-18:40):
+ * the sidebar is linked/arranged the SAME way as the site header —
+ * "Team IT Center" holds the centre's own sections (Online
+ * Admission, Offline Admission, Paid Class, Certificate) and
+ * "Team IT Creator Studio" holds everything else (Overview,
+ * Contributor, Plan & Payment, Referrals, Codes, Scripts, Prompts
+ * & Niches, Contact, Settings — Settings is the owner's own Gemini
+ * API key box, the old "Gemini key" tab). No OpenAI/ChatGPT key box
+ * may ever be added to the admin (owner rule: the ChatGPT key lives
+ * in the contributor panel only). The old top tab bars are gone —
+ * the sidebar replaces them.
  */
 const ADMIN_TAB_GROUPS: {
   id: string;
   labelKey: string;
-  /** Bar chrome — each bar visually distinct from the others. */
-  barClassName: string;
-  labelClassName: string;
   tabs: { id: AdminSectionId; labelKey: string }[];
 }[] = [
   {
-    id: "students",
-    labelKey: "admin.tabs.groupStudents",
-    barClassName: "border-[#00ADF1] bg-[#EAF7FE]",
-    labelClassName: "bg-[#0093CE]",
+    id: "teamItCenter",
+    labelKey: "admin.tabs.groupTeamItCenter",
     tabs: [
       { id: "admission", labelKey: "admin.tabs.admission" },
+      // Offline Admission (owner, voice call 2026-12-08 ~18:18): its
+      // own item, fully separate from the online admission item —
+      // own box, own list, own applications.
+      { id: "offlineAdmission", labelKey: "admin.tabs.offlineAdmission" },
       { id: "paidClasses", labelKey: "admin.tabs.paidClasses" },
       { id: "certificates", labelKey: "admin.tabs.certificates" },
     ],
   },
   {
-    id: "contributor",
-    labelKey: "admin.tabs.groupContributor",
-    barClassName: "border-[#4F46E5] bg-[#EEF2FF]",
-    labelClassName: "bg-[#4F46E5]",
+    id: "creatorStudio",
+    labelKey: "admin.tabs.groupCreatorStudio",
     tabs: [
-      { id: "contributors", labelKey: "admin.tabs.contributors" },
       { id: "overview", labelKey: "admin.tabs.overview" },
+      { id: "contributors", labelKey: "admin.tabs.contributors" },
       { id: "plan", labelKey: "admin.tabs.plan" },
       { id: "referrals", labelKey: "admin.tabs.referrals" },
       { id: "codes", labelKey: "admin.tabs.codes" },
-    ],
-  },
-  {
-    id: "tools",
-    labelKey: "admin.tabs.groupTools",
-    barClassName: "border-navy bg-[#EDF1F8]",
-    labelClassName: "bg-navy",
-    tabs: [
-      { id: "geminiKey", labelKey: "admin.tabs.geminiKey" },
       { id: "scripts", labelKey: "admin.tabs.scripts" },
       { id: "promptsNiches", labelKey: "admin.tabs.promptsNiches" },
       { id: "contact", labelKey: "admin.tabs.contact" },
+      // Settings opens the owner's own Gemini API key box (the old
+      // geminiKey section, content unchanged) — never an OpenAI key.
+      { id: "geminiKey", labelKey: "admin.tabs.settings" },
     ],
   },
 ];
+
+/** Sidebar icons — one inline SVG per section (stroke currentColor,
+ *  no emoji). The icon takes the brand cyan when its item is active;
+ *  inactive icons stay muted slate. */
+const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
+  overview: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </svg>
+  ),
+  admission: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M6 2.5h9l5 5v14H6z" />
+      <path d="M14.5 2.5v6h6" />
+      <path d="M9 12.5h6M9 16.5h6" />
+    </svg>
+  ),
+  offlineAdmission: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M3 21h18" />
+      <path d="M5.5 21V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v16" />
+      <path d="M9 7h1.5M13.5 7H15M9 11h1.5M13.5 11H15M9 15h1.5M13.5 15H15" />
+    </svg>
+  ),
+  paidClasses: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 8.5l6 3.5-6 3.5z" />
+    </svg>
+  ),
+  certificates: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="12" cy="9" r="5" />
+      <path d="M8.6 13.4L7 21l5-2.6L17 21l-1.6-7.6" />
+    </svg>
+  ),
+  contributors: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5" />
+      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M17.6 15.4c1.9.8 3.3 2.3 3.9 4.6" />
+    </svg>
+  ),
+  plan: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M7 15h4" />
+    </svg>
+  ),
+  referrals: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <circle cx="18" cy="18" r="2.5" />
+      <path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6" />
+    </svg>
+  ),
+  codes: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M3.5 11.5v-7h7L21 15l-7 7z" />
+      <circle cx="8.5" cy="9.5" r="1.4" />
+    </svg>
+  ),
+  geminiKey: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+    </svg>
+  ),
+  scripts: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M8 6l-5 6 5 6M16 6l5 6-5 6" />
+    </svg>
+  ),
+  promptsNiches: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M6 2.5h9l5 5v14H6z" />
+      <path d="M14.5 2.5v6h6" />
+      <path d="M9 13h6M9 17h6" />
+    </svg>
+  ),
+  contact: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3.5 7.5L12 13l8.5-5.5" />
+    </svg>
+  ),
+};
 
 /** Flat tab list in bar order, for the section title lookup. */
 const ADMIN_TABS: { id: AdminSectionId; labelKey: string }[] = ADMIN_TAB_GROUPS.flatMap((g) => g.tabs);
@@ -218,6 +305,97 @@ function AdmissionApplicationCard({
   );
 }
 
+/** One offline admission application (public.offline_admission_applications).
+ * Rows come from the self-service form at /offline-admission, filled in
+ * by the students themselves (owner, voice call 2026-12-08 ~18:19) —
+ * photo + drawn/uploaded signature travel with the application as
+ * data URLs, so the admin shows them directly, no signed URL needed.
+ * The owner approves or rejects each one here. Approval = admission
+ * OK — no email, no notification, no other side effect. */
+type OfflineAdmissionApplication = {
+  id: string;
+  application_date: string;
+  name: string;
+  father_name: string;
+  mother_name: string;
+  dob_words: string;
+  address: string;
+  education: string | null;
+  mobile: string;
+  email: string | null;
+  photo_data: string;
+  signature_data: string;
+  declaration: boolean;
+  status: "pending" | "approved" | "rejected";
+  submitted_at: string;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+/** One offline admission application card — the same fields in every
+ *  list. The photo and signature show as thumbnails. The
+ *  Approve/Reject buttons render only while the application is still
+ *  pending; approved/rejected cards show no buttons. */
+function OfflineAdmissionApplicationCard({
+  a,
+  reviewingId,
+  onReview,
+}: {
+  a: OfflineAdmissionApplication;
+  reviewingId: string | null;
+  onReview: (id: string, status: "approved" | "rejected") => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={a.photo_data} alt={a.name} className="h-24 w-20 shrink-0 rounded-lg border border-slate-300 object-cover" />
+          <div>
+            <p className="font-semibold text-navy">{a.name}</p>
+            <p className="mt-1 text-sm text-slate-600">{t("admin.common.submitted")} {new Date(a.submitted_at).toLocaleString("en-GB")}</p>
+            <p className="mt-1 text-sm text-slate-600">{t("admin.offlineAdmission.applicationDate")}: {a.application_date}</p>
+          </div>
+        </div>
+        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800"}`}>
+          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : t("admin.common.pending")}
+        </span>
+      </div>
+      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.father")}</dt><dd className="text-navy">{a.father_name}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.mother")}</dt><dd className="text-navy">{a.mother_name}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.dob")}</dt><dd className="text-navy">{a.dob_words}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.address")}</dt><dd className="text-navy">{a.address}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.education")}</dt><dd className="text-navy">{a.education || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.mobile")}</dt><dd className="text-navy">{a.mobile}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.email")}</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.declaration")}</dt><dd className="text-navy">{a.declaration ? t("admin.admission.confirmed") : t("admin.admission.notConfirmed")}</dd></div>
+        <div>
+          <dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.signature")}</dt>
+          <dd className="mt-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={a.signature_data} alt={t("admin.offlineAdmission.signature")} className="h-16 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
+          </dd>
+        </div>
+      </dl>
+      {a.reviewed_at && (
+        <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
+      )}
+      {a.status === "pending" && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
+          </button>
+          <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
 /**
  * Admin dashboard (owner only).
  * Only teamitcenter26@gmail.com may open this page; anyone else sees
@@ -249,6 +427,14 @@ export default function AdminDashboardPage() {
   const [applicationsMissing, setApplicationsMissing] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
   const [reviewingId, setReviewingId] = useState<string | null>(null);
+  // Offline admission applications
+  // (public.offline_admission_applications) — newest first. Fully
+  // separate from the online applications above: own state, own list,
+  // own review handler.
+  const [offlineApplications, setOfflineApplications] = useState<OfflineAdmissionApplication[]>([]);
+  const [offlineApplicationsMissing, setOfflineApplicationsMissing] = useState(false);
+  const [offlineApplicationsError, setOfflineApplicationsError] = useState("");
+  const [offlineReviewingId, setOfflineReviewingId] = useState<string | null>(null);
   // Admission page text (owner, 2026-12-06 ~15:03): the two date lines
   // on the public /admission page — "ভর্তি চলবে" and "ক্লাস শুরু" —
   // editable here, stored in app_config, read by the public pages.
@@ -261,6 +447,10 @@ export default function AdminDashboardPage() {
   const pendingApplicationList = applications.filter((a) => a.status === "pending");
   const approvedApplicationList = applications.filter((a) => a.status === "approved");
   const rejectedApplicationList = applications.filter((a) => a.status === "rejected");
+  const pendingOfflineApplications = offlineApplications.filter((a) => a.status === "pending").length;
+  const pendingOfflineApplicationList = offlineApplications.filter((a) => a.status === "pending");
+  const approvedOfflineApplicationList = offlineApplications.filter((a) => a.status === "approved");
+  const rejectedOfflineApplicationList = offlineApplications.filter((a) => a.status === "rejected");
   // Paid classes (public.paid_classes / paid_class_videos /
   // class_payments, owner 2026-12-06) — the owner creates classes,
   // sets and changes their prices, adds videos (file upload or
@@ -458,13 +648,15 @@ export default function AdminDashboardPage() {
   } | null>(null);
   // Top tabs (owner, 2026-12-06): one tab open at a time, full-page.
   // Overview is the landing tab, as before.
-  // TOGGLE (owner, 2026-12-06): clicking the tab that is already open
-  // CLOSES its section — only the tab bars show, no section content.
-  // Clicking a different tab opens that section; clicking the open tab
-  // again closes it. null = every section closed.
+  // TOGGLE (owner, 2026-12-06): clicking the item that is already open
+  // CLOSES its section — only the sidebar shows, no section content.
+  // Clicking a different item opens that section; clicking the open
+  // item again closes it. null = every section closed.
   const [activeTab, setActiveTab] = useState<AdminSectionId | null>("overview");
   // Admission sub-tabs: Pending / Approved / Rejected — Pending first.
   const [admissionSubTab, setAdmissionSubTab] = useState<AdmissionSubTab>("pending");
+  // Offline admission sub-tabs — same three lists, own state.
+  const [offlineAdmissionSubTab, setOfflineAdmissionSubTab] = useState<AdmissionSubTab>("pending");
   /** Switch tabs. Opening a tab always starts at its top: Admission
    *  lands on Pending, Scripts lands on the two collections.
    *  Clicking the open tab again toggles it closed (see above). */
@@ -482,7 +674,71 @@ export default function AdminDashboardPage() {
       clearPnForm();
     }
     if (id === "admission") setAdmissionSubTab("pending");
+    if (id === "offlineAdmission") setOfflineAdmissionSubTab("pending");
     setActiveTab(id);
+  };
+
+  // Left sidebar (owner, 2026-12-08): on phones the sidebar is a
+  // slide-over drawer; on desktop it is always visible.
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Profile box (owner, 2026-12-08): the circle at the bottom of the
+  // sidebar opens a small box with the Sign Out button.
+  const [profileOpen, setProfileOpen] = useState(false);
+  const router = useRouter();
+  /** Sign out (same as the old admin header button): Supabase
+   *  sign-out, then to /login — never the public homepage. */
+  const signOut = async () => {
+    const supabase = getSupabase();
+    if (supabase) await supabase.auth.signOut();
+    router.push("/login");
+  };
+  /** Sidebar click: the same toggle as the old top tabs (click the
+   *  open item again closes it), then close the drawer / profile box. */
+  const selectSidebarTab = (id: AdminSectionId) => {
+    selectTab(id);
+    setSidebarOpen(false);
+    setProfileOpen(false);
+  };
+  /** Sidebar logo click — admin home: dispatch the same
+   *  "admin:go-home" the old header logo dispatched (Overview open,
+   *  Admission back on Pending, top of page), then close the drawer. */
+  const handleLogoClick = () => {
+    window.dispatchEvent(new CustomEvent("admin:go-home"));
+    setSidebarOpen(false);
+    setProfileOpen(false);
+  };
+  /** One sidebar item — icon + label. LOGO COLOURS ONLY (owner,
+   *  2026-12-08 ~18:34-18:35): the sidebar is navy, and the whole
+   *  option fills with the logo cyan on HOVER and when ACTIVE —
+   *  like before — with white bold text on the fill, so the label
+   *  never disappears (colour in the background only, contrasting
+   *  readable text). Inactive items stay muted slate with a white
+   *  icon/label on hover. No per-section colours in the admin. */
+  const renderSidebarItem = (tab: { id: AdminSectionId; labelKey: string }) => {
+    const active = activeTab === tab.id;
+    const badge = tabBadge(tab.id);
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={() => selectSidebarTab(tab.id)}
+        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors lg:flex-col lg:gap-1.5 lg:px-1 lg:py-3 lg:text-center ${
+          active
+            ? "bg-[#00ADF1] font-bold text-white"
+            : "font-medium text-slate-300 hover:bg-[#00ADF1] hover:text-white"
+        }`}
+      >
+        <span aria-hidden="true" className="shrink-0">
+          {ADMIN_ICONS[tab.id]}
+        </span>
+        <span className="min-w-0 flex-1 text-sm leading-snug lg:flex-none lg:text-[11px] lg:leading-tight">{t(tab.labelKey)}</span>
+        {badge ? (
+          <span className="ml-auto shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white lg:ml-0">{badge}</span>
+        ) : null}
+      </button>
+    );
   };
 
   // Owner (2026-12-06): the logo in the admin header returns to the
@@ -495,6 +751,7 @@ export default function AdminDashboardPage() {
     const goHome = () => {
       setActiveTab("overview");
       setAdmissionSubTab("pending");
+      setOfflineAdmissionSubTab("pending");
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
     window.addEventListener("admin:go-home", goHome);
@@ -734,6 +991,21 @@ export default function AdminDashboardPage() {
     } else {
       setApplications((applicationData as AdmissionApplication[]) || []);
     }
+    // Offline admission applications: a missing table leaves the list
+    // empty instead of breaking the dashboard (run
+    // supabase-offline-admissions.sql). Fully separate from the online
+    // applications above — own table, own state, own list.
+    const { data: offlineApplicationData, error: offlineApplicationFetchError } = await supabase
+      .from("offline_admission_applications")
+      .select("id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at")
+      .order("submitted_at", { ascending: false });
+    if (offlineApplicationFetchError) {
+      if (isMissingTableError(offlineApplicationFetchError.message)) {
+        setOfflineApplicationsMissing(true);
+      }
+    } else {
+      setOfflineApplications((offlineApplicationData as OfflineAdmissionApplication[]) || []);
+    }
     // Admission page text (owner, 2026-12-06 ~15:03): the two date
     // lines on the public /admission page. The owner edits them from
     // the Admission tab; the public pages read them from app_config.
@@ -847,6 +1119,36 @@ export default function AdminDashboardPage() {
       return;
     }
     await loadApplicationsOnly();
+  };
+
+  const loadOfflineApplicationsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("offline_admission_applications")
+      .select("id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at")
+      .order("submitted_at", { ascending: false });
+    if (!fetchError && data) setOfflineApplications(data as OfflineAdmissionApplication[]);
+  };
+
+  /** Approve or reject one offline application — the same rule as the
+   *  online one: approval = admission OK, no email, no notification,
+   *  no other side effect (owner, 2026-12-08). */
+  const reviewOfflineApplication = async (id: string, status: "approved" | "rejected") => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setOfflineApplicationsError("");
+    setOfflineReviewingId(id);
+    const { error: updateError } = await supabase
+      .from("offline_admission_applications")
+      .update({ status, reviewed_at: new Date().toISOString() })
+      .eq("id", id);
+    setOfflineReviewingId(null);
+    if (updateError) {
+      setOfflineApplicationsError(updateError.message);
+      return;
+    }
+    await loadOfflineApplicationsOnly();
   };
 
   /** Save the admission page text (owner, 2026-12-06 ~15:03): the two
@@ -2091,6 +2393,8 @@ export default function AdminDashboardPage() {
     switch (id) {
       case "admission":
         return pendingApplications > 0 ? t("admin.badge.pending", { count: pendingApplications }) : null;
+      case "offlineAdmission":
+        return pendingOfflineApplications > 0 ? t("admin.badge.pending", { count: pendingOfflineApplications }) : null;
       case "paidClasses":
         return pendingClassPayments.length > 0
           ? t(pendingClassPayments.length === 1 ? "admin.badge.paymentToReview" : "admin.badge.paymentsToReview", { count: pendingClassPayments.length })
@@ -2126,73 +2430,163 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <section className="px-4 py-16 sm:px-6 lg:px-8">
-      <div>
-        <SectionHeading align="left" eyebrow="Admin" title={t("admin.dashboard.title")} description={t("admin.dashboard.desc")} />
-        {(setupMissing || profilesBlocked) && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            {t("admin.dashboard.setupContributors")}
-          </p>
-        )}
-        {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+    <div className="flex min-h-screen bg-bg">
+      {/* Brand watermark — interface only (owner, 2026-12-08 ~18:34).
+          Same pattern as the Metadata Generator: the Team IT logo,
+          large and faint (~5% opacity), rotated -12°, fixed so it
+          stays put while the page scrolls. pointer-events-none +
+          aria-hidden: it can never intercept a click and screen
+          readers ignore it. The JPG is clipped to a circle so its
+          solid blue background never shows as a faint blue square
+          (the reason the Metadata Generator uses text instead). It
+          touches no output — never a download or exported file. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-10 flex select-none items-center justify-center overflow-hidden"
+      >
+        <div className="rotate-[-12deg]">
+          <Image
+            src="/team-it-centre-logo.jpg"
+            alt=""
+            width={480}
+            height={480}
+            className="h-[min(58vw,460px)] w-[min(58vw,460px)] rounded-full opacity-[0.05]"
+          />
+        </div>
+      </div>
 
-        {/* Top tab bars (owner, 2026-12-06): every section is a tab up
-            here — nothing stacked below. THREE separate bars, one per
-            group (2026-12-06 ~15:46, final grouping 2026-12-06):
-            bar 1 the student side (cyan, Admission's colour), bar 2
-            the contributor bar — only contributor-related tabs
-            (indigo, Contributor's colour), bar 3 tools & content
-            (navy). Each bar is its own rounded box with a coloured
-            label pill, visually distinct — not one continuous bar.
-            The outer wrapper is sticky, so ALL THREE bars stay put
-            while the section below scrolls. All 11 tabs visible
-            without a horizontal scroll. Polish: uniform gaps and
-            padding on every bar, one label-pill size, solid pale bar
-            backgrounds (readable over scrolled content), a soft
-            shadow under each bar, and smooth colour transitions on
-            the tabs. */}
-        <div className="sticky top-0 z-10 mt-8 space-y-2" role="tablist" aria-label={t("admin.tabs.ariaSections")}>
-          {ADMIN_TAB_GROUPS.map((group) => (
-            <div
-              key={group.id}
-              className={`flex flex-wrap items-center gap-2 rounded-xl border-2 px-4 py-3 shadow-sm ${group.barClassName}`}
-            >
-              <span className={`mr-1 shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${group.labelClassName}`}>{t(group.labelKey)}</span>
-              {group.tabs.map((tab) => {
-                const active = activeTab === tab.id;
-                const badge = tabBadge(tab.id);
-                // Per-tab colour (owner, 2026-12-06 — colours delegated
-                // to my analysis): the open tab shows in its own
-                // colour — coloured bold text, tinted background and a
-                // coloured 2px border. Inactive tabs stay neutral.
-                // Inactive pills also use a 2px border so the bar does
-                // not jump when a tab opens or closes.
-                const c = ADMIN_TAB_COLOURS[tab.id];
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => selectTab(tab.id)}
-                    className={`whitespace-nowrap rounded-full border-2 px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                      active ? `${c.border} ${c.tint} ${c.text} font-bold shadow-sm` : "border-slate-300 bg-white text-navy hover:border-slate-400 hover:bg-bg"
-                    }`}
-                  >
-                    {t(tab.labelKey)}
-                    {badge ? (
-                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? `bg-white ${c.text}` : "bg-navy/10 text-navy"}`}>{badge}</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+      {/* Mobile drawer backdrop. */}
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label={t("admin.sidebar.closeMenu")}
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 cursor-default bg-black/50 lg:hidden"
+        />
+      )}
+
+      {/* Left sidebar (owner, 2026-12-08 ~18:29-18:30): dark navy,
+          narrow, logo at top, icon + label items stacked vertically,
+          profile circle at the bottom. LOGO COLOURS ONLY (owner,
+          2026-12-08 ~18:34): navy #08276A sidebar, cyan #00ADF1
+          fill on hover/active, white text — no new colours, no
+          per-section colours. On phones it is a slide-over drawer. */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-navy text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:w-[132px] lg:shrink-0 lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        aria-label={t("admin.sidebar.menu")}
+      >
+        {/* Logo — click returns to admin home (Overview open,
+            Admission back on Pending, top of page). */}
+        <div className="flex items-center justify-between px-3 pt-4 lg:justify-center lg:px-1 lg:pt-5">
+          <button
+            type="button"
+            onClick={handleLogoClick}
+            className="flex min-w-0 items-center gap-2 lg:flex-col lg:gap-1.5"
+            aria-label="Team IT Creator Studio — admin dashboard"
+          >
+            <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full ring-2 ring-white/30" />
+            <span className="min-w-0 text-left leading-tight lg:text-center">
+              <span className="block truncate text-sm font-bold text-white">Team IT Creator Studio</span>
+              <span className="block text-[11px] text-slate-400">{t("nav.admin")}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label={t("admin.sidebar.closeMenu")}
+            className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
 
-        {/* Section content — hidden entirely when every tab is toggled
-            closed (activeTab null): only the three tab bars show. */}
-        {activeTab !== null && (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
+        {/* Nav — scrolls on its own when the list is taller than the
+            screen, so the logo and the footer stay put. */}
+        <nav className="mt-4 flex-1 overflow-y-auto pb-2" role="tablist" aria-label={t("admin.tabs.ariaSections")}>
+          {ADMIN_TAB_GROUPS.map((group) => (
+            <div key={group.id} className="mt-2 first:mt-0">
+              <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center">{t(group.labelKey)}</p>
+              {group.tabs.map((tab) => renderSidebarItem(tab))}
+            </div>
+          ))}
+        </nav>
+
+        {/* Footer — language toggle and profile circle. Settings now
+            lives in the Team IT Creator Studio group above (owner,
+            voice call 2026-12-08 ~18:38-18:40). */}
+        <div className="border-t border-white/10 px-2 py-3">
+          <div className="mt-2 hidden justify-center lg:flex">
+            <LanguageToggle />
+          </div>
+          <div className="relative mt-3 flex justify-center">
+            {/* Profile circle — the owner's initial "M" (Md Abdullah
+                Al-Amir), like the "M" in the reference image. Click
+                opens his admin box with the Sign Out button. */}
+            <button
+              type="button"
+              onClick={() => setProfileOpen((v) => !v)}
+              aria-haspopup="true"
+              aria-expanded={profileOpen}
+              aria-label="Team IT Centre — admin box"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#00ADF1] text-base font-bold text-white ring-2 ring-white/30 hover:bg-[#0093CE]"
+            >
+              M
+            </button>
+            {profileOpen && (
+              <div className="absolute bottom-12 left-3 z-50 w-64 rounded-xl border border-slate-200 bg-white p-4 text-navy shadow-xl lg:bottom-0 lg:left-[140px]">
+                <p className="text-sm font-bold text-navy">Team IT Centre</p>
+                <p className="mt-0.5 break-all text-xs text-slate-500">{OWNER_EMAIL}</p>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="mt-3 w-full rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark"
+                >
+                  {t("nav.signOut")}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Right content area. */}
+      <div className="min-w-0 flex-1">
+        {/* Mobile top bar — hamburger opens the sidebar drawer. */}
+        <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label={t("admin.sidebar.openMenu")}
+            className="rounded-lg border border-slate-300 p-2 text-navy hover:bg-bg"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <span className="text-base font-bold text-navy">{t("nav.admin")}</span>
+          <span className="ml-auto">
+            <LanguageToggle />
+          </span>
+        </div>
+
+        <section className="px-4 py-6 sm:px-6 lg:px-8">
+          <div>
+            <SectionHeading align="left" eyebrow="Admin" title={t("admin.dashboard.title")} description={t("admin.dashboard.desc")} />
+            {(setupMissing || profilesBlocked) && (
+              <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.dashboard.setupContributors")}
+              </p>
+            )}
+            {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+
+            {/* Section content — hidden entirely when every item is
+                toggled closed (activeTab null): only the sidebar
+                shows, plus this hint on the right. */}
+            {activeTab !== null ? (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
           <h2 className="text-2xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
           {activeTab === "overview" && (<>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -2307,6 +2701,75 @@ export default function AdminDashboardPage() {
                     <div className="mt-4 space-y-3">
                       {rejectedApplicationList.map((a) => (
                         <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} />
+                      ))}
+                    </div>
+                  )
+                )}
+              </>
+            )}
+            </>
+          )}
+
+          {activeTab === "offlineAdmission" && (<>
+            {/* Offline Admission (owner, voice call 2026-12-08 ~18:18):
+                a SEPARATE panel from Online Admission — its own tab,
+                box and list. In-person course "Computer Basics with
+                Graphics Design + AI Course". Applications come from
+                the /offline-admission form, filled in by the students
+                themselves. Toggle behaviour like every other section:
+                one click opens the box, clicking the same tab again
+                closes/hides everything. */}
+            <p className="text-sm text-slate-600">{t("admin.offlineAdmission.intro")}</p>
+            {offlineApplicationsMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.offlineAdmission.tableMissing")}
+              </p>
+            )}
+            {offlineApplicationsError && (
+              <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{offlineApplicationsError}</p>
+            )}
+            {!offlineApplicationsMissing && (
+              <>
+                <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label={t("admin.offlineAdmission.ariaApplications")}>
+                  <button type="button" role="tab" aria-selected={offlineAdmissionSubTab === "pending"} onClick={() => setOfflineAdmissionSubTab("pending")} className={subTabClassName(offlineAdmissionSubTab === "pending")}>
+                    {t("admin.common.pending")} ({pendingOfflineApplicationList.length})
+                  </button>
+                  <button type="button" role="tab" aria-selected={offlineAdmissionSubTab === "approved"} onClick={() => setOfflineAdmissionSubTab("approved")} className={subTabClassName(offlineAdmissionSubTab === "approved")}>
+                    {t("admin.common.approved")} ({approvedOfflineApplicationList.length})
+                  </button>
+                  <button type="button" role="tab" aria-selected={offlineAdmissionSubTab === "rejected"} onClick={() => setOfflineAdmissionSubTab("rejected")} className={subTabClassName(offlineAdmissionSubTab === "rejected")}>
+                    {t("admin.common.rejected")} ({rejectedOfflineApplicationList.length})
+                  </button>
+                </div>
+                {offlineAdmissionSubTab === "pending" && (
+                  pendingOfflineApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{offlineApplications.length === 0 ? t("admin.offlineAdmission.noApplications") : t("admin.offlineAdmission.noPending")}</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {pendingOfflineApplicationList.map((a) => (
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
+                      ))}
+                    </div>
+                  )
+                )}
+                {offlineAdmissionSubTab === "approved" && (
+                  approvedOfflineApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.offlineAdmission.noApproved")}</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {approvedOfflineApplicationList.map((a) => (
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
+                      ))}
+                    </div>
+                  )
+                )}
+                {offlineAdmissionSubTab === "rejected" && (
+                  rejectedOfflineApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.offlineAdmission.noRejected")}</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {rejectedOfflineApplicationList.map((a) => (
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} />
                       ))}
                     </div>
                   )
@@ -3453,8 +3916,12 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </>)}
-        </div>)}
+        </div>) : (
+          <p className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600 shadow-sm">{t("admin.sidebar.chooseSection")}</p>
+        )}
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }

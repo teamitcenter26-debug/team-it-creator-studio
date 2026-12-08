@@ -5,47 +5,64 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/language";
 
 /**
- * Certificate lookup — public /certificate page.
- * The student types their registration number in one box and
- * their mobile number in the box after it. BOTH must match: the
- * lookup goes through the SECURITY DEFINER lookup_certificate
- * RPC, which returns a row only for the exact number typed AND
- * the matching mobile number (supabase-id-card-mobile.sql). On
- * a match the matching certificate file downloads (short-lived
- * signed URL, 5 minutes). A wrong or unknown number — or a
- * mobile number that does not match — shows a plain "not found"
- * message. There is no public listing of certificates or
- * registration numbers anywhere, and the saved mobile number is
- * NEVER returned to this page — the check happens server-side
- * inside the function.
+ * Certificate + ID card lookup — public /certificate page.
+ *
+ * TWO FULLY SEPARATE lookups (owner, 2026-12-08 ~18:06: "আলাদা
+ * করে দিলেই বেস্ট হয়" — separate is best). Each box is fully
+ * independent: its own registration-number input, its own
+ * mobile-number input, its own search button, its own loading /
+ * not-found state. Typing or searching in one box never affects
+ * the other.
+ *
+ * Box 1 — Certificate: the student types their registration
+ * number and mobile number. BOTH must match: the lookup goes
+ * through the SECURITY DEFINER lookup_certificate RPC, which
+ * returns a row only for the exact number typed AND the matching
+ * mobile number (supabase-id-card-mobile.sql). On a match ONLY
+ * the certificate download button shows (short-lived signed URL,
+ * 5 minutes, from the private certificates bucket). A wrong or
+ * unknown number — or a mobile number that does not match —
+ * shows a plain "not found" message.
+ *
+ * Box 2 — ID card: the same two values are looked up with the
+ * SECURITY DEFINER lookup_id_card RPC (supabase-id-cards.sql),
+ * again with mobile-number matching. On a match ONLY the ID card
+ * download button shows — its own 5-minute signed URL from the
+ * private id-cards bucket. ID card is PDF only, never JPG.
  *
  * Mobile is REQUIRED everywhere (owner, 2026-12-08): he has not
  * uploaded any certificate yet, so there are no old records
- * without a mobile number. The mobile box is required, and the
- * lookup has no reg-number-only fallback.
+ * without a mobile number. The mobile box is required in both
+ * boxes, and neither lookup has a reg-number-only fallback.
  *
- * ID card (owner, 2026-12-08): the same two values are also
- * looked up with lookup_id_card (supabase-id-cards.sql). When
- * an ID card PDF exists for the number, a second download
- * button appears next to the certificate one — its own 5-minute
- * signed URL from the private id-cards bucket. No ID card for
- * the number means only the certificate shows. The certificate
- * behaviour is unchanged.
+ * There is no public listing of certificates, ID cards, or
+ * registration numbers anywhere, and the saved mobile number is
+ * NEVER returned to this page — the check happens server-side
+ * inside the functions.
  */
-export default function CertificateLookup() {
+
+type FoundFile = { fileName: string; downloadUrl: string };
+
+function LookupBox({
+  kind,
+}: {
+  kind: "certificate" | "idCard";
+}) {
   const { t } = useLanguage();
   const [regNumber, setRegNumber] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [found, setFound] = useState<{ fileName: string; downloadUrl: string } | null>(null);
-  const [idCard, setIdCard] = useState<{ fileName: string; downloadUrl: string } | null>(null);
+  const [found, setFound] = useState<FoundFile | null>(null);
+
+  const isCertificate = kind === "certificate";
+  const regId = isCertificate ? "certificate-reg" : "id-card-reg";
+  const mobileId = isCertificate ? "certificate-mobile" : "id-card-mobile";
 
   const lookup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setFound(null);
-    setIdCard(null);
     const reg = regNumber.trim();
     if (!reg) {
       setError(t("cert.emptyError"));
@@ -60,16 +77,19 @@ export default function CertificateLookup() {
     }
     const supabase = getSupabase();
     if (!supabase) {
-      setError(t("cert.setupError"));
+      setError(t(isCertificate ? "cert.setupError" : "cert.idCardSetupError"));
       return;
     }
     setBusy(true);
-    const { data, error: rpcError } = await supabase.rpc("lookup_certificate", { p_reg: reg, p_mobile: mobile });
+    const { data, error: rpcError } = await supabase.rpc(
+      isCertificate ? "lookup_certificate" : "lookup_id_card",
+      { p_reg: reg, p_mobile: mobile },
+    );
     if (rpcError) {
       setBusy(false);
       setError(
         /could not find the function|relation .* does not exist|PGRST/i.test(rpcError.message)
-          ? t("cert.setupError")
+          ? t(isCertificate ? "cert.setupError" : "cert.idCardSetupError")
           : rpcError.message,
       );
       return;
@@ -77,47 +97,35 @@ export default function CertificateLookup() {
     const row = Array.isArray(data) ? data[0] : data;
     if (!row || !row.file_path) {
       setBusy(false);
-      setError(t("cert.notFound"));
+      setError(t(isCertificate ? "cert.notFound" : "cert.idCardNotFound"));
       return;
     }
     // Short-lived signed URL (5 minutes) from the private bucket.
     const { data: signed, error: signError } = await supabase.storage
-      .from("certificates")
+      .from(isCertificate ? "certificates" : "id-cards")
       .createSignedUrl(row.file_path as string, 300);
     setBusy(false);
     if (signError || !signed?.signedUrl) {
-      setError(t("cert.linkFailed"));
+      setError(t(isCertificate ? "cert.linkFailed" : "cert.idCardLinkFailed"));
       return;
     }
-    setFound({ fileName: (row.file_name as string) || "certificate", downloadUrl: signed.signedUrl });
-    // ID card for the same number AND mobile, if one exists —
-    // fail-soft: a missing table, no row, or a failed link just
-    // means only the certificate shows; the certificate result
-    // above is untouched.
-    try {
-      const { data: cardData } = await supabase.rpc("lookup_id_card", { p_reg: reg, p_mobile: mobile });
-      const cardRow = Array.isArray(cardData) ? cardData[0] : cardData;
-      if (cardRow?.file_path) {
-        const { data: cardSigned } = await supabase.storage
-          .from("id-cards")
-          .createSignedUrl(cardRow.file_path as string, 300);
-        if (cardSigned?.signedUrl) {
-          setIdCard({ fileName: (cardRow.file_name as string) || "id-card.pdf", downloadUrl: cardSigned.signedUrl });
-        }
-      }
-    } catch {
-      // ID card lookup unavailable — certificate still downloads.
-    }
+    setFound({
+      fileName: (row.file_name as string) || (isCertificate ? "certificate" : "id-card.pdf"),
+      downloadUrl: signed.signedUrl,
+    });
   };
 
   return (
-    <div className="mx-auto max-w-md">
+    <div>
       <form onSubmit={lookup} className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <label className="block text-sm font-semibold text-navy" htmlFor="certificate-reg">
+        <h2 className="text-lg font-bold text-navy">
+          {t(isCertificate ? "cert.boxTitle" : "cert.idCardBoxTitle")}
+        </h2>
+        <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={regId}>
           {t("cert.regLabel")}
         </label>
         <input
-          id="certificate-reg"
+          id={regId}
           type="text"
           required
           value={regNumber}
@@ -125,11 +133,11 @@ export default function CertificateLookup() {
           placeholder={t("cert.regPlaceholder")}
           className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
         />
-        <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="certificate-mobile">
+        <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={mobileId}>
           {t("cert.mobileLabel")}
         </label>
         <input
-          id="certificate-mobile"
+          id={mobileId}
           type="tel"
           required
           value={mobileNumber}
@@ -139,35 +147,47 @@ export default function CertificateLookup() {
         />
         <p className="mt-2 text-xs text-slate-500">{t("cert.mobileHint")}</p>
         {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-        <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-          {busy ? t("cert.checkingBusy") : t("cert.findButton")}
+        <button
+          type="submit"
+          disabled={busy}
+          className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+        >
+          {busy ? t("cert.checkingBusy") : t(isCertificate ? "cert.findButton" : "cert.idCardFindButton")}
         </button>
       </form>
 
       {found && (
         <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-6 shadow-sm">
-          <p className="text-sm font-semibold text-green-800">{t("cert.foundTitle")}</p>
-          <p className="mt-2 text-sm text-slate-600">{t("cert.foundDesc")}</p>
-          <div className="mt-4 flex flex-col items-start gap-3">
+          <p className="text-sm font-semibold text-green-800">
+            {t(isCertificate ? "cert.foundTitle" : "cert.idCardFoundTitle")}
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
+            {t(isCertificate ? "cert.foundDesc" : "cert.idCardFoundDesc")}
+          </p>
+          <div className="mt-4">
             <a
               href={found.downloadUrl}
               download={found.fileName}
-              className="inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark"
+              className={
+                isCertificate
+                  ? "inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark"
+                  : "inline-block rounded-lg border-2 border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg"
+              }
             >
-              {t("cert.downloadButton")}
+              {t(isCertificate ? "cert.downloadButton" : "cert.idCardDownloadButton")}
             </a>
-            {idCard && (
-              <a
-                href={idCard.downloadUrl}
-                download={idCard.fileName}
-                className="inline-block rounded-lg border-2 border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg"
-              >
-                {t("cert.idCardDownloadButton")}
-              </a>
-            )}
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+export default function CertificateLookup() {
+  return (
+    <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
+      <LookupBox kind="certificate" />
+      <LookupBox kind="idCard" />
     </div>
   );
 }

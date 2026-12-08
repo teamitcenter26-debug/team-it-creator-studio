@@ -44,10 +44,18 @@ export const admin: Dict = {
   "admin.status.paid": { en: "Paid", bn: "পরিশোধিত" },
 
   // ---- Top tab bars ----
+  // (Replaced 2026-12-08 by the left sidebar below — the tab-bar keys
+  // stay in the dictionary; the sidebar renders the same sections.)
   "admin.tabs.ariaSections": { en: "Admin sections", bn: "অ্যাডমিন বিভাগসমূহ" },
-  "admin.tabs.groupStudents": { en: "শিক্ষার্থী", bn: "শিক্ষার্থী" },
-  "admin.tabs.groupContributor": { en: "কন্ট্রিবিউটর", bn: "কন্ট্রিবিউটর" },
-  "admin.tabs.groupTools": { en: "টুলস ও কনটেন্ট", bn: "টুলস ও কনটেন্ট" },
+  // ---- Two-group sidebar (owner, voice call 2026-12-08
+  // ~18:38-18:40): the sidebar is linked/arranged the same way as
+  // the site header — "Team IT Center" (admissions, paid class,
+  // certificate) and "Team IT Creator Studio" (overview,
+  // contributors, plan & payment, referrals, codes, scripts,
+  // prompts & niches, contact, settings). Headings carry just the
+  // group name, no tagline text.
+  "admin.tabs.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
+  "admin.tabs.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
   "admin.tabs.admission": { en: "ভর্তি / Admission", bn: "ভর্তি" },
   "admin.tabs.paidClasses": { en: "পেইড ক্লাস / Paid Classes", bn: "পেইড ক্লাস" },
   "admin.tabs.certificates": { en: "সার্টিফিকেট ও আইডি কার্ড / Certificates & ID Cards", bn: "সার্টিফিকেট ও আইডি কার্ড" },
@@ -60,6 +68,14 @@ export const admin: Dict = {
   "admin.tabs.scripts": { en: "Scripts", bn: "স্ক্রিপ্ট" },
   "admin.tabs.promptsNiches": { en: "Prompts & Niches", bn: "প্রম্পট ও নিশ" },
   "admin.tabs.contact": { en: "Contact", bn: "যোগাযোগ" },
+  // ---- Left sidebar (owner, 2026-12-08 ~18:29-18:30) ----
+  // Settings holds the owner's own Gemini API key box (the old
+  // "Gemini key" tab, shown as Settings).
+  "admin.tabs.settings": { en: "Settings", bn: "সেটিংস" },
+  "admin.sidebar.chooseSection": { en: "Choose a section from the sidebar to open it.", bn: "খুলতে বাম পাশের সাইডবার থেকে একটি বিভাগ বেছে নিন।" },
+  "admin.sidebar.menu": { en: "Admin menu", bn: "অ্যাডমিন মেনু" },
+  "admin.sidebar.openMenu": { en: "Open menu", bn: "মেনু খুলুন" },
+  "admin.sidebar.closeMenu": { en: "Close menu", bn: "মেনু বন্ধ করুন" },
   "admin.badge.pending": { en: "{count} pending", bn: "{count}টি মুলতুবি" },
   "admin.badge.paymentToReview": { en: "{count} payment to review", bn: "{count}টি পেমেন্ট পর্যালোচনার জন্য" },
   "admin.badge.paymentsToReview": { en: "{count} payments to review", bn: "{count}টি পেমেন্ট পর্যালোচনার জন্য" },
@@ -108,6 +124,28 @@ export const admin: Dict = {
   "admin.admission.notConfirmed": { en: "Not confirmed", bn: "নিশ্চিত নয়" },
   "admin.admission.bothLines": { en: "Type both lines first — the admission period and the class start.", bn: "আগে দুটি লাইনই লিখুন — ভর্তির সময়কাল এবং ক্লাস শুরুর তারিখ।" },
   "admin.admission.textSaved": { en: "Admission page text saved — the public admission page now shows the new dates.", bn: "ভর্তি পৃষ্ঠার লেখা সংরক্ষিত হয়েছে — পাবলিক ভর্তি পৃষ্ঠায় এখন নতুন তারিখ দেখাচ্ছে।" },
+
+  // ---- Offline Admission (owner, 2026-12-08 ~18:18): a SEPARATE
+  // admin panel from Online Admission — its own tab, box and list. ----
+  "admin.tabs.offlineAdmission": { en: "অফলাইন ভর্তি / Offline Admission", bn: "অফলাইন ভর্তি" },
+  "admin.offlineAdmission.ariaApplications": { en: "Offline admission applications", bn: "অফলাইন ভর্তির আবেদনসমূহ" },
+  "admin.offlineAdmission.intro": { en: "Computer Basics with Graphics Design + AI Course — in-person at Team IT Centre. Applications below come from the offline admission form on our website (/offline-admission), filled in by the students themselves. Review each one and approve it — approval means the admission is OK.", bn: "Computer Basics with Graphics Design + AI Course — টিম আইটি সেন্টারে সরাসরি। নিচের আবেদনগুলো আমাদের ওয়েবসাইটের অফলাইন ভর্তি ফরম (/offline-admission) থেকে এসেছে, শিক্ষার্থীরা নিজেরাই পূরণ করেছে। প্রতিটি পর্যালোচনা করে অনুমোদন করুন — অনুমোদন মানেই ভর্তি ঠিক আছে।" },
+  "admin.offlineAdmission.tableMissing": { en: "The offline-admission-applications table is not set up yet. Run supabase-offline-admissions.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "offline-admission-applications টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-offline-admissions.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.offlineAdmission.noApplications": { en: "No applications yet. New applications from the website form (/offline-admission) appear here.", bn: "এখনো কোনো আবেদন নেই। ওয়েবসাইটের ফরম (/offline-admission) থেকে নতুন আবেদন এলে এখানে দেখাবে।" },
+  "admin.offlineAdmission.noPending": { en: "No pending applications.", bn: "কোনো মুলতুবি আবেদন নেই।" },
+  "admin.offlineAdmission.noApproved": { en: "No approved students yet.", bn: "এখনো কোনো অনুমোদিত শিক্ষার্থী নেই।" },
+  "admin.offlineAdmission.noRejected": { en: "No rejected applications.", bn: "কোনো প্রত্যাখ্যাত আবেদন নেই।" },
+  "admin.offlineAdmission.applicationDate": { en: "Date", bn: "তারিখ" },
+  "admin.offlineAdmission.father": { en: "Father", bn: "পিতা" },
+  "admin.offlineAdmission.mother": { en: "Mother", bn: "মাতা" },
+  "admin.offlineAdmission.dob": { en: "Date of birth (in words)", bn: "জন্ম তারিখ (কথায়)" },
+  "admin.offlineAdmission.address": { en: "Address", bn: "ঠিকানা" },
+  "admin.offlineAdmission.education": { en: "Educational qualification", bn: "শিক্ষাগত যোগ্যতা" },
+  "admin.offlineAdmission.mobile": { en: "Mobile", bn: "মোবাইল" },
+  "admin.offlineAdmission.email": { en: "Email", bn: "ইমেইল" },
+  "admin.offlineAdmission.photo": { en: "Photo", bn: "ছবি" },
+  "admin.offlineAdmission.signature": { en: "Signature", bn: "স্বাক্ষর" },
+  "admin.offlineAdmission.declaration": { en: "Declaration", bn: "অঙ্গীকার" },
 
   // ---- Paid classes ----
   "admin.classes.intro": { en: "Video classes students pay for with bKash. Create a class, set its price, add its videos — then check each student's payment here and Approve it. Only after your approval does the class unlock for that student, so they can watch online from home. Every class stays locked until then.", bn: "শিক্ষার্থীরা bKash দিয়ে যে ভিডিও ক্লাসগুলোর জন্য পেমেন্ট করে। একটি ক্লাস তৈরি করুন, দাম নির্ধারণ করুন, ভিডিও যোগ করুন — তারপর প্রতিটি শিক্ষার্থীর পেমেন্ট এখানে যাচাই করে Approve করুন। আপনার অনুমোদনের পরেই শুধু সেই শিক্ষার্থীর জন্য ক্লাসটি আনলক হবে, যাতে তারা বাড়ি থেকে অনলাইনে দেখতে পারে। ততক্ষণ প্রতিটি ক্লাস লক থাকে।" },

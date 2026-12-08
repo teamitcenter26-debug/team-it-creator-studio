@@ -26,6 +26,10 @@ export const SITE_DESCRIPTION =
 
 export const NAV_LINKS: { label: string; href: string; external?: boolean; key?: string }[] = [
   { label: "Home", href: "/" },
+  // Offline Admission (owner, voice call 2026-12-08 ~18:08): the
+  // in-person Team IT Centre course — sits between Home and Online
+  // Admission, visible to signed-out visitors too.
+  { label: "Offline Admission", href: "/offline-admission" },
   { label: "Admission", href: "/admission" },
   // Paid Classes list (owner, voice call 2026-12-06 ~13:39, then SWAP
   // 2026-12-06 ~14:37): the header entry sits BESIDE the Admission
@@ -50,10 +54,51 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
   // signed-in header nav, hidden from signed-out visitors.
   { label: "Metadata Remover", href: "/metadata-remover" },
   { label: "IP Risk Checker", href: "/ip-risk-checker" },
+  // Prompt Engineering + Event Calendar (owner, voice call
+  // 2026-12-08 ~18:38-18:40): both are tools, so they sit under the
+  // "Team IT Creator Studio" header group with the other tools —
+  // they were previously linked only from the contributor panel.
+  { label: "Prompt Engineering", href: "/prompt-engineering" },
+  { label: "Event Calendar", href: "/event-calendar" },
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
   { label: "About", href: "/about" },
+];
+
+/**
+ * Two-group header navigation (owner, voice call 2026-12-08
+ * ~18:38-18:40): the header groups the links under two clickable
+ * headings. "Team IT Center" holds the centre's own pages — Home,
+ * Offline Admission, Online Admission, Paid Class, Certificate and
+ * ID Card. "Team IT Creator Studio" holds the tools — Video Studio,
+ * Script Collection, Image Upscaler, Metadata Generator, Metadata
+ * Remover, IP Risk Checker, Prompt Engineering, Event Calendar.
+ * The heading itself is a button that opens its group (dropdown);
+ * it is NOT a link and carries NO tagline text under it — just the
+ * menu name. The logo (with its "A product of Team IT Center"
+ * tagline) stays exactly as it is. Links NOT in any group
+ * (Creator Blog, About) stay as plain top-level header items.
+ */
+export type NavGroup = {
+  id: string;
+  /** i18n key for the group heading label. */
+  labelKey: string;
+  /** Link hrefs in this group, in display order. */
+  hrefs: string[];
+};
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    id: "team-it-center",
+    labelKey: "nav.groupTeamItCenter",
+    hrefs: ["/", "/offline-admission", "/admission", "/paid-classes", "/certificate"],
+  },
+  {
+    id: "creator-studio",
+    labelKey: "nav.groupCreatorStudio",
+    hrefs: ["/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"],
+  },
 ];
 
 export const FOOTER_LINKS = [
@@ -189,7 +234,7 @@ export const FAQS = [
 // ("use client" pages behind login) and must never appear in the
 // sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
 export const ALL_ROUTES = [
-  "", "about", "admission", "admission/apply", "features", "video-studio", "image-upscaler",
+  "", "about", "admission", "offline-admission", "admission/apply", "features", "video-studio", "image-upscaler",
   "metadata-generator", "metadata-remover", "ip-risk-checker", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
