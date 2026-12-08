@@ -68,8 +68,9 @@ export const common: Dict = {
   "nav.signup": { en: "Sign up", bn: "সাইন আপ" },
   // Two-group header navigation (owner, voice call 2026-12-08
   // ~18:38-18:40): the group headings carry just the menu name —
-  // no tagline text under them. The logo's own tagline
-  // ("A product of Team IT Center") stays on the logo itself.
+  // no tagline text under them. The logo itself (owner, voice call
+  // 2026-12-08 ~19:08) reads only "Team IT Center" — the old
+  // "A product of Team IT Center" tagline under it was removed.
   "nav.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
   "nav.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
   "nav.eventCalendar": { en: "Event Calendar", bn: "ইভেন্ট ক্যালেন্ডার" },

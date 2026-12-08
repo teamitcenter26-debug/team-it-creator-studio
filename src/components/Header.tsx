@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { NAV_GROUPS, NAV_LINKS, SITE_NAME } from "@/lib/site";
+import { NAV_GROUPS, NAV_LINKS } from "@/lib/site";
 import { NAV_LINK_COLOURS } from "@/lib/sectionColours";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
@@ -166,11 +166,10 @@ export default function Header() {
   return (
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} — home`}>
+        <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
           <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
-            <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
-            <span className="block text-xs text-slate-500">{t("nav.productOf")}</span>
+            <span className="block text-base font-bold text-navy">Team IT Center</span>
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">

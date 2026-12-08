@@ -76,8 +76,9 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * Remover, IP Risk Checker, Prompt Engineering, Event Calendar.
  * The heading itself is a button that opens its group (dropdown);
  * it is NOT a link and carries NO tagline text under it — just the
- * menu name. The logo (with its "A product of Team IT Center"
- * tagline) stays exactly as it is. Links NOT in any group
+ * menu name. The logo (owner, voice call 2026-12-08 ~19:08)
+ * reads only "Team IT Center" — one line, no tagline under it.
+ * Links NOT in any group
  * (Creator Blog, About) stay as plain top-level header items.
  */
 export type NavGroup = {

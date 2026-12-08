@@ -115,11 +115,11 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               href="/admin"
               onClick={() => window.dispatchEvent(new CustomEvent("admin:go-home"))}
               className="flex items-center gap-2"
-              aria-label="Team IT Creator Studio — admin dashboard"
+              aria-label="Team IT Center — admin dashboard"
             >
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
-                <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
+                <span className="block text-base font-bold text-navy">Team IT Center</span>
                 <span className="block text-xs text-slate-500">{t("nav.admin")}</span>
               </span>
             </Link>
@@ -143,10 +143,10 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       <>
         <header className="border-b border-slate-200 bg-white">
           <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Creator Studio — contributor dashboard">
+            <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Center — contributor dashboard">
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
-                <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
+                <span className="block text-base font-bold text-navy">Team IT Center</span>
                 <span className="block text-xs text-slate-500">{t("nav.contributorPanel")}</span>
               </span>
             </Link>

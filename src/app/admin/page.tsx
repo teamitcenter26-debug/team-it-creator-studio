@@ -2484,11 +2484,11 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={handleLogoClick}
             className="flex min-w-0 items-center gap-2 lg:flex-col lg:gap-1.5"
-            aria-label="Team IT Creator Studio — admin dashboard"
+            aria-label="Team IT Center — admin dashboard"
           >
             <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full ring-2 ring-white/30" />
             <span className="min-w-0 text-left leading-tight lg:text-center">
-              <span className="block truncate text-sm font-bold text-white">Team IT Creator Studio</span>
+              <span className="block truncate text-sm font-bold text-white">Team IT Center</span>
               <span className="block text-[11px] text-slate-400">{t("nav.admin")}</span>
             </span>
           </button>
