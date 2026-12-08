@@ -1,0 +1,142 @@
+import type { Dict } from "./types";
+
+/** Dictionary key for a nav/footer link, by its href. */
+export const NAV_KEY_BY_HREF: Record<string, string> = {
+  "/": "nav.home",
+  "/admission": "nav.admission",
+  "/paid-classes": "nav.paidClass",
+  "/features": "nav.features",
+  "/video-studio": "nav.videoStudio",
+  "/image-upscaler": "nav.imageUpscaler",
+  "/metadata-generator": "nav.metadataGenerator",
+  "/metadata-remover": "nav.metadataRemover",
+  "/ip-risk-checker": "nav.ipRisk",
+  "/vector-scripts": "nav.scripts",
+  "/faq": "nav.faq",
+  "/blog": "nav.blog",
+  "/about": "nav.about",
+  "/contact": "nav.contact",
+  "/support": "nav.support",
+  "/certificate": "nav.certificate",
+  "/pricing": "nav.pricing",
+  "/privacy-policy": "nav.privacy",
+  "/terms": "nav.terms",
+  "/refund-policy": "nav.refund",
+  "/cookie-policy": "nav.cookie",
+  "/ai-disclaimer": "nav.aiDisclaimer",
+  "/copyright-ip": "nav.copyright",
+  "/dashboard": "nav.dashboard",
+  "/login": "nav.login",
+  "/event-calendar": "nav.eventCalendar",
+  "/prompt-engineering": "nav.promptEngineering",
+};
+
+/**
+ * Shared strings: header / footer / panel chrome / ToolGate /
+ * generic buttons. Brand names stay exactly as they are.
+ */
+export const common: Dict = {
+  // Navigation labels
+  "nav.home": { en: "Home", bn: "হোম" },
+  "nav.admission": { en: "Admission", bn: "ভর্তি" },
+  "nav.paidClass": { en: "Paid Class", bn: "পেইড ক্লাস" },
+  "nav.features": { en: "Features", bn: "ফিচার" },
+  "nav.videoStudio": { en: "Video Studio", bn: "ভিডিও স্টুডিও" },
+  "nav.imageUpscaler": { en: "Image Upscaler", bn: "ইমেজ আপস্কেলার" },
+  "nav.metadataGenerator": { en: "Metadata Generator", bn: "মেটাডেটা জেনারেটর" },
+  "nav.metadataRemover": { en: "Metadata Remover", bn: "মেটাডেটা রিমুভার" },
+  "nav.ipRisk": { en: "IP Risk Checker", bn: "আইপি রিস্ক চেকার" },
+  "nav.scripts": { en: "Script Collection", bn: "স্ক্রিপ্ট কালেকশন" },
+  "nav.faq": { en: "FAQ", bn: "জিজ্ঞাসা" },
+  "nav.blog": { en: "Creator Blog", bn: "ক্রিয়েটর ব্লগ" },
+  "nav.about": { en: "About", bn: "আমাদের সম্পর্কে" },
+  "nav.contact": { en: "Contact", bn: "যোগাযোগ" },
+  "nav.support": { en: "Support", bn: "সাপোর্ট" },
+  "nav.certificate": { en: "Certificate", bn: "সার্টিফিকেট" },
+  "nav.certificateIdCard": { en: "Certificate and ID Card", bn: "সার্টিফিকেট এবং আইডি কার্ড" },
+  "nav.pricing": { en: "Pricing", bn: "প্রাইসিং" },
+  "nav.privacy": { en: "Privacy Policy", bn: "প্রাইভেসি পলিসি" },
+  "nav.terms": { en: "Terms of Use", bn: "ব্যবহারের শর্তাবলী" },
+  "nav.refund": { en: "Refund Policy", bn: "রিফান্ড পলিসি" },
+  "nav.cookie": { en: "Cookie Policy", bn: "কুকি পলিসি" },
+  "nav.aiDisclaimer": { en: "AI Disclaimer", bn: "এআই ডিসক্লেইমার" },
+  "nav.copyright": { en: "Copyright & IP Policy", bn: "কপিরাইট ও আইপি পলিসি" },
+  "nav.dashboard": { en: "Dashboard", bn: "ড্যাশবোর্ড" },
+  "nav.login": { en: "Login", bn: "লগইন" },
+  "nav.signup": { en: "Sign up", bn: "সাইন আপ" },
+  "nav.eventCalendar": { en: "Event Calendar", bn: "ইভেন্ট ক্যালেন্ডার" },
+  "nav.promptEngineering": { en: "Prompt Engineering", bn: "প্রম্পট ইঞ্জিনিয়ারিং" },
+  "nav.menu": { en: "Menu", bn: "মেনু" },
+  "nav.closeMenu": { en: "Close menu", bn: "মেনু বন্ধ করুন" },
+  "nav.signOut": { en: "Sign out", bn: "সাইন আউট" },
+  "nav.contributorPanel": { en: "Contributor Panel", bn: "কন্ট্রিবিউটর প্যানেল" },
+  "nav.admin": { en: "Admin", bn: "অ্যাডমিন" },
+  "nav.productOf": { en: "A product of Team IT Center", bn: "Team IT Center-এর একটি পণ্য" },
+
+  // Footer
+  "footer.tagline": {
+    en: "Creator tools for stock contributors and designers — video, image, metadata and Vector and Photoshop scripts, in one studio.",
+    bn: "স্টক কন্ট্রিবিউটর ও ডিজাইনারদের জন্য ক্রিয়েটর টুলস — ভিডিও, ইমেজ, মেটাডেটা এবং ভেক্টর ও ফটোশপ স্ক্রিপ্ট, একই স্টুডিওতে।",
+  },
+  "footer.products": { en: "Products", bn: "প্রোডাক্ট" },
+  "footer.company": { en: "Company", bn: "কোম্পানি" },
+  "footer.legal": { en: "Legal", bn: "আইনি" },
+  "footer.rights": { en: "All rights reserved.", bn: "সর্বস্বত্ব সংরক্ষিত।" },
+
+  // Generic buttons / words used across the site
+  "common.save": { en: "Save", bn: "সংরক্ষণ করুন" },
+  "common.cancel": { en: "Cancel", bn: "বাতিল" },
+  "common.delete": { en: "Delete", bn: "মুছুন" },
+  "common.download": { en: "Download", bn: "ডাউনলোড" },
+  "common.copy": { en: "Copy", bn: "কপি" },
+  "common.copied": { en: "Copied ✓", bn: "কপি হয়েছে ✓" },
+  "common.close": { en: "Close", bn: "বন্ধ করুন" },
+  "common.back": { en: "Back", bn: "ফিরে যান" },
+  "common.loading": { en: "Loading…", bn: "লোড হচ্ছে…" },
+  "common.search": { en: "Search", bn: "খুঁজুন" },
+  "common.upload": { en: "Upload", bn: "আপলোড" },
+  "common.submit": { en: "Submit", bn: "জমা দিন" },
+  "common.continue": { en: "Continue", bn: "চালিয়ে যান" },
+  "common.seePricing": { en: "See pricing →", bn: "প্রাইসিং দেখুন →" },
+  "common.learnMore": { en: "Learn more", bn: "আরও জানুন" },
+
+  // ToolGate (paid-only / locked tool screens)
+  "toolgate.checking": { en: "Checking your plan…", bn: "আপনার প্ল্যান যাচাই করা হচ্ছে…" },
+  "toolgate.paidOnlyTitle": { en: "This tool is on paid plans", bn: "এই টুলটি শুধু পেইড প্ল্যানে" },
+  "toolgate.paidOnlyDesc": {
+    en: "This tool is available on paid plans only.",
+    bn: "এই টুলটি শুধুমাত্র পেইড প্ল্যানে ব্যবহার করা যায়।",
+  },
+  "toolgate.signedInFree": {
+    en: "Signed in as {email} on the Contributor Free Plan — {tool} needs a paid plan.",
+    bn: "{email} হিসেবে সাইন ইন করেছেন, Contributor Free Plan-এ আছেন — {tool} ব্যবহার করতে পেইড প্ল্যান লাগবে।",
+  },
+  "toolgate.upgrade": { en: "Upgrade to a paid plan to unlock it.", bn: "আনলক করতে পেইড প্ল্যানে আপগ্রেড করুন।" },
+  "toolgate.lockedTitle": { en: "This tool is locked", bn: "এই টুলটি লক করা আছে" },
+  "toolgate.lockedDesc": {
+    en: "Log in with an active plan to unlock this tool — a paid plan, or the free Contributor Free Plan (৳0).",
+    bn: "এই টুলটি আনলক করতে একটি সক্রিয় প্ল্যান দিয়ে লগইন করুন — পেইড প্ল্যান, অথবা ফ্রি Contributor Free Plan (৳0)।",
+  },
+  "toolgate.noPlan": {
+    en: "Signed in as {email}, but your plan is not active.",
+    bn: "{email} হিসেবে সাইন ইন করেছেন, কিন্তু আপনার প্ল্যানটি সক্রিয় নয়।",
+  },
+  "toolgate.forContributors": {
+    en: "This tool is for contributors with an active plan.",
+    bn: "এই টুলটি শুধুমাত্র সক্রিয় প্ল্যান আছে এমন কন্ট্রিবিউটরদের জন্য।",
+  },
+  "toolgate.buyPrompt": {
+    en: "Buy a plan — or sign up free (Free Plan, ৳0) — then log in to use it.",
+    bn: "একটি প্ল্যান কিনুন — অথবা ফ্রিতে সাইন আপ করুন (Free Plan, ৳0) — তারপর লগইন করে ব্যবহার করুন।",
+  },
+  "toolgate.buyOrSignup": {
+    en: "Buy a plan, or sign up free, to unlock this tool.",
+    bn: "এই টুলটি আনলক করতে একটি প্ল্যান কিনুন, অথবা ফ্রিতে সাইন আপ করুন।",
+  },
+  "toolgate.loginBtn": { en: "Login →", bn: "লগইন →" },
+  "toolgate.noAccount": { en: "No account yet?", bn: "এখনও অ্যাকাউন্ট নেই?" },
+  "toolgate.signupFree": { en: "Sign up free →", bn: "ফ্রিতে সাইন আপ করুন →" },
+
+  // Language toggle
+  "lang.switchLabel": { en: "Switch language", bn: "ভাষা বদলান" },
+};
