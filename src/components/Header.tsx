@@ -101,6 +101,13 @@ export default function Header() {
   // Top-level links: visible links in no group (Creator Blog, About).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
+  // Top-level Home button (owner, voice call 2026-12-08 ~19:06):
+  // a visible "Home" link before the "Team IT Center" group heading
+  // (desktop AND mobile), so one click returns to the homepage from
+  // anywhere on the site. The Home item inside the Team IT Center
+  // dropdown stays as is. The "Team IT Creator Studio" heading is
+  // NOT used for this — it keeps opening its tools dropdown.
+  const HOME_LINK = VISIBLE_LINKS.find((l) => l.href === "/");
   // Close any open group when the route changes, when the visitor
   // clicks outside the header, or on Escape.
   useEffect(() => {
@@ -167,6 +174,7 @@ export default function Header() {
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          {HOME_LINK && renderNavLink(HOME_LINK)}
           {GROUPS.map((g) => {
             // Signed out, tools group: the heading is a link to /login
             // (owner, 2026-12-08 ~19:00) — the heading must be there,
@@ -223,6 +231,11 @@ export default function Header() {
       {open && (
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           <ul className="space-y-1">
+            {HOME_LINK && (
+              <li>
+                <Link href={HOME_LINK.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(HOME_LINK.href)} className={`block ${linkClassName(HOME_LINK.href)}`}>{t(HOME_LINK.key ?? NAV_KEY_BY_HREF[HOME_LINK.href] ?? HOME_LINK.label)}{linkBar(HOME_LINK.href)}</Link>
+              </li>
+            )}
             {GROUPS.map((g) => {
               const lockedGroup = isLockedGroup(g.links);
               return (
