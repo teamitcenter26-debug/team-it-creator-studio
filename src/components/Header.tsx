@@ -19,14 +19,16 @@ export default function Header() {
   // "Team IT Center" (Home, Offline Admission, Online Admission,
   // Paid Class, Certificate and ID Card) and "Team IT Creator
   // Studio" (Video Studio, Script Collection and all the other
-  // tools). One group open at a time; clicking its heading opens
-  // its dropdown (desktop) or accordion (mobile); clicking an item
-  // goes to that page. The heading is a button, not a link, and
-  // carries no tagline text — just the menu name.
-  // Signed-out exception (owner, voice call 2026-12-08 ~19:00): the
-  // Creator Studio heading must still show — its 8 tool links are
-  // locked, so the heading itself is a link to /login and no tool
-  // page opens without sign-in. Signed in, it is a dropdown as usual.
+  // tools). One group open at a time; clicking an item goes to that
+  // page. The headings carry no tagline text — just the menu name.
+  // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
+  // "Team IT Creator Studio" heading is a LINK to /creator-studio —
+  // its text navigates there for everyone, signed in or out — and
+  // the 8-tool dropdown opens from the chevron beside it (and on
+  // hover, desktop) or the accordion chevron (mobile). The
+  // "Team IT Center" heading stays a click-to-open button. The
+  // tools themselves stay login+plan gated: signed-out tool items
+  // in the dropdown go to /login, never to the tool page.
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
@@ -96,8 +98,6 @@ export default function Header() {
       .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
       .map((l): GroupLink => ({ ...l, locked: !loggedIn && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
   }));
-  /** True when every link in the group is locked (signed-out tools group). */
-  const isLockedGroup = (links: GroupLink[]) => links.length > 0 && links.every((l) => l.locked);
   // Top-level links: visible links in no group (Creator Blog, About).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
@@ -128,20 +128,28 @@ export default function Header() {
       document.removeEventListener("keydown", onKey);
     };
   }, [openGroup]);
-  /** Group heading style — the active item's colour when the visitor
-   *  is on a page inside this group, plain slate otherwise. */
-  const groupButtonClassName = (links: typeof VISIBLE_LINKS) => {
-    const active = links.find((l) => isActiveLink(l.href));
-    const c = active ? NAV_LINK_COLOURS[active.href] : undefined;
-    if (c && active) {
+  /** The colour a group heading shows when the visitor is on a page
+   *  inside the group — the active item's colour, or the group's own
+   *  page colour when the heading's own page is open (e.g.
+   *  /creator-studio for the Creator Studio group). */
+  const groupColour = (g: (typeof GROUPS)[number]) => {
+    const active = g.links.find((l) => isActiveLink(l.href));
+    if (active) return NAV_LINK_COLOURS[active.href];
+    if (g.href && isActiveLink(g.href)) return NAV_LINK_COLOURS[g.href];
+    return undefined;
+  };
+  /** Group heading style — the active colour when the visitor is on
+   *  a page inside this group, plain slate otherwise. */
+  const groupButtonClassName = (g: (typeof GROUPS)[number]) => {
+    const c = groupColour(g);
+    if (c) {
       return `relative flex items-center gap-1 rounded-md px-3 py-2 text-sm font-bold transition-colors ${c.text} ${c.tint}`;
     }
     return "relative flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-bg hover:text-navy";
   };
-  const groupBar = (links: typeof VISIBLE_LINKS) => {
-    const active = links.find((l) => isActiveLink(l.href));
-    const c = active ? NAV_LINK_COLOURS[active.href] : undefined;
-    if (!c || !active) return null;
+  const groupBar = (g: (typeof GROUPS)[number]) => {
+    const c = groupColour(g);
+    if (!c) return null;
     return <span aria-hidden="true" className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${c.bar}`} />;
   };
   const chevron = (isOpen: boolean) => (
@@ -175,32 +183,53 @@ export default function Header() {
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {HOME_LINK && renderNavLink(HOME_LINK)}
           {GROUPS.map((g) => {
-            // Signed out, tools group: the heading is a link to /login
-            // (owner, 2026-12-08 ~19:00) — the heading must be there,
-            // and clicking it signs the visitor in; no tool opens.
-            const lockedGroup = isLockedGroup(g.links);
+            // Homepage restructure (owner, 2026-12-08 ~19:29): a group
+            // with an href (Team IT Creator Studio → /creator-studio)
+            // renders its heading as a LINK — the heading text
+            // navigates to that page for everyone, signed in or out —
+            // with a chevron button beside it (and hover) opening the
+            // dropdown. A group without an href (Team IT Center) keeps
+            // the old click-to-open button. The dropdown itself is
+            // unchanged; signed-out tool items still go to /login.
+            const isOpen = openGroup === g.id;
             return (
-              <div key={g.id} className="relative">
-                {lockedGroup ? (
-                  <Link href="/login" className={groupButtonClassName(g.links)}>
-                    {t(g.labelKey)}
-                    {chevron(false)}
-                    {groupBar(g.links)}
-                  </Link>
+              <div
+                key={g.id}
+                className="relative"
+                onMouseEnter={() => { if (g.href) setOpenGroup(g.id); }}
+                onMouseLeave={() => { if (g.href) setOpenGroup(null); }}
+              >
+                {g.href ? (
+                  <div className={groupButtonClassName(g)}>
+                    <Link href={g.href} onClick={() => setOpenGroup(null)} className="flex items-center gap-1">
+                      {t(g.labelKey)}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-haspopup="true"
+                      aria-label={t("nav.openGroupMenu", { name: t(g.labelKey) })}
+                      onClick={() => setOpenGroup(isOpen ? null : g.id)}
+                      className="flex items-center"
+                    >
+                      {chevron(isOpen)}
+                    </button>
+                    {groupBar(g)}
+                  </div>
                 ) : (
                   <button
                     type="button"
-                    aria-expanded={openGroup === g.id}
+                    aria-expanded={isOpen}
                     aria-haspopup="true"
-                    onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
-                    className={groupButtonClassName(g.links)}
+                    onClick={() => setOpenGroup(isOpen ? null : g.id)}
+                    className={groupButtonClassName(g)}
                   >
                     {t(g.labelKey)}
-                    {chevron(openGroup === g.id)}
-                    {groupBar(g.links)}
+                    {chevron(isOpen)}
+                    {groupBar(g)}
                   </button>
                 )}
-                {openGroup === g.id && !lockedGroup && (
+                {isOpen && (
                   <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-200 bg-white py-2 shadow-xl">
                     {g.links.map((l) => (
                       <div key={l.href} className="px-1">
@@ -236,26 +265,40 @@ export default function Header() {
               </li>
             )}
             {GROUPS.map((g) => {
-              const lockedGroup = isLockedGroup(g.links);
+              // Same split as desktop: a group with an href navigates
+              // from its heading text; the chevron beside it opens the
+              // accordion. A group without an href keeps the old
+              // full-width toggle button.
+              const isOpen = openGroup === g.id;
               return (
                 <li key={g.id}>
-                  {lockedGroup ? (
-                    <Link href="/login" onClick={() => setOpen(false)} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                      {t(g.labelKey)}
-                      {chevron(false)}
-                    </Link>
+                  {g.href ? (
+                    <div className="flex items-center justify-between rounded-md px-3 py-2 hover:bg-bg">
+                      <Link href={g.href} onClick={() => setOpen(false)} className="flex-1 text-sm font-semibold text-navy">
+                        {t(g.labelKey)}
+                      </Link>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-label={t("nav.openGroupMenu", { name: t(g.labelKey) })}
+                        onClick={() => setOpenGroup(isOpen ? null : g.id)}
+                        className="flex items-center text-navy"
+                      >
+                        {chevron(isOpen)}
+                      </button>
+                    </div>
                   ) : (
                     <button
                       type="button"
-                      aria-expanded={openGroup === g.id}
-                      onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenGroup(isOpen ? null : g.id)}
                       className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg"
                     >
                       {t(g.labelKey)}
-                      {chevron(openGroup === g.id)}
+                      {chevron(isOpen)}
                     </button>
                   )}
-                  {openGroup === g.id && !lockedGroup && (
+                  {isOpen && (
                     <ul className="mb-1 ml-3 mt-1 space-y-1 border-l-2 border-slate-200 pl-3">
                       {g.links.map((l) => (
                         <li key={l.href}>{renderGroupLink(l, () => setOpen(false))}</li>
