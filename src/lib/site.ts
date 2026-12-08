@@ -74,17 +74,24 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * ID Card. "Team IT Creator Studio" holds the tools — Video Studio,
  * Script Collection, Image Upscaler, Metadata Generator, Metadata
  * Remover, IP Risk Checker, Prompt Engineering, Event Calendar.
- * The heading itself is a button that opens its group (dropdown);
- * it is NOT a link and carries NO tagline text under it — just the
- * menu name. The logo (owner, voice call 2026-12-08 ~19:08)
- * reads only "Team IT Center" — one line, no tagline under it.
- * Links NOT in any group
- * (Creator Blog, About) stay as plain top-level header items.
+ * Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
+ * "Team IT Creator Studio" heading is a LINK to /creator-studio —
+ * the old Studio homepage, public for students and visitors alike.
+ * Its heading text navigates there; the 8-tool dropdown still opens
+ * from the chevron (and on hover, desktop). The "Team IT Center"
+ * heading stays a click-to-open dropdown button with no href. The
+ * logo (owner, voice call 2026-12-08 ~19:08) reads only
+ * "Team IT Center" — one line, no tagline under it. Links NOT in
+ * any group (Creator Blog, About) stay as plain top-level items.
  */
 export type NavGroup = {
   id: string;
   /** i18n key for the group heading label. */
   labelKey: string;
+  /** Public page the group heading links to (the heading text
+   *  navigates there; the dropdown still opens from the chevron /
+   *  hover). Groups without an href keep a click-to-open button. */
+  href?: string;
   /** Link hrefs in this group, in display order. */
   hrefs: string[];
 };
@@ -98,6 +105,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "creator-studio",
     labelKey: "nav.groupCreatorStudio",
+    href: "/creator-studio",
     hrefs: ["/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"],
   },
 ];
@@ -235,7 +243,7 @@ export const FAQS = [
 // ("use client" pages behind login) and must never appear in the
 // sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
 export const ALL_ROUTES = [
-  "", "about", "admission", "offline-admission", "admission/apply", "features", "video-studio", "image-upscaler",
+  "", "creator-studio", "about", "admission", "offline-admission", "admission/apply", "features", "video-studio", "image-upscaler",
   "metadata-generator", "metadata-remover", "ip-risk-checker", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
