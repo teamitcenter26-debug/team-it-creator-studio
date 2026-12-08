@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import AdmissionApplyForm from "@/components/AdmissionApplyForm";
+import { T } from "@/lib/language";
 import { AdmissionApplyHeroLine } from "@/components/AdmissionDates";
 
 export const metadata: Metadata = {
@@ -45,13 +46,13 @@ export default function AdmissionApplyPage() {
           </div>
           <div>
             <p className="text-sm font-semibold uppercase tracking-widest text-cyan">Team IT Center</p>
-            <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">ভর্তির আবেদন</h1>
+            <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl"><T k="admission.applyPageTitle" /></h1>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
               <AdmissionApplyHeroLine />
             </p>
           </div>
           <Link href="/admission" className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">
-            ← ভর্তির তথ্য দেখুন
+            <T k="admission.backToAdmission" />
           </Link>
         </div>
       </section>

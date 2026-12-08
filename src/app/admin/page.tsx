@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
-import { getSupabase, type CertificateRecord, type ClassPayment, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -16,10 +16,14 @@ import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import {
   getAdminGeminiKey,
+  getFallbackMonthlyCap,
+  getFallbackMonthlyUsage,
   setAdminGeminiKey,
+  setFallbackMonthlyCap,
 } from "@/lib/adminGeminiKey";
 import { maskKey } from "@/lib/gemini";
 import JSZip from "jszip";
+import { useLanguage } from "@/lib/language";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -51,52 +55,52 @@ type AdminSectionId = "overview" | "admission" | "paidClasses" | "certificates" 
  */
 const ADMIN_TAB_GROUPS: {
   id: string;
-  label: string;
+  labelKey: string;
   /** Bar chrome — each bar visually distinct from the others. */
   barClassName: string;
   labelClassName: string;
-  tabs: { id: AdminSectionId; label: string }[];
+  tabs: { id: AdminSectionId; labelKey: string }[];
 }[] = [
   {
     id: "students",
-    label: "শিক্ষার্থী",
+    labelKey: "admin.tabs.groupStudents",
     barClassName: "border-[#00ADF1] bg-[#EAF7FE]",
     labelClassName: "bg-[#0093CE]",
     tabs: [
-      { id: "admission", label: "ভর্তি / Admission" },
-      { id: "paidClasses", label: "পেইড ক্লাস / Paid Classes" },
-      { id: "certificates", label: "সার্টিফিকেট / Certificates" },
+      { id: "admission", labelKey: "admin.tabs.admission" },
+      { id: "paidClasses", labelKey: "admin.tabs.paidClasses" },
+      { id: "certificates", labelKey: "admin.tabs.certificates" },
     ],
   },
   {
     id: "contributor",
-    label: "কন্ট্রিবিউটর",
+    labelKey: "admin.tabs.groupContributor",
     barClassName: "border-[#4F46E5] bg-[#EEF2FF]",
     labelClassName: "bg-[#4F46E5]",
     tabs: [
-      { id: "contributors", label: "Contributor" },
-      { id: "overview", label: "Overview" },
-      { id: "plan", label: "Plan & Payment" },
-      { id: "referrals", label: "Referrals" },
-      { id: "codes", label: "Codes" },
+      { id: "contributors", labelKey: "admin.tabs.contributors" },
+      { id: "overview", labelKey: "admin.tabs.overview" },
+      { id: "plan", labelKey: "admin.tabs.plan" },
+      { id: "referrals", labelKey: "admin.tabs.referrals" },
+      { id: "codes", labelKey: "admin.tabs.codes" },
     ],
   },
   {
     id: "tools",
-    label: "টুলস ও কনটেন্ট",
+    labelKey: "admin.tabs.groupTools",
     barClassName: "border-navy bg-[#EDF1F8]",
     labelClassName: "bg-navy",
     tabs: [
-      { id: "geminiKey", label: "Gemini key" },
-      { id: "scripts", label: "Scripts" },
-      { id: "promptsNiches", label: "Prompts & Niches" },
-      { id: "contact", label: "Contact" },
+      { id: "geminiKey", labelKey: "admin.tabs.geminiKey" },
+      { id: "scripts", labelKey: "admin.tabs.scripts" },
+      { id: "promptsNiches", labelKey: "admin.tabs.promptsNiches" },
+      { id: "contact", labelKey: "admin.tabs.contact" },
     ],
   },
 ];
 
 /** Flat tab list in bar order, for the section title lookup. */
-const ADMIN_TABS: { id: AdminSectionId; label: string }[] = ADMIN_TAB_GROUPS.flatMap((g) => g.tabs);
+const ADMIN_TABS: { id: AdminSectionId; labelKey: string }[] = ADMIN_TAB_GROUPS.flatMap((g) => g.tabs);
 
 /** One admission sub-tab: Pending / Approved / Rejected inside the
  *  Admission tab. Opening the Admission tab always lands on Pending
@@ -175,37 +179,38 @@ function AdmissionApplicationCard({
   reviewingId: string | null;
   onReview: (id: string, status: "approved" | "rejected") => void;
 }) {
+  const { t } = useLanguage();
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-navy">{a.name}</p>
-          <p className="mt-1 text-sm text-slate-600">Submitted {new Date(a.submitted_at).toLocaleString("en-GB")}</p>
+          <p className="mt-1 text-sm text-slate-600">{t("admin.common.submitted")} {new Date(a.submitted_at).toLocaleString("en-GB")}</p>
         </div>
         <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800"}`}>
-          {a.status === "approved" ? "Approved" : a.status === "rejected" ? "Rejected" : "Pending"}
+          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : t("admin.common.pending")}
         </span>
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div><dt className="font-semibold text-slate-500">Mobile</dt><dd className="text-navy">{a.mobile}</dd></div>
-        <div><dt className="font-semibold text-slate-500">Email</dt><dd className="text-navy">{a.email || "—"}</dd></div>
-        <div><dt className="font-semibold text-slate-500">District</dt><dd className="text-navy">{a.district}</dd></div>
-        <div><dt className="font-semibold text-slate-500">Device</dt><dd className="text-navy">{a.device}</dd></div>
-        <div><dt className="font-semibold text-slate-500">Payment method</dt><dd className="text-navy">{a.payment_method}</dd></div>
-        <div><dt className="font-semibold text-slate-500">Sender number</dt><dd className="text-navy">{a.sender_number}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.mobile")}</dt><dd className="text-navy">{a.mobile}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.email")}</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.district")}</dt><dd className="text-navy">{a.district}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.device")}</dt><dd className="text-navy">{a.device}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.paymentMethod")}</dt><dd className="text-navy">{a.payment_method}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.senderNumber")}</dt><dd className="text-navy">{a.sender_number}</dd></div>
         <div><dt className="font-semibold text-slate-500">TrxID</dt><dd className="text-navy">{a.trx_id}</dd></div>
-        <div><dt className="font-semibold text-slate-500">Confirmation</dt><dd className="text-navy">{a.confirmed ? "Confirmed ✓" : "Not confirmed"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.confirmation")}</dt><dd className="text-navy">{a.confirmed ? t("admin.admission.confirmed") : t("admin.admission.notConfirmed")}</dd></div>
       </dl>
       {a.reviewed_at && (
-        <p className="mt-3 text-xs text-slate-500">Reviewed {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
+        <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
       {a.status === "pending" && (
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {reviewingId === a.id ? "Saving…" : "Approve"}
+            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.approve")}
           </button>
           <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-            {reviewingId === a.id ? "Saving…" : "Reject"}
+            {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
           </button>
         </div>
       )}
@@ -224,6 +229,7 @@ function AdmissionApplicationCard({
  * empty (RLS hides other users' rows).
  */
 export default function AdminDashboardPage() {
+  const { t } = useLanguage();
   const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
   const [profiles, setProfiles] = useState<DashboardProfile[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -346,9 +352,23 @@ export default function AdminDashboardPage() {
   const [certBusy, setCertBusy] = useState(false);
   const [certSaved, setCertSaved] = useState("");
   const [certRegNumber, setCertRegNumber] = useState("");
+  const [certMobile, setCertMobile] = useState("");
   const [certFile, setCertFile] = useState<File | null>(null);
   const [certFileName, setCertFileName] = useState("");
   const [deletingCertId, setDeletingCertId] = useState<string | null>(null);
+  // ID cards (public.id_cards, owner 2026-12-08) — PDF only, never
+  // JPG. The owner uploads an ID card PDF against the SAME
+  // registration number as the student's certificate; students
+  // download both from /certificate with that one number.
+  const [idCards, setIdCards] = useState<IdCardRecord[]>([]);
+  const [idCardsMissing, setIdCardsMissing] = useState(false);
+  const [idCardBusy, setIdCardBusy] = useState(false);
+  const [idCardSaved, setIdCardSaved] = useState("");
+  const [idCardRegNumber, setIdCardRegNumber] = useState("");
+  const [idCardMobile, setIdCardMobile] = useState("");
+  const [idCardFile, setIdCardFile] = useState<File | null>(null);
+  const [idCardFileName, setIdCardFileName] = useState("");
+  const [deletingIdCardId, setDeletingIdCardId] = useState<string | null>(null);
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
   const [sCategory, setSCategory] = useState<"vector" | "photoshop">("vector");
@@ -402,15 +422,17 @@ export default function AdminDashboardPage() {
   const [adminKeysLoaded, setAdminKeysLoaded] = useState(false);
   // The owner's Gemini key (owner, 2026-12-03 — key control correction):
   // his paid Gemini key lives ONLY here in the Admin dashboard — never
-  // in a contributor dashboard. Gate 2 (CH-54–CH-57) REMOVED the
-  // admin-key fallback: this key is NO LONGER tried when a
-  // contributor's own key fails — contributors generate with their
-  // own key only. Null = no key saved yet. The seed + owner-only
-  // policy update for this key is supabase-admin-gemini-key.sql (ran
-  // live 2026-12-03 ~18:10). The fallback usage log + monthly cap
-  // (supabase-gemini-fallback.sql, ran live 2026-12-03 ~18:39) stay
-  // in the database as a historical record; the cap is set to 0 in
-  // CH-56 and the panel that showed them was removed in CH-57.
+  // in a contributor dashboard. Restored by owner order 2026-12-08
+  // (reversing the Gate 2 CH-54–CH-57 removal): for PAID-plan
+  // contributors, when their own key fails with a daily-quota error,
+  // generation continues once through this key, server-side, via the
+  // gemini-fallback Edge Function — capped monthly (default 500
+  // calls/month, set below). Free-plan contributors never take this
+  // path. Null = no key saved yet. The seed + owner-only policy
+  // update for this key is supabase-admin-gemini-key.sql (ran live
+  // 2026-12-03 ~18:10). The fallback usage log + monthly cap live in
+  // supabase-gemini-fallback.sql (ran live 2026-12-03 ~18:39); the
+  // cap was set to 0 in CH-56 and is set back to 500 at go-live.
   const [geminiKey, setGeminiKey] = useState<string | null>(null);
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
@@ -418,9 +440,17 @@ export default function AdminDashboardPage() {
   const [geminiKeyBusy, setGeminiKeyBusy] = useState(false);
   const [geminiKeyMessage, setGeminiKeyMessage] = useState("");
   const [geminiKeySeedMissing, setGeminiKeySeedMissing] = useState(false);
-  // Gate 2 (CH-57): the monthly fallback budget panel + "Used: N /
-  // 500" counter were REMOVED with the admin-key fallback. No
-  // fallback state lives in this component any more.
+  // Monthly fallback budget (restored 2026-12-08 with the admin-key
+  // fallback): the cap (calls/month, null = cap row missing) and how
+  // many fallback calls have been logged this UTC month (null = the
+  // usage table is missing or unreadable — run
+  // supabase-gemini-fallback.sql / the grants fix).
+  const [fallbackCap, setFallbackCap] = useState<number | null>(null);
+  const [fallbackUsed, setFallbackUsed] = useState<number | null>(null);
+  const [fallbackCapInput, setFallbackCapInput] = useState("");
+  const [fallbackBusy, setFallbackBusy] = useState(false);
+  const [fallbackMessage, setFallbackMessage] = useState("");
+  const [fallbackSeedMissing, setFallbackSeedMissing] = useState(false);
   const [refSummary, setRefSummary] = useState<{
     paidReferrals: number;
     availableCommission: number;
@@ -473,15 +503,15 @@ export default function AdminDashboardPage() {
 
   /** Save the owner's Gemini API key (owner, 2026-12-03 — key control
    *  correction): his paid Gemini key is managed ONLY here in the
-   *  Admin dashboard. Gate 2 (CH-54–CH-57) removed the admin-key
-   *  fallback: this key is no longer tried when a contributor's own
-   *  key fails. */
+   *  Admin dashboard. Restored 2026-12-08 (owner order): for
+   *  paid-plan contributors this key is tried once, server-side,
+   *  when their own key fails with a daily-quota error. */
   const saveGeminiKey = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
     const value = geminiKeyInput.trim();
     if (!value) {
-      setGeminiKeyMessage("Paste the Gemini API key first.");
+      setGeminiKeyMessage(t("admin.gemini.pasteFirst"));
       return;
     }
     setGeminiKeyMessage("");
@@ -497,13 +527,12 @@ export default function AdminDashboardPage() {
     setGeminiKey(value);
     setGeminiKeyInput("");
     setGeminiKeyEditing(false);
-    setGeminiKeyMessage("Gemini API key saved — this is the owner's admin key, managed here only.");
+    setGeminiKeyMessage(t("admin.gemini.savedMsg"));
   };
 
-  /** Clear the owner's Gemini API key. (Gate 2 note: clearing no
-   *  longer "switches the fallback off" — the fallback was removed
-   *  in CH-54–CH-57; a contributor whose own key fails simply gets
-   *  the honest error.) */
+  /** Clear the owner's Gemini API key. Clearing also stops the
+   *  fallback (the Edge Function answers key_not_set) until a key
+   *  is saved again. */
   const clearGeminiKey = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -520,7 +549,32 @@ export default function AdminDashboardPage() {
     setGeminiKey(null);
     setGeminiKeyInput("");
     setGeminiKeyEditing(false);
-    setGeminiKeyMessage("Gemini API key cleared from the admin dashboard.");
+    setGeminiKeyMessage(t("admin.gemini.clearedMsg"));
+  };
+
+  /** Save the monthly fallback budget (calls/month). A cap of 0
+   *  switches the fallback off entirely. Only works once the cap
+   *  row exists (supabase-gemini-fallback.sql). */
+  const saveFallbackCap = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const parsed = parseInt(fallbackCapInput.trim(), 10);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setFallbackMessage(t("admin.gemini.fallbackInvalid"));
+      return;
+    }
+    setFallbackMessage("");
+    setFallbackSeedMissing(false);
+    setFallbackBusy(true);
+    const result = await setFallbackMonthlyCap(supabase, parsed);
+    setFallbackBusy(false);
+    if (!result.ok) {
+      setFallbackSeedMissing(result.seedMissing);
+      setFallbackMessage(result.message);
+      return;
+    }
+    setFallbackCap(parsed);
+    setFallbackMessage(t("admin.gemini.fallbackSaved", { cap: parsed }));
   };
 
   const load = async () => {
@@ -724,18 +778,35 @@ export default function AdminDashboardPage() {
     // breaking the dashboard (run supabase-certificates.sql).
     const { data: certificateData, error: certificateFetchError } = await supabase
       .from("certificates")
-      .select("id, registration_number, file_path, file_name, created_at")
+      .select("id, registration_number, mobile_number, file_path, file_name, created_at")
       .order("created_at", { ascending: false });
     if (certificateFetchError) {
       if (isMissingTableError(certificateFetchError.message)) setCertificatesMissing(true);
     } else {
       setCertificates((certificateData as CertificateRecord[]) || []);
     }
+    // ID cards: a missing table leaves the list empty instead of
+    // breaking the dashboard (run supabase-id-cards.sql).
+    const { data: idCardData, error: idCardFetchError } = await supabase
+      .from("id_cards")
+      .select("id, registration_number, mobile_number, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (idCardFetchError) {
+      if (isMissingTableError(idCardFetchError.message)) setIdCardsMissing(true);
+    } else {
+      setIdCards((idCardData as IdCardRecord[]) || []);
+    }
     // The owner's admin Gemini key — null when it has not been set yet.
     setGeminiKey(await getAdminGeminiKey(supabase));
-    // Gate 2 (CH-57): the fallback budget + usage reads were removed
-    // with the admin panel. The cap is set to 0 in CH-56 (SQL) and
-    // the usage table stays as a historical record.
+    // Monthly fallback budget + usage (restored 2026-12-08 with the
+    // fallback): the cap row and the usage log live in
+    // supabase-gemini-fallback.sql. A null cap means the cap row is
+    // missing; a null usage means the usage table is missing or
+    // unreadable (grants fix not run) — the panel says so plainly.
+    const cap = await getFallbackMonthlyCap(supabase);
+    setFallbackCap(cap);
+    setFallbackCapInput(cap === null ? "" : String(cap));
+    setFallbackUsed(await getFallbackMonthlyUsage(supabase));
     setAdminKeysLoaded(true);
   };
 
@@ -787,7 +858,7 @@ export default function AdminDashboardPage() {
     const dates = admissionTextDates.trim();
     const classStart = admissionTextClassStart.trim();
     if (!dates || !classStart) {
-      setAdmissionTextMessage("Type both lines first — the admission period and the class start.");
+      setAdmissionTextMessage(t("admin.admission.bothLines"));
       return;
     }
     setAdmissionTextMessage("");
@@ -802,7 +873,7 @@ export default function AdminDashboardPage() {
     }
     setAdmissionTextDates(dates);
     setAdmissionTextClassStart(classStart);
-    setAdmissionTextMessage("Admission page text saved — the public admission page now shows the new dates.");
+    setAdmissionTextMessage(t("admin.admission.textSaved"));
   };
 
   const loadPaidClassesOnly = async () => {
@@ -831,9 +902,19 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const { data } = await supabase
       .from("certificates")
-      .select("id, registration_number, file_path, file_name, created_at")
+      .select("id, registration_number, mobile_number, file_path, file_name, created_at")
       .order("created_at", { ascending: false });
     if (data) setCertificates(data as CertificateRecord[]);
+  };
+
+  const loadIdCardsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("id_cards")
+      .select("id, registration_number, mobile_number, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (data) setIdCards(data as IdCardRecord[]);
   };
 
   /** Insert a paid class from the create form. Returns the new class
@@ -847,11 +928,11 @@ export default function AdminDashboardPage() {
     const title = newClassTitle.trim();
     const price = parseInt(newClassPrice.trim(), 10);
     if (!title) {
-      setPaidClassesError("Enter a class title first.");
+      setPaidClassesError(t("admin.classes.titleFirst"));
       return null;
     }
     if (!Number.isFinite(price) || price < 0) {
-      setPaidClassesError("Enter the class price in taka (0 or more).");
+      setPaidClassesError(t("admin.classes.priceTaka"));
       return null;
     }
     setPaidClassesError("");
@@ -885,7 +966,7 @@ export default function AdminDashboardPage() {
   const createPaidClass = async () => {
     const classId = await insertPaidClass();
     if (!classId) return;
-    setClassSaved("Class created — add its first video below.");
+    setClassSaved(t("admin.classes.classCreated"));
     // The video-upload form opens right away for the new class
     // (owner, 2026-12-06): with no class yet there was no upload
     // visible anywhere, so the owner saw no video-upload option.
@@ -901,7 +982,7 @@ export default function AdminDashboardPage() {
    *  the video there too. */
   const createClassAndUploadVideo = async () => {
     if (!videoFile) {
-      setPaidClassesError("Choose a video file first.");
+      setPaidClassesError(t("admin.classes.chooseVideoFirst"));
       return;
     }
     const classId = await insertPaidClass();
@@ -912,7 +993,7 @@ export default function AdminDashboardPage() {
 
   const createClassAndAddYouTubeVideo = async () => {
     if (!videoYouTubeUrl.trim()) {
-      setPaidClassesError("Paste a YouTube link first.");
+      setPaidClassesError(t("admin.classes.pasteYoutubeFirst"));
       return;
     }
     const classId = await insertPaidClass();
@@ -931,7 +1012,7 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const price = parseInt(priceEditValue.trim(), 10);
     if (!Number.isFinite(price) || price < 0) {
-      setPaidClassesError("Enter the new price in taka (0 or more).");
+      setPaidClassesError(t("admin.classes.newPriceTaka"));
       return;
     }
     setPaidClassesError("");
@@ -947,7 +1028,7 @@ export default function AdminDashboardPage() {
     }
     setPriceEditId(null);
     setPriceEditValue("");
-    setClassSaved("Price updated.");
+    setClassSaved(t("admin.classes.priceUpdated"));
     await loadPaidClassesOnly();
   };
 
@@ -956,7 +1037,7 @@ export default function AdminDashboardPage() {
   const deletePaidClass = async (classId: string, title: string) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    if (!window.confirm(`Delete the class "${title}" and all its videos? This cannot be undone.`)) return;
+    if (!window.confirm(t("admin.classes.deleteClassConfirm", { title }))) return;
     setPaidClassesError("");
     setDeletingClassId(classId);
     const videos = paidClassVideos.filter((v) => v.class_id === classId);
@@ -970,7 +1051,7 @@ export default function AdminDashboardPage() {
       setPaidClassesError(error.message);
       return;
     }
-    setClassSaved("Class deleted.");
+    setClassSaved(t("admin.classes.classDeleted"));
     await loadPaidClassesOnly();
   };
 
@@ -1023,7 +1104,7 @@ export default function AdminDashboardPage() {
     const clear = draft?.clear ?? clearVideoForm;
     const videoId = extractYouTubeId(youTubeUrl);
     if (!videoId) {
-      setPaidClassesError("That does not look like a YouTube link — paste a watch, youtu.be, embed or Shorts link.");
+      setPaidClassesError(t("admin.classes.notYoutubeLink"));
       return false;
     }
     setPaidClassesError("");
@@ -1043,7 +1124,7 @@ export default function AdminDashboardPage() {
       return false;
     }
     clear();
-    setClassSaved("YouTube video added — write its description with the edit box below if you have not already.");
+    setClassSaved(t("admin.classes.youtubeAdded"));
     await loadPaidClassesOnly();
     return true;
   };
@@ -1063,7 +1144,7 @@ export default function AdminDashboardPage() {
     if (!supabase || !file) return false;
     if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
       setPaidClassesError(
-        `This video is ${(file.size / 1024 / 1024).toFixed(1)} MB — larger than the 50 MB upload limit. Upload it to YouTube as Unlisted and paste the link in Option 2 below instead.`
+        t("admin.classes.videoTooBig", { mb: (file.size / 1024 / 1024).toFixed(1) })
       );
       return false;
     }
@@ -1077,7 +1158,7 @@ export default function AdminDashboardPage() {
       setBusy(false);
       setPaidClassesError(
         /not found|bucket/i.test(uploadError.message)
-          ? "Video storage is not set up yet — run supabase-paid-classes.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          ? t("admin.classes.videoStorageMissing")
           : uploadError.message,
       );
       return false;
@@ -1100,7 +1181,7 @@ export default function AdminDashboardPage() {
       return false;
     }
     clear();
-    setClassSaved("Video uploaded — write its description with the edit box below if you have not already.");
+    setClassSaved(t("admin.classes.videoUploaded"));
     await loadPaidClassesOnly();
     return true;
   };
@@ -1118,32 +1199,32 @@ export default function AdminDashboardPage() {
   });
   const quickAddUploadVideo = async () => {
     if (!quickClassId) {
-      setPaidClassesError("Pick a class first — create one below if there is none yet.");
+      setPaidClassesError(t("admin.classes.pickClassFirst"));
       return;
     }
     if (!quickFile) {
-      setPaidClassesError("Choose a video file first.");
+      setPaidClassesError(t("admin.classes.chooseVideoFirst"));
       return;
     }
     const ok = await uploadClassVideo(quickClassId, quickVideoDraft());
     if (ok) {
       const target = paidClasses.find((c) => c.id === quickClassId);
-      setClassSaved(`Video added to "${target?.title ?? "the class"}" — add the next one.`);
+      setClassSaved(t("admin.classes.videoAddedTo", { title: target?.title ?? t("admin.classes.theClass") }));
     }
   };
   const quickAddYouTubeVideo = async () => {
     if (!quickClassId) {
-      setPaidClassesError("Pick a class first — create one below if there is none yet.");
+      setPaidClassesError(t("admin.classes.pickClassFirst"));
       return;
     }
     if (!quickYouTubeUrl.trim()) {
-      setPaidClassesError("Paste a YouTube link first.");
+      setPaidClassesError(t("admin.classes.pasteYoutubeFirst"));
       return;
     }
     const ok = await addYouTubeVideo(quickClassId, quickVideoDraft());
     if (ok) {
       const target = paidClasses.find((c) => c.id === quickClassId);
-      setClassSaved(`YouTube video added to "${target?.title ?? "the class"}" — add the next one.`);
+      setClassSaved(t("admin.classes.youtubeAddedTo", { title: target?.title ?? t("admin.classes.theClass") }));
     }
   };
 
@@ -1164,7 +1245,7 @@ export default function AdminDashboardPage() {
     }
     setVideoDescEditId(null);
     setVideoDescEditValue("");
-    setClassSaved("Description saved.");
+    setClassSaved(t("admin.classes.descriptionSaved"));
     await loadPaidClassesOnly();
   };
 
@@ -1173,7 +1254,7 @@ export default function AdminDashboardPage() {
   const deleteVideo = async (video: PaidClassVideo) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    if (!window.confirm(`Delete the video "${video.title}"? This cannot be undone.`)) return;
+    if (!window.confirm(t("admin.classes.deleteVideoConfirm", { title: video.title }))) return;
     setPaidClassesError("");
     setDeletingVideoId(video.id);
     if (video.kind === "upload" && video.storage_path) {
@@ -1185,7 +1266,7 @@ export default function AdminDashboardPage() {
       setPaidClassesError(error.message);
       return;
     }
-    setClassSaved("Video deleted.");
+    setClassSaved(t("admin.classes.videoDeleted"));
     await loadPaidClassesOnly();
   };
 
@@ -1215,13 +1296,13 @@ export default function AdminDashboardPage() {
       });
       if (grantError && !/duplicate|unique/i.test(grantError.message)) {
         setReviewingClassPaymentId(null);
-        setPaidClassesError(`Payment approved, but the class could not be unlocked: ${grantError.message}`);
+        setPaidClassesError(t("admin.classes.unlockFailed", { error: grantError.message }));
         await loadPaidClassesOnly();
         return;
       }
     }
     setReviewingClassPaymentId(null);
-    setClassSaved(status === "approved" ? "Payment approved — the class is unlocked for that student." : "Payment rejected.");
+    setClassSaved(t(status === "approved" ? "admin.classes.paymentApproved" : "admin.classes.paymentRejected"));
     await loadPaidClassesOnly();
   };
 
@@ -1234,11 +1315,18 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const reg = certRegNumber.trim().toUpperCase();
     if (!reg) {
-      setCertificatesError("Type the student's registration number first.");
+      setCertificatesError(t("admin.certs.regFirst"));
+      return;
+    }
+    // Mobile number is REQUIRED (owner, 2026-12-08): there are no
+    // old records without one, so every upload must include it.
+    const mobile = certMobile.trim();
+    if (!mobile) {
+      setCertificatesError(t("admin.certs.mobileFirst"));
       return;
     }
     if (!certFile) {
-      setCertificatesError("Choose the certificate file first (PDF or image).");
+      setCertificatesError(t("admin.certs.fileFirst"));
       return;
     }
     setCertificatesError("");
@@ -1253,13 +1341,14 @@ export default function AdminDashboardPage() {
       setCertBusy(false);
       setCertificatesError(
         /not found|bucket/i.test(uploadError.message)
-          ? "Certificate storage is not set up yet — run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          ? t("admin.certs.storageMissing")
           : uploadError.message,
       );
       return;
     }
     const { error } = await supabase.from("certificates").insert({
       registration_number: reg,
+      mobile_number: mobile,
       file_path: path,
       file_name: certFile.name,
     });
@@ -1269,14 +1358,15 @@ export default function AdminDashboardPage() {
       // does not leave an orphaned certificate behind.
       await supabase.storage.from("certificates").remove([path]);
       if (isMissingTableError(error.message)) setCertificatesMissing(true);
-      else if (/duplicate|unique/i.test(error.message)) setCertificatesError(`A certificate for registration number ${reg} already exists — delete it first to replace it.`);
+      else if (/duplicate|unique/i.test(error.message)) setCertificatesError(t("admin.certs.duplicate", { reg }));
       else setCertificatesError(error.message);
       return;
     }
-    setCertRegNumber("");
+    // Keep the registration number + mobile number for the next
+    // upload.
     setCertFile(null);
     setCertFileName("");
-    setCertSaved(`Certificate uploaded for ${reg}.`);
+    setCertSaved(t("admin.certs.uploaded", { reg }));
     await loadCertificatesOnly();
   };
 
@@ -1284,7 +1374,7 @@ export default function AdminDashboardPage() {
   const deleteCertificate = async (cert: CertificateRecord) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    if (!window.confirm(`Delete the certificate for ${cert.registration_number}? Students with that number will no longer find it.`)) return;
+    if (!window.confirm(t("admin.certs.deleteConfirm", { reg: cert.registration_number }))) return;
     setCertificatesError("");
     setDeletingCertId(cert.id);
     await supabase.storage.from("certificates").remove([cert.file_path]);
@@ -1294,8 +1384,98 @@ export default function AdminDashboardPage() {
       setCertificatesError(error.message);
       return;
     }
-    setCertSaved("Certificate deleted.");
+    setCertSaved(t("admin.certs.deleted"));
     await loadCertificatesOnly();
+  };
+
+  /** Upload an ID card PDF (owner, 2026-12-08): an ID card PDF for
+   *  the student — the registration number and mobile number are
+   *  entered in the ID card box, separately from the certificate
+   *  box. PDF ONLY, never JPG: the picker accepts only
+   *  application/pdf and the file type is checked again here, so a
+   *  JPG picked any other way is refused with a clear message.
+   *  The file goes to the private id-cards Storage bucket under
+   *  a random name — no student name in the file path. */
+  const uploadIdCard = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const reg = idCardRegNumber.trim().toUpperCase();
+    if (!reg) {
+      setCertificatesError(t("admin.certs.regFirst"));
+      return;
+    }
+    // Mobile number is REQUIRED (owner, 2026-12-08): there are no
+    // old records without one, so every upload must include it.
+    const mobile = idCardMobile.trim();
+    if (!mobile) {
+      setCertificatesError(t("admin.certs.mobileFirst"));
+      return;
+    }
+    if (!idCardFile) {
+      setCertificatesError(t("admin.idCards.fileFirst"));
+      return;
+    }
+    if (idCardFile.type !== "application/pdf" && !idCardFile.name.toLowerCase().endsWith(".pdf")) {
+      setCertificatesError(t("admin.idCards.notPdf"));
+      return;
+    }
+    setCertificatesError("");
+    setIdCardSaved("");
+    setIdCardBusy(true);
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("id-cards")
+      .upload(path, idCardFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setIdCardBusy(false);
+      setCertificatesError(
+        /not found|bucket/i.test(uploadError.message)
+          ? t("admin.idCards.storageMissing")
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("id_cards").insert({
+      registration_number: reg,
+      mobile_number: mobile,
+      file_path: path,
+      file_name: idCardFile.name,
+      file_size: idCardFile.size,
+    });
+    setIdCardBusy(false);
+    if (error) {
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned ID card behind.
+      await supabase.storage.from("id-cards").remove([path]);
+      if (isMissingTableError(error.message)) setIdCardsMissing(true);
+      else if (/duplicate|unique/i.test(error.message)) setCertificatesError(t("admin.idCards.duplicate", { reg }));
+      else setCertificatesError(error.message);
+      return;
+    }
+    // Keep the registration number + mobile number, as in
+    // uploadCertificate above.
+    setIdCardFile(null);
+    setIdCardFileName("");
+    setIdCardSaved(t("admin.idCards.uploaded", { reg }));
+    await loadIdCardsOnly();
+  };
+
+  /** Delete an ID card (owner only) — row and file together. */
+  const deleteIdCard = async (card: IdCardRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.idCards.deleteConfirm", { reg: card.registration_number }))) return;
+    setCertificatesError("");
+    setDeletingIdCardId(card.id);
+    await supabase.storage.from("id-cards").remove([card.file_path]);
+    const { error } = await supabase.from("id_cards").delete().eq("id", card.id);
+    setDeletingIdCardId(null);
+    if (error) {
+      setCertificatesError(error.message);
+      return;
+    }
+    setIdCardSaved(t("admin.idCards.deleted"));
+    await loadIdCardsOnly();
   };
 
   const loadScriptsOnly = async () => {
@@ -1370,7 +1550,7 @@ export default function AdminDashboardPage() {
           const text = await entry.async("string");
           found.push({ name: entry.name, title: humaniseScriptTitle(entry.name), code: text });
         } catch {
-          skipped.push(`${entry.name} (could not be read)`);
+          skipped.push(`${entry.name} (${t("admin.scripts.couldNotBeRead")})`);
         }
       }
       if (found.length === 0) {
@@ -1379,8 +1559,8 @@ export default function AdminDashboardPage() {
         setSZipSkipped([]);
         setSError(
           skipped.length > 0
-            ? `That ZIP has no readable script files inside (${skipped.join(", ")}). Put .jsx, .js or .txt files in the ZIP and try again.`
-            : "That ZIP has no .jsx, .js or .txt script files inside. Put script files in the ZIP and try again."
+            ? t("admin.scripts.zipNoReadable", { skipped: skipped.join(", ") })
+            : t("admin.scripts.zipNoScripts")
         );
         return;
       }
@@ -1396,7 +1576,7 @@ export default function AdminDashboardPage() {
       setSZipFiles([]);
       setSZipName("");
       setSZipSkipped([]);
-      setSError("That ZIP file could not be opened. Check it is a valid .zip file and try again.");
+      setSError(t("admin.scripts.zipCannotOpen"));
     } finally {
       setSBusy(false);
     }
@@ -1436,7 +1616,7 @@ export default function AdminDashboardPage() {
       return;
     }
     if (!/\.jsx?$|\.txt$/i.test(file.name)) {
-      setSError("Please choose a .jsx, .js, .txt or .zip file.");
+      setSError(t("admin.scripts.chooseFile"));
       return;
     }
     // Single script file — clears any ZIP selection.
@@ -1450,7 +1630,7 @@ export default function AdminDashboardPage() {
       setSError("");
       if (!sTitle) setSTitle(humaniseScriptTitle(file.name));
     };
-    reader.onerror = () => setSError("That file could not be read. Please try again.");
+    reader.onerror = () => setSError(t("admin.scripts.fileCannotRead"));
     reader.readAsText(file);
   };
 
@@ -1474,7 +1654,7 @@ export default function AdminDashboardPage() {
       let categoryFallback = false;
       for (const f of sZipFiles) {
         if (!f.code.trim()) {
-          failed.push(`${f.title} (empty file)`);
+          failed.push(`${f.title} (${t("admin.scripts.emptyFile")})`);
           continue;
         }
         const { error } = await supabase.from("scripts").insert({
@@ -1507,7 +1687,7 @@ export default function AdminDashboardPage() {
         if (isMissingTableError(error.message)) {
           setScriptsMissing(true);
           setSBusy(false);
-          setSError("The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then try again.");
+          setSError(t("admin.scripts.tableMissingTry"));
           return;
         }
         failed.push(`${f.title} (${error.message})`);
@@ -1515,7 +1695,11 @@ export default function AdminDashboardPage() {
       setSBusy(false);
       if (uploaded.length > 0) {
         setSSaved(
-          `${uploaded.length} script${uploaded.length > 1 ? "s" : ""} uploaded from “${sZipName}” under ${categoryLabel} — ${uploaded.join(", ")}.${failed.length > 0 ? ` ${failed.length} failed: ${failed.join("; ")}.` : ""}${categoryFallback ? " Note: they show under Vector Scripts until supabase-scripts-category.sql is run in the Supabase dashboard." : ""}`
+          (uploaded.length === 1
+            ? t("admin.scripts.zipUploadedOne", { zip: sZipName, category: categoryLabel, names: uploaded.join(", ") })
+            : t("admin.scripts.zipUploadedMany", { count: uploaded.length, zip: sZipName, category: categoryLabel, names: uploaded.join(", ") })) +
+            (failed.length > 0 ? t("admin.scripts.zipFailed", { count: failed.length, names: failed.join("; ") }) : "") +
+            (categoryFallback ? t("admin.scripts.zipCategoryNote") : ""),
         );
         setSZipFiles([]);
         setSZipName("");
@@ -1523,18 +1707,18 @@ export default function AdminDashboardPage() {
         setSDescription("");
         await loadScriptsOnly();
       } else {
-        setSError(`Nothing was uploaded. ${failed.join("; ")}.`);
+        setSError(t("admin.scripts.nothingUploaded", { failed: failed.join("; ") }));
       }
       return;
     }
 
     // --- Single script mode (unchanged): pasted code or one .jsx/.js/.txt file. ---
     if (!sTitle.trim()) {
-      setSError("Please give the script a title.");
+      setSError(t("admin.scripts.titleFirst"));
       return;
     }
     if (!sCode.trim()) {
-      setSError("Please paste the script code, or upload a .jsx file.");
+      setSError(t("admin.scripts.codeFirst"));
       return;
     }
     setSBusy(true);
@@ -1559,7 +1743,7 @@ export default function AdminDashboardPage() {
         setSError(retry.error.message);
         return;
       }
-      setSSaved(`“${sTitle.trim()}” uploaded — it now shows in the Script Collection for all contributors. Note: it shows under Vector Scripts until supabase-scripts-category.sql is run in the Supabase dashboard; run it to enable the ${categoryLabel} category.`);
+      setSSaved(t("admin.scripts.uploadedFallback", { title: sTitle.trim(), category: categoryLabel }));
       setSTitle("");
       setSDescription("");
       setSCode("");
@@ -1571,13 +1755,13 @@ export default function AdminDashboardPage() {
     if (insertError) {
       if (isMissingTableError(insertError.message)) {
         setScriptsMissing(true);
-        setSError("The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then try again.");
+        setSError(t("admin.scripts.tableMissingTry"));
       } else {
         setSError(insertError.message);
       }
       return;
     }
-    setSSaved(`“${sTitle.trim()}” uploaded under ${categoryLabel} — it now shows under ${categoryLabel} Scripts in the Script Collection for all contributors.`);
+    setSSaved(t("admin.scripts.uploaded", { title: sTitle.trim(), category: categoryLabel }));
     setSTitle("");
     setSDescription("");
     setSCode("");
@@ -1586,7 +1770,7 @@ export default function AdminDashboardPage() {
   };
 
   const deleteScript = async (id: string, title: string) => {
-    if (!window.confirm(`Delete the script “${title}”? It will disappear from the Script Collection for everyone.`)) return;
+    if (!window.confirm(t("admin.scripts.deleteConfirm", { title }))) return;
     const supabase = getSupabase();
     if (!supabase) return;
     setDeletingId(id);
@@ -1624,7 +1808,7 @@ export default function AdminDashboardPage() {
   const onPnFile = (file: File | undefined) => {
     if (!file) return;
     if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-      setPnError("Please choose a PDF file.");
+      setPnError(t("admin.prompts.choosePdf"));
       return;
     }
     setPnFile(file);
@@ -1641,11 +1825,11 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!pnTitle.trim()) {
-      setPnError("Give the PDF a title first.");
+      setPnError(t("admin.prompts.titleFirst"));
       return;
     }
     if (!pnFile) {
-      setPnError("Choose the PDF file first.");
+      setPnError(t("admin.prompts.fileFirst"));
       return;
     }
     setPnError("");
@@ -1659,7 +1843,7 @@ export default function AdminDashboardPage() {
       setPnBusy(false);
       setPnError(
         /not found|bucket/i.test(uploadError.message)
-          ? "Master Prompt PDF storage is not set up yet — run supabase-master-prompt-pdfs.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          ? t("admin.prompts.masterStorageMissing")
           : uploadError.message,
       );
       return;
@@ -1678,7 +1862,7 @@ export default function AdminDashboardPage() {
       else setPnError(error.message);
       return;
     }
-    setPnSaved(`Master Prompt PDF “${pnTitle.trim()}” uploaded — students see it under the Prompt Engineering box.`);
+    setPnSaved(t("admin.prompts.masterUploaded", { title: pnTitle.trim() }));
     setPnTitle("");
     setPnFile(null);
     setPnFileName("");
@@ -1689,7 +1873,7 @@ export default function AdminDashboardPage() {
   const deleteMasterPromptPdf = async (pdf: MasterPromptPdf) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    if (!window.confirm(`Delete the Master Prompt PDF “${pdf.title}”? Students will no longer be able to download it.`)) return;
+    if (!window.confirm(t("admin.prompts.deleteMasterConfirm", { title: pdf.title }))) return;
     setPnError("");
     setDeletingPnId(pdf.id);
     await supabase.storage.from("master-prompt-pdfs").remove([pdf.file_path]);
@@ -1699,7 +1883,7 @@ export default function AdminDashboardPage() {
       setPnError(error.message);
       return;
     }
-    setPnSaved("Master Prompt PDF deleted.");
+    setPnSaved(t("admin.prompts.masterDeleted"));
     await loadPromptsOnly();
   };
 
@@ -1709,11 +1893,11 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!pnTitle.trim()) {
-      setPnError("Give the PDF a title first.");
+      setPnError(t("admin.prompts.titleFirst"));
       return;
     }
     if (!pnFile) {
-      setPnError("Choose the PDF file first.");
+      setPnError(t("admin.prompts.fileFirst"));
       return;
     }
     setPnError("");
@@ -1727,7 +1911,7 @@ export default function AdminDashboardPage() {
       setPnBusy(false);
       setPnError(
         /not found|bucket/i.test(uploadError.message)
-          ? "Niche PDF storage is not set up yet — run supabase-master-prompts-niches.sql in the Supabase dashboard (SQL Editor), then reload this page."
+          ? t("admin.prompts.nicheStorageMissing")
           : uploadError.message,
       );
       return;
@@ -1746,7 +1930,7 @@ export default function AdminDashboardPage() {
       else setPnError(error.message);
       return;
     }
-    setPnSaved(`Niche PDF “${pnTitle.trim()}” uploaded — students see it under the Prompt Engineering box.`);
+    setPnSaved(t("admin.prompts.nicheUploaded", { title: pnTitle.trim() }));
     setPnTitle("");
     setPnFile(null);
     setPnFileName("");
@@ -1757,7 +1941,7 @@ export default function AdminDashboardPage() {
   const deleteNichePdf = async (pdf: NichePdf) => {
     const supabase = getSupabase();
     if (!supabase) return;
-    if (!window.confirm(`Delete the niche PDF “${pdf.title}”? Students will no longer be able to download it.`)) return;
+    if (!window.confirm(t("admin.prompts.deleteNicheConfirm", { title: pdf.title }))) return;
     setPnError("");
     setDeletingPnId(pdf.id);
     await supabase.storage.from("niche-pdfs").remove([pdf.file_path]);
@@ -1767,7 +1951,7 @@ export default function AdminDashboardPage() {
       setPnError(error.message);
       return;
     }
-    setPnSaved("Niche PDF deleted.");
+    setPnSaved(t("admin.prompts.nicheDeleted"));
     await loadNichesOnly();
   };
 
@@ -1787,11 +1971,11 @@ export default function AdminDashboardPage() {
     setCodeSaved("");
     const code = codeInput.trim().toUpperCase();
     if (!code) {
-      setCodeError("Type a code, or generate one.");
+      setCodeError(t("admin.codes.typeOrGenerate"));
       return;
     }
     if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) {
-      setCodeError("Codes use letters, digits and hyphens only (3–32 characters).");
+      setCodeError(t("admin.codes.format"));
       return;
     }
     const supabase = getSupabase();
@@ -1805,21 +1989,21 @@ export default function AdminDashboardPage() {
     if (insertError) {
       if (isMissingTableError(insertError.message)) {
         setCodesMissing(true);
-        setCodeError("The discount-codes table is not set up yet. Run supabase-discount-codes.sql in the Supabase dashboard (SQL Editor), then try again.");
+        setCodeError(t("admin.codes.tableMissingTry"));
       } else if (/duplicate key|already exists/i.test(insertError.message)) {
-        setCodeError(`The code “${code}” already exists — pick another one.`);
+        setCodeError(t("admin.codes.exists", { code }));
       } else {
         setCodeError(insertError.message);
       }
       return;
     }
-    setCodeSaved(`Code “${code}” created — 50% off one paid-plan purchase, single use.`);
+    setCodeSaved(t("admin.codes.created", { code }));
     setCodeInput("");
     await loadCodesOnly();
   };
 
   const deactivateCode = async (id: string, code: string) => {
-    if (!window.confirm(`Deactivate the code “${code}”? It will stop working at once — nobody can use it afterwards.`)) return;
+    if (!window.confirm(t("admin.codes.deactivateConfirm", { code }))) return;
     const supabase = getSupabase();
     if (!supabase) return;
     setDeactivatingId(id);
@@ -1829,7 +2013,7 @@ export default function AdminDashboardPage() {
       setCodeError(updateError.message);
       return;
     }
-    setCodeSaved(`Code “${code}” deactivated.`);
+    setCodeSaved(t("admin.codes.deactivated", { code }));
     await loadCodesOnly();
   };
 
@@ -1863,9 +2047,9 @@ export default function AdminDashboardPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Admin" title="Not allowed" description="You are not allowed to view this page." />
+          <SectionHeading align="left" eyebrow="Admin" title={t("admin.common.notAllowed")} description={t("admin.common.notAllowedDesc")} />
           <p className="mt-6 text-sm text-slate-600">
-            This page is for the site owner only. <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+            {t("admin.common.ownerOnly")} <Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("admin.common.loginLink")}</Link>
           </p>
         </div>
       </section>
@@ -1906,23 +2090,23 @@ export default function AdminDashboardPage() {
   const tabBadge = (id: AdminSectionId): string | null => {
     switch (id) {
       case "admission":
-        return pendingApplications > 0 ? `${pendingApplications} pending` : null;
+        return pendingApplications > 0 ? t("admin.badge.pending", { count: pendingApplications }) : null;
       case "paidClasses":
         return pendingClassPayments.length > 0
-          ? `${pendingClassPayments.length} payment${pendingClassPayments.length === 1 ? "" : "s"} to review`
+          ? t(pendingClassPayments.length === 1 ? "admin.badge.paymentToReview" : "admin.badge.paymentsToReview", { count: pendingClassPayments.length })
           : null;
       case "certificates":
         return String(certificates.length);
       case "contributors":
         return String(totalContributors);
       case "plan":
-        return `${pendingPayments} pending`;
+        return t("admin.badge.pending", { count: pendingPayments });
       case "referrals":
-        return refSummary ? `${refSummary.paidReferrals} paid` : null;
+        return refSummary ? t("admin.badge.paid", { count: refSummary.paidReferrals }) : null;
       case "codes":
         return String(codes.length);
       case "geminiKey":
-        return !adminKeysLoaded ? null : geminiKey ? "Saved" : "Not set";
+        return !adminKeysLoaded ? null : geminiKey ? t("admin.badge.saved") : t("admin.badge.notSet");
       case "scripts":
         return String(scripts.length);
       case "contact":
@@ -1933,21 +2117,21 @@ export default function AdminDashboardPage() {
   };
 
   const stats = [
-    { label: "Total contributors", value: state === "loading" ? "…" : String(totalContributors) },
-    { label: "Active plans", value: state === "loading" ? "…" : String(activePlans) },
-    { label: "Free Plan", value: state === "loading" ? "…" : String(freePlanCount) },
-    { label: "Paid Plans", value: state === "loading" ? "…" : String(paidPlanCount) },
-    { label: "Pending payments", value: state === "loading" ? "…" : String(pendingPayments) },
-    { label: "Total approved revenue (BDT)", value: state === "loading" ? "…" : `BDT ${approvedRevenue.toLocaleString("en-US")}` },
+    { labelKey: "admin.dashboard.statTotalContributors", value: state === "loading" ? "…" : String(totalContributors) },
+    { labelKey: "admin.dashboard.statActivePlans", value: state === "loading" ? "…" : String(activePlans) },
+    { labelKey: "admin.dashboard.statFreePlan", value: state === "loading" ? "…" : String(freePlanCount) },
+    { labelKey: "admin.dashboard.statPaidPlans", value: state === "loading" ? "…" : String(paidPlanCount) },
+    { labelKey: "admin.dashboard.statPendingPayments", value: state === "loading" ? "…" : String(pendingPayments) },
+    { labelKey: "admin.dashboard.statApprovedRevenue", value: state === "loading" ? "…" : `BDT ${approvedRevenue.toLocaleString("en-US")}` },
   ];
 
   return (
     <section className="px-4 py-16 sm:px-6 lg:px-8">
       <div>
-        <SectionHeading align="left" eyebrow="Admin" title="Admin dashboard" description="Overview of contributors, plans and payments." />
+        <SectionHeading align="left" eyebrow="Admin" title={t("admin.dashboard.title")} description={t("admin.dashboard.desc")} />
         {(setupMissing || profilesBlocked) && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            The contributor list is not set up yet. Run supabase-admin.sql in the Supabase dashboard (SQL Editor), then reload this page.
+            {t("admin.dashboard.setupContributors")}
           </p>
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
@@ -1967,13 +2151,13 @@ export default function AdminDashboardPage() {
             backgrounds (readable over scrolled content), a soft
             shadow under each bar, and smooth colour transitions on
             the tabs. */}
-        <div className="sticky top-0 z-10 mt-8 space-y-2" role="tablist" aria-label="Admin sections">
+        <div className="sticky top-0 z-10 mt-8 space-y-2" role="tablist" aria-label={t("admin.tabs.ariaSections")}>
           {ADMIN_TAB_GROUPS.map((group) => (
             <div
               key={group.id}
               className={`flex flex-wrap items-center gap-2 rounded-xl border-2 px-4 py-3 shadow-sm ${group.barClassName}`}
             >
-              <span className={`mr-1 shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${group.labelClassName}`}>{group.label}</span>
+              <span className={`mr-1 shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${group.labelClassName}`}>{t(group.labelKey)}</span>
               {group.tabs.map((tab) => {
                 const active = activeTab === tab.id;
                 const badge = tabBadge(tab.id);
@@ -1995,7 +2179,7 @@ export default function AdminDashboardPage() {
                       active ? `${c.border} ${c.tint} ${c.text} font-bold shadow-sm` : "border-slate-300 bg-white text-navy hover:border-slate-400 hover:bg-bg"
                     }`}
                   >
-                    {tab.label}
+                    {t(tab.labelKey)}
                     {badge ? (
                       <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${active ? `bg-white ${c.text}` : "bg-navy/10 text-navy"}`}>{badge}</span>
                     ) : null}
@@ -2009,58 +2193,58 @@ export default function AdminDashboardPage() {
         {/* Section content — hidden entirely when every tab is toggled
             closed (activeTab null): only the three tab bars show. */}
         {activeTab !== null && (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
-          <h2 className="text-2xl font-bold text-navy">{ADMIN_TABS.find((t) => t.id === activeTab)?.label}</h2>
+          <h2 className="text-2xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
           {activeTab === "overview" && (<>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {stats.map((s) => (
-                <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <p className="text-sm font-medium text-slate-600">{s.label}</p>
+                <div key={s.labelKey} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <p className="text-sm font-medium text-slate-600">{t(s.labelKey)}</p>
                   <p className="mt-2 text-2xl font-bold text-navy">{s.value}</p>
                 </div>
               ))}
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Payments review →</Link>
-              <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Referral management →</Link>
-              <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Withdrawal review →</Link>
+              <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.paymentsReview")}</Link>
+              <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.referralMgmt")}</Link>
+              <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.withdrawalReview")}</Link>
             </div>
           </>)}
 
           {activeTab === "admission" && (
             <>
-            <p className="text-sm text-slate-600">Microstock Contributor Training — admissions 16–30 December 2026, classes from January 2027. Applications below come from the admission form on our website (/admission/apply). Review each one and approve it — approval means the admission is OK.</p>
+            <p className="text-sm text-slate-600">{t("admin.admission.intro")}</p>
 
             {/* Admission page text (owner, 2026-12-06 ~15:03): the two
                 date lines on the public admission page — change them
                 here whenever the dates change, no code change needed. */}
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">Admission page text</h3>
-              <p className="mt-1 text-sm text-slate-600">Change the dates shown on the public admission page (/admission and /admission/apply) — the new text shows there right away after you save.</p>
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-dates">ভর্তি চলবে — admission period</label>
+              <h3 className="text-base font-bold text-navy">{t("admin.admission.textTitle")}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t("admin.admission.textDesc")}</p>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-dates">{t("admin.admission.datesLabel")}</label>
               <input
                 id="admin-admission-dates"
                 type="text"
                 value={admissionTextDates}
                 onChange={(e) => setAdmissionTextDates(e.target.value)}
-                placeholder="Example: ১৬–৩০ ডিসেম্বর ২০২৬"
+                placeholder={t("admin.admission.datesPh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-class-start">ক্লাস শুরু — class start</label>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-admission-class-start">{t("admin.admission.classStartLabel")}</label>
               <input
                 id="admin-admission-class-start"
                 type="text"
                 value={admissionTextClassStart}
                 onChange={(e) => setAdmissionTextClassStart(e.target.value)}
-                placeholder="Example: জানুয়ারি ২০২৭"
+                placeholder={t("admin.admission.classStartPh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
               <button type="button" onClick={saveAdmissionText} disabled={admissionTextBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {admissionTextBusy ? "Saving…" : "Save text"}
+                {admissionTextBusy ? t("admin.common.saving") : t("admin.admission.saveText")}
               </button>
               {admissionTextSeedMissing && (
                 <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                  The admission text is not set up yet. Run supabase-admission-text.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.
+                  {t("admin.admission.textMissing")}
                 </p>
               )}
               {admissionTextMessage && (
@@ -2069,7 +2253,7 @@ export default function AdminDashboardPage() {
             </div>
             {applicationsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The admission-applications table is not set up yet. Run supabase-admission-applications.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.admission.tableMissing")}
               </p>
             )}
             {applicationsError && (
@@ -2083,20 +2267,20 @@ export default function AdminDashboardPage() {
                     sub-tabs always show, with counts (0 when empty) —
                     even with no applications yet (2026-12-06 ~15:31),
                     so the owner can see the lists exist. */}
-                <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Admission applications">
+                <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label={t("admin.admission.ariaApplications")}>
                   <button type="button" role="tab" aria-selected={admissionSubTab === "pending"} onClick={() => setAdmissionSubTab("pending")} className={subTabClassName(admissionSubTab === "pending")}>
-                    Pending ({pendingApplicationList.length})
+                    {t("admin.common.pending")} ({pendingApplicationList.length})
                   </button>
                   <button type="button" role="tab" aria-selected={admissionSubTab === "approved"} onClick={() => setAdmissionSubTab("approved")} className={subTabClassName(admissionSubTab === "approved")}>
-                    Approved ({approvedApplicationList.length})
+                    {t("admin.common.approved")} ({approvedApplicationList.length})
                   </button>
                   <button type="button" role="tab" aria-selected={admissionSubTab === "rejected"} onClick={() => setAdmissionSubTab("rejected")} className={subTabClassName(admissionSubTab === "rejected")}>
-                    Rejected ({rejectedApplicationList.length})
+                    {t("admin.common.rejected")} ({rejectedApplicationList.length})
                   </button>
                 </div>
                 {admissionSubTab === "pending" && (
                   pendingApplicationList.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{applications.length === 0 ? "No applications yet. New applications from the website form (/admission/apply) appear here." : "No pending applications."}</p>
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{applications.length === 0 ? t("admin.admission.noApplications") : t("admin.admission.noPending")}</p>
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingApplicationList.map((a) => (
@@ -2107,7 +2291,7 @@ export default function AdminDashboardPage() {
                 )}
                 {admissionSubTab === "approved" && (
                   approvedApplicationList.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No approved students yet.</p>
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.admission.noApproved")}</p>
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedApplicationList.map((a) => (
@@ -2118,7 +2302,7 @@ export default function AdminDashboardPage() {
                 )}
                 {admissionSubTab === "rejected" && (
                   rejectedApplicationList.length === 0 ? (
-                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No rejected applications.</p>
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.admission.noRejected")}</p>
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedApplicationList.map((a) => (
@@ -2133,10 +2317,10 @@ export default function AdminDashboardPage() {
           )}
 
           {activeTab === "paidClasses" && (<>
-            <p className="text-sm text-slate-600">Video classes students pay for with bKash. Create a class, set its price, add its videos — then check each student&apos;s payment here and Approve it. Only after your approval does the class unlock for that student, so they can watch online from home. Every class stays locked until then.</p>
+            <p className="text-sm text-slate-600">{t("admin.classes.intro")}</p>
             {paidClassesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The paid-classes tables are not set up yet. Run supabase-paid-classes.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.classes.tableMissing")}
               </p>
             )}
             {paidClassesError && (
@@ -2154,10 +2338,10 @@ export default function AdminDashboardPage() {
                 classes below. The class stays selected after each add,
                 so the next video goes straight in. */}
             <div className="mt-6 rounded-xl border-2 border-cyan bg-white p-6">
-              <h3 className="text-base font-bold text-navy">Quick add video — pick a class, add videos one after another</h3>
-              <p className="mt-1 text-sm text-slate-600">Choose the class below, then add a video — it goes to the end of that class. The class stays selected, so you can add the next video right away.</p>
+              <h3 className="text-base font-bold text-navy">{t("admin.classes.quickTitle")}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t("admin.classes.quickDesc")}</p>
               {paidClasses.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-slate-200 bg-bg px-4 py-3 text-sm text-slate-600">No classes yet — create a class below first, then it appears here as a button.</p>
+                <p className="mt-4 rounded-lg border border-slate-200 bg-bg px-4 py-3 text-sm text-slate-600">{t("admin.classes.quickNoClasses")}</p>
               ) : (
                 <>
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -2176,20 +2360,19 @@ export default function AdminDashboardPage() {
                       );
                     })}
                   </div>
-                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-title">Video title</label>
+                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-title">{t("admin.classes.videoTitleLabel")}</label>
                   <input
                     id="admin-quick-video-title"
                     type="text"
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
-                    placeholder="Example: Class 1 — Getting started"
+                    placeholder={t("admin.classes.videoTitlePh")}
                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                   />
-                  <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                  <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option1")}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                      Choose a video file
-                      <input
+                      {t("admin.classes.chooseVideoFile")}<input
                         key={quickFile ? quickFileName : "empty"}
                         type="file"
                         accept="video/*"
@@ -2197,30 +2380,30 @@ export default function AdminDashboardPage() {
                         onChange={(e) => pickQuickVideoFile(e.target.files?.[0])}
                       />
                     </label>
-                    {quickFileName && <span className="text-xs text-slate-500">Selected: {quickFileName}</span>}
+                    {quickFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {quickFileName}</span>}
                     <button type="button" disabled={quickBusy || !quickFile} onClick={quickAddUploadVideo} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                      {quickBusy ? "Uploading…" : "Upload video"}
+                      {quickBusy ? t("admin.common.uploading") : t("admin.classes.uploadVideo")}
                     </button>
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
-                  <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                  <p className="mt-2 text-xs text-slate-500">{t("admin.classes.maxSize")}</p>
+                  <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option2")}</p>
                   <input
                     type="url"
                     value={quickYouTubeUrl}
                     onChange={(e) => setQuickYouTubeUrl(e.target.value)}
-                    placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                    placeholder={t("admin.classes.youtubePh")}
                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                   />
                   <button type="button" disabled={quickBusy || !quickYouTubeUrl.trim()} onClick={quickAddYouTubeVideo} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                    {quickBusy ? "Adding…" : "Add YouTube video"}
+                    {quickBusy ? t("admin.common.adding") : t("admin.classes.addYoutube")}
                   </button>
-                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-desc">Video description — what this video covers</label>
+                  <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-quick-video-desc">{t("admin.classes.videoDescLabel")}</label>
                   <textarea
                     id="admin-quick-video-desc"
                     value={quickDescription}
                     onChange={(e) => setQuickDescription(e.target.value)}
                     rows={2}
-                    placeholder="Write what this video covers — students will read it on the watch page."
+                    placeholder={t("admin.classes.videoDescPh")}
                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                   />
                 </>
@@ -2228,33 +2411,33 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">Create a new class</h3>
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-title">Class title</label>
+              <h3 className="text-base font-bold text-navy">{t("admin.classes.createTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-title">{t("admin.classes.classTitleLabel")}</label>
               <input
                 id="admin-class-title"
                 type="text"
                 value={newClassTitle}
                 onChange={(e) => setNewClassTitle(e.target.value)}
-                placeholder="Example: Graphic Design with AI — Batch 1"
+                placeholder={t("admin.classes.classTitlePh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-price">Price (৳) — you can change it later, anytime</label>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-price">{t("admin.classes.priceLabel")}</label>
               <input
                 id="admin-class-price"
                 type="number"
                 min={0}
                 value={newClassPrice}
                 onChange={(e) => setNewClassPrice(e.target.value)}
-                placeholder="Example: 1000"
+                placeholder={t("admin.classes.pricePh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-desc">Description — what will students learn?</label>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-class-desc">{t("admin.classes.descLabel")}</label>
               <textarea
                 id="admin-class-desc"
                 value={newClassDescription}
                 onChange={(e) => setNewClassDescription(e.target.value)}
                 rows={3}
-                placeholder="Write a short description students will read before they pay."
+                placeholder={t("admin.classes.descPh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
 
@@ -2266,65 +2449,64 @@ export default function AdminDashboardPage() {
                   video to it. Shares the video draft state with the
                   per-class "+ Add video" form below. */}
               <div className="mt-6 rounded-xl border border-slate-200 bg-bg p-5">
-                <h4 className="text-sm font-bold text-navy">Videos for this class — add now (optional)</h4>
-                <p className="mt-1 text-sm text-slate-600">Add the first video right here — the class is created first, then the video goes into it. You can also create the class empty and add videos later.</p>
-                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-title">Video title</label>
+                <h4 className="text-sm font-bold text-navy">{t("admin.classes.newVideosTitle")}</h4>
+                <p className="mt-1 text-sm text-slate-600">{t("admin.classes.newVideosDesc")}</p>
+                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-title">{t("admin.classes.videoTitleLabel")}</label>
                 <input
                   id="admin-new-video-title"
                   type="text"
                   value={videoTitle}
                   onChange={(e) => setVideoTitle(e.target.value)}
-                  placeholder="Example: Class 1 — Getting started"
+                  placeholder={t("admin.classes.videoTitlePh")}
                   className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                 />
-                <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option1")}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                    Choose a video file
-                    <input
+                    {t("admin.classes.chooseVideoFile")}<input
                       type="file"
                       accept="video/*"
                       className="hidden"
                       onChange={(e) => pickVideoFile(e.target.files?.[0])}
                     />
                   </label>
-                  {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
+                  {videoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {videoFileName}</span>}
                   <button type="button" disabled={classBusy || videoBusy || !videoFile} onClick={createClassAndUploadVideo} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                    {videoBusy ? "Uploading…" : "Upload video"}
+                    {videoBusy ? t("admin.common.uploading") : t("admin.classes.uploadVideo")}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
-                <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                <p className="mt-2 text-xs text-slate-500">{t("admin.classes.maxSize")}</p>
+                <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option2")}</p>
                 <input
                   type="url"
                   value={videoYouTubeUrl}
                   onChange={(e) => setVideoYouTubeUrl(e.target.value)}
-                  placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                  placeholder={t("admin.classes.youtubePh")}
                   className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                 />
                 <button type="button" disabled={classBusy || videoBusy || !videoYouTubeUrl.trim()} onClick={createClassAndAddYouTubeVideo} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                  {videoBusy ? "Adding…" : "Add YouTube video"}
+                  {videoBusy ? t("admin.common.adding") : t("admin.classes.addYoutube")}
                 </button>
-                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-desc">Video description — what this video covers</label>
+                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-new-video-desc">{t("admin.classes.videoDescLabel")}</label>
                 <textarea
                   id="admin-new-video-desc"
                   value={videoDescription}
                   onChange={(e) => setVideoDescription(e.target.value)}
                   rows={2}
-                  placeholder="Write what this video covers — students will read it on the watch page."
+                  placeholder={t("admin.classes.videoDescPh")}
                   className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                 />
               </div>
 
               <button type="button" onClick={createPaidClass} disabled={classBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {classBusy ? "Creating…" : "Create class"}
+                {classBusy ? t("admin.common.creating") : t("admin.classes.createClass")}
               </button>
-              <p className="mt-3 text-sm text-slate-600">After you create the class, its video-upload form opens right away below — upload a video file from your computer or paste a YouTube (Unlisted) link.</p>
+              <p className="mt-3 text-sm text-slate-600">{t("admin.classes.afterCreate")}</p>
             </div>
 
-            <h3 className="mt-8 text-base font-bold text-navy">Classes ({paidClasses.length})</h3>
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.classes.classesHeading")} ({paidClasses.length})</h3>
             {paidClasses.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No classes yet — create the first one above.</p>
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.classes.noClasses")}</p>
             ) : (
               <div className="mt-3 space-y-4">
                 {paidClasses.map((c) => {
@@ -2334,18 +2516,18 @@ export default function AdminDashboardPage() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="text-lg font-bold text-navy">{c.title}</p>
-                          <p className="mt-1 text-sm text-slate-600">{c.description || "No description yet."}</p>
+                          <p className="mt-1 text-sm text-slate-600">{c.description || t("admin.classes.noDescription")}</p>
                           <p className="mt-2 text-sm text-slate-600">
-                            {classVideos.length} video{classVideos.length === 1 ? "" : "s"} · Created {new Date(c.created_at).toLocaleDateString("en-GB")}
+                            {classVideos.length} {classVideos.length === 1 ? t("admin.common.video") : t("admin.common.videos")} · {t("admin.common.created")} {new Date(c.created_at).toLocaleDateString("en-GB")}
                           </p>
                         </div>
                         <button type="button" disabled={deletingClassId === c.id} onClick={() => deletePaidClass(c.id, c.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingClassId === c.id ? "Deleting…" : "Delete class"}
+                          {deletingClassId === c.id ? t("admin.common.deleting") : t("admin.classes.deleteClass")}
                         </button>
                       </div>
 
                       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-bg px-4 py-3">
-                        <span className="text-sm font-semibold text-navy">Price:</span>
+                        <span className="text-sm font-semibold text-navy">{t("admin.classes.price")}</span>
                         {priceEditId === c.id ? (
                           <>
                             <input
@@ -2353,29 +2535,25 @@ export default function AdminDashboardPage() {
                               min={0}
                               value={priceEditValue}
                               onChange={(e) => setPriceEditValue(e.target.value)}
-                              aria-label="New price in taka"
+                              aria-label={t("admin.classes.newPriceAria")}
                               className="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                             />
                             <button type="button" disabled={priceBusy} onClick={() => saveClassPrice(c.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                              {priceBusy ? "Saving…" : "Save price"}
+                              {priceBusy ? t("admin.common.saving") : t("admin.classes.savePrice")}
                             </button>
-                            <button type="button" onClick={() => { setPriceEditId(null); setPriceEditValue(""); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white">
-                              Cancel
-                            </button>
+                            <button type="button" onClick={() => { setPriceEditId(null); setPriceEditValue(""); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white">{t("common.cancel")}</button>
                           </>
                         ) : (
                           <>
                             <span className="text-lg font-bold text-navy">৳{c.price_bdt.toLocaleString("en-US")}</span>
-                            <button type="button" onClick={() => { setPriceEditId(c.id); setPriceEditValue(String(c.price_bdt)); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                              Change price
-                            </button>
+                            <button type="button" onClick={() => { setPriceEditId(c.id); setPriceEditValue(String(c.price_bdt)); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">{t("admin.classes.changePrice")}</button>
                           </>
                         )}
                       </div>
 
-                      <h4 className="mt-5 text-sm font-bold text-navy">Videos ({classVideos.length})</h4>
+                      <h4 className="mt-5 text-sm font-bold text-navy">{t("admin.classes.videosHeading")} ({classVideos.length})</h4>
                       {classVideos.length === 0 ? (
-                        <p className="mt-2 text-sm text-slate-600">No videos in this class yet — add the first one below.</p>
+                        <p className="mt-2 text-sm text-slate-600">{t("admin.classes.noVideos")}</p>
                       ) : (
                         <div className="mt-2 space-y-3">
                           {classVideos.map((v) => (
@@ -2385,43 +2563,39 @@ export default function AdminDashboardPage() {
                                   <p className="font-semibold text-navy">
                                     {v.title}{" "}
                                     <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ${v.kind === "youtube" ? "bg-red-100 text-red-800" : "bg-cyan/10 text-navy"}`}>
-                                      {v.kind === "youtube" ? "YouTube" : "Video file"}
+                                      {v.kind === "youtube" ? "YouTube" : t("admin.classes.videoFileKind")}
                                     </span>
                                   </p>
                                   {v.description ? (
                                     <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{v.description}</p>
                                   ) : (
-                                    <p className="mt-1 text-sm italic text-slate-500">No description yet.</p>
+                                    <p className="mt-1 text-sm italic text-slate-500">{t("admin.classes.noDescription")}</p>
                                   )}
                                 </div>
                                 <button type="button" disabled={deletingVideoId === v.id} onClick={() => deleteVideo(v)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                                  {deletingVideoId === v.id ? "Deleting…" : "Delete video"}
+                                  {deletingVideoId === v.id ? t("admin.common.deleting") : t("admin.classes.deleteVideo")}
                                 </button>
                               </div>
                               {videoDescEditId === v.id ? (
                                 <div className="mt-3">
-                                  <label className="block text-sm font-semibold text-navy" htmlFor={`video-desc-${v.id}`}>Description</label>
+                                  <label className="block text-sm font-semibold text-navy" htmlFor={`video-desc-${v.id}`}>{t("admin.classes.descriptionLabel")}</label>
                                   <textarea
                                     id={`video-desc-${v.id}`}
                                     value={videoDescEditValue}
                                     onChange={(e) => setVideoDescEditValue(e.target.value)}
                                     rows={2}
-                                    placeholder="Write what this video covers."
+                                    placeholder={t("admin.classes.videoDescPhShort")}
                                     className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
                                   />
                                   <div className="mt-2 flex flex-wrap gap-2">
                                     <button type="button" disabled={videoDescBusy} onClick={() => saveVideoDescription(v.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                                      {videoDescBusy ? "Saving…" : "Save description"}
+                                      {videoDescBusy ? t("admin.common.saving") : t("admin.classes.saveDescription")}
                                     </button>
-                                    <button type="button" onClick={() => { setVideoDescEditId(null); setVideoDescEditValue(""); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                                      Cancel
-                                    </button>
+                                    <button type="button" onClick={() => { setVideoDescEditId(null); setVideoDescEditValue(""); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
                                   </div>
                                 </div>
                               ) : (
-                                <button type="button" onClick={() => { setVideoDescEditId(v.id); setVideoDescEditValue(v.description || ""); }} className="mt-3 text-sm font-semibold text-cyan-dark hover:underline">
-                                  Edit description
-                                </button>
+                                <button type="button" onClick={() => { setVideoDescEditId(v.id); setVideoDescEditValue(v.description || ""); }} className="mt-3 text-sm font-semibold text-cyan-dark hover:underline">{t("admin.classes.editDescription")}</button>
                               )}
                             </div>
                           ))}
@@ -2430,61 +2604,56 @@ export default function AdminDashboardPage() {
 
                       {videoClassId === c.id ? (
                         <div className="mt-4 rounded-xl border-2 border-navy bg-white p-5">
-                          <h4 className="text-sm font-bold text-navy">Add a video to “{c.title}”</h4>
-                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-title-${c.id}`}>Video title</label>
+                          <h4 className="text-sm font-bold text-navy">{t("admin.classes.addVideoTo", { title: c.title })}</h4>
+                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-title-${c.id}`}>{t("admin.classes.videoTitleLabel")}</label>
                           <input
                             id={`video-title-${c.id}`}
                             type="text"
                             value={videoTitle}
                             onChange={(e) => setVideoTitle(e.target.value)}
-                            placeholder="Example: Class 1 — Getting started"
+                            placeholder={t("admin.classes.videoTitlePh")}
                             className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                           />
-                          <p className="mt-4 text-sm font-semibold text-navy">Option 1 — Upload a video file from your computer</p>
+                          <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option1")}</p>
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                              Choose a video file
-                              <input
+                              {t("admin.classes.chooseVideoFile")}<input
                                 type="file"
                                 accept="video/*"
                                 className="hidden"
                                 onChange={(e) => pickVideoFile(e.target.files?.[0])}
                               />
                             </label>
-                            {videoFileName && <span className="text-xs text-slate-500">Selected: {videoFileName}</span>}
+                            {videoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {videoFileName}</span>}
                             <button type="button" disabled={videoBusy || !videoFile} onClick={() => uploadClassVideo(c.id)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                              {videoBusy ? "Uploading…" : "Upload video"}
+                              {videoBusy ? t("admin.common.uploading") : t("admin.classes.uploadVideo")}
                             </button>
                           </div>
-                          <p className="mt-2 text-xs text-slate-500">Maximum 50 MB per file — for a bigger video, use the YouTube link below (no size limit, no storage used).</p>
-                          <p className="mt-4 text-sm font-semibold text-navy">Option 2 — YouTube link</p>
+                          <p className="mt-2 text-xs text-slate-500">{t("admin.classes.maxSize")}</p>
+                          <p className="mt-4 text-sm font-semibold text-navy">{t("admin.classes.option2")}</p>
                           <input
                             type="url"
                             value={videoYouTubeUrl}
                             onChange={(e) => setVideoYouTubeUrl(e.target.value)}
-                            placeholder="Paste a YouTube link — set the video to Unlisted on YouTube first"
+                            placeholder={t("admin.classes.youtubePh")}
                             className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                           />
                           <button type="button" disabled={videoBusy || !videoYouTubeUrl.trim()} onClick={() => addYouTubeVideo(c.id)} className="mt-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                            {videoBusy ? "Adding…" : "Add YouTube video"}
+                            {videoBusy ? t("admin.common.adding") : t("admin.classes.addYoutube")}
                           </button>
-                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-desc-new-${c.id}`}>Description — write it after uploading / adding the video</label>
+                          <label className="mt-4 block text-sm font-semibold text-navy" htmlFor={`video-desc-new-${c.id}`}>{t("admin.classes.descAfterUpload")}</label>
                           <textarea
                             id={`video-desc-new-${c.id}`}
                             value={videoDescription}
                             onChange={(e) => setVideoDescription(e.target.value)}
                             rows={2}
-                            placeholder="Write what this video covers — students will read it on the watch page."
+                            placeholder={t("admin.classes.videoDescPh")}
                             className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                           />
-                          <button type="button" onClick={clearVideoForm} className="mt-3 text-sm font-semibold text-slate-600 hover:underline">
-                            Cancel — close this form
-                          </button>
+                          <button type="button" onClick={clearVideoForm} className="mt-3 text-sm font-semibold text-slate-600 hover:underline">{t("admin.classes.cancelCloseForm")}</button>
                         </div>
                       ) : (
-                        <button type="button" onClick={() => { clearVideoForm(); setVideoClassId(c.id); }} className="mt-4 w-full rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-navyDark sm:w-auto">
-                          + Add video — upload a file or paste a YouTube link
-                        </button>
+                        <button type="button" onClick={() => { clearVideoForm(); setVideoClassId(c.id); }} className="mt-4 w-full rounded-lg bg-navy px-4 py-3 text-sm font-semibold text-white hover:bg-navyDark sm:w-auto">{t("admin.classes.addVideoBtn")}</button>
                       )}
                     </article>
                   );
@@ -2492,33 +2661,33 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            <h3 className="mt-8 text-base font-bold text-navy">Payments to review ({pendingClassPayments.length} pending)</h3>
-            <p className="mt-1 text-sm text-slate-600">Check each student&apos;s bKash payment, then Approve it — approval unlocks the class for that student only. Rejecting unlocks nothing.</p>
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.classes.paymentsToReview")} ({pendingClassPayments.length} {t("admin.common.pending")})</h3>
+            <p className="mt-1 text-sm text-slate-600">{t("admin.classes.paymentsReviewDesc")}</p>
             {pendingClassPayments.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No pending class payments.</p>
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.classes.noPendingPayments")}</p>
             ) : (
               <div className="mt-3 space-y-3">
                 {pendingClassPayments.map((p) => (
                   <article key={p.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || "Deleted class"}</p>
-                        <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · Submitted {new Date(p.created_at).toLocaleString("en-GB")}</p>
+                        <p className="font-semibold text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || t("admin.classes.deletedClass")}</p>
+                        <p className="mt-1 text-sm text-slate-600">{p.email || t("admin.common.noEmail")} · {t("admin.common.submitted")} {new Date(p.created_at).toLocaleString("en-GB")}</p>
                       </div>
-                      <span className="rounded-full bg-yellow-100 px-2 py-1 text-xs font-semibold text-yellow-800">Pending</span>
+                      <span className="rounded-full bg-yellow-100 px-2 py-1 text-xs font-semibold text-yellow-800">{t("admin.common.pending")}</span>
                     </div>
                     <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                      <div><dt className="font-semibold text-slate-500">Amount</dt><dd className="font-semibold text-navy">৳{p.amount_bdt.toLocaleString("en-US")}</dd></div>
-                      <div><dt className="font-semibold text-slate-500">Sender bKash number</dt><dd className="text-navy">{p.sender_bkash_number}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">{t("admin.classes.amount")}</dt><dd className="font-semibold text-navy">৳{p.amount_bdt.toLocaleString("en-US")}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">{t("admin.classes.senderBkash")}</dt><dd className="text-navy">{p.sender_bkash_number}</dd></div>
                       <div><dt className="font-semibold text-slate-500">TrxID</dt><dd className="text-navy">{p.trx_id}</dd></div>
-                      <div><dt className="font-semibold text-slate-500">Student account</dt><dd className="text-navy">{p.email || "—"}</dd></div>
+                      <div><dt className="font-semibold text-slate-500">{t("admin.classes.studentAccount")}</dt><dd className="text-navy">{p.email || "—"}</dd></div>
                     </dl>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button type="button" disabled={reviewingClassPaymentId === p.id} onClick={() => reviewClassPayment(p, "approved")} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                        {reviewingClassPaymentId === p.id ? "Saving…" : "✓ Approve — unlock the class"}
+                        {reviewingClassPaymentId === p.id ? t("admin.common.saving") : t("admin.classes.approveUnlock")}
                       </button>
                       <button type="button" disabled={reviewingClassPaymentId === p.id} onClick={() => reviewClassPayment(p, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                        {reviewingClassPaymentId === p.id ? "Saving…" : "✕ Reject"}
+                        {reviewingClassPaymentId === p.id ? t("admin.common.saving") : t("admin.classes.rejectX")}
                       </button>
                     </div>
                   </article>
@@ -2528,16 +2697,16 @@ export default function AdminDashboardPage() {
 
             {decidedClassPayments.length > 0 && (
               <>
-                <h3 className="mt-8 text-base font-bold text-navy">Decided payments ({decidedClassPayments.length})</h3>
+                <h3 className="mt-8 text-base font-bold text-navy">{t("admin.classes.decidedPayments")} ({decidedClassPayments.length})</h3>
                 <div className="mt-3 space-y-2">
                   {decidedClassPayments.map((p) => (
                     <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
                       <p className="text-slate-700">
-                        <strong className="text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || "Deleted class"}</strong>
-                        {" · "}{p.email || "No email"}{" · ৳"}{p.amount_bdt.toLocaleString("en-US")}{" · TrxID "}{p.trx_id}
+                        <strong className="text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || t("admin.classes.deletedClass")}</strong>
+                        {" · "}{p.email || t("admin.common.noEmail")}{" · ৳"}{p.amount_bdt.toLocaleString("en-US")}{" · TrxID "}{p.trx_id}
                       </p>
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.status === "approved" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
-                        {p.status === "approved" ? "Approved" : "Rejected"}
+                        {p.status === "approved" ? t("admin.common.approved") : t("admin.common.rejected")}
                       </span>
                     </div>
                   ))}
@@ -2547,10 +2716,15 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "certificates" && (<>
-            <p className="text-sm text-slate-600">Upload a certificate file and type the student&apos;s registration number with it. The student then types that number on the /certificate page and downloads their certificate. Only the exact number finds a certificate — there is no public list anywhere.</p>
+            <p className="text-sm text-slate-600">{t("admin.certs.intro")}</p>
             {certificatesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The certificates table is not set up yet. Run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.certs.tableMissing")}
+              </p>
+            )}
+            {idCardsMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.idCards.tableMissing")}
               </p>
             )}
             {certificatesError && (
@@ -2559,14 +2733,35 @@ export default function AdminDashboardPage() {
             {certSaved && (
               <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{certSaved}</p>
             )}
+            {idCardSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{idCardSaved}</p>
+            )}
 
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">Upload a certificate</h3>
-              <label className="mt-4 block text-sm font-semibold text-navy">Certificate file (PDF or image)</label>
+              <h3 className="text-base font-bold text-navy">{t("admin.certs.uploadTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-cert-reg">{t("admin.certs.regLabel")}</label>
+              <input
+                id="admin-cert-reg"
+                type="text"
+                value={certRegNumber}
+                onChange={(e) => setCertRegNumber(e.target.value)}
+                placeholder={t("admin.certs.regPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-cert-mobile">{t("admin.certs.mobileLabel")}</label>
+              <input
+                id="admin-cert-mobile"
+                type="tel"
+                required
+                value={certMobile}
+                onChange={(e) => setCertMobile(e.target.value)}
+                placeholder={t("admin.certs.mobilePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.certs.fileLabel")}</label>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                  Choose a PDF or image file
-                  <input
+                  {t("admin.certs.chooseFile")}<input
                     type="file"
                     accept="application/pdf,image/*"
                     className="hidden"
@@ -2579,35 +2774,91 @@ export default function AdminDashboardPage() {
                     }}
                   />
                 </label>
-                {certFileName && <span className="text-xs text-slate-500">Selected: {certFileName}</span>}
+                {certFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {certFileName}</span>}
               </div>
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-cert-reg">Student registration number</label>
-              <input
-                id="admin-cert-reg"
-                type="text"
-                value={certRegNumber}
-                onChange={(e) => setCertRegNumber(e.target.value)}
-                placeholder="Example: TIC-2026-001"
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
               <button type="button" onClick={uploadCertificate} disabled={certBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {certBusy ? "Uploading…" : "Upload certificate"}
+                {certBusy ? t("admin.common.uploading") : t("admin.certs.uploadBtn")}
               </button>
             </div>
 
-            <h3 className="mt-8 text-base font-bold text-navy">Certificates ({certificates.length})</h3>
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.idCards.uploadTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-idcard-reg">{t("admin.certs.regLabel")}</label>
+              <input
+                id="admin-idcard-reg"
+                type="text"
+                value={idCardRegNumber}
+                onChange={(e) => setIdCardRegNumber(e.target.value)}
+                placeholder={t("admin.certs.regPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-idcard-mobile">{t("admin.certs.mobileLabel")}</label>
+              <input
+                id="admin-idcard-mobile"
+                type="tel"
+                required
+                value={idCardMobile}
+                onChange={(e) => setIdCardMobile(e.target.value)}
+                placeholder={t("admin.certs.mobilePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.idCards.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.idCards.chooseFile")}<input
+                    type="file"
+                    accept="application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setIdCardFile(f);
+                        setIdCardFileName(f.name);
+                      }
+                    }}
+                  />
+                </label>
+                {idCardFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {idCardFileName}</span>}
+              </div>
+              <button type="button" onClick={uploadIdCard} disabled={idCardBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {idCardBusy ? t("admin.common.uploading") : t("admin.idCards.uploadBtn")}
+              </button>
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.certs.heading")} ({certificates.length})</h3>
             {certificates.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No certificates uploaded yet.</p>
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.certs.noCerts")}</p>
             ) : (
-              <div className="mt-3 space-y-2">
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {certificates.map((cert) => (
                   <div key={cert.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                     <div>
                       <p className="font-semibold text-navy">{cert.registration_number}</p>
-                      <p className="text-sm text-slate-600">{cert.file_name} · Uploaded {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
+                      {cert.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {cert.mobile_number}</p>}
+                      <p className="text-sm text-slate-600">{cert.file_name} · {t("admin.common.uploaded")} {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
                     </div>
                     <button type="button" disabled={deletingCertId === cert.id} onClick={() => deleteCertificate(cert)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingCertId === cert.id ? "Deleting…" : "Delete"}
+                      {deletingCertId === cert.id ? t("admin.common.deleting") : t("common.delete")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.idCards.heading")} ({idCards.length})</h3>
+            {idCards.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.idCards.noCards")}</p>
+            ) : (
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {idCards.map((card) => (
+                  <div key={card.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div>
+                      <p className="font-semibold text-navy">{card.registration_number}</p>
+                      {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
+                      <p className="text-sm text-slate-600">{card.file_name || "id-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                    </div>
+                    <button type="button" disabled={deletingIdCardId === card.id} onClick={() => deleteIdCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deletingIdCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
                     </button>
                   </div>
                 ))}
@@ -2617,20 +2868,20 @@ export default function AdminDashboardPage() {
 
           {activeTab === "contributors" && (<>
             {state === "loading" ? (
-              <p className="text-sm text-slate-600">Loading contributors…</p>
+              <p className="text-sm text-slate-600">{t("admin.contributors.loading")}</p>
             ) : profiles.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No contributors yet.</p>
+              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contributors.none")}</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600">
-                      <th className="px-4 py-3 font-semibold">Name</th>
-                      <th className="px-4 py-3 font-semibold">Email</th>
-                      <th className="px-4 py-3 font-semibold">Plan</th>
-                      <th className="px-4 py-3 font-semibold">Paid until</th>
-                      <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 font-semibold">Joined</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colName")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colEmail")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colPlan")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colPaidUntil")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colStatus")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.colJoined")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2638,17 +2889,17 @@ export default function AdminDashboardPage() {
                       <tr key={p.id} className="border-b border-slate-100 last:border-0">
                         <td className="px-4 py-3 font-medium text-navy">{p.full_name || "—"}</td>
                         <td className="px-4 py-3 text-slate-600">{paymentEmailByUser[p.id] || "—"}</td>
-                        <td className="px-4 py-3 text-slate-600">{p.plan || "No plan"}</td>
+                        <td className="px-4 py-3 text-slate-600">{p.plan || t("admin.contributors.noPlan")}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {isPaidPlanName(p.plan)
                             ? isPlanExpired(p.plan_expires_at)
-                              ? `Expired ${formatPaidUntil(p.plan_expires_at)}`
+                              ? `${t("admin.contributors.expired")} ${formatPaidUntil(p.plan_expires_at)}`
                               : formatPaidUntil(p.plan_expires_at)
                             : "—"}
                         </td>
                         <td className="px-4 py-3">
                           <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.plan_active ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
-                            {p.plan_active ? "Active" : "Inactive"}
+                            {p.plan_active ? t("admin.common.active") : t("admin.common.inactive")}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-slate-600">{new Date(p.created_at).toLocaleDateString("en-GB")}</td>
@@ -2661,11 +2912,11 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "plan" && (<>
-            <h3 className="text-base font-bold text-navy">Recent payments</h3>
+            <h3 className="text-base font-bold text-navy">{t("admin.plan.recentPayments")}</h3>
             {state === "loading" ? (
-              <p className="mt-4 text-sm text-slate-600">Loading payments…</p>
+              <p className="mt-4 text-sm text-slate-600">{t("admin.plan.loadingPayments")}</p>
             ) : recentPayments.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No payments yet.</p>
+              <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.plan.noPayments")}</p>
             ) : (
               <div className="mt-4 space-y-3">
                 {recentPayments.map((p) => (
@@ -2673,17 +2924,17 @@ export default function AdminDashboardPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold text-navy">{p.plan} · BDT {p.amount_bdt.toLocaleString("en-US")}</p>
-                        <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
-                        <p className="mt-1 text-sm text-slate-600">Sent from bKash: <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
+                        <p className="mt-1 text-sm text-slate-600">{p.email || t("admin.common.noEmail")} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
+                        <p className="mt-1 text-sm text-slate-600">{t("admin.plan.sentFromBkash")} <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
                       </div>
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.status === "approved" ? "bg-green-100 text-green-800" : p.status === "pending" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-800"}`}>
-                        {p.status[0].toUpperCase() + p.status.slice(1)}
+                        {t(`admin.status.${p.status}`)}
                       </span>
                     </div>
                   </article>
                 ))}
                 <p className="pt-2 text-sm text-slate-600">
-                  <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/payments">Review all payments and approve →</Link>
+                  <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/payments">{t("admin.plan.reviewAll")}</Link>
                 </p>
               </div>
             )}
@@ -2692,20 +2943,20 @@ export default function AdminDashboardPage() {
           {activeTab === "referrals" && (<>
             {refSummary === null ? (
               <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-                Referral stats will appear here once the database update is live (run supabase-referrals.sql).
+                {t("admin.referralsTab.statsMissing")}
               </p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <p className="text-sm font-medium text-slate-600">Successful paid referrals</p>
+                  <p className="text-sm font-medium text-slate-600">{t("admin.referralsTab.paidReferrals")}</p>
                   <p className="mt-2 text-2xl font-bold text-navy">{refSummary.paidReferrals}</p>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <p className="text-sm font-medium text-slate-600">Available commission (BDT)</p>
+                  <p className="text-sm font-medium text-slate-600">{t("admin.referralsTab.availableCommission")}</p>
                   <p className="mt-2 text-2xl font-bold text-navy">৳{refSummary.availableCommission.toLocaleString("en-US")}</p>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <p className="text-sm font-medium text-slate-600">Pending withdrawals</p>
+                  <p className="text-sm font-medium text-slate-600">{t("admin.referralsTab.pendingWithdrawals")}</p>
                   <p className="mt-2 text-2xl font-bold text-navy">{refSummary.pendingWithdrawals}</p>
                 </div>
               </div>
@@ -2713,62 +2964,60 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "codes" && (<>
-            <p className="text-sm text-slate-600">One code per Team IT Center student — each code gives 50% off one paid-plan purchase, single use. Create a code here and give it to the student. Admission-exam students get a code the same way — one per student, same 50% off, single use.</p>
+            <p className="text-sm text-slate-600">{t("admin.codes.intro")}</p>
             {codesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The discount-codes table is not set up yet. Run supabase-discount-codes.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.codes.tableMissing")}
               </p>
             )}
             <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-              <label className="block text-sm font-semibold text-navy" htmlFor="admin-discount-code">New code</label>
+              <label className="block text-sm font-semibold text-navy" htmlFor="admin-discount-code">{t("admin.codes.newCodeLabel")}</label>
               <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   id="admin-discount-code"
                   type="text"
                   value={codeInput}
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                  placeholder="Example: STU-XXXXXX"
+                  placeholder={t("admin.codes.codePh")}
                   className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold uppercase tracking-wide text-slate-700"
                 />
-                <button type="button" onClick={generateCode} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                  Generate one
-                </button>
+                <button type="button" onClick={generateCode} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">{t("admin.codes.generateOne")}</button>
                 <button type="button" onClick={createCode} disabled={codeBusy} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                  {codeBusy ? "Creating…" : "Create code"}
+                  {codeBusy ? t("admin.common.creating") : t("admin.codes.createCode")}
                 </button>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Fixed 50% off, single use. The code works until it is used once or deactivated.</p>
+              <p className="mt-2 text-xs text-slate-500">{t("admin.codes.fixed")}</p>
               {codeError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{codeError}</p>}
               {codeSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{codeSaved}</p>}
             </div>
 
-            <h3 className="mt-8 text-base font-bold text-navy">Codes ({codes.length})</h3>
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.codes.heading")} ({codes.length})</h3>
             {codes.length === 0 ? (
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No codes created yet.</p>
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.codes.noCodes")}</p>
             ) : (
               <div className="mt-3 space-y-3">
                 {codes.map((c) => (
                   <article key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                     <div>
-                      <p className="font-semibold text-navy">{c.code} <span className="text-sm font-normal text-slate-500">· {c.discount_percent}% off</span></p>
+                      <p className="font-semibold text-navy">{c.code} <span className="text-sm font-normal text-slate-500">· {c.discount_percent}% {t("admin.codes.off")}</span></p>
                       <p className="mt-1 text-sm text-slate-600">
                         {c.used_by ? (
-                          <>Used{c.used_at ? ` on ${new Date(c.used_at).toLocaleDateString("en-GB")}` : ""}{codeUserEmailByCode[c.code.toUpperCase()] ? ` by ${codeUserEmailByCode[c.code.toUpperCase()]}` : ""}</>
+                          <>{c.used_at ? t("admin.codes.usedOn", { date: new Date(c.used_at).toLocaleDateString("en-GB") }) : t("admin.common.used")}{codeUserEmailByCode[c.code.toUpperCase()] ? t("admin.codes.usedBy", { email: codeUserEmailByCode[c.code.toUpperCase()] }) : ""}</>
                         ) : c.active ? (
-                          "Unused"
+                          t("admin.common.unused")
                         ) : (
-                          "Inactive"
+                          t("admin.common.inactive")
                         )}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">Created {new Date(c.created_at).toLocaleDateString("en-GB")}</p>
+                      <p className="mt-1 text-xs text-slate-500">{t("admin.common.created")} {new Date(c.created_at).toLocaleDateString("en-GB")}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${c.used_by ? "bg-slate-100 text-slate-600" : c.active ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
-                        {c.used_by ? "Used" : c.active ? "Unused" : "Inactive"}
+                        {c.used_by ? t("admin.common.used") : c.active ? t("admin.common.unused") : t("admin.common.inactive")}
                       </span>
                       {c.active && !c.used_by && (
                         <button type="button" disabled={deactivatingId === c.id} onClick={() => deactivateCode(c.id, c.code)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deactivatingId === c.id ? "Deactivating…" : "Deactivate"}
+                          {deactivatingId === c.id ? t("admin.common.deactivating") : t("admin.codes.deactivate")}
                         </button>
                       )}
                     </div>
@@ -2787,18 +3036,14 @@ export default function AdminDashboardPage() {
               That use runs on this key — the owner's Google billing. */}
           {activeTab === "geminiKey" && (<>
             <p className="text-sm text-slate-600">
-              Admin key — the owner&apos;s paid Gemini key, managed here and only here. Contributors generate with
-              their own keys first; when a contributor&apos;s own key fails, generation tries this admin key once
-              (Gemini only). That use runs on this key — the owner&apos;s Google billing. It does not unlock site
-              features; those are gated by the paid plan. A free key saved here changes nothing — the fallback only
-              lifts Google&apos;s limits when this is a paid/billing-enabled Google key.
+              {t("admin.gemini.intro")}
             </p>
             {geminiKey && !geminiKeyEditing ? (
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <span className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700">
                   {maskKey(geminiKey)}
                 </span>
-                <span className="text-sm text-emerald-700">Saved ✓</span>
+                <span className="text-sm text-emerald-700">{t("admin.gemini.saved")}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -2806,17 +3051,13 @@ export default function AdminDashboardPage() {
                     setGeminiKeyEditing(true);
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Change
-                </button>
+                >{t("admin.gemini.change")}</button>
                 <button
                   type="button"
                   onClick={clearGeminiKey}
                   disabled={geminiKeyBusy}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  Clear
-                </button>
+                >{t("admin.gemini.clear")}</button>
               </div>
             ) : (
               <div className="mt-4 flex flex-wrap gap-2">
@@ -2827,8 +3068,8 @@ export default function AdminDashboardPage() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void saveGeminiKey();
                   }}
-                  placeholder="Paste the Gemini API key"
-                  aria-label="Gemini API key (admin key)"
+                  placeholder={t("admin.gemini.pastePh")}
+                  aria-label={t("admin.gemini.keyAria")}
                   className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
                 />
                 <button
@@ -2836,7 +3077,7 @@ export default function AdminDashboardPage() {
                   onClick={() => setShowGeminiKey((v) => !v)}
                   className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  {showGeminiKey ? "Hide" : "Show"}
+                  {showGeminiKey ? t("admin.gemini.hide") : t("admin.gemini.show")}
                 </button>
                 <button
                   type="button"
@@ -2844,16 +3085,14 @@ export default function AdminDashboardPage() {
                   disabled={geminiKeyBusy}
                   className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
                 >
-                  {geminiKeyBusy ? "Saving…" : "Save key"}
+                  {geminiKeyBusy ? t("admin.common.saving") : t("admin.gemini.saveKey")}
                 </button>
                 <a
                   href="https://aistudio.google.com"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Get a Gemini API key
-                </a>
+                >{t("admin.gemini.getKey")}</a>
                 {geminiKey && (
                   <button
                     type="button"
@@ -2862,21 +3101,56 @@ export default function AdminDashboardPage() {
                       setGeminiKeyInput("");
                     }}
                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
+                  >{t("common.cancel")}</button>
                 )}
               </div>
             )}
-            {/* Gate 2 (CH-57): the "Fallback use this month" panel +
-                monthly-budget control were REMOVED with the admin-key
-                fallback. The cap is set to 0 in CH-56 (SQL); the usage
-                table stays as a historical record. */}
+            {/* Monthly fallback budget (restored 2026-12-08 with the
+                admin-key fallback): how much of the owner's paid key
+                paid-plan contributors have used this month, and the
+                monthly cap. A cap of 0 switches the fallback off. */}
+            <div className="mt-6 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm font-semibold text-slate-800">{t("admin.gemini.fallbackTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">
+                {fallbackUsed === null || fallbackCap === null
+                  ? t("admin.gemini.fallbackNotSetup")
+                  : t("admin.gemini.fallbackUsed", { used: fallbackUsed, cap: fallbackCap })}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="fallback-cap" className="text-sm text-slate-700">
+                  {t("admin.gemini.fallbackCapLabel")}
+                </label>
+                <input
+                  id="fallback-cap"
+                  type="number"
+                  min={0}
+                  inputMode="numeric"
+                  value={fallbackCapInput}
+                  onChange={(e) => setFallbackCapInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void saveFallbackCap();
+                  }}
+                  aria-label={t("admin.gemini.fallbackCapLabel")}
+                  className="w-24 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate placeholder:text-slate-400 focus:border-cyan focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={saveFallbackCap}
+                  disabled={fallbackBusy}
+                  className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {fallbackBusy ? t("admin.common.saving") : t("admin.gemini.fallbackSave")}
+                </button>
+              </div>
+              {fallbackMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${fallbackSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>
+                  {fallbackMessage}
+                </p>
+              )}
+            </div>
             {geminiKeySeedMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The key is not set up yet. Run the whole of supabase-admin-gemini-key.sql in the Supabase dashboard
-                (SQL Editor) — seed plus the key-privacy policies together — then reload this page and try again. Do
-                not run the seed line on its own: until the policies run, anyone could read the key.
+                {t("admin.gemini.keyMissing")}
               </p>
             )}
             {geminiKeyMessage && <p className={`mt-4 rounded-md px-4 py-3 text-sm font-medium ${geminiKeySeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{geminiKeyMessage}</p>}
@@ -2885,21 +3159,21 @@ export default function AdminDashboardPage() {
           {activeTab === "scripts" && (<>
             {scriptsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The scripts table is not set up yet. Run supabase-scripts.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.scripts.tableMissing")}
               </p>
             )}
             {sView === null ? (
               <>
-                <p className="text-sm text-slate-600">Two separate collections — open one to upload scripts and manage its list. Vector and Photoshop are never shown together.</p>
+                <p className="text-sm text-slate-600">{t("admin.scripts.intro")}</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => openScriptsView("vector")}
                     className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
                   >
-                    <span className="block text-base font-bold text-navy">Vector Scripts</span>
+                    <span className="block text-base font-bold text-navy">{t("admin.scripts.vectorScripts")}</span>
                     <span className="mt-1 block text-sm text-slate-600">
-                      {vectorScripts.length} script{vectorScripts.length === 1 ? "" : "s"} — Illustrator scripts
+                      {vectorScripts.length} {vectorScripts.length === 1 ? t("admin.common.script") : t("admin.common.scripts")} — {t("admin.scripts.illustratorScripts")}
                     </span>
                   </button>
                   <button
@@ -2907,9 +3181,9 @@ export default function AdminDashboardPage() {
                     onClick={() => openScriptsView("photoshop")}
                     className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
                   >
-                    <span className="block text-base font-bold text-navy">Photoshop Scripts</span>
+                    <span className="block text-base font-bold text-navy">{t("admin.scripts.photoshopScripts")}</span>
                     <span className="mt-1 block text-sm text-slate-600">
-                      {photoshopScripts.length} script{photoshopScripts.length === 1 ? "" : "s"} — Photoshop scripts
+                      {photoshopScripts.length} {photoshopScripts.length === 1 ? t("admin.common.script") : t("admin.common.scripts")} — {t("admin.scripts.photoshopScriptsSub")}
                     </span>
                   </button>
                 </div>
@@ -2920,74 +3194,69 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={backToScriptsOptions}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
-                >
-                  ← All script collections
-                </button>
+                >{t("admin.scripts.backToCollections")}</button>
                 <h3 className="mt-4 text-lg font-bold text-navy">
-                  {sView === "photoshop" ? "Photoshop Scripts" : "Vector Scripts"} ({viewScripts.length})
+                  {sView === "photoshop" ? t("admin.scripts.photoshopScripts") : t("admin.scripts.vectorScripts")} ({viewScripts.length})
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Upload a {sView === "photoshop" ? "Photoshop" : "Vector"} script here — it appears in the Script Collection for all contributors, under {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts.
+                  {t("admin.scripts.uploadHere", { category: sView === "photoshop" ? t("admin.scripts.photoshop") : t("admin.scripts.vector") })}
                 </p>
             <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-              <label className="block text-sm font-semibold text-navy" htmlFor="admin-script-title">Script title</label>
+              <label className="block text-sm font-semibold text-navy" htmlFor="admin-script-title">{t("admin.scripts.titleLabel")}</label>
               <input
                 id="admin-script-title"
                 type="text"
                 value={sTitle}
                 onChange={(e) => setSTitle(e.target.value)}
-                placeholder="Example: Export all artboards as PNG"
+                placeholder={t("admin.scripts.titlePh")}
                 disabled={sZipFiles.length > 0}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 disabled:bg-slate-100 disabled:text-slate-400"
               />
 
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-desc">Description — what does this script do?</label>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-desc">{t("admin.scripts.descLabel")}</label>
               <textarea
                 id="admin-script-desc"
                 value={sDescription}
                 onChange={(e) => setSDescription(e.target.value)}
                 rows={3}
-                placeholder="Write a short description contributors will read before they download it."
+                placeholder={t("admin.scripts.descPh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
 
               <p className="mt-4 rounded-lg border border-slate-200 bg-bg px-3 py-2 text-sm text-slate-700">
-                Category: <strong className="text-navy">{sView === "photoshop" ? "Photoshop" : "Vector"}</strong>
-                {" — uploads from this page go under "}
-                {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts
-                {sView === "photoshop" ? " (Photoshop scripts)." : " (Illustrator scripts)."}
+                {t("admin.scripts.categoryLabel")} <strong className="text-navy">{sView === "photoshop" ? "Photoshop" : "Vector"}</strong>
+                {t("admin.scripts.categoryNote", { category: sView === "photoshop" ? "Photoshop" : "Vector", suffix: sView === "photoshop" ? t("admin.scripts.photoshopParen") : t("admin.scripts.illustratorParen") })}
               </p>
 
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-code">Script code</label>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-script-code">{t("admin.scripts.codeLabel")}</label>
               <textarea
                 id="admin-script-code"
                 value={sCode}
                 onChange={(e) => setSCode(e.target.value)}
                 rows={8}
-                placeholder="Paste your ExtendScript (.jsx) code here…"
+                placeholder={t("admin.scripts.codePh")}
                 disabled={sZipFiles.length > 0}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-700 disabled:bg-slate-100 disabled:text-slate-400"
               />
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                  Upload a .jsx file or a .zip of scripts
-                  <input type="file" accept=".jsx,.js,.txt,.zip" className="hidden" onChange={(e) => onScriptFile(e.target.files?.[0])} />
+                  {t("admin.scripts.uploadJsxOrZip")}<input type="file" accept=".jsx,.js,.txt,.zip" className="hidden" onChange={(e) => onScriptFile(e.target.files?.[0])} />
                 </label>
-                {sFileName && <span className="text-xs text-slate-500">Loaded: {sFileName}</span>}
-                <p className="w-full text-xs text-slate-500">A ZIP can hold many scripts — every .jsx, .js or .txt inside is added as its own script, all under {sView === "photoshop" ? "Photoshop" : "Vector"} Scripts, with the description above.</p>
+                {sFileName && <span className="text-xs text-slate-500">{t("admin.common.loaded")}: {sFileName}</span>}
+                <p className="w-full text-xs text-slate-500">{t("admin.scripts.zipNote", { category: sView === "photoshop" ? t("admin.scripts.photoshop") : t("admin.scripts.vector") })}</p>
               </div>
 
               {sZipFiles.length > 0 && (
                 <div className="mt-3 rounded-lg border border-slate-200 bg-bg px-3 py-2">
-                  <p className="text-sm font-semibold text-navy">Found {sZipFiles.length} script{sZipFiles.length > 1 ? "s" : ""} in “{sZipName}” — each will be added as its own script (title from its filename):</p>
+                  <p className="text-sm font-semibold text-navy">{t("admin.scripts.zipFound", { count: sZipFiles.length, word: sZipFiles.length > 1 ? t("admin.common.scripts") : t("admin.common.script"), name: sZipName })}</p>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
                     {sZipFiles.map((f) => (
                       <li key={f.name}>{f.title} <span className="text-xs text-slate-500">({f.name})</span></li>
                     ))}
                   </ul>
                   {sZipSkipped.length > 0 && (
-                    <p className="mt-2 text-xs text-slate-500">Skipped: {sZipSkipped.join("; ")}.</p>
+                    <p className="mt-2 text-xs text-slate-500">{t("admin.scripts.skipped")} {sZipSkipped.join("; ")}.</p>
                   )}
                 </div>
               )}
@@ -2996,12 +3265,12 @@ export default function AdminDashboardPage() {
               {sSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{sSaved}</p>}
 
               <button type="button" onClick={uploadScript} disabled={sBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {sBusy ? "Uploading…" : sZipFiles.length > 0 ? `Upload ${sZipFiles.length} script${sZipFiles.length > 1 ? "s" : ""}` : "Upload script"}
+                {sBusy ? t("admin.common.uploading") : sZipFiles.length > 0 ? (sZipFiles.length === 1 ? t("admin.scripts.uploadOne") : t("admin.scripts.uploadCount", { count: sZipFiles.length })) : t("admin.scripts.uploadScript")}
               </button>
             </div>
 
               {viewScripts.length === 0 ? (
-                <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{sView === "photoshop" ? "No Photoshop scripts yet." : "No Vector scripts yet."}</p>
+                <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{sView === "photoshop" ? t("admin.scripts.noPhotoshop") : t("admin.scripts.noVector")}</p>
               ) : (
                 <div className="mt-8 space-y-3">
                   {viewScripts.map((s) => (
@@ -3011,7 +3280,7 @@ export default function AdminDashboardPage() {
                         <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
                       </div>
                       <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                        {deletingId === s.id ? "Deleting…" : "Delete"}
+                        {deletingId === s.id ? t("admin.common.deleting") : t("common.delete")}
                       </button>
                     </article>
                   ))}
@@ -3024,21 +3293,21 @@ export default function AdminDashboardPage() {
           {activeTab === "promptsNiches" && (<>
             {(promptsMissing || nichesMissing) && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompt-pdfs.sql (Master Prompt) and supabase-master-prompts-niches.sql (All Niche) in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.prompts.tableMissing")}
               </p>
             )}
             {pnView === null ? (
               <>
-                <p className="text-sm text-slate-600">Two boxes under the Prompt Engineering box — open one to add content students see there. Both hold PDF files students can download.</p>
+                <p className="text-sm text-slate-600">{t("admin.prompts.intro")}</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => openPnView("master")}
                     className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
                   >
-                    <span className="block text-base font-bold text-navy">Master Prompt</span>
+                    <span className="block text-base font-bold text-navy">{t("admin.prompts.masterPrompt")}</span>
                     <span className="mt-1 block text-sm text-slate-600">
-                      {masterPromptPdfs.length} PDF{masterPromptPdfs.length === 1 ? "" : "s"} — master prompt PDF files students can download
+                      {masterPromptPdfs.length} PDF{masterPromptPdfs.length === 1 ? "" : "s"} — {t("admin.prompts.masterSub")}
                     </span>
                   </button>
                   <button
@@ -3046,9 +3315,9 @@ export default function AdminDashboardPage() {
                     onClick={() => openPnView("niche")}
                     className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
                   >
-                    <span className="block text-base font-bold text-navy">All Niche</span>
+                    <span className="block text-base font-bold text-navy">{t("admin.prompts.allNiche")}</span>
                     <span className="mt-1 block text-sm text-slate-600">
-                      {nichePdfs.length} PDF{nichePdfs.length === 1 ? "" : "s"} — niche PDF files students can download
+                      {nichePdfs.length} PDF{nichePdfs.length === 1 ? "" : "s"} — {t("admin.prompts.nicheSub")}
                     </span>
                   </button>
                 </div>
@@ -3059,39 +3328,36 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={backToPnOptions}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
-                >
-                  ← All prompt boxes
-                </button>
-                <h3 className="mt-4 text-lg font-bold text-navy">Master Prompt ({masterPromptPdfs.length})</h3>
+                >{t("admin.prompts.backToBoxes")}</button>
+                <h3 className="mt-4 text-lg font-bold text-navy">{t("admin.prompts.masterPrompt")} ({masterPromptPdfs.length})</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Upload a master prompt PDF here — it appears under the Prompt Engineering box for all students, with a Download button.
+                  {t("admin.prompts.masterDesc")}
                 </p>
                 <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-prompt-title">PDF title</label>
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-prompt-title">{t("admin.prompts.pdfTitleLabel")}</label>
                   <input
                     id="admin-prompt-title"
                     type="text"
                     value={pnTitle}
                     onChange={(e) => setPnTitle(e.target.value)}
-                    placeholder="Example: Christmas master prompt guide"
+                    placeholder={t("admin.prompts.masterTitlePh")}
                     className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                   />
-                  <label className="mt-4 block text-sm font-semibold text-navy">PDF file</label>
+                  <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.prompts.pdfFileLabel")}</label>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                      Choose a PDF file
-                      <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
+                      {t("admin.prompts.choosePdfFile")}<input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
                     </label>
-                    {pnFileName && <span className="text-xs text-slate-500">Loaded: {pnFileName}</span>}
+                    {pnFileName && <span className="text-xs text-slate-500">{t("admin.common.loaded")}: {pnFileName}</span>}
                   </div>
                   {pnError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{pnError}</p>}
                   {pnSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{pnSaved}</p>}
                   <button type="button" onClick={uploadMasterPromptPdf} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                    {pnBusy ? "Uploading…" : "Upload master prompt PDF"}
+                    {pnBusy ? t("admin.common.uploading") : t("admin.prompts.uploadMaster")}
                   </button>
                 </div>
                 {masterPromptPdfs.length === 0 ? (
-                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No master prompt PDFs yet.</p>
+                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.prompts.noMaster")}</p>
                 ) : (
                   <div className="mt-8 space-y-3">
                     {masterPromptPdfs.map((pdf) => (
@@ -3101,7 +3367,7 @@ export default function AdminDashboardPage() {
                           <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
                         </div>
                         <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteMasterPromptPdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingPnId === pdf.id ? "Deleting…" : "Delete"}
+                          {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
                         </button>
                       </article>
                     ))}
@@ -3114,39 +3380,36 @@ export default function AdminDashboardPage() {
                   type="button"
                   onClick={backToPnOptions}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
-                >
-                  ← All prompt boxes
-                </button>
-                <h3 className="mt-4 text-lg font-bold text-navy">All Niche ({nichePdfs.length})</h3>
+                >{t("admin.prompts.backToBoxes")}</button>
+                <h3 className="mt-4 text-lg font-bold text-navy">{t("admin.prompts.allNiche")} ({nichePdfs.length})</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Upload a niche PDF here — it appears under the Prompt Engineering box for all students, with a Download button.
+                  {t("admin.prompts.nicheDesc")}
                 </p>
                 <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-niche-title">PDF title</label>
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-niche-title">{t("admin.prompts.pdfTitleLabel")}</label>
                   <input
                     id="admin-niche-title"
                     type="text"
                     value={pnTitle}
                     onChange={(e) => setPnTitle(e.target.value)}
-                    placeholder="Example: Christmas niche guide"
+                    placeholder={t("admin.prompts.nicheTitlePh")}
                     className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
                   />
-                  <label className="mt-4 block text-sm font-semibold text-navy">PDF file</label>
+                  <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.prompts.pdfFileLabel")}</label>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-                      Choose a PDF file
-                      <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
+                      {t("admin.prompts.choosePdfFile")}<input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => onPnFile(e.target.files?.[0])} />
                     </label>
-                    {pnFileName && <span className="text-xs text-slate-500">Loaded: {pnFileName}</span>}
+                    {pnFileName && <span className="text-xs text-slate-500">{t("admin.common.loaded")}: {pnFileName}</span>}
                   </div>
                   {pnError && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{pnError}</p>}
                   {pnSaved && <p className="mt-3 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{pnSaved}</p>}
                   <button type="button" onClick={uploadNichePdf} disabled={pnBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                    {pnBusy ? "Uploading…" : "Upload niche PDF"}
+                    {pnBusy ? t("admin.common.uploading") : t("admin.prompts.uploadNiche")}
                   </button>
                 </div>
                 {nichePdfs.length === 0 ? (
-                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No niche PDFs yet.</p>
+                  <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.prompts.noNiche")}</p>
                 ) : (
                   <div className="mt-8 space-y-3">
                     {nichePdfs.map((pdf) => (
@@ -3156,7 +3419,7 @@ export default function AdminDashboardPage() {
                           <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
                         </div>
                         <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteNichePdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingPnId === pdf.id ? "Deleting…" : "Delete"}
+                          {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
                         </button>
                       </article>
                     ))}
@@ -3167,14 +3430,14 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "contact" && (<>
-            <p className="text-sm text-slate-600">Messages sent through the Contact and Support forms — newest first. Reply to the sender directly by email or phone; there is no reply feature here.</p>
+            <p className="text-sm text-slate-600">{t("admin.contact.intro")}</p>
             {contactMessagesMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                The contact_messages table is not set up yet. Run supabase-contact-messages.sql in the Supabase dashboard (SQL Editor), then reload this page.
+                {t("admin.contact.tableMissing")}
               </p>
             )}
             {contactMessages.length === 0 && !contactMessagesMissing ? (
-              <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No messages yet.</p>
+              <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contact.noMessages")}</p>
             ) : (
               <div className="mt-4 space-y-3">
                 {contactMessages.map((m) => (

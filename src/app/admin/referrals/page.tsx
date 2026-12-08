@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type AuditLog, type ReferralCommission } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { useLanguage } from "@/lib/language";
 import { logAdminAction } from "@/lib/adminAudit";
 import { setReferralSuspended } from "@/lib/plan";
 
@@ -30,10 +31,10 @@ type ConfigValues = {
   free_daily_metadata_limit: string;
 };
 
-const CONFIG_LABELS: { key: keyof ConfigValues; label: string; hint: string; min: number; max: number }[] = [
-  { key: "commission_rate_percent", label: "Commission rate (%)", hint: "Percent of the referee's first approved payment. 0–100.", min: 0, max: 100 },
-  { key: "min_withdrawal_bdt", label: "Minimum withdrawal (BDT)", hint: "Lowest amount a contributor may request. Whole taka.", min: 1, max: 100000 },
-  { key: "free_daily_metadata_limit", label: "Free-plan daily metadata limit", hint: "Metadata generations per day for the Contributor Free Plan.", min: 1, max: 1000 },
+const CONFIG_LABELS: { key: keyof ConfigValues; labelKey: string; hintKey: string; min: number; max: number }[] = [
+  { key: "commission_rate_percent", labelKey: "admin.referrals.cfgRateLabel", hintKey: "admin.referrals.cfgRateHint", min: 0, max: 100 },
+  { key: "min_withdrawal_bdt", labelKey: "admin.referrals.cfgMinLabel", hintKey: "admin.referrals.cfgMinHint", min: 1, max: 100000 },
+  { key: "free_daily_metadata_limit", labelKey: "admin.referrals.cfgFreeLabel", hintKey: "admin.referrals.cfgFreeHint", min: 1, max: 1000 },
 ];
 
 /**
@@ -65,6 +66,7 @@ const CONFIG_LABELS: { key: keyof ConfigValues; label: string; hint: string; min
  *   stats show "—" and lists show a plain setup note.
  */
 export default function AdminReferralsPage() {
+  const { t } = useLanguage();
   const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
   const [ownerId, setOwnerId] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -315,8 +317,8 @@ export default function AdminReferralsPage() {
     if (
       !window.confirm(
         suspended
-          ? `Suspend referral benefits for ${user.email || user.referral_code || user.id}? They will earn no new commissions and their referral link will be hidden on their dashboard.`
-          : `Lift the referral suspension for ${user.email || user.referral_code || user.id}? They will earn commissions again.`,
+          ? t("admin.referrals.suspendConfirm", { who: user.email || user.referral_code || user.id })
+          : t("admin.referrals.unsuspendConfirm", { who: user.email || user.referral_code || user.id }),
       )
     )
       return;
@@ -333,11 +335,9 @@ export default function AdminReferralsPage() {
     if (!result.ok) {
       if (result.error && isMissingColumnError(result.error)) {
         setSuspendColumnMissing(true);
-        setError(
-          "The referral_suspended column does not exist yet — run the updated supabase-referrals.sql in the Supabase dashboard (SQL Editor), then try again.",
-        );
+        setError(t("admin.referrals.suspendColumnError"));
       } else {
-        setError(result.error || "Could not update the suspension.");
+        setError(result.error || t("admin.referrals.suspendUpdateFailed"));
       }
       return;
     }
@@ -352,8 +352,8 @@ export default function AdminReferralsPage() {
     setReferrers((prev) => prev.map((p) => (p.id === user.id ? { ...p, referral_suspended: suspended } : p)));
     setMessage(
       suspended
-        ? `Referral benefits suspended for ${user.email || user.referral_code || user.id}. They earn no new commissions.${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`
-        : `Referral suspension lifted for ${user.email || user.referral_code || user.id}.${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`,
+        ? t("admin.referrals.suspendedMsg", { who: user.email || user.referral_code || user.id, audit: logged ? "" : t("admin.referrals.auditNote") })
+        : t("admin.referrals.unsuspendedMsg", { who: user.email || user.referral_code || user.id, audit: logged ? "" : t("admin.referrals.auditNote") }),
     );
   };
 
@@ -363,7 +363,7 @@ export default function AdminReferralsPage() {
     const raw = config[key].trim();
     const n = Math.floor(Number(raw));
     if (!Number.isFinite(n) || n < meta.min || n > meta.max) {
-      setError(`${meta.label} must be a whole number from ${meta.min} to ${meta.max}.`);
+      setError(t("admin.referrals.configRangeError", { label: t(meta.labelKey), min: meta.min, max: meta.max }));
       return;
     }
     setError("");
@@ -379,7 +379,7 @@ export default function AdminReferralsPage() {
     if (updError) {
       if (isMissingTableError(updError.message)) {
         setSetupMissing(true);
-        setError("The app_config table is not set up yet — run supabase-referrals.sql, then try again.");
+        setError(t("admin.referrals.configTableMissing"));
       } else {
         setError(updError.message);
       }
@@ -394,7 +394,7 @@ export default function AdminReferralsPage() {
       { new_value: String(n) },
     );
     setMessage(
-      `${meta.label} is now ${n}.${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`,
+      t("admin.referrals.configSaved", { label: t(meta.labelKey), value: n, audit: logged ? "" : t("admin.referrals.auditNote") }),
     );
     await load();
   };
@@ -402,7 +402,7 @@ export default function AdminReferralsPage() {
   if (state === "loading") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Checking…</p>
+        <p className="text-sm text-slate-600">{t("admin.common.checking")}</p>
       </section>
     );
   }
@@ -411,9 +411,9 @@ export default function AdminReferralsPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Admin" title="Not allowed" description="You are not allowed to view this page." />
+          <SectionHeading align="left" eyebrow="Admin" title={t("admin.common.notAllowed")} description={t("admin.common.notAllowedDesc")} />
           <p className="mt-6 text-sm text-slate-600">
-            This page is for the site owner only. <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+            {t("admin.common.ownerOnly")} <Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("admin.common.loginLink")}</Link>
           </p>
         </div>
       </section>
@@ -422,20 +422,20 @@ export default function AdminReferralsPage() {
 
   const money = (v: number | null) => (v === null ? "—" : `৳${v.toLocaleString("en-US")}`);
   const count = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-US"));
-  const stats: { label: string; value: string }[] = [
-    { label: "Total Contributors", value: count(totalContributors) },
-    { label: "Total Referral Links", value: count(totalLinks) },
-    { label: "Total Referral Clicks", value: count(totalClicks) },
-    { label: "Total Registered Referrals", value: count(totalRegistered) },
-    { label: "Successful Paid Referrals", value: count(totalPaid) },
-    { label: "Total Commission Generated", value: money(totalGenerated) },
-    { label: "Pending Commission", value: money(pendingCommission) },
-    { label: "Available Commission", value: money(availableCommission) },
-    { label: "Total Withdrawal Requests", value: withdrawalCounts ? String(withdrawalCounts.total ?? 0) : "—" },
-    { label: "Pending Withdrawals", value: withdrawalCounts ? String(withdrawalCounts.pending ?? 0) : "—" },
-    { label: "Approved Withdrawals", value: withdrawalCounts ? String(withdrawalCounts.approved ?? 0) : "—" },
-    { label: "Rejected Withdrawals", value: withdrawalCounts ? String(withdrawalCounts.rejected ?? 0) : "—" },
-    { label: "Paid Withdrawals", value: withdrawalCounts ? String(withdrawalCounts.paid ?? 0) : "—" },
+  const stats: { labelKey: string; value: string }[] = [
+    { labelKey: "admin.referrals.statTotalContributors", value: count(totalContributors) },
+    { labelKey: "admin.referrals.statTotalLinks", value: count(totalLinks) },
+    { labelKey: "admin.referrals.statTotalClicks", value: count(totalClicks) },
+    { labelKey: "admin.referrals.statTotalRegistered", value: count(totalRegistered) },
+    { labelKey: "admin.referrals.statTotalPaid", value: count(totalPaid) },
+    { labelKey: "admin.referrals.statTotalGenerated", value: money(totalGenerated) },
+    { labelKey: "admin.referrals.statPendingCommission", value: money(pendingCommission) },
+    { labelKey: "admin.referrals.statAvailableCommission", value: money(availableCommission) },
+    { labelKey: "admin.referrals.statTotalWithdrawals", value: withdrawalCounts ? String(withdrawalCounts.total ?? 0) : "—" },
+    { labelKey: "admin.referrals.statPendingWithdrawals", value: withdrawalCounts ? String(withdrawalCounts.pending ?? 0) : "—" },
+    { labelKey: "admin.referrals.statApprovedWithdrawals", value: withdrawalCounts ? String(withdrawalCounts.approved ?? 0) : "—" },
+    { labelKey: "admin.referrals.statRejectedWithdrawals", value: withdrawalCounts ? String(withdrawalCounts.rejected ?? 0) : "—" },
+    { labelKey: "admin.referrals.statPaidWithdrawals", value: withdrawalCounts ? String(withdrawalCounts.paid ?? 0) : "—" },
   ];
 
   /** Fraud SIGNAL, not a verdict — plain language, computed from clicks vs attributions. */
@@ -443,9 +443,9 @@ export default function AdminReferralsPage() {
     const clicks = clicksByUser[userId] || 0;
     const registered = registeredByUser[userId] || 0;
     const sources = distinctSourcesByUser[userId];
-    if (clicks >= 10 && registered === 0) return `Signal: ${clicks} clicks, 0 signups`;
+    if (clicks >= 10 && registered === 0) return t("admin.referrals.fraudClicksNoSignup", { clicks });
     if (clicks >= 10 && sources !== undefined && sources <= 2)
-      return `Signal: ${clicks} clicks from only ${sources} source${sources === 1 ? "" : "s"}`;
+      return t(sources === 1 ? "admin.referrals.fraudFewSourcesOne" : "admin.referrals.fraudFewSources", { clicks, sources });
     return "—";
   };
 
@@ -460,26 +460,26 @@ export default function AdminReferralsPage() {
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         <p className="text-sm">
-          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">← Back to dashboard</Link>
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">{t("admin.common.backToDashboard")}</Link>
           {" · "}
-          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/withdrawals">Withdrawals →</Link>
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/withdrawals">{t("admin.referrals.withdrawalsLink")}</Link>
         </p>
         <div className="mt-4">
           <SectionHeading
             align="left"
             eyebrow="Admin"
-            title="Referral management"
-            description="Referral stats, per-contributor earnings, fraud signals, suspensions and referral settings — all from the live database."
+            title={t("admin.referrals.title")}
+            description={t("admin.referrals.desc")}
           />
         </div>
         {setupMissing && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            The referral tables are not set up yet. Run supabase-referrals.sql in the Supabase dashboard (SQL Editor), then reload this page. Numbers show “—” until then.
+            {t("admin.referrals.setupMissing")}
           </p>
         )}
         {suspendColumnMissing && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            The referral_suspended column is not in the database yet. Run the updated supabase-referrals.sql (it adds the column), then reload this page. Suspend buttons will report this until then.
+            {t("admin.referrals.suspendColumnMissing")}
           </p>
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
@@ -487,36 +487,35 @@ export default function AdminReferralsPage() {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-sm font-medium text-slate-600">{s.label}</p>
+            <div key={s.labelKey} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-sm font-medium text-slate-600">{t(s.labelKey)}</p>
               <p className="mt-2 text-2xl font-bold text-navy">{s.value}</p>
             </div>
           ))}
         </div>
 
-        <h2 className="mt-10 text-lg font-bold text-navy">Referrers</h2>
+        <h2 className="mt-10 text-lg font-bold text-navy">{t("admin.referrals.referrersTitle")}</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Fraud signals are hints from clicks vs signups, not verdicts — check before acting. Suspended referrers earn no new
-          commissions and their referral link is hidden on their dashboard.
+          {t("admin.referrals.referrersDesc")}
         </p>
         {referrers.length === 0 ? (
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            {setupMissing ? "No referrers — the referral tables are not set up yet." : "No contributors yet."}
+            {setupMissing ? t("admin.referrals.noReferrersSetup") : t("admin.referrals.noContributors")}
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
-                  <th className="px-4 py-3 font-semibold">Referrer</th>
-                  <th className="px-4 py-3 font-semibold">Code</th>
-                  <th className="px-4 py-3 font-semibold">Clicks</th>
-                  <th className="px-4 py-3 font-semibold">Registered</th>
-                  <th className="px-4 py-3 font-semibold">Paid</th>
-                  <th className="px-4 py-3 font-semibold">Earned</th>
-                  <th className="px-4 py-3 font-semibold">Available</th>
-                  <th className="px-4 py-3 font-semibold">Fraud signal</th>
-                  <th className="px-4 py-3 font-semibold">Status / Action</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colReferrer")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colCode")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colClicks")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colRegistered")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colPaid")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colEarned")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colAvailable")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colFraud")}</th>
+                  <th className="px-4 py-3 font-semibold">{t("admin.referrals.colStatusAction")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -525,7 +524,7 @@ export default function AdminReferralsPage() {
                     <tr className="border-b border-slate-100">
                       <td className="px-4 py-3">
                         <p className="font-medium text-navy">{r.full_name || "—"}</p>
-                        <p className="text-xs text-slate-500">{r.email || "No email"}</p>
+                        <p className="text-xs text-slate-500">{r.email || t("admin.common.noEmail")}</p>
                       </td>
                       <td className="px-4 py-3 text-slate-600">{r.referral_code || "—"}</td>
                       <td className="px-4 py-3 text-slate-600">{clicksByUser[r.id] ?? 0}</td>
@@ -539,7 +538,7 @@ export default function AdminReferralsPage() {
                           <span
                             className={`inline-block rounded-full px-2 py-1 text-xs font-semibold ${r.referral_suspended ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}
                           >
-                            {r.referral_suspended ? "Suspended" : "Active"}
+                            {r.referral_suspended ? t("admin.referrals.suspended") : t("admin.common.active")}
                           </span>
                           <div className="flex gap-2">
                             <button
@@ -547,7 +546,7 @@ export default function AdminReferralsPage() {
                               onClick={() => void toggleHistory(r.id)}
                               className="text-xs font-semibold text-cyan-dark hover:underline"
                             >
-                              {expandedId === r.id ? "Hide history" : "View history"}
+                              {expandedId === r.id ? t("admin.referrals.hideHistory") : t("admin.referrals.viewHistory")}
                             </button>
                             <button
                               type="button"
@@ -555,7 +554,7 @@ export default function AdminReferralsPage() {
                               onClick={() => void setSuspended(r, !r.referral_suspended)}
                               className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50"
                             >
-                              {busyId === r.id ? "Working…" : r.referral_suspended ? "Unsuspend" : "Suspend"}
+                              {busyId === r.id ? t("admin.common.working") : r.referral_suspended ? t("admin.referrals.unsuspend") : t("admin.referrals.suspend")}
                             </button>
                           </div>
                         </div>
@@ -565,19 +564,19 @@ export default function AdminReferralsPage() {
                       <tr key={`${r.id}-history`} className="border-b border-slate-100 bg-bg">
                         <td colSpan={9} className="px-4 py-3">
                           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Commission history — {r.referral_code || r.email || "referrer"}
+                            {t("admin.referrals.historyTitle", { name: r.referral_code || r.email || t("admin.referrals.referrerWord") })}
                           </p>
                           {historyLoading ? (
-                            <p className="mt-2 text-sm text-slate-600">Loading…</p>
+                            <p className="mt-2 text-sm text-slate-600">{t("admin.referrals.historyLoading")}</p>
                           ) : !history || history.length === 0 ? (
-                            <p className="mt-2 text-sm text-slate-600">No commissions yet.</p>
+                            <p className="mt-2 text-sm text-slate-600">{t("admin.referrals.noCommissions")}</p>
                           ) : (
                             <ul className="mt-2 space-y-2">
                               {history.map((c) => (
                                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                                   <p className="text-sm text-slate-700">
                                     <strong className="text-navy">৳{(c.amount_bdt || 0).toLocaleString("en-US")}</strong>
-                                    {" · Customer · "}
+                                    {" · "}{t("admin.referrals.customer")}{" · "}
                                     {c.rate_percent}% ·{" "}
                                     {new Date(c.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
                                   </p>
@@ -598,18 +597,18 @@ export default function AdminReferralsPage() {
           </div>
         )}
 
-        <h2 className="mt-10 text-lg font-bold text-navy">Referral settings</h2>
+        <h2 className="mt-10 text-lg font-bold text-navy">{t("admin.referrals.settingsTitle")}</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Changes write to app_config and are logged in the audit trail below. Current values are read from the database.
+          {t("admin.referrals.settingsDesc")}
         </p>
         {configKnown ? (
           <div className="mt-4 space-y-4">
             {CONFIG_LABELS.map((c) => (
               <div key={c.key} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                 <label htmlFor={`cfg-${c.key}`} className="block text-sm font-semibold text-navy">
-                  {c.label}
+                  {t(c.labelKey)}
                 </label>
-                <p className="mt-1 text-xs text-slate-500">{c.hint}</p>
+                <p className="mt-1 text-xs text-slate-500">{t(c.hintKey)}</p>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     id={`cfg-${c.key}`}
@@ -628,7 +627,7 @@ export default function AdminReferralsPage() {
                     onClick={() => void saveConfig(c.key)}
                     className="shrink-0 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
                   >
-                    {configBusy === c.key ? "Saving…" : "Save"}
+                    {configBusy === c.key ? t("admin.common.saving") : t("common.save")}
                   </button>
                 </div>
               </div>
@@ -636,17 +635,17 @@ export default function AdminReferralsPage() {
           </div>
         ) : (
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            Settings will appear here once the database update is live (app_config table).
+            {t("admin.referrals.settingsMissing")}
           </p>
         )}
 
-        <h2 className="mt-10 text-lg font-bold text-navy">Recent audit log</h2>
+        <h2 className="mt-10 text-lg font-bold text-navy">{t("admin.referrals.auditTitle")}</h2>
         {audit === null ? (
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            Audit log will appear here once the database update is live.
+            {t("admin.referrals.auditMissing")}
           </p>
         ) : audit.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No audit entries yet.</p>
+          <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.referrals.noAudit")}</p>
         ) : (
           <ul className="mt-4 space-y-2">
             {audit.map((a) => (

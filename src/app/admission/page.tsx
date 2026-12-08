@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { AdmissionClosingLine, AdmissionFacts, AdmissionHeroPills } from "@/components/AdmissionDates";
+import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
   title: "ভর্তি — Microstock Contributor Training",
@@ -29,9 +30,9 @@ export const metadata: Metadata = {
 const PLATFORMS = ["Adobe Stock", "Shutterstock", "Dreamstime"];
 
 const REQUIREMENTS = [
-  { title: "অনলাইন ক্লাস", text: "ঘরে বসে অনলাইনে ক্লাস করতে পারবেন।" },
-  { title: "কম্পিউটার বা ল্যাপটপ আবশ্যক", text: "ক্লাস করতে একটি কম্পিউটার বা ল্যাপটপ থাকতে হবে।" },
-  { title: "সব টুল ফ্রি", text: "ক্লাসের জন্য প্রয়োজনীয় সব টুল ফ্রি দেওয়া হবে।" },
+  { titleKey: "admission.req1Title", textKey: "admission.req1Text" },
+  { titleKey: "admission.req2Title", textKey: "admission.req2Text" },
+  { titleKey: "admission.req3Title", textKey: "admission.req3Text" },
 ];
 
 function ApplyButton({ large = false }: { large?: boolean }) {
@@ -42,7 +43,7 @@ function ApplyButton({ large = false }: { large?: boolean }) {
         large ? "px-8 py-4 text-lg" : "px-6 py-3 text-base"
       }`}
     >
-      এখনই আবেদন করুন
+      <T k="admission.applyButton" />
     </Link>
   );
 }
@@ -67,7 +68,7 @@ export default function AdmissionPage() {
             <p className="text-sm font-semibold uppercase tracking-widest text-cyan">Team IT Center</p>
             <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">Microstock Contributor Training</h1>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
-              অনলাইনে শিখুন, আর বিশ্বের বড় স্টক মার্কেটপ্লেসগুলোতে নিজের ডিজাইন বিক্রি করে আয় শুরু করুন।
+              <T k="admission.heroDesc" />
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -88,10 +89,10 @@ export default function AdmissionPage() {
       {/* Platforms */}
       <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark">যেখানে কাজ শিখবেন</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">তিনটি বড় মার্কেটপ্লেসে কাজ</h2>
+          <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="admission.platformsEyebrow" /></p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="admission.platformsTitle" /></h2>
           <p className="mt-3 text-base text-slate-600">
-            এই ট্রেনিংয়ে আপনি নিচের মার্কেটপ্লেসগুলোতে কন্ট্রিবিউটর হিসেবে কাজ করা শিখবেন।
+            <T k="admission.platformsDesc" />
           </p>
         </div>
         <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
@@ -110,17 +111,17 @@ export default function AdmissionPage() {
       <section className="bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark">ক্লাস সম্পর্কে</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">যা যা জানা দরকার</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="admission.aboutEyebrow" /></p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="admission.aboutTitle" /></h2>
           </div>
           <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-3">
             {REQUIREMENTS.map((r) => (
-              <div key={r.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div key={r.titleKey} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">
                   ✓
                 </span>
-                <h3 className="mt-4 text-lg font-bold text-navy">{r.title}</h3>
-                <p className="mt-2 text-slate-600">{r.text}</p>
+                <h3 className="mt-4 text-lg font-bold text-navy"><T k={r.titleKey} /></h3>
+                <p className="mt-2 text-slate-600"><T k={r.textKey} /></p>
               </div>
             ))}
           </div>
@@ -131,14 +132,14 @@ export default function AdmissionPage() {
       <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
           <div className="bg-navy px-6 py-6 text-center text-white sm:px-10">
-            <h2 className="text-2xl font-bold sm:text-3xl">ভর্তি ফি ও পেমেন্ট</h2>
-            <p className="mt-2 text-white/85">ভর্তি ফি এককালীন ৳৩,০০০ — bKash Personal-এ পাঠাতে হবে।</p>
+            <h2 className="text-2xl font-bold sm:text-3xl"><T k="admission.feeTitle" /></h2>
+            <p className="mt-2 text-white/85"><T k="admission.feeDesc" /></p>
           </div>
           <div className="bg-white px-6 py-8 text-center sm:px-10">
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">bKash Personal নম্বর</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500"><T k="admission.bkashNumberLabel" /></p>
             <p className="mt-2 text-4xl font-bold tracking-wide text-navy">01778742446</p>
             <p className="mx-auto mt-4 max-w-xl text-slate-600">
-              টাকা পাঠানোর পর ফর্মে আপনার Sender Number ও TrxID দিন। পেমেন্টের স্ক্রিনশট দেওয়ার প্রয়োজন নেই।
+              <T k="admission.feeNote" />
             </p>
             <div className="mt-6">
               <ApplyButton />
@@ -151,23 +152,23 @@ export default function AdmissionPage() {
       <section className="bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark">ভর্তির ধাপ</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl">যেভাবে ভর্তি হবেন</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="admission.stepsEyebrow" /></p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="admission.stepsTitle" /></h2>
           </div>
           <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
             <li className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy text-lg font-bold text-white">১</span>
               <div>
-                <h3 className="text-lg font-bold text-navy">আবেদন ফর্মটি পূরণ করুন</h3>
-                <p className="mt-1 text-slate-600">“এখনই আবেদন করুন” বোতামে ক্লিক করে অনলাইন ভর্তি ফর্মটি পূরণ করুন।</p>
+                <h3 className="text-lg font-bold text-navy"><T k="admission.step1Title" /></h3>
+                <p className="mt-1 text-slate-600"><T k="admission.step1Text" /></p>
               </div>
             </li>
             <li className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy text-lg font-bold text-white">২</span>
               <div>
-                <h3 className="text-lg font-bold text-navy">bKash-এ ফি পাঠান</h3>
+                <h3 className="text-lg font-bold text-navy"><T k="admission.step2Title" /></h3>
                 <p className="mt-1 text-slate-600">
-                  bKash Personal 01778742446 নম্বরে ৳৩,০০০ পাঠান এবং ফর্মে আপনার Sender Number ও TrxID দিন।
+                  <T k="admission.step2Text" />
                 </p>
               </div>
             </li>
@@ -178,7 +179,7 @@ export default function AdmissionPage() {
       {/* Closing CTA */}
       <section className="bg-navy text-white">
         <div className="mx-auto max-w-[1600px] px-4 py-14 text-center sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold">ভর্তি চলছে — আজই আবেদন করুন</h2>
+          <h2 className="text-3xl font-bold"><T k="admission.closingTitle" /></h2>
           <p className="mx-auto mt-3 max-w-2xl text-white/85">
             <AdmissionClosingLine />
           </p>

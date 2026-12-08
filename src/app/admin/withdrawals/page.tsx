@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type WithdrawalRequest } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { useLanguage } from "@/lib/language";
 import { logAdminAction } from "@/lib/adminAudit";
 
 function isMissingTableError(message: string): boolean {
@@ -67,6 +68,7 @@ function computeAvailable(
  *   the page shows a plain setup note and empty lists, never numbers.
  */
 export default function AdminWithdrawalsPage() {
+  const { t } = useLanguage();
   const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
   const [ownerId, setOwnerId] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -194,7 +196,7 @@ export default function AdminWithdrawalsPage() {
     setBusyId(null);
     if (updError || !data) {
       setError(
-        `Could not approve this request — it may already have been decided by someone else. (${updError?.message || "no row updated"})`,
+        t("admin.withdrawals.approveFailed", { error: updError?.message || "no row updated" }),
       );
       await load();
       return;
@@ -208,7 +210,7 @@ export default function AdminWithdrawalsPage() {
       { user_id: w.user_id, amount_bdt: w.amount_bdt, bkash_number: w.bkash_number },
     );
     setMessage(
-      `Approved — ৳${w.amount_bdt.toLocaleString("en-US")} to ${w.bkash_number} is now waiting for payment.${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`,
+      t("admin.withdrawals.approvedMsg", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number, audit: logged ? "" : t("admin.withdrawals.auditNote") }),
     );
     await load();
   };
@@ -216,7 +218,7 @@ export default function AdminWithdrawalsPage() {
   const reject = async (w: WithdrawalRequest) => {
     if (
       !window.confirm(
-        `Reject this withdrawal of ৳${w.amount_bdt.toLocaleString("en-US")} to ${w.bkash_number}? The locked amount returns to the user's available balance automatically.`,
+        t("admin.withdrawals.rejectConfirm", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number }),
       )
     )
       return;
@@ -235,7 +237,7 @@ export default function AdminWithdrawalsPage() {
     setBusyId(null);
     if (updError || !data) {
       setError(
-        `Could not reject this request — it may already have been decided. (${updError?.message || "no row updated"})`,
+        t("admin.withdrawals.rejectFailed", { error: updError?.message || "no row updated" }),
       );
       await load();
       return;
@@ -249,7 +251,7 @@ export default function AdminWithdrawalsPage() {
       { user_id: w.user_id, amount_bdt: w.amount_bdt, bkash_number: w.bkash_number },
     );
     setMessage(
-      `Rejected — the locked ৳${w.amount_bdt.toLocaleString("en-US")} is back in the user's available balance.${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`,
+      t("admin.withdrawals.rejectedMsg", { amount: w.amount_bdt.toLocaleString("en-US"), audit: logged ? "" : t("admin.withdrawals.auditNote") }),
     );
     await load();
   };
@@ -257,7 +259,7 @@ export default function AdminWithdrawalsPage() {
   const markPaid = async (w: WithdrawalRequest) => {
     const trxId = (trxDrafts[w.id] || "").trim();
     if (!trxId) {
-      setError("Enter the bKash TrxID for this payment before marking it paid.");
+      setError(t("admin.withdrawals.trxRequired"));
       return;
     }
     setError("");
@@ -282,7 +284,7 @@ export default function AdminWithdrawalsPage() {
     if (updError || !data) {
       setBusyId(null);
       setError(
-        `Could not mark this paid — it is no longer approved (it may already have been paid). (${updError?.message || "no row updated"})`,
+        t("admin.withdrawals.markPaidFailed", { error: updError?.message || "no row updated" }),
       );
       await load();
       return;
@@ -311,7 +313,11 @@ export default function AdminWithdrawalsPage() {
       return next;
     });
     setMessage(
-      `Marked paid — ৳${w.amount_bdt.toLocaleString("en-US")} to ${w.bkash_number}, TrxID ${trxId}. ${flipped >= w.amount_bdt ? "Commissions updated." : `Only ৳${flipped.toLocaleString("en-US")} of commissions could be marked paid — check the referral commissions for this user.`}${logged ? "" : " (Audit log could not be saved — run supabase-referrals.sql.)"}`,
+      t("admin.withdrawals.paidMsg", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number, trx: trxId }) +
+        (flipped >= w.amount_bdt
+          ? t("admin.withdrawals.commissionsUpdated")
+          : t("admin.withdrawals.commissionsPartial", { flipped: flipped.toLocaleString("en-US") })) +
+        (logged ? "" : t("admin.withdrawals.auditNote")),
     );
     await load();
   };
@@ -319,7 +325,7 @@ export default function AdminWithdrawalsPage() {
   if (state === "loading") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Checking…</p>
+        <p className="text-sm text-slate-600">{t("admin.common.checking")}</p>
       </section>
     );
   }
@@ -328,9 +334,9 @@ export default function AdminWithdrawalsPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Admin" title="Not allowed" description="You are not allowed to view this page." />
+          <SectionHeading align="left" eyebrow="Admin" title={t("admin.common.notAllowed")} description={t("admin.common.notAllowedDesc")} />
           <p className="mt-6 text-sm text-slate-600">
-            This page is for the site owner only. <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+            {t("admin.common.ownerOnly")} <Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("admin.common.loginLink")}</Link>
           </p>
         </div>
       </section>
@@ -352,21 +358,21 @@ export default function AdminWithdrawalsPage() {
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         <p className="text-sm">
-          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">← Back to dashboard</Link>
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">{t("admin.common.backToDashboard")}</Link>
           {" · "}
-          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/referrals">Referrals →</Link>
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin/referrals">{t("admin.withdrawals.referralsLink")}</Link>
         </p>
         <div className="mt-4">
           <SectionHeading
             align="left"
             eyebrow="Admin"
-            title="Withdrawal review"
-            description="Commission payout requests. Pay manually by bKash, then mark paid with the TrxID. Pending requests lock the user's balance; rejecting returns it."
+            title={t("admin.withdrawals.title")}
+            description={t("admin.withdrawals.desc")}
           />
         </div>
         {setupMissing && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            The referral tables are not set up yet. Run supabase-referrals.sql in the Supabase dashboard (SQL Editor), then reload this page.
+            {t("admin.withdrawals.setupMissing")}
           </p>
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
@@ -374,11 +380,11 @@ export default function AdminWithdrawalsPage() {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm font-medium text-slate-600">Pending requests</p>
+            <p className="text-sm font-medium text-slate-600">{t("admin.withdrawals.pendingRequests")}</p>
             <p className="mt-2 text-2xl font-bold text-navy">{counts.pending}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm font-medium text-slate-600">Pending amount (BDT)</p>
+            <p className="text-sm font-medium text-slate-600">{t("admin.withdrawals.pendingAmount")}</p>
             <p className="mt-2 text-2xl font-bold text-navy">৳{pendingTotal.toLocaleString("en-US")}</p>
           </div>
         </div>
@@ -391,7 +397,7 @@ export default function AdminWithdrawalsPage() {
               onClick={() => setFilter(f)}
               className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === f ? "bg-navy text-white" : "border border-slate-300 bg-white text-navy hover:bg-bg"}`}
             >
-              {f === "all" ? `All (${withdrawals.length})` : `${f[0].toUpperCase() + f.slice(1)} (${counts[f]})`}
+              {f === "all" ? t("admin.payments.filterAll", { count: withdrawals.length }) : `${t(`admin.payments.filter${f[0].toUpperCase() + f.slice(1)}`)} (${counts[f]})`}
             </button>
           ))}
         </div>
@@ -399,10 +405,10 @@ export default function AdminWithdrawalsPage() {
         {shown.length === 0 ? (
           <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
             {setupMissing
-              ? "No withdrawal requests — the referral tables are not set up yet."
+              ? t("admin.withdrawals.noWithdrawalsSetup")
               : filter === "pending"
-                ? "No withdrawal requests waiting for review."
-                : `No ${filter} withdrawal requests.`}
+                ? t("admin.withdrawals.noPending")
+                : t("admin.withdrawals.noFiltered", { status: filter === "all" ? t("admin.common.allWord") : t(`admin.payments.filter${filter[0].toUpperCase() + filter.slice(1)}`).toLowerCase() })}
           </p>
         ) : (
           <div className="mt-6 space-y-4">
@@ -413,26 +419,25 @@ export default function AdminWithdrawalsPage() {
                     <p className="font-semibold text-navy">৳{(w.amount_bdt || 0).toLocaleString("en-US")}</p>
                     <p className="mt-1 text-sm text-slate-600">
                       {profileNameByUser[w.user_id] ? `${profileNameByUser[w.user_id]} · ` : ""}
-                      {profileEmailByUser[w.user_id] || "No email on file"}
+                      {profileEmailByUser[w.user_id] || t("admin.common.noEmailOnFile")}
                     </p>
                     <p className="mt-1 text-sm text-slate-600">
                       bKash: <strong className="text-navy">{w.bkash_number}</strong>
-                      {" · "}Requested {new Date(w.requested_at).toLocaleString("en-GB")}
+                      {" · "}{t("admin.withdrawals.requestedOn", { date: new Date(w.requested_at).toLocaleString("en-GB") })}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      User available balance now:{" "}
-                      {availableByUser[w.user_id] === undefined
-                        ? "—"
-                        : `৳${availableByUser[w.user_id].toLocaleString("en-US")}`}
-                      {w.decided_at ? ` · Decided ${new Date(w.decided_at).toLocaleString("en-GB")}` : ""}
-                      {w.paid_at ? ` · Paid ${new Date(w.paid_at).toLocaleString("en-GB")}` : ""}
+                      {t("admin.withdrawals.availableNow", {
+                        balance: availableByUser[w.user_id] === undefined ? "—" : `৳${availableByUser[w.user_id].toLocaleString("en-US")}`,
+                      })}
+                      {w.decided_at ? ` · ${t("admin.withdrawals.decidedOn", { date: new Date(w.decided_at).toLocaleString("en-GB") })}` : ""}
+                      {w.paid_at ? ` · ${t("admin.withdrawals.paidOn", { date: new Date(w.paid_at).toLocaleString("en-GB") })}` : ""}
                       {w.admin_trx_id ? ` · TrxID: ${w.admin_trx_id}` : ""}
                     </p>
                   </div>
                   <span
                     className={`rounded-full px-2 py-1 text-xs font-semibold ${w.status === "paid" || w.status === "approved" ? "bg-green-100 text-green-800" : w.status === "pending" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-800"}`}
                   >
-                    {w.status[0].toUpperCase() + w.status.slice(1)}
+                    {t(`admin.status.${w.status}`)}
                   </span>
                 </div>
                 {w.status === "pending" && (
@@ -443,16 +448,14 @@ export default function AdminWithdrawalsPage() {
                       onClick={() => void approve(w)}
                       className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
                     >
-                      {busyId === w.id ? "Working…" : "Approve"}
+                      {busyId === w.id ? t("admin.common.working") : t("admin.common.approve")}
                     </button>
                     <button
                       type="button"
                       disabled={busyId === w.id}
                       onClick={() => void reject(w)}
                       className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
+                    >{t("admin.common.reject")}</button>
                   </div>
                 )}
                 {w.status === "approved" && (
@@ -461,7 +464,7 @@ export default function AdminWithdrawalsPage() {
                       type="text"
                       value={trxDrafts[w.id] || ""}
                       onChange={(e) => setTrxDrafts((prev) => ({ ...prev, [w.id]: e.target.value }))}
-                      placeholder="bKash TrxID (required)"
+                      placeholder={t("admin.withdrawals.trxPlaceholder")}
                       aria-label="bKash TrxID"
                       className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
                     />
@@ -472,22 +475,20 @@ export default function AdminWithdrawalsPage() {
                         onClick={() => void markPaid(w)}
                         className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
                       >
-                        {busyId === w.id ? "Working…" : "Mark Paid"}
+                        {busyId === w.id ? t("admin.common.working") : t("admin.withdrawals.markPaid")}
                       </button>
                       <button
                         type="button"
                         disabled={busyId === w.id}
                         onClick={() => void reject(w)}
                         className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
-                      >
-                        Reject
-                      </button>
+                      >{t("admin.common.reject")}</button>
                     </div>
                   </div>
                 )}
                 {w.status === "paid" && (
                   <p className="mt-4 text-sm text-slate-600">
-                    Paid — TrxID: <strong className="text-navy">{w.admin_trx_id || "—"}</strong>. This request cannot be paid again.
+                    {t("admin.withdrawals.paidNoteA")} <strong className="text-navy">{w.admin_trx_id || "—"}</strong>{t("admin.withdrawals.paidNoteB")}
                   </p>
                 )}
               </article>
@@ -495,8 +496,7 @@ export default function AdminWithdrawalsPage() {
           </div>
         )}
         <p className="mt-6 text-xs text-slate-500">
-          Note: rejecting a request returns its locked amount to the user&apos;s available balance automatically — the balance is
-          available commissions minus pending/approved withdrawals, never a hand-edited number.
+          {t("admin.withdrawals.bottomNote")}
         </p>
       </div>
     </section>

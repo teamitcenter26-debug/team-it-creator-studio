@@ -126,11 +126,15 @@ const LIME: SectionColour = {
  * violet, Image Upscaler = sky, Metadata Generator = emerald,
  * Metadata Remover = indigo, IP Risk Checker = teal,
  * Script Collection = rose, FAQ = teal, Creator Blog = orange,
- * About = green. Every link a different colour, all readable
- * on white, all fitting the navy/cyan brand. (Indigo and teal are
- * reused here for the two newest tools only because Features and
- * FAQ — their original owners — are filtered out of the top bar,
- * so no two VISIBLE top-bar links ever share a colour.)
+ * About = green, Certificate and ID Card = green (the certificates
+ * section colour, same as its admin tab). Every link a different
+ * colour, all readable on white, all fitting the navy/cyan brand,
+ * except Certificate and ID Card which deliberately shares green
+ * with About so the certificates section keeps one colour
+ * everywhere. (Indigo and teal are reused here for the two newest
+ * tools only because Features and FAQ — their original owners —
+ * are filtered out of the top bar, so no two other VISIBLE top-bar
+ * links ever share a colour.)
  */
 export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
   "/": NAVY,
@@ -146,6 +150,7 @@ export const NAV_LINK_COLOURS: Record<string, SectionColour> = {
   "/faq": TEAL,
   "/blog": ORANGE,
   "/about": GREEN,
+  "/certificate": GREEN,
 };
 
 /**

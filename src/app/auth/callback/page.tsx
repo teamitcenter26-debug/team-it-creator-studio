@@ -71,6 +71,14 @@ export default function AuthCallbackPage() {
       if (data.session?.user) finish(data.session.user.id, data.session.user.email);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Mirror the session into the ti_session cookie right away
+      // (M1 race fix, 2026-12-08): the getSession() branch above can
+      // resolve before the code exchange finishes, so the session
+      // usually arrives here instead — and finish() navigates away
+      // immediately. Without this write, the first click on a paid
+      // tool after a fresh Google sign-in can beat the cookie and
+      // the middleware sends the user back to /login.
+      if (session?.access_token) writeSessionCookie(session.access_token);
       if (session?.user) finish(session.user.id, session.user.email);
     });
     return () => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, BLOG_POSTS } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 
@@ -28,16 +29,16 @@ export default function BlogPage() {
     <div className="bg-bg text-slate">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-cyan">Creator Blog</p>
-          <h1 className="mt-3 text-3xl font-bold leading-tight text-navy sm:text-4xl">High-Intent SEO Guides for Stock Contributors</h1>
+          <p className="text-xs font-semibold uppercase tracking-widest text-cyan"><T k="blog.eyebrow" /></p>
+          <h1 className="mt-3 text-3xl font-bold leading-tight text-navy sm:text-4xl"><T k="blog.title" /></h1>
           <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            Learn practical keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows for cleaner stock delivery. Every guide is built for discoverability, speed, and better metadata quality.
+            <T k="blog.desc" />
           </p>
         </div>
 
         <div className="mt-10 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-bold text-navy">Latest Published Posts ({BLOG_POSTS.length})</h2>
-          <p className="text-xs text-slate-500">Updated December 2026 • Sorted by Newest First</p>
+          <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: BLOG_POSTS.length }} /></h2>
+          <p className="text-xs text-slate-500"><T k="blog.updated" /></p>
         </div>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -59,7 +60,7 @@ export default function BlogPage() {
                   href={`/blog/${post.slug}`}
                   className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
                 >
-                  Read Guide
+                  <T k="blog.readGuide" />
                 </Link>
               </div>
             </article>

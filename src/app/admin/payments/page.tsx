@@ -5,6 +5,7 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { getSupabase, type Payment } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { useLanguage } from "@/lib/language";
 import { activatePaidPlan, formatPaidUntil } from "@/lib/plan";
 
 function isMissingTableError(message: string): boolean {
@@ -29,6 +30,7 @@ type Filter = "pending" | "approved" | "rejected" | "all";
  * untouched: approval is what lets a contributor log in afterwards.
  */
 export default function AdminPaymentsPage() {
+  const { t } = useLanguage();
   const [state, setState] = useState<"loading" | "denied" | "ready">("loading");
   const [payments, setPayments] = useState<Payment[]>([]);
   const [filter, setFilter] = useState<Filter>("pending");
@@ -83,22 +85,22 @@ export default function AdminPaymentsPage() {
     // plan + plan_active + plan_expires_at in one call.
     const activation = await activatePaidPlan(supabase, p.user_id, p.plan);
     if (!activation.ok) {
-      setError(`Could not activate the account for ${p.email || p.user_id}: ${activation.error || "activation failed"} The payment is still pending.`);
+      setError(t("admin.payments.activateFailed", { email: p.email || p.user_id, error: activation.error || "activation failed" }));
       setBusyId(null);
       return;
     }
     const { error: payError } = await supabase.from("payments").update({ status: "approved" }).eq("id", p.id);
     setBusyId(null);
     if (payError) {
-      setError(`Account activated, but the payment could not be marked approved: ${payError.message}`);
+      setError(t("admin.payments.approveMarkFailed", { error: payError.message }));
       return;
     }
-    setMessage(`Approved — ${p.email || p.user_id} now has the ${p.plan} plan${activation.expiresAt ? `, paid until ${formatPaidUntil(activation.expiresAt)}` : ""} and can log in.`);
+    setMessage(activation.expiresAt ? t("admin.payments.approvedWithUntil", { email: p.email || p.user_id, plan: p.plan, until: formatPaidUntil(activation.expiresAt) }) : t("admin.payments.approved", { email: p.email || p.user_id, plan: p.plan }));
     await load();
   };
 
   const reject = async (p: Payment) => {
-    if (!window.confirm(`Reject this payment from ${p.email || p.user_id} (${p.plan}, BDT ${p.amount_bdt})? The contributor will stay without a plan.`)) return;
+    if (!window.confirm(t("admin.payments.rejectConfirm", { email: p.email || p.user_id, plan: p.plan, amount: p.amount_bdt.toLocaleString("en-US") }))) return;
     setError("");
     setMessage("");
     const supabase = getSupabase();
@@ -127,19 +129,19 @@ export default function AdminPaymentsPage() {
         .eq("used_by", p.user_id)
         .ilike("code", pattern);
       if (releaseError) {
-        releaseNote = ` The student code could not be released (${releaseError.message}) — it stays used.`;
+        releaseNote = t("admin.payments.codeReleaseFailed", { error: releaseError.message });
       } else {
-        releaseNote = " The student code was released and can be used again.";
+        releaseNote = t("admin.payments.codeReleased");
       }
     }
-    setMessage(`Rejected — ${p.email || p.user_id}.${releaseNote}`);
+    setMessage(t("admin.payments.rejectedMsg", { email: p.email || p.user_id }) + releaseNote);
     await load();
   };
 
   if (state === "loading") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Checking…</p>
+        <p className="text-sm text-slate-600">{t("admin.common.checking")}</p>
       </section>
     );
   }
@@ -148,9 +150,9 @@ export default function AdminPaymentsPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Admin" title="Not allowed" description="You are not allowed to view this page." />
+          <SectionHeading align="left" eyebrow="Admin" title={t("admin.common.notAllowed")} description={t("admin.common.notAllowedDesc")} />
           <p className="mt-6 text-sm text-slate-600">
-            This page is for the site owner only. <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+            {t("admin.common.ownerOnly")} <Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("admin.common.loginLink")}</Link>
           </p>
         </div>
       </section>
@@ -168,14 +170,14 @@ export default function AdminPaymentsPage() {
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         <p className="text-sm">
-          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">← Back to dashboard</Link>
+          <Link className="font-semibold text-cyan-dark hover:underline" href="/admin">{t("admin.common.backToDashboard")}</Link>
         </p>
         <div className="mt-4">
-          <SectionHeading align="left" eyebrow="Admin" title="Payment review" description="bKash payments waiting for approval. Approve only after you have checked the money arrived." />
+          <SectionHeading align="left" eyebrow="Admin" title={t("admin.payments.title")} description={t("admin.payments.desc")} />
         </div>
         {setupMissing && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            The payments table is not set up yet. Run supabase-payments.sql in the Supabase dashboard (SQL Editor), then reload this page.
+            {t("admin.payments.setupMissing")}
           </p>
         )}
         {error && <p className="mt-6 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
@@ -188,13 +190,13 @@ export default function AdminPaymentsPage() {
               onClick={() => setFilter(f)}
               className={`rounded-full px-4 py-2 text-sm font-semibold ${filter === f ? "bg-navy text-white" : "border border-slate-300 bg-white text-navy hover:bg-bg"}`}
             >
-              {f === "all" ? `All (${payments.length})` : `${f[0].toUpperCase() + f.slice(1)} (${counts[f]})`}
+              {f === "all" ? t("admin.payments.filterAll", { count: payments.length }) : `${t(`admin.payments.filter${f[0].toUpperCase() + f.slice(1)}`)} (${counts[f]})`}
             </button>
           ))}
         </div>
         {shown.length === 0 ? (
           <p className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-            {filter === "pending" ? "No payments waiting for approval." : `No ${filter} payments.`}
+            {filter === "pending" ? t("admin.payments.noPending") : t("admin.payments.noFiltered", { status: filter === "all" ? t("admin.common.allWord") : t(`admin.payments.filter${filter[0].toUpperCase() + filter.slice(1)}`).toLowerCase() })}
           </p>
         ) : (
           <div className="mt-6 space-y-4">
@@ -203,21 +205,19 @@ export default function AdminPaymentsPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-navy">{p.plan} · BDT {p.amount_bdt.toLocaleString("en-US")}</p>
-                    <p className="mt-1 text-sm text-slate-600">{p.email || "No email"} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
-                    <p className="mt-1 text-sm text-slate-600">Sent from bKash: <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
+                    <p className="mt-1 text-sm text-slate-600">{p.email || t("admin.common.noEmail")} · {new Date(p.created_at).toLocaleString("en-GB")}</p>
+                    <p className="mt-1 text-sm text-slate-600">{t("admin.payments.sentFrom")} <strong className="text-navy">{p.sender_bkash_number}</strong> · TrxID: <strong className="text-navy">{p.trx_id}</strong></p>
                     {p.discount_code && (
-                      <p className="mt-1 text-sm text-slate-600">Student code: <strong className="text-navy">{p.discount_code}</strong> · 50% off applied — check the amount sent matches the halved price.</p>
+                      <p className="mt-1 text-sm text-slate-600">{t("admin.payments.studentCodeLabel")} <strong className="text-navy">{p.discount_code}</strong> · {t("admin.payments.studentCodeNote")}</p>
                     )}
-                    <p className="mt-1 text-xs text-slate-500">Status: {p.status}</p>
+                    <p className="mt-1 text-xs text-slate-500">{t("admin.payments.statusLabel")} {t(`admin.status.${p.status}`)}</p>
                   </div>
                   {p.status === "pending" && (
                     <div className="flex gap-2">
                       <button type="button" disabled={busyId === p.id} onClick={() => approve(p)} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                        {busyId === p.id ? "Working…" : "Approve"}
+                        {busyId === p.id ? t("admin.common.working") : t("admin.common.approve")}
                       </button>
-                      <button type="button" disabled={busyId === p.id} onClick={() => reject(p)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                        Reject
-                      </button>
+                      <button type="button" disabled={busyId === p.id} onClick={() => reject(p)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">{t("admin.common.reject")}</button>
                     </div>
                   )}
                 </div>

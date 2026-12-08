@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
 import { BLOG_POSTS, getBlogPost, type ArticleBlock } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
@@ -91,7 +92,7 @@ function renderBlock(block: ArticleBlock, key: number) {
     case "faq":
       return (
         <div key={key}>
-          <h2 className="mt-10 text-2xl font-bold text-navy">FAQ</h2>
+          <h2 className="mt-10 text-2xl font-bold text-navy"><T k="blog.faq" /></h2>
           {block.items.map((item) => (
             <div key={item.q}>
               <p className="mt-6 font-bold text-navy">{item.q}</p>
@@ -117,7 +118,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <Link href="/blog" className="inline-block rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-cyan hover:text-cyan">
-            Back to Creator Blog
+            <T k="blog.back" />
           </Link>
         </div>
 
@@ -125,7 +126,14 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
         <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>
         <p className="mt-3 text-xs text-slate-500">
           {post.date}
-          {post.readTime ? ` • ${post.readTime}` : ""}
+          {post.readTime ? (
+            <>
+              {" • "}
+              <T k="blog.minRead" vars={{ minutes: Number.parseInt(post.readTime, 10) || 0 }} />
+            </>
+          ) : (
+            ""
+          )}
         </p>
 
         {post.body ? (
@@ -135,7 +143,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
             <p className="mt-6 text-base leading-relaxed text-slate-700">{post.description}</p>
             <div className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
               <p className="text-sm leading-relaxed text-slate-600">
-                The full guide is coming soon. The complete article text for this guide will be added here.
+                <T k="blog.comingSoon" />
               </p>
             </div>
           </>
