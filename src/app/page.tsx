@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import Hero from "@/components/Hero";
-import MotionDemoLazy from "@/components/MotionDemoLazy";
-import UpscalerDemo from "@/components/UpscalerDemo";
 import SectionHeading from "@/components/SectionHeading";
-import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import PaidClassList from "@/components/PaidClassList";
-import FaqAccordion from "@/components/FaqAccordion";
-import CtaSection from "@/components/CtaSection";
-import IpRiskBadge from "@/components/IpRiskBadge";
 import { T } from "@/lib/language";
-import { FAQS } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
+
+// Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
+// homepage (/) is now the Team IT Center page — ONLY Centre things:
+// a simple Centre hero, the Our Students band, admission info
+// (Online Admission, Offline Admission) and the Paid Classes
+// section. The old Studio homepage (hero, Video Studio, pricing,
+// tool overviews, Benefits, How it works, FAQ, CTA) moved to
+// /creator-studio. The owner will arrange/decorate this Centre page
+// himself later — it stays clean and simple for now. Every fact
+// here (course names, contacts) already exists in the repo —
+// nothing new is claimed on this page.
 
 /** Student counts are read LIVE on every visit (owner, 2026-12-08
  *  ~18:42-18:43): as soon as the owner approves a student in the admin
@@ -41,34 +45,48 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
 }
 
 export const metadata: Metadata = {
-  title: { absolute: "Video, Image, Metadata & Vector Tools for Creators | Team IT Creator Studio" },
-  description: "Video Studio, Image Upscaler, Metadata Generator with CSV export and IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — from Team IT Center.",
+  title: "Team IT Center — Admissions & Paid Classes",
+  description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes. Online, offline and total student counts.",
   alternates: { canonical: "/" },
-  openGraph: { url: "/", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio", description: "Creator tools for stock contributors and designers." },
+  openGraph: { url: "/", type: "website", siteName: "Team IT Center", title: "Team IT Center", description: "Team IT Center admissions — online and offline courses, paid video classes, and student counts." },
 };
-
-const HOW_IT_WORKS = [
-  { n: "1", tk: "home.howStep1Title", dk: "home.howStep1Desc" },
-  { n: "2", tk: "home.howStep2Title", dk: "home.howStep2Desc" },
-  { n: "3", tk: "home.howStep3Title", dk: "home.howStep3Desc" },
-];
-
-const BENEFITS = [
-  { tk: "home.benefit1Title", dk: "home.benefit1Desc" },
-  { tk: "home.benefit2Title", dk: "home.benefit2Desc" },
-  { tk: "home.benefit3Title", dk: "home.benefit3Desc" },
-  { tk: "home.benefit4Title", dk: "home.benefit4Desc" },
-];
 
 export default async function HomePage() {
   const counts = await getStudentCounts();
   return (
     <>
-      <Hero
-        title={<T k="home.heroTitle" />}
-        subtitle={<T k="home.heroSubtitle" />}
-        primaryHref="/pricing" primaryLabel={<T k="home.heroPrimary" />} secondaryHref="/features" secondaryLabel={<T k="home.heroSecondary" />}
-      />
+      {/* Centre hero — logo, name and motto only (same hero pattern
+          as the admission pages). No Studio content here. */}
+      <section className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
+        <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
+          <div className="rounded-2xl bg-white p-2 shadow-xl">
+            <Image
+              src="/team-it-centre-logo.jpg"
+              alt="Team IT Center"
+              width={96}
+              height={96}
+              className="h-20 w-20 rounded-xl sm:h-24 sm:w-24"
+              priority
+            />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
+            <p className="mt-4 text-xl font-semibold text-cyan">
+              <T k="offlineAdmission.motto" />
+            </p>
+            <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
+              <T k="offlineAdmission.heroDesc" />
+            </p>
+            <p className="mx-auto mt-4 max-w-2xl text-base text-white/75">
+              <T k="offlineAdmission.addressLabel" />: <T k="offlineAdmission.address" />
+              {" · "}
+              <T k="offlineAdmission.phoneLabel" />: 01618-422240
+              {" · "}
+              <T k="offlineAdmission.emailLabel" />: teamitcenter26@gmail.com
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Student counts (owner, 2026-12-08 ~18:42-18:43) — JUST the
           numbers, approved students only: online, offline and total.
@@ -97,30 +115,26 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
-          section that used to sit here was removed 2026-11-29 — it duplicated
-          the /features page, so the homepage now starts with the tool overviews) */}
-      <section className="bg-white" aria-labelledby="video-title">
-        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div>
-            <SectionHeading align="left" eyebrow={<T k="home.slideVideoEyebrow" />} title="Video Studio" description={<T k="home.videoDesc" />} />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.videoBullet1" /></li><li>✓ <T k="home.videoBullet2" /></li><li>✓ <T k="home.videoBullet3" /></li></ul>
-            <Link href="/video-studio" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.videoLearnMore" /></Link>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the Video Studio tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.videoWorkingTool" /></p>
-            <MotionDemoLazy />
-            <p className="mt-3 text-sm text-slate-600"><T k="home.videoMotionCaption" /></p>
-          </div>
+      {/* Admissions — Online Admission and Offline Admission cards.
+          Each card reuses its own admission page's copy; the buttons
+          go to the apply/info pages. */}
+      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="centre.admissionsEyebrow" /></p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="centre.admissionsTitle" /></h2>
+          <p className="mt-3 text-base text-slate-600"><T k="centre.admissionsDesc" /></p>
         </div>
-      </section>
-
-      {/* Pricing */}
-      <section className="bg-white" aria-labelledby="pricing-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="home.pricingEyebrow" />} title={<T k="home.pricingTitle" />} description={<T k="home.pricingDesc" />} />
-          <PricingWithStudentCode />
-          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline"><T k="home.pricingSeeFull" /></Link></p>
+        <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <h3 className="text-xl font-bold text-navy"><T k="nav.admission" /></h3>
+            <p className="mt-2 text-slate-600"><T k="admission.heroDesc" /></p>
+            <Link href="/admission/apply" className="mt-6 inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="admission.applyButton" /></Link>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <h3 className="text-xl font-bold text-navy"><T k="nav.offlineAdmission" /></h3>
+            <p className="mt-2 text-slate-600"><T k="offlineAdmission.heroDesc" /></p>
+            <Link href="/offline-admission" className="mt-6 inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="admission.applyButton" /></Link>
+          </div>
         </div>
       </section>
 
@@ -136,122 +150,6 @@ export default async function HomePage() {
           <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
       </section>
-
-      {/* Image Upscaler Overview */}
-      <section aria-labelledby="image-title">
-        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" role="img" aria-label="Preview of the Image Upscaler tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.upscaleWorkingTool" /></p>
-            <UpscalerDemo />
-            <p className="mt-3 text-sm text-slate-600"><T k="home.upscaleTryCaption" /></p>
-          </div>
-          <div className="order-1 lg:order-2">
-            <SectionHeading align="left" eyebrow={<T k="home.slideImageEyebrow" />} title="Image Upscaler" description={<T k="home.upscaleDesc" />} />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.upscaleBullet1" /></li><li>✓ <T k="home.upscaleBullet2" /></li><li>✓ <T k="home.upscaleBullet3" /></li></ul>
-            <Link href="/image-upscaler" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.upscaleLearnMore" /></Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Metadata Generator Overview */}
-      <section className="bg-white" aria-labelledby="meta-title">
-        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div>
-            <SectionHeading align="left" eyebrow={<T k="home.slideMetaEyebrow" />} title="Metadata Generator" description={<T k="home.metaDesc" />} />
-            <p className="mt-4 text-sm text-slate-600"><strong><T k="home.metaAiStrong" /></strong>{" "}<T k="home.metaAiRest" /></p>
-            <Link href="/metadata-generator" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.metaLearnMore" /></Link>
-          </div>
-          <div className="space-y-3">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.metaWorkingTool" /></p>
-            <IpRiskBadge level="green" />
-            <IpRiskBadge level="yellow" />
-            <IpRiskBadge level="red" />
-          </div>
-        </div>
-      </section>
-
-      {/* Script Collection Overview */}
-      <section aria-labelledby="vector-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="home.slideScriptsEyebrow" />} title="Script Collection" description={<T k="home.scriptsDesc" />} />
-          <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.scriptsBrowse" /></Link>
-        </div>
-      </section>
-
-      {/* Metadata Remover Overview */}
-      <section aria-labelledby="remove-bg-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Metadata Remover" title="Metadata Remover" description={<T k="home.removerDesc" />} />
-          <Link href="/metadata-remover" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.removerLearnMore" /></Link>
-        </div>
-      </section>
-
-      {/* Event Calendar Overview */}
-      <section className="bg-white" aria-labelledby="calendar-title">
-        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div>
-            <SectionHeading align="left" eyebrow={<T k="home.slideCalendarEyebrow" />} title="Event Calendar" description={<T k="home.calendarDesc" />} />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.calendarBullet1" /></li><li>✓ <T k="home.calendarBullet2" /></li><li>✓ <T k="home.calendarBullet3" /></li></ul>
-            <Link href="/event-calendar" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.calendarLearnMore" /></Link>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the Event Calendar tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.calendarWorkingTool" /></p>
-            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy"><T k="home.calendarStats" /></strong></p>
-            <p className="mt-2 text-sm text-slate-600"><T k="home.calendarPick" /></p>
-          </div>
-        </div>
-      </section>
-
-      {/* Prompt Engineering Overview */}
-      <section aria-labelledby="prompts-title">
-        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" aria-label="Preview of the Prompt Engineering tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.promptsWorkingTool" /></p>
-            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy"><T k="home.promptsStats" /></strong></p>
-            <p className="mt-2 text-sm text-slate-600"><T k="home.promptsPick" /></p>
-          </div>
-          <div className="order-1 lg:order-2">
-            <SectionHeading align="left" eyebrow={<T k="home.slidePromptsEyebrow" />} title="Prompt Engineering" description={<T k="home.promptsDesc" />} />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.promptsBullet1" /></li><li>✓ <T k="home.promptsBullet2" /></li><li>✓ <T k="home.promptsBullet3" /></li></ul>
-            <Link href="/prompt-engineering" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.promptsLearnMore" /></Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Benefits */}
-      <section className="bg-white" aria-labelledby="benefits-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="home.benefitsEyebrow" />} title={<T k="home.benefitsTitle" />} />
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {BENEFITS.map((b) => (
-              <article key={b.tk} className="rounded-xl border border-slate-200 bg-bg p-6"><h3 className="font-semibold text-navy"><T k={b.tk} /></h3><p className="mt-2 text-sm text-slate-600"><T k={b.dk} /></p></article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section aria-labelledby="how-title">
-        <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="home.howEyebrow" />} title={<T k="home.howTitle" />} />
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {HOW_IT_WORKS.map((s) => (
-              <article key={s.n} className="rounded-xl border border-slate-200 bg-white p-6"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">{s.n}</span><h3 className="mt-4 font-semibold text-navy"><T k={s.tk} /></h3><p className="mt-2 text-sm text-slate-600"><T k={s.dk} /></p></article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section aria-labelledby="faq-title">
-        <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="faq.eyebrow" />} title={<T k="faq.title" />} />
-          <div className="mt-8"><FaqAccordion items={FAQS.slice(0, 5)} i18nPrefix="faq" /></div>
-          <p className="mt-6 text-center text-sm"><Link href="/faq" className="font-semibold text-cyan-dark hover:underline"><T k="home.faqSeeAll" /></Link></p>
-        </div>
-      </section>
-
-      <CtaSection />
     </>
   );
 }
