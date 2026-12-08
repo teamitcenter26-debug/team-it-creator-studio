@@ -30,6 +30,18 @@ export const home: Dict = {
   "home.studentsOnline": { en: "Online students", bn: "অনলাইন শিক্ষার্থী" },
   "home.studentsOffline": { en: "Offline students", bn: "অফলাইন শিক্ষার্থী" },
   "home.studentsTotal": { en: "Total students", bn: "মোট শিক্ষার্থী" },
+
+  // ---- Team IT Center homepage (owner, 2026-12-08 ~19:29) ----
+  // The homepage (/) is now the Centre page: admissions + paid
+  // classes + student counts only. Framing copy only — every fact
+  // (course names, fees, dates, contacts) lives on the admission
+  // pages themselves.
+  "centre.admissionsEyebrow": { en: "Admissions", bn: "ভর্তি" },
+  "centre.admissionsTitle": { en: "Admissions at Team IT Center", bn: "Team IT Center-এ ভর্তি" },
+  "centre.admissionsDesc": {
+    en: "Learn online from home, or in person at the centre — choose the admission that fits you.",
+    bn: "ঘরে বসে অনলাইনে শিখুন, অথবা সেন্টারে সরাসরি — আপনার জন্য মানানসই ভর্তিটি বেছে নিন।",
+  },
   "home.slideVideoEyebrow": { en: "Video", bn: "ভিডিও" },
   "home.slideVideoSub": {
     en: "Make a motion video from your image — pick a motion style, preview it, and export a real video file in your browser.",
