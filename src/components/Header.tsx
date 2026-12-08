@@ -23,6 +23,10 @@ export default function Header() {
   // its dropdown (desktop) or accordion (mobile); clicking an item
   // goes to that page. The heading is a button, not a link, and
   // carries no tagline text — just the menu name.
+  // Signed-out exception (owner, voice call 2026-12-08 ~19:00): the
+  // Creator Studio heading must still show — its 8 tool links are
+  // locked, so the heading itself is a link to /login and no tool
+  // page opens without sign-in. Signed in, it is a dropdown as usual.
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
@@ -77,16 +81,23 @@ export default function Header() {
   const VISIBLE_LINKS = loggedIn
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
-  const byHref = new Map(VISIBLE_LINKS.map((l) => [l.href, l]));
-  // Groups of visible links, in group order. A group with no visible
-  // link is dropped — the Creator Studio group holds only tool links,
-  // so it is hidden from signed-out visitors entirely.
-  const VISIBLE_GROUPS = NAV_GROUPS.map((g) => ({
+  // Groups ALWAYS render — both headings are visible whether the
+  // visitor is signed in or signed out (owner, voice call 2026-12-08
+  // ~19:00: the "Team IT Creator Studio" heading was missing for
+  // signed-out visitors because the old filter dropped any group with
+  // no visible link). A group link is locked when the visitor is
+  // signed out and the route is a tool route: locked links go to
+  // /login and never open the tool page.
+  type GroupLink = (typeof TOP_NAV_LINKS)[number] & { locked: boolean };
+  const GROUPS = NAV_GROUPS.map((g) => ({
     ...g,
     links: g.hrefs
-      .map((href) => byHref.get(href))
-      .filter((l): l is (typeof VISIBLE_LINKS)[number] => l !== undefined),
-  })).filter((g) => g.links.length > 0);
+      .map((href) => TOP_NAV_LINKS.find((l) => l.href === href))
+      .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
+      .map((l): GroupLink => ({ ...l, locked: !loggedIn && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
+  }));
+  /** True when every link in the group is locked (signed-out tools group). */
+  const isLockedGroup = (links: GroupLink[]) => links.length > 0 && links.every((l) => l.locked);
   // Top-level links: visible links in no group (Creator Blog, About).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
@@ -137,6 +148,14 @@ export default function Header() {
     ) : (
       <Link key={l.href} href={l.href} onClick={onNavigate} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
     );
+  /** A group item: a locked (signed-out tool) item goes to /login,
+   *  never to the tool page; anything else renders normally. */
+  const renderGroupLink = (l: GroupLink, onNavigate?: () => void) =>
+    l.locked ? (
+      <Link key={l.href} href="/login" onClick={onNavigate} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}</Link>
+    ) : (
+      renderNavLink(l, onNavigate)
+    );
   return (
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -148,30 +167,44 @@ export default function Header() {
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-          {VISIBLE_GROUPS.map((g) => (
-            <div key={g.id} className="relative">
-              <button
-                type="button"
-                aria-expanded={openGroup === g.id}
-                aria-haspopup="true"
-                onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
-                className={groupButtonClassName(g.links)}
-              >
-                {t(g.labelKey)}
-                {chevron(openGroup === g.id)}
-                {groupBar(g.links)}
-              </button>
-              {openGroup === g.id && (
-                <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-200 bg-white py-2 shadow-xl">
-                  {g.links.map((l) => (
-                    <div key={l.href} className="px-1">
-                      {renderNavLink(l, () => setOpenGroup(null))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          {GROUPS.map((g) => {
+            // Signed out, tools group: the heading is a link to /login
+            // (owner, 2026-12-08 ~19:00) — the heading must be there,
+            // and clicking it signs the visitor in; no tool opens.
+            const lockedGroup = isLockedGroup(g.links);
+            return (
+              <div key={g.id} className="relative">
+                {lockedGroup ? (
+                  <Link href="/login" className={groupButtonClassName(g.links)}>
+                    {t(g.labelKey)}
+                    {chevron(false)}
+                    {groupBar(g.links)}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    aria-expanded={openGroup === g.id}
+                    aria-haspopup="true"
+                    onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+                    className={groupButtonClassName(g.links)}
+                  >
+                    {t(g.labelKey)}
+                    {chevron(openGroup === g.id)}
+                    {groupBar(g.links)}
+                  </button>
+                )}
+                {openGroup === g.id && !lockedGroup && (
+                  <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-200 bg-white py-2 shadow-xl">
+                    {g.links.map((l) => (
+                      <div key={l.href} className="px-1">
+                        {renderGroupLink(l, () => setOpenGroup(null))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {TOP_LEVEL_LINKS.map((l) => renderNavLink(l))}
           <LanguageToggle />
           {loggedIn ? (
@@ -190,32 +223,36 @@ export default function Header() {
       {open && (
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           <ul className="space-y-1">
-            {VISIBLE_GROUPS.map((g) => (
-              <li key={g.id}>
-                <button
-                  type="button"
-                  aria-expanded={openGroup === g.id}
-                  onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
-                  className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg"
-                >
-                  {t(g.labelKey)}
-                  {chevron(openGroup === g.id)}
-                </button>
-                {openGroup === g.id && (
-                  <ul className="mb-1 ml-3 mt-1 space-y-1 border-l-2 border-slate-200 pl-3">
-                    {g.links.map((l) => (
-                      <li key={l.href}>
-                        {l.external ? (
-                          <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
-                        ) : (
-                          <Link href={l.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
+            {GROUPS.map((g) => {
+              const lockedGroup = isLockedGroup(g.links);
+              return (
+                <li key={g.id}>
+                  {lockedGroup ? (
+                    <Link href="/login" onClick={() => setOpen(false)} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                      {t(g.labelKey)}
+                      {chevron(false)}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-expanded={openGroup === g.id}
+                      onClick={() => setOpenGroup(openGroup === g.id ? null : g.id)}
+                      className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                    >
+                      {t(g.labelKey)}
+                      {chevron(openGroup === g.id)}
+                    </button>
+                  )}
+                  {openGroup === g.id && !lockedGroup && (
+                    <ul className="mb-1 ml-3 mt-1 space-y-1 border-l-2 border-slate-200 pl-3">
+                      {g.links.map((l) => (
+                        <li key={l.href}>{renderGroupLink(l, () => setOpen(false))}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
             {TOP_LEVEL_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (
