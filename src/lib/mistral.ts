@@ -23,6 +23,7 @@
 import {
   API_TIMEOUT_MS,
   callGeminiWithPool,
+  callGeminiWithPoolAndFallback,
   callGeminiWithPoolOnly,
   geminiRetryDelayMs,
   getKeyCooldownUntil,
@@ -274,6 +275,7 @@ export async function callMistralWithPool(
         rotated: false,
         rotatedFromMasked: null,
         retried: false,
+        usedFallback: false,
       } satisfies PoolResult;
     },
     () => callMistralWithPoolDirect(keys, activeId, instruction, image, signal),
@@ -332,6 +334,7 @@ export async function callMistralWithPoolDirect(
             rotated: firstMasked !== null,
             rotatedFromMasked: firstMasked,
             retried,
+            usedFallback: false,
           };
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") throw e;
@@ -412,10 +415,16 @@ export type KeyPool = { keys: PoolKey[]; activeId: string | null };
  * Free daily limits count successful generations regardless of
  * provider — the quota logic is untouched by this dispatch.
  *
- * Gate 2 (CH-54): the admin-key fallback is REMOVED — the Gemini
- * path is pool-only now (callGeminiWithPoolOnly). A failed own key
- * is an error, never a silent substitution with the owner's key.
- * The Mistral path never had a fallback.
+ * Owner-key fallback (restored 2026-12-08, owner order — reverses
+ * the Gate 2 CH-54 removal): on the Gemini path, when
+ * `opts.allowFallback` is true the call goes through
+ * callGeminiWithPoolAndFallback — the contributor's own key pool
+ * first, and only on a daily-quota failure does generation continue
+ * once through the owner's paid key, server-side. Callers pass
+ * allowFallback ONLY for paid-plan contributors (MetadataStudio
+ * passes `!quota.isFree`); the Edge Function re-checks the plan
+ * server-side, so a Free caller is refused there. The Mistral path
+ * never had a fallback and still has none.
  */
 export async function callWithProvider(
   provider: AiProvider,
@@ -424,11 +433,14 @@ export async function callWithProvider(
   instruction: string,
   image: ApiImage | null,
   signal?: AbortSignal,
+  opts?: { allowFallback?: boolean },
 ): Promise<PoolResult & { provider: AiProvider }> {
   if (provider === "mistral") {
     const result = await callMistralWithPool(mistral.keys, mistral.activeId, instruction, image, signal);
     return { ...result, provider: "mistral" };
   }
-  const result = await callGeminiWithPoolOnly(gemini.keys, gemini.activeId, instruction, image, signal);
+  const result = opts?.allowFallback
+    ? await callGeminiWithPoolAndFallback(gemini.keys, gemini.activeId, instruction, image, signal)
+    : await callGeminiWithPoolOnly(gemini.keys, gemini.activeId, instruction, image, signal);
   return { ...result, provider: "gemini" };
 }

@@ -1,6 +1,14 @@
-type Props = { eyebrow?: string; title: string; description?: string; align?: "left" | "center" };
+"use client";
 
-/** Reusable section heading (h2). */
+import type { ReactNode } from "react";
+
+type Props = { eyebrow?: ReactNode; title: ReactNode; description?: ReactNode; align?: "left" | "center" };
+
+/**
+ * Reusable section heading (h2). Props accept ReactNode so server
+ * pages can pass a translated <T> element and client pages a t()
+ * string — the text stays the same, only the language changes.
+ */
 export default function SectionHeading({ eyebrow, title, description, align = "center" }: Props) {
   const alignCls = align === "center" ? "text-center mx-auto" : "text-left";
   return (

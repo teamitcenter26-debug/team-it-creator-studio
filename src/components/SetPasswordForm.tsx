@@ -3,6 +3,7 @@
 import { useState } from "react";
 import PasswordField from "@/components/PasswordField";
 import { getSupabase } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 /**
  * Set password — for a signed-in contributor (owner, 2026-12-06).
@@ -20,6 +21,7 @@ import { getSupabase } from "@/lib/supabase/client";
  * instead (/forgot-password → /reset-password).
  */
 export default function SetPasswordForm({ email }: { email: string }) {
+  const { t } = useLanguage();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -30,16 +32,16 @@ export default function SetPasswordForm({ email }: { email: string }) {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("dash.passwordTooShort"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("The two passwords do not match.");
+      setError(t("dash.passwordsMismatch"));
       return;
     }
     const supabase = getSupabase();
     if (!supabase) {
-      setError("Password setup is still in progress — please try again very soon.");
+      setError(t("dash.passwordSetupPending"));
       return;
     }
     setBusy(true);
@@ -56,25 +58,25 @@ export default function SetPasswordForm({ email }: { email: string }) {
 
   return (
     <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <p className="text-sm font-semibold text-navy">Set a password</p>
+      <p className="text-sm font-semibold text-navy">{t("dash.setPasswordTitle")}</p>
       <p className="mt-2 text-sm text-slate-600">
-        Set a password for your account{email ? ` (${email})` : ""} so you can log in with your email and password later — even if you signed up with Google. If your account already has a password, this changes it.
+        {t("dash.setPasswordDesc", { email: email ? ` (${email})` : "" })}
       </p>
       {done ? (
         <>
-          <p className="mt-4 text-sm font-semibold text-navy">Password saved ✓</p>
-          <p className="mt-2 text-sm text-slate-600">Your password is set. Next time, log in with your email and this password — or keep using Google, both work.</p>
+          <p className="mt-4 text-sm font-semibold text-navy">{t("dash.passwordSaved")}</p>
+          <p className="mt-2 text-sm text-slate-600">{t("dash.passwordSavedDesc")}</p>
           <button type="button" onClick={() => setDone(false)} className="mt-3 text-sm font-semibold text-cyan-dark hover:underline">
-            Set a different password
+            {t("dash.setDifferentPassword")}
           </button>
         </>
       ) : (
         <form onSubmit={submit} className="mt-4 max-w-md">
-          <PasswordField id="set-password" label="New password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} />
-          <PasswordField id="set-confirm-password" label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat the new password" minLength={6} wrapperClassName="mt-4" />
+          <PasswordField id="set-password" label={t("dash.newPassword")} value={password} onChange={setPassword} placeholder={t("dash.newPasswordPlaceholder")} minLength={6} />
+          <PasswordField id="set-confirm-password" label={t("dash.confirmNewPassword")} value={confirmPassword} onChange={setConfirmPassword} placeholder={t("dash.confirmPasswordPlaceholder")} minLength={6} wrapperClassName="mt-4" />
           {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
           <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50 sm:w-auto">
-            {busy ? "Saving…" : "Set password"}
+            {busy ? t("dash.saving") : t("dash.setPasswordBtn")}
           </button>
         </form>
       )}

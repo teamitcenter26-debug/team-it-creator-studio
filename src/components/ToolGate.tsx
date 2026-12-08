@@ -6,6 +6,7 @@ import SectionHeading from "@/components/SectionHeading";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
+import { useLanguage } from "@/lib/language";
 
 /**
  * ToolGate — hides a working tool until the visitor is signed in
@@ -43,6 +44,7 @@ export default function ToolGate({
   paidOnly?: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("");
@@ -88,7 +90,7 @@ export default function ToolGate({
   if (!checked) {
     return (
       <div className="mx-auto max-w-md">
-        <p className="text-sm text-slate-600">Checking your plan…</p>
+        <p className="text-sm text-slate-600">{t("toolgate.checking")}</p>
       </div>
     );
   }
@@ -98,11 +100,11 @@ export default function ToolGate({
   if (paidOnly && email && planActive && plan === "Free") {
     return (
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow={tool} title="This tool is on paid plans" description="This tool is available on paid plans only." />
+        <SectionHeading align="left" eyebrow={tool} title={t("toolgate.paidOnlyTitle")} description={t("toolgate.paidOnlyDesc")} />
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <p className="text-sm text-slate-600">Signed in as <strong className="text-navy">{email}</strong> on the Contributor Free Plan — {tool} needs a paid plan.</p>
-          <p className="mt-2 text-sm text-slate-600">Upgrade to a paid plan to unlock it.</p>
-          <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">See pricing →</Link>
+          <p className="text-sm text-slate-600">{t("toolgate.signedInFree", { email, tool })}</p>
+          <p className="mt-2 text-sm text-slate-600">{t("toolgate.upgrade")}</p>
+          <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("common.seePricing")}</Link>
         </div>
       </div>
     );
@@ -110,17 +112,17 @@ export default function ToolGate({
 
   return (
     <div className="mx-auto max-w-md">
-      <SectionHeading align="left" eyebrow={tool} title="This tool is locked" description="Log in with an active plan to unlock this tool — a paid plan, or the free Contributor Free Plan (৳0)." />
+      <SectionHeading align="left" eyebrow={tool} title={t("toolgate.lockedTitle")} description={t("toolgate.lockedDesc")} />
       <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         {email ? (
-          <p className="text-sm text-slate-600">Signed in as <strong className="text-navy">{email}</strong>, but your plan is not active.</p>
+          <p className="text-sm text-slate-600">{t("toolgate.noPlan", { email })}</p>
         ) : (
-          <p className="text-sm text-slate-600">This tool is for contributors with an active plan.</p>
+          <p className="text-sm text-slate-600">{t("toolgate.forContributors")}</p>
         )}
-        <p className="mt-2 text-sm text-slate-600">Buy a plan — or sign up free (Free Plan, ৳0) — then log in to use it.</p>
-        <p className="mt-3 text-sm font-semibold text-navy">Buy a plan, or sign up free, to unlock this tool.</p>
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Login →</Link>
-        <p className="mt-3 text-sm text-slate-600">No account yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">Sign up free →</Link></p>
+        <p className="mt-2 text-sm text-slate-600">{t("toolgate.buyPrompt")}</p>
+        <p className="mt-3 text-sm font-semibold text-navy">{t("toolgate.buyOrSignup")}</p>
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("toolgate.loginBtn")}</Link>
+        <p className="mt-3 text-sm text-slate-600">{t("toolgate.noAccount")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("toolgate.signupFree")}</Link></p>
       </div>
     </div>
   );

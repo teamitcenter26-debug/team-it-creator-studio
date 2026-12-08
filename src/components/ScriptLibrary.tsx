@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import JSZip from "jszip";
 import { getSupabase, type Script } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 export type ScriptCategory = "vector" | "photoshop";
 
@@ -48,6 +49,7 @@ function zipFileNameFor(title: string): string {
  * the two options first, then the chosen collection's own cards.
  */
 export default function ScriptLibrary() {
+  const { t } = useLanguage();
   const [adminScripts, setAdminScripts] = useState<ScriptEntry[]>([]);
   // Which collection is open: null = the two options
   // (Vector Scripts / Photoshop Scripts); otherwise only that
@@ -74,7 +76,7 @@ export default function ScriptLibrary() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setDownloadError("The ZIP could not be created. Please try again.");
+      setDownloadError(t("scripts.zipError"));
     } finally {
       setDownloadingId(null);
     }
@@ -118,15 +120,15 @@ export default function ScriptLibrary() {
   return (
     <div className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-bold text-navy">Script Collection</h2>
+        <h2 className="text-xl font-bold text-navy">{t("scripts.title")}</h2>
         <span className="shrink-0 text-sm font-semibold text-slate-500">
-          {shownCount} script{shownCount === 1 ? "" : "s"}
+          {shownCount === 1 ? t("scripts.countOne", { count: shownCount }) : t("scripts.countMany", { count: shownCount })}
         </span>
       </div>
       {view === null ? (
         <>
           <p className="mt-2 text-sm text-slate-600">
-            Two separate collections — open one to see its scripts and download them. Vector and Photoshop are never shown together.
+            {t("scripts.intro")}
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <button
@@ -137,9 +139,9 @@ export default function ScriptLibrary() {
               }}
               className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
             >
-              <span className="block text-base font-bold text-navy">Vector Scripts</span>
+              <span className="block text-base font-bold text-navy">{t("scripts.vector")}</span>
               <span className="mt-1 block text-sm text-slate-600">
-                {vectorScripts.length} script{vectorScripts.length === 1 ? "" : "s"} — Illustrator scripts
+                {vectorScripts.length === 1 ? t("scripts.vectorSubOne", { count: vectorScripts.length }) : t("scripts.vectorSubMany", { count: vectorScripts.length })}
               </span>
             </button>
             <button
@@ -150,9 +152,9 @@ export default function ScriptLibrary() {
               }}
               className="rounded-xl border-2 border-navy bg-white p-5 text-left shadow-sm hover:bg-bg"
             >
-              <span className="block text-base font-bold text-navy">Photoshop Scripts</span>
+              <span className="block text-base font-bold text-navy">{t("scripts.photoshop")}</span>
               <span className="mt-1 block text-sm text-slate-600">
-                {photoshopScripts.length} script{photoshopScripts.length === 1 ? "" : "s"} — Photoshop scripts
+                {photoshopScripts.length === 1 ? t("scripts.photoshopSubOne", { count: photoshopScripts.length }) : t("scripts.photoshopSubMany", { count: photoshopScripts.length })}
               </span>
             </button>
           </div>
@@ -167,16 +169,16 @@ export default function ScriptLibrary() {
             }}
             className="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg"
           >
-            ← All script collections
+            {t("scripts.allCollections")}
           </button>
           <h3 className="mt-4 text-lg font-bold text-navy">
-            {view === "photoshop" ? "Photoshop Scripts" : "Vector Scripts"}
+            {view === "photoshop" ? t("scripts.photoshop") : t("scripts.vector")}
           </h3>
           {viewScripts.length === 0 ? (
             <p className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
               {view === "photoshop"
-                ? "No Photoshop scripts yet. New Photoshop scripts will appear here when the owner uploads them from the admin panel."
-                : "No Vector scripts yet."}
+                ? t("scripts.emptyPhotoshop")
+                : t("scripts.emptyVector")}
             </p>
           ) : (
             <div className="mt-6 space-y-4">
@@ -192,7 +194,7 @@ export default function ScriptLibrary() {
                     disabled={downloadingId === s.id}
                     className="shrink-0 rounded-lg bg-cyan px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
                   >
-                    {downloadingId === s.id ? "Preparing ZIP…" : "Download ZIP ↓"}
+                    {downloadingId === s.id ? t("scripts.preparingZip") : t("scripts.downloadZip")}
                   </button>
                 </div>
               ))}

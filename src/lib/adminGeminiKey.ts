@@ -20,23 +20,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * NOT seed the row: the current public policy would let anyone read
  * it. The Admin box reports "not set up yet" until the seed runs.
  *
- * What this key DOES NOW (Gate 2, CH-54–CH-57 — the admin-key
- * fallback is REMOVED): this key is the owner's admin key, managed
- * here only. It is NO LONGER used as a contributor fallback —
- * contributors generate with their own key only, and a failed own
- * key is an error, never a silent substitution with this key.
- * (Before Gate 2 it was the fallback — owner decision 2026-12-03
- * ~18:06 — tried ONCE through the gemini-fallback Edge Function
- * when a contributor's own key failed, capped monthly at
+ * What this key DOES NOW (restored by owner order 2026-12-08, which
+ * reverses the Gate 2 CH-54–CH-57 removal): this key is the owner's
+ * admin key, managed here only — AND it is the fallback for
+ * paid-plan contributors: when a paid contributor's own key fails
+ * with a daily-quota error, generation tries this key ONCE through
+ * the gemini-fallback Edge Function, capped monthly at
  * app_config gemini_fallback_monthly_cap, default 500 calls/month.
- * That path is gone: the client call was removed in CH-54, the
- * client module was deleted in CH-55, the admin panel in CH-57,
- * and the cap is set to 0 in CH-56. The Edge Function itself is
- * deleted only under CH-58 — separate approval A8, after one
- * release at cap 0 proves clean — so it stays deployed but
- * unreachable until then. The `gemini_fallback_usage` table and the
- * cap row stay as a historical record until the owner approves
- * their deletion separately.)
+ * The key itself never leaves the server; the Edge Function reads
+ * it with the service-role key. Free-plan contributors never take
+ * this path. (History: the fallback was first built by owner
+ * decision 2026-12-03 ~18:06, removed in Gate 2 CH-54–CH-57 with
+ * the cap set to 0 in CH-56, and restored 2026-12-08.)
  * It does NOT unlock site features — those are gated by the paid
  * plan, never by a key.
  *
@@ -51,11 +46,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const ADMIN_GEMINI_KEY_CONFIG = "gemini_api_key";
 
 /** Monthly fallback budget key in app_config (see supabase-gemini-fallback.sql).
- *  Gate 2 (CH-56/CH-57): the fallback is removed and the admin panel
- *  is gone. These helpers stay ONLY so the cap-0 verification can
- *  still read the cap, and as a historical record — nothing in the
- *  product calls them any more. The cap row and the usage table are
- *  deleted only if the owner approves that deletion separately. */
+ *  Restored 2026-12-08 (owner order, reversing Gate 2 CH-56/CH-57):
+ *  the fallback is live again for paid-plan contributors, and the
+ *  admin panel shows the usage + cap. These helpers read/write the
+ *  cap and the usage log for that panel. A cap of 0 switches the
+ *  fallback off entirely. */
 export const FALLBACK_CAP_CONFIG = "gemini_fallback_monthly_cap";
 /** Default monthly fallback budget (calls/month) when the row is missing or unparseable. Conservative: the fallback spends the owner's paid key, so the budget starts small and the owner raises it in /admin. */
 export const FALLBACK_CAP_DEFAULT = 500;

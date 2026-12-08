@@ -247,7 +247,22 @@ export type ClassAccess = {
 export type CertificateRecord = {
   id: string;
   registration_number: string;
+  mobile_number: string | null;
   file_path: string;
   file_name: string;
+  created_at: string;
+};
+
+/** One uploaded ID card PDF (public.id_cards). The file lives in
+ *  the private id-cards Storage bucket; students find it only by
+ *  exact registration number (lookup_id_card RPC), same number as
+ *  their certificate. PDF only, never JPG. */
+export type IdCardRecord = {
+  id: string;
+  registration_number: string;
+  mobile_number: string | null;
+  file_path: string;
+  file_name: string | null;
+  file_size: number | null;
   created_at: string;
 };

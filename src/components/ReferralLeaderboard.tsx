@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 /**
  * Referral Leaderboard — read-only top-referrers list on the dashboard.
@@ -47,6 +48,7 @@ export default function ReferralLeaderboard({
   userId: string;
   isOwner: boolean;
 }) {
+  const { t } = useLanguage();
   /** null = not loaded / tables unreadable; [] = loaded, no paid referrals yet. */
   const [entries, setEntries] = useState<LeaderboardEntry[] | null>(null);
   /** The signed-in user's own successful paid referral count (readable for everyone). */
@@ -140,7 +142,7 @@ export default function ReferralLeaderboard({
             referrerId,
             paidReferrals,
             display:
-              name || (code ? `Referrer ${code}` : `Referrer ${referrerId.slice(0, 8)}`),
+              name || (code ? t("dash.referrerLabel", { code }) : `Referrer ${referrerId.slice(0, 8)}`),
             isMe: referrerId === userId,
           };
         }),
@@ -150,34 +152,33 @@ export default function ReferralLeaderboard({
     return () => {
       cancelled = true;
     };
-  }, [userId, isOwner]);
+  }, [userId, isOwner, t]);
 
   return (
     <div className="mt-6 border-t border-slate-200 pt-6">
-      <h3 className="text-sm font-bold text-navy">Top Referrers</h3>
+      <h3 className="text-sm font-bold text-navy">{t("dash.topReferrers")}</h3>
       <p className="mt-1 text-sm text-slate-600">
-        Ranked by successful paid referrals — referees whose first payment was approved.
+        {t("dash.topReferrersDesc")}
       </p>
 
       {myCount === null && entries === null ? (
         <p className="mt-2 text-sm text-slate-600">
-          The leaderboard will appear here once the database update is live.
+          {t("dash.leaderboardPending")}
         </p>
       ) : !isOwner ? (
         <>
           <p className="mt-3 text-sm text-slate-700">
-            Your successful paid referrals:{" "}
+            {t("dash.myPaidReferrals")}{" "}
             <strong className="text-navy">{myCount ?? "—"}</strong>
           </p>
           <p className="mt-2 text-sm text-slate-600">
-            The full leaderboard is visible to the admin only — referral earnings are
-            private, so each contributor can see only their own referrals.
+            {t("dash.leaderboardAdminOnly")}
           </p>
         </>
       ) : entries === null ? (
-        <p className="mt-2 text-sm text-slate-600">Loading the leaderboard…</p>
+        <p className="mt-2 text-sm text-slate-600">{t("dash.loadingLeaderboard")}</p>
       ) : entries.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-600">No successful paid referrals yet.</p>
+        <p className="mt-2 text-sm text-slate-600">{t("dash.noPaidReferrals")}</p>
       ) : (
         <ol className="mt-3 space-y-2">
           {entries.map((entry, index) => (
@@ -207,14 +208,14 @@ export default function ReferralLeaderboard({
                   {entry.display}
                   {entry.isMe && (
                     <span className="ml-2 rounded-full bg-cyan px-2 py-0.5 text-xs font-bold text-white">
-                      You
+                      {t("dash.youBadge")}
                     </span>
                   )}
                 </p>
               </div>
               <p className="shrink-0 text-sm text-slate-600">
                 <strong className="text-navy">{entry.paidReferrals}</strong>{" "}
-                {entry.paidReferrals === 1 ? "referral" : "referrals"}
+                {entry.paidReferrals === 1 ? t("dash.referralSingular") : t("dash.referralPlural")}
               </p>
             </li>
           ))}

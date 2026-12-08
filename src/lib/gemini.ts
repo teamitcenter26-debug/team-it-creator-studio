@@ -4,7 +4,17 @@
  * is the contributor's own, stored in their browser only, and calls go
  * straight from the browser to Google. The site has no AI service of
  * its own and never sees the key.
+ *
+ * One exception, restored by owner order 2026-12-08 (paid-plan
+ * contributors only): when a contributor's own key pool has failed
+ * with a daily-quota error, generation may continue ONCE through the
+ * owner's paid key — called server-side by the gemini-fallback Edge
+ * Function (callGeminiWithPoolAndFallback). The paid key never reaches
+ * the browser; the client only sends the instruction + image and gets
+ * the reply text back. Free-plan contributors never take this path.
  */
+
+import { getSupabase } from "./supabase/client";
 
 export const KEY_STORAGE = "itcs_gemini_api_key"; // legacy single-key storage (migrated on load)
 export const KEYS_STORAGE = "itcs_gemini_api_keys"; // key pool: JSON { keys: [{id, key}], activeId }
@@ -464,10 +474,14 @@ export type PoolResult = {
   rotatedFromMasked: string | null;
   /** True when the call only succeeded after a backoff retry — the UI slows the batch down after this so the next files do not hit the same limit. */
   retried: boolean;
-  // Gate 2 (CH-54): the admin-key fallback is REMOVED. There is no
-  // `usedFallback` field any more — a reply comes only from the
-  // contributor's own key, and a failed own key is an error, never
-  // a silent substitution.
+  /** True when the reply came from the owner's paid key through the
+   * server-side fallback (owner order 2026-12-08, paid-plan only),
+   * after the contributor's own key pool failed with a daily-quota
+   * error. Restored 2026-12-08 — Gate 2 (CH-54) had removed this
+   * field; the fallback was restored, so it is back. When true,
+   * usedKeyId is "admin-fallback" and usedKeyMasked is the literal
+   * label "Admin key" — no key material is ever in this object. */
+  usedFallback: boolean;
 };
 
 /**
@@ -565,6 +579,7 @@ export async function callGeminiWithPool(
             rotated: firstMasked !== null,
             rotatedFromMasked: firstMasked,
             retried,
+            usedFallback: false,
           };
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") throw e;
@@ -675,14 +690,17 @@ export async function callGeminiWithPool(
 }
 
 /**
- * Pool-only Gemini call (Gate 2, CH-54 — the admin-key fallback is
- * REMOVED). Runs the contributor's own key pool — retries, backoff,
+ * Pool-only Gemini call. Runs the contributor's own key pool — retries, backoff,
  * rotation — exactly as callGeminiWithPool does, and nothing else.
  * A contributor with no own key saved is told to add one in API Key
  * Settings (Dashboard). When every own key has failed, the error
  * names the own-key failure and says plainly that no other key is
  * available — the owner's admin key is NEVER silently substituted.
  * A user Cancel still throws AbortError, never a wrapped message.
+ *
+ * Used by Video Studio / Image-to-Motion, which must NOT take the
+ * admin-key fallback. Metadata generation for paid contributors uses
+ * callGeminiWithPoolAndFallback below instead.
  */
 export async function callGeminiWithPoolOnly(
   keys: PoolKey[],
@@ -702,6 +720,226 @@ export async function callGeminiWithPoolOnly(
     const join = /[.!?]$/.test(ownMessage) ? " " : ". ";
     throw new Error(`Your own key failed: ${ownMessage}${join}Add or fix your key in API Key Settings — no other key is available.`);
   }
+}
+
+/** Name of the server-side fallback Edge Function (supabase/functions/gemini-fallback). */
+const FALLBACK_FUNCTION_NAME = "gemini-fallback";
+
+/** Error codes the gemini-fallback Edge Function can return (see its index.ts header). */
+export type GeminiFallbackCode =
+  | "cap_exceeded"
+  | "plan_not_active"
+  | "key_not_set"
+  | "key_invalid"
+  | "rate_limited"
+  | "upstream"
+  | "unreachable";
+
+/** Thrown when the server-side fallback call itself fails. `code` is the
+ * Edge Function's error code; the message is contributor-facing and
+ * never carries a credential. */
+export class GeminiFallbackError extends Error {
+  code: GeminiFallbackCode;
+  constructor(code: GeminiFallbackCode, message: string) {
+    super(message);
+    this.name = "GeminiFallbackError";
+    this.code = code;
+  }
+}
+
+/**
+ * One generation through the owner's paid key, called server-side by
+ * the gemini-fallback Edge Function (owner order 2026-12-08, restoring
+ * the Dec 3 design that Gate 2 removed). The request carries only the
+ * instruction + image and the caller's session JWT; the paid key lives
+ * in public.app_config and is read inside the function with the
+ * service-role key — it NEVER reaches this browser, and the reply
+ * carries only the generated text. The function enforces, server-side:
+ * an active paid plan (Free callers are refused), and the monthly cap
+ * (default 500 calls/month, set in /admin). Pass image as null for a
+ * text-only call.
+ */
+export async function callGeminiFallback(
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<string> {
+  const supabase = getSupabase();
+  if (!supabase) {
+    throw new GeminiFallbackError(
+      "unreachable",
+      "The site's paid key could not be reached right now — your own key's daily quota is used up. Try again later.",
+    );
+  }
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  let data: unknown;
+  let invokeError: { message?: string; status?: number } | null = null;
+  try {
+    const invoked = await supabase.functions.invoke(FALLBACK_FUNCTION_NAME, {
+      body: { instruction, image, model: GEMINI_MODEL },
+    });
+    data = invoked.data;
+    invokeError = invoked.error as { message?: string; status?: number } | null;
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    if (e instanceof GeminiFallbackError) throw e;
+    const message = e instanceof Error ? e.message : String(e);
+    if (/404|not found|Failed to fetch|NetworkError|network/i.test(message)) {
+      throw new GeminiFallbackError(
+        "unreachable",
+        "The site's paid key is not reachable right now (the fallback service is not deployed yet) — your own key's daily quota is used up. Try again later.",
+      );
+    }
+    throw new GeminiFallbackError(
+      "unreachable",
+      "The site's paid key could not be reached. Your own key's daily quota is used up — try again later.",
+    );
+  }
+  if (invokeError) {
+    const status = typeof invokeError.status === "number" ? invokeError.status : 0;
+    const message = invokeError.message ?? "";
+    if (status === 404 || /not found/i.test(message)) {
+      throw new GeminiFallbackError(
+        "unreachable",
+        "The site's paid key is not reachable right now (the fallback service is not deployed yet) — your own key's daily quota is used up. Try again later.",
+      );
+    }
+    throw new GeminiFallbackError(
+      "unreachable",
+      "The site's paid key could not be reached. Your own key's daily quota is used up — try again later.",
+    );
+  }
+  const envelope = data as { ok?: boolean; data?: { text?: string }; error?: string; detail?: string } | null;
+  if (!envelope || typeof envelope !== "object") {
+    throw new GeminiFallbackError(
+      "upstream",
+      "The site's paid key answered with an unreadable reply. Your own key's daily quota is used up — try again later.",
+    );
+  }
+  if (envelope.ok === false) {
+    const code = envelope.error ?? "upstream";
+    const detail = envelope.detail ?? "";
+    switch (code) {
+      case "cap_exceeded":
+        throw new GeminiFallbackError(
+          "cap_exceeded",
+          detail || "The site's monthly paid-key budget is used up. Ask the owner to raise it in the Admin panel.",
+        );
+      case "plan_not_active":
+        throw new GeminiFallbackError(
+          "plan_not_active",
+          "This needs an active paid plan. See pricing to activate one.",
+        );
+      case "key_not_set":
+        throw new GeminiFallbackError(
+          "key_not_set",
+          "The owner's paid key is not set up yet — ask the owner to save it in the Admin panel.",
+        );
+      case "key_invalid":
+        throw new GeminiFallbackError(
+          "key_invalid",
+          "Google rejected the owner's paid key — ask the owner to check it in the Admin panel." +
+            (detail ? ` (${detail})` : ""),
+        );
+      case "rate_limited":
+        throw new GeminiFallbackError(
+          "rate_limited",
+          "The owner's paid key is being rate-limited by Google right now. Wait a little and try again." +
+            (detail ? ` (${detail})` : ""),
+        );
+      case "not_signed_in":
+        throw new GeminiFallbackError(
+          "unreachable",
+          "You are not signed in. Sign in again and try once more.",
+        );
+      default:
+        throw new GeminiFallbackError(
+          "upstream",
+          detail || "The site's paid key could not answer right now. Try again.",
+        );
+    }
+  }
+  const text = envelope.data?.text ?? "";
+  if (!text.trim()) {
+    throw new GeminiFallbackError("upstream", "The site's paid key answered with nothing. Try again.");
+  }
+  return text;
+}
+
+/**
+ * Metadata generation for PAID-plan contributors (owner order
+ * 2026-12-08, restoring the Dec 3 fallback that Gate 2 removed): the
+ * contributor's own key pool first, exactly as callGeminiWithPool
+ * does — and only when the whole pool has failed with a daily-quota
+ * error does generation continue ONCE through the owner's paid key
+ * (callGeminiFallback, server-side). The paid key is never visible
+ * here; the result only says the fallback answered (usedFallback).
+ *
+ * Scope, by the owner's order:
+ * - Daily-quota failure ONLY. Any other own-key failure (bad key,
+ *   network, timeout, a per-minute rate limit the pool could not
+ *   ride out) is returned as-is — the fallback does not rescue it.
+ * - No own key saved at all is also NOT rescued: the fallback only
+ *   continues a generation the contributor's own key has tried.
+ *   The contributor must save a key first.
+ * - A monthly-cap failure from the fallback is reported as a
+ *   daily-quota error, so a batch halts the same way it does when
+ *   the own key's daily quota is gone — the budget is monthly, and
+ *   no retry or pacing helps until the owner raises the cap.
+ * Callers must gate this on the paid plan (MetadataStudio passes
+ * allowFallback only when the contributor is NOT on the Free plan);
+ * the Edge Function re-checks the plan server-side, so a Free caller
+ * who reaches it anyway is refused there.
+ */
+export async function callGeminiWithPoolAndFallback(
+  keys: PoolKey[],
+  activeId: string | null,
+  instruction: string,
+  image: ApiImage | null,
+  signal?: AbortSignal,
+): Promise<PoolResult> {
+  if (keys.length === 0) {
+    throw new Error(
+      "No Gemini API key is saved. Add your own key in API Key Settings (Dashboard) — the site's paid key only continues a generation after your own key has tried and hit its daily quota.",
+    );
+  }
+  try {
+    const result = await callGeminiWithPool(keys, activeId, instruction, image, signal);
+    return { ...result, usedFallback: false };
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    if (!(e instanceof GeminiQuotaError) || e.kind !== "daily-quota") throw e;
+    // The whole own-key pool is out of daily quota — fall through to
+    // the owner's paid key, server-side.
+  }
+  let text: string;
+  try {
+    text = await callGeminiFallback(instruction, image, signal);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    if (e instanceof GeminiFallbackError && e.code === "cap_exceeded") {
+      // Monthly budget gone — halt the batch like a daily-quota
+      // failure (see MetadataStudio): no retry or pacing helps
+      // until the owner raises the cap.
+      throw new GeminiQuotaError(
+        "The site's monthly paid-key budget is used up, and your own key's daily quota is used up too. Ask the owner to raise the budget in the Admin panel.",
+        "daily-quota",
+        null,
+      );
+    }
+    if (e instanceof GeminiFallbackError) throw new Error(e.message);
+    throw e;
+  }
+  return {
+    text,
+    usedKeyId: "admin-fallback",
+    usedKeyMasked: "Admin key",
+    rotated: false,
+    rotatedFromMasked: null,
+    retried: false,
+    usedFallback: true,
+  };
 }
 
 /** Cuts text to at most `max` characters, at a word boundary where possible. */

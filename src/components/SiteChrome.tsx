@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import LanguageToggle from "@/components/LanguageToggle";
+import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
+import { useLanguage } from "@/lib/language";
 import { getSupabase } from "@/lib/supabase/client";
 
 const PANEL_LINKS = [
@@ -40,6 +43,7 @@ const PANEL_LINKS = [
  * inside this panel chrome too.
  */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -106,14 +110,17 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
-                <span className="block text-xs text-slate-500">Admin</span>
+                <span className="block text-xs text-slate-500">{t("nav.admin")}</span>
               </span>
             </Link>
-            {signedIn && (
-              <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                Sign out
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              <LanguageToggle />
+              {signedIn && (
+                <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                  {t("nav.signOut")}
+                </button>
+              )}
+            </div>
           </div>
         </header>
         <main className="flex-1">{children}</main>
@@ -130,7 +137,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
-                <span className="block text-xs text-slate-500">Contributor Panel</span>
+                <span className="block text-xs text-slate-500">{t("nav.contributorPanel")}</span>
               </span>
             </Link>
             <nav aria-label="Contributor panel" className="hidden items-center gap-1 lg:flex">
@@ -141,15 +148,18 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
                   aria-current={pathname === l.href ? "page" : undefined}
                   className={`rounded-md px-3 py-2 text-sm font-medium ${pathname === l.href ? "bg-bg text-navy" : "text-slate-700 hover:bg-bg hover:text-navy"}`}
                 >
-                  {l.label}
+                  {t(NAV_KEY_BY_HREF[l.href] ?? l.label)}
                 </Link>
               ))}
             </nav>
-            {signedIn && (
-              <button type="button" onClick={signOut} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                Sign out
-              </button>
-            )}
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageToggle />
+              {signedIn && (
+                <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                  {t("nav.signOut")}
+                </button>
+              )}
+            </div>
           </div>
           <nav aria-label="Contributor panel" className="border-t border-slate-200 bg-white px-4 py-2 lg:hidden">
             <div className="flex flex-wrap gap-1">
@@ -160,7 +170,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
                   aria-current={pathname === l.href ? "page" : undefined}
                   className={`rounded-md px-3 py-2 text-sm font-medium ${pathname === l.href ? "bg-bg text-navy" : "text-slate-700 hover:bg-bg"}`}
                 >
-                  {l.label}
+                  {t(NAV_KEY_BY_HREF[l.href] ?? l.label)}
                 </Link>
               ))}
             </div>

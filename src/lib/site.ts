@@ -24,7 +24,7 @@ export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
 export const SITE_DESCRIPTION =
   "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for creators.";
 
-export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = [
+export const NAV_LINKS: { label: string; href: string; external?: boolean; key?: string }[] = [
   { label: "Home", href: "/" },
   { label: "Admission", href: "/admission" },
   // Paid Classes list (owner, voice call 2026-12-06 ~13:39, then SWAP
@@ -33,6 +33,13 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean }[] = 
   // /paid-classes. About moved to where Paid Class was (beside
   // Creator Blog).
   { label: "Paid Class", href: "/paid-classes" },
+  // Certificate and ID Card (owner, voice call 2026-12-08 ~14:03):
+  // sits beside Paid Class in the header, visible to signed-out
+  // visitors too — students download without an account. The
+  // header label comes from "key" (nav.certificateIdCard), NOT from
+  // NAV_KEY_BY_HREF["/certificate"] ("nav.certificate"), so the
+  // footer "Certificate" link keeps its own short label.
+  { label: "Certificate and ID Card", href: "/certificate", key: "nav.certificateIdCard" },
   { label: "Features", href: "/features" },
   { label: "Video Studio", href: "/video-studio" },
   { label: "Image Upscaler", href: "/image-upscaler" },

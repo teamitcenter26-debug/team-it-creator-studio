@@ -1,8 +1,10 @@
-# gemini-fallback Edge Function (owner decision 2026-12-03 ~18:06: FALLBACK)
+# gemini-fallback Edge Function (owner decision 2026-12-03 ~18:06: FALLBACK; restored 2026-12-08)
 
-When a contributor's own Gemini key fails, generation tries the owner's
-paid Gemini key once, server-side. The admin key is read here with the
-service-role key and NEVER reaches a contributor's browser.
+When a paid-plan contributor's own Gemini key pool has failed with a
+daily-quota error, generation tries the owner's paid Gemini key once,
+server-side. The admin key is read here with the service-role key and
+NEVER reaches a contributor's browser. Free-plan contributors never
+take this path.
 
 ## What it needs to deploy
 
@@ -41,8 +43,9 @@ service-role key and NEVER reaches a contributor's browser.
    (supabase-admin-gemini-key.sql ran 2026-12-03 ~18:10) — do not
    re-run that file's seed without its policies.
 2. Deploy this function.
-3. Deploy the rewired website code (src/lib/geminiFallback.ts +
-   MetadataStudio). Until then nothing calls this function.
+3. Deploy the rewired website code (the client fallback in
+   src/lib/gemini.ts — callGeminiWithPoolAndFallback — + MetadataStudio).
+   Until then nothing calls this function.
 4. The owner saves his paid Gemini key in the Admin panel
    ("Gemini API key (Admin key — owner's paid key)"). Until the key
    is saved, the fallback answers `key_not_set` and contributors

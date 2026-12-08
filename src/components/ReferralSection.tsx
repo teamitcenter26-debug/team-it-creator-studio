@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getSupabase, type ReferralCommission, type WithdrawalRequest } from "@/lib/supabase/client";
 import ReferralLeaderboard from "@/components/ReferralLeaderboard";
 import { buildReferralLink } from "@/lib/referral";
+import { useLanguage } from "@/lib/language";
 import {
   DEFAULT_MIN_WITHDRAWAL_BDT,
   getAppConfigInt,
@@ -83,6 +84,7 @@ export default function ReferralSection({
   /** True when the signed-in user is the owner — only the owner can read every referrer's rows, so only they see the full leaderboard. */
   isOwner?: boolean;
 }) {
+  const { t } = useLanguage();
   const [clicks, setClicks] = useState<number | null>(null);
   const [referrals, setReferrals] = useState<number | null>(null);
   const [paidReferrals, setPaidReferrals] = useState<number | null>(null);
@@ -167,12 +169,12 @@ export default function ReferralSection({
     setBkashNote("");
     const cleaned = bkashDraft.replace(/[\s-]/g, "");
     if (!isValidBkashNumber(cleaned)) {
-      setBkashError("Enter your 11-digit bKash number, for example 017XXXXXXXX.");
+      setBkashError(t("dash.bkashInvalid"));
       return;
     }
     const supabase = getSupabase();
     if (!supabase || !userId) {
-      setBkashError("Could not connect. Please try again.");
+      setBkashError(t("dash.couldNotConnect"));
       return;
     }
     setBkashSaving(true);
@@ -187,7 +189,7 @@ export default function ReferralSection({
     }
     setSavedBkash(cleaned);
     setEditingBkash(false);
-    setBkashNote("Your bKash number was updated. The admin will verify it before payment.");
+    setBkashNote(t("dash.bkashUpdated"));
   };
 
   const submitWithdrawal = async (e: React.FormEvent) => {
@@ -197,35 +199,35 @@ export default function ReferralSection({
     setFormSuccess("");
     const supabase = getSupabase();
     if (!supabase || !userId) {
-      setFormError("Could not connect. Please try again.");
+      setFormError(t("dash.couldNotConnect"));
       return;
     }
     if (!savedBkash) {
-      setFormError("Add your bKash number first.");
+      setFormError(t("dash.addBkashFirst"));
       return;
     }
     if (!isValidBkashNumber(savedBkash)) {
-      setFormError("Your saved bKash number is not valid. Please update it.");
+      setFormError(t("dash.bkashInvalidSaved"));
       return;
     }
     const amount = Math.floor(Number(amountInput));
     if (!Number.isFinite(amount) || amount < minWithdrawal) {
-      setFormError(`The minimum withdrawal is ৳${minWithdrawal.toLocaleString("en-US")}.`);
+      setFormError(t("dash.minWithdrawal", { min: minWithdrawal.toLocaleString("en-US") }));
       return;
     }
     // First-pass checks against the displayed balance (fast feedback).
     if (availableBalance === null) {
-      setFormError("Your available balance is not known yet — please wait for the earnings to load and try again.");
+      setFormError(t("dash.balanceUnknown"));
       return;
     }
     if (availableBalance < minWithdrawal) {
       setFormError(
-        `Your available balance (৳${availableBalance.toLocaleString("en-US")}) is below the minimum withdrawal of ৳${minWithdrawal.toLocaleString("en-US")}.`,
+        t("dash.balanceBelowMin", { balance: availableBalance.toLocaleString("en-US"), min: minWithdrawal.toLocaleString("en-US") }),
       );
       return;
     }
     if (amount > availableBalance) {
-      setFormError("The amount is more than your available balance.");
+      setFormError(t("dash.amountOverBalance"));
       return;
     }
     setSubmitting(true);
@@ -235,18 +237,18 @@ export default function ReferralSection({
       // that together exceed the balance.
       const freshAvailable = await readFreshAvailable();
       if (freshAvailable === null) {
-        setFormError("Could not check your balance just now. Please try again.");
+        setFormError(t("dash.balanceCheckFailed"));
         return;
       }
       setAvailableBalance(freshAvailable);
       if (freshAvailable < minWithdrawal) {
         setFormError(
-          `Your available balance (৳${freshAvailable.toLocaleString("en-US")}) is below the minimum withdrawal of ৳${minWithdrawal.toLocaleString("en-US")}.`,
+          t("dash.balanceBelowMin", { balance: freshAvailable.toLocaleString("en-US"), min: minWithdrawal.toLocaleString("en-US") }),
         );
         return;
       }
       if (amount > freshAvailable) {
-        setFormError("Your available balance changed — the amount is now more than your available balance.");
+        setFormError(t("dash.balanceChanged"));
         return;
       }
       // Exactly ONE row, status 'pending', for the signed-in user's
@@ -264,7 +266,7 @@ export default function ReferralSection({
         )
         .single();
       if (error || !data) {
-        setFormError(error?.message || "Could not submit the withdrawal request. Please try again.");
+        setFormError(error?.message || t("dash.withdrawalSubmitFailed"));
         return;
       }
       const row = data as WithdrawalRequest;
@@ -273,7 +275,7 @@ export default function ReferralSection({
       setAvailableBalance(freshAvailable - amount);
       setAmountInput("");
       setFormSuccess(
-        `Withdrawal request submitted for ৳${amount.toLocaleString("en-US")}. It is now Pending — the admin will review it.`,
+        t("dash.withdrawalSubmitted", { amount: amount.toLocaleString("en-US") }),
       );
     } finally {
       setSubmitting(false);
@@ -468,34 +470,33 @@ export default function ReferralSection({
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between text-left text-lg font-extrabold text-navy"
       >
-        <span>My Referral Link</span>
+        <span>{t("dash.referralTitle")}</span>
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
       </button>
       {open && (
       <>
       <p className="mt-1 text-sm text-slate-600">
-        Share your link — when someone signs up through it, they are counted as your referral.
+        {t("dash.referralIntro")}
       </p>
       {referralSuspended ? (
         <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-          Your referral benefits are suspended — your referral link is hidden and new referrals earn no commission.
-          Commissions you already earned are unaffected. Please contact the admin if you think this is a mistake.
+          {t("dash.referralSuspended")}
         </p>
       ) : referralColumnMissing || !referralCode ? (
         <p className="mt-4 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">
-          Referral codes activate after the database update — your referral link will appear here then.
+          {t("dash.referralNotReady")}
         </p>
       ) : (
         <>
           <p className="mt-4 text-sm text-slate-600">
-            Your referral code: <strong className="text-navy">{referralCode}</strong>
+            {t("dash.yourReferralCodeBefore")}<strong className="text-navy">{referralCode}</strong>
           </p>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
               type="text"
               readOnly
               value={link}
-              aria-label="Your referral link"
+              aria-label={t("dash.referralLinkLabel")}
               onFocus={(e) => e.target.select()}
               className="w-full flex-1 rounded-lg border border-slate-300 bg-bg px-3 py-2 text-sm text-slate-700"
             />
@@ -505,14 +506,14 @@ export default function ReferralSection({
                 onClick={onCopy}
                 className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark"
               >
-                {copied ? "Copied ✓" : "Copy"}
+                {copied ? t("dash.copied") : t("dash.copy")}
               </button>
               <button
                 type="button"
                 onClick={onShare}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
               >
-                {shared ? "Link copied — paste it anywhere ✓" : "Share"}
+                {shared ? t("dash.linkCopiedShare") : t("dash.share")}
               </button>
             </div>
           </div>
@@ -520,36 +521,36 @@ export default function ReferralSection({
       )}
 
       {/* Referral earnings (Phase 4) — real DB rows only, "—" when unknown. */}
-      <h3 className="mt-6 text-sm font-bold text-navy">Referral Earnings</h3>
+      <h3 className="mt-6 text-sm font-bold text-navy">{t("dash.referralEarnings")}</h3>
       <p className="mt-1 text-sm text-slate-600">
-        You earn 20% of each referred customer&apos;s first approved payment. All amounts are in taka (৳).
+        {t("dash.referralEarningsDesc")}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <Stat label="Total Referral Clicks" value={count(clicks)} />
-        <Stat label="Total Registered Referrals" value={count(referrals)} />
-        <Stat label="Successful Paid Referrals" value={count(paidReferrals)} />
-        <Stat label="Total Commission Earned" value={money(totalEarned)} />
-        <Stat label="Pending Commission" value={money(pendingCommission)} />
-        <Stat label="Available Balance" value={money(availableBalance)} />
-        <Stat label="Total Withdrawn" value={money(totalWithdrawn)} />
+        <Stat label={t("dash.statClicks")} value={count(clicks)} />
+        <Stat label={t("dash.statRegistered")} value={count(referrals)} />
+        <Stat label={t("dash.statPaid")} value={count(paidReferrals)} />
+        <Stat label={t("dash.statEarned")} value={money(totalEarned)} />
+        <Stat label={t("dash.statPending")} value={money(pendingCommission)} />
+        <Stat label={t("dash.statAvailable")} value={money(availableBalance)} />
+        <Stat label={t("dash.statWithdrawn")} value={money(totalWithdrawn)} />
       </div>
       {referralCode && clicks === 0 && referrals === 0 && (
-        <p className="mt-2 text-sm text-slate-600">No referrals yet.</p>
+        <p className="mt-2 text-sm text-slate-600">{t("dash.noReferralsYet")}</p>
       )}
       {referralCode && (clicks === null || referrals === null) && (
-        <p className="mt-2 text-sm text-slate-600">Referral counts will appear here once the database update is live.</p>
+        <p className="mt-2 text-sm text-slate-600">{t("dash.referralCountsPending")}</p>
       )}
       {commissions === null && withdrawals === null && (
-        <p className="mt-2 text-sm text-slate-600">Earnings will appear here once the database update is live.</p>
+        <p className="mt-2 text-sm text-slate-600">{t("dash.earningsPending")}</p>
       )}
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <div>
-          <h3 className="text-sm font-bold text-navy">Commission History</h3>
+          <h3 className="text-sm font-bold text-navy">{t("dash.commissionHistory")}</h3>
           {commissions === null ? (
-            <p className="mt-2 text-sm text-slate-600">Commission history will appear here once the database update is live.</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.commissionHistoryPending")}</p>
           ) : commissions.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">No commissions yet</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.noCommissionsYet")}</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {commissions.map((c) => (
@@ -561,12 +562,12 @@ export default function ReferralSection({
                     <p className="text-sm font-semibold text-navy">
                       ৳{(c.amount_bdt || 0).toLocaleString("en-US")}{" "}
                       <span className="font-normal text-slate-600">
-                        · Customer · {c.rate_percent}%
+                        · {t("dash.customer")} · {c.rate_percent}%
                       </span>
                     </p>
                     <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
                   </div>
-                  <StatusPill status={c.status} />
+                  <StatusPill status={c.status} t={t} />
                 </li>
               ))}
             </ul>
@@ -575,17 +576,17 @@ export default function ReferralSection({
             commissionsTotal !== null &&
             commissionsTotal > commissions.length && (
               <p className="mt-2 text-xs text-slate-500">
-                Showing the latest {commissions.length} of {commissionsTotal} commissions.
+                {t("dash.showingCommissions", { shown: commissions.length, total: commissionsTotal })}
               </p>
             )}
         </div>
 
         <div>
-          <h3 className="text-sm font-bold text-navy">Withdrawal History</h3>
+          <h3 className="text-sm font-bold text-navy">{t("dash.withdrawalHistory")}</h3>
           {withdrawals === null ? (
-            <p className="mt-2 text-sm text-slate-600">Withdrawal history will appear here once the database update is live.</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.withdrawalHistoryPending")}</p>
           ) : withdrawals.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-600">No withdrawal requests yet</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.noWithdrawalsYet")}</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {withdrawals.map((w) => (
@@ -604,7 +605,7 @@ export default function ReferralSection({
                         : ""}
                     </p>
                   </div>
-                  <StatusPill status={w.status} />
+                  <StatusPill status={w.status} t={t} />
                 </li>
               ))}
             </ul>
@@ -613,7 +614,7 @@ export default function ReferralSection({
             withdrawalsTotal !== null &&
             withdrawalsTotal > withdrawals.length && (
               <p className="mt-2 text-xs text-slate-500">
-                Showing the latest {withdrawals.length} of {withdrawalsTotal} withdrawal requests.
+                {t("dash.showingWithdrawals", { shown: withdrawals.length, total: withdrawalsTotal })}
               </p>
             )}
         </div>
@@ -628,16 +629,15 @@ export default function ReferralSection({
           number below; the admin verifies the number and pays
           manually — there is no automatic bKash payment. */}
       <div className="mt-6 border-t border-slate-200 pt-6">
-        <h3 className="text-sm font-bold text-navy">Request a Withdrawal</h3>
+        <h3 className="text-sm font-bold text-navy">{t("dash.requestWithdrawal")}</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Available Balance:{" "}
+          {t("dash.withdrawalIntroBefore")}
           <strong className="text-navy">{money(availableBalance)}</strong>
-          {" · "}Minimum withdrawal: ৳{minWithdrawal.toLocaleString("en-US")}. Requests are
-          reviewed by the admin and paid manually to your bKash number.
+          {t("dash.withdrawalIntroAfter", { min: minWithdrawal.toLocaleString("en-US") })}
         </p>
 
         <div className="mt-3">
-          <p className="text-sm font-semibold text-navy">bKash number</p>
+          <p className="text-sm font-semibold text-navy">{t("dash.bkashNumber")}</p>
           {editingBkash ? (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
               <input
@@ -646,7 +646,7 @@ export default function ReferralSection({
                 value={bkashDraft}
                 onChange={(e) => setBkashDraft(e.target.value)}
                 placeholder="017XXXXXXXX"
-                aria-label="bKash number"
+                aria-label={t("dash.bkashNumber")}
                 className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
               />
               <div className="flex gap-2">
@@ -656,7 +656,7 @@ export default function ReferralSection({
                   disabled={bkashSaving}
                   className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
                 >
-                  {bkashSaving ? "Saving…" : "Save"}
+                  {bkashSaving ? t("dash.saving") : t("dash.save")}
                 </button>
                 <button
                   type="button"
@@ -666,7 +666,7 @@ export default function ReferralSection({
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
                 >
-                  Cancel
+                  {t("dash.cancel")}
                 </button>
               </div>
             </div>
@@ -683,7 +683,7 @@ export default function ReferralSection({
                 }}
                 className="font-semibold text-cyan-dark hover:underline"
               >
-                Edit
+                {t("dash.edit")}
               </button>
             </p>
           ) : (
@@ -694,7 +694,7 @@ export default function ReferralSection({
                 value={bkashDraft}
                 onChange={(e) => setBkashDraft(e.target.value)}
                 placeholder="017XXXXXXXX"
-                aria-label="bKash number"
+                aria-label={t("dash.bkashNumber")}
                 className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
               />
               <button
@@ -703,7 +703,7 @@ export default function ReferralSection({
                 disabled={bkashSaving}
                 className="shrink-0 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
               >
-                {bkashSaving ? "Saving…" : "Save bKash number"}
+                {bkashSaving ? t("dash.saving") : t("dash.saveBkash")}
               </button>
             </div>
           )}
@@ -713,7 +713,7 @@ export default function ReferralSection({
 
         <form onSubmit={(e) => void submitWithdrawal(e)} className="mt-4">
           <label htmlFor="withdrawal-amount" className="text-sm font-semibold text-navy">
-            Amount (৳)
+            {t("dash.amountLabel")}
           </label>
           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
@@ -724,7 +724,7 @@ export default function ReferralSection({
               inputMode="numeric"
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
-              placeholder={`Minimum ৳${minWithdrawal}`}
+              placeholder={t("dash.amountPlaceholder", { min: minWithdrawal })}
               className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
             />
             <button
@@ -737,18 +737,17 @@ export default function ReferralSection({
               }
               className="shrink-0 rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-40"
             >
-              {submitting ? "Submitting…" : "Submit Withdrawal Request"}
+              {submitting ? t("dash.submitting") : t("dash.submitWithdrawal")}
             </button>
           </div>
           {availableBalance !== null && availableBalance < minWithdrawal && (
             <p className="mt-2 text-sm text-slate-600">
-              Your available balance is below the minimum withdrawal of ৳
-              {minWithdrawal.toLocaleString("en-US")}.
+              {t("dash.balanceBelowMinNote", { min: minWithdrawal.toLocaleString("en-US") })}
             </p>
           )}
           {availableBalance === null && (
             <p className="mt-2 text-sm text-slate-600">
-              Your available balance will appear here once the database update is live.
+              {t("dash.balancePendingNote")}
             </p>
           )}
           {formError && <p className="mt-2 text-sm font-medium text-red-600">{formError}</p>}
@@ -770,7 +769,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatusPill({ status }: { status: string }) {
+function StatusPill({ status, t }: { status: string; t: (key: string) => string }) {
   const styles: Record<string, string> = {
     available: "border-cyan/40 bg-cyan/10 text-cyan-dark",
     paid: "border-green-200 bg-green-50 text-green-700",
@@ -780,12 +779,21 @@ function StatusPill({ status }: { status: string }) {
     rejected: "border-red-200 bg-red-50 text-red-700",
     reversed: "border-slate-200 bg-slate-100 text-slate-500",
   };
+  const labelKeys: Record<string, string> = {
+    available: "dash.statusAvailable",
+    paid: "dash.statusPaid",
+    approved: "dash.statusApproved",
+    pending: "dash.statusPending",
+    payable: "dash.statusPayable",
+    rejected: "dash.statusRejected",
+    reversed: "dash.statusReversed",
+  };
   const style = styles[status] || "border-slate-200 bg-slate-100 text-slate-500";
   return (
     <span
       className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${style}`}
     >
-      {status}
+      {labelKeys[status] ? t(labelKeys[status]) : status}
     </span>
   );
 }

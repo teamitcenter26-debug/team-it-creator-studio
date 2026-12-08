@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { makeSampleImage } from "@/lib/gemini";
+import { useLanguage } from "@/lib/language";
 
 /**
  * Homepage Before/After demo for the Image Upscaler.
@@ -37,6 +38,7 @@ function makeLowRes(dataUrl: string): Promise<string> {
 }
 
 export default function UpscalerDemo() {
+  const { t } = useLanguage();
   const [full, setFull] = useState("");
   const [low, setLow] = useState("");
   const [showingAfter, setShowingAfter] = useState(false);
@@ -69,24 +71,24 @@ export default function UpscalerDemo() {
       <div
         className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-navy"
         role="img"
-        aria-label="Before and after demo of the Image Upscaler"
+        aria-label={t("home.demoAria")}
       >
         {!full ? (
           <div className="flex h-full items-center justify-center text-sm text-white/70">
-            Loading demo…
+            {t("home.demoLoading")}
           </div>
         ) : (
           <>
             <img
               src={low || full}
-              alt="Before — sample image at its original size"
+              alt={t("home.demoBeforeAlt")}
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
                 showingAfter ? "opacity-0" : "opacity-100"
               }`}
             />
             <img
               src={full}
-              alt="After — the same sample image, sharp"
+              alt={t("home.demoAfterAlt")}
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
                 showingAfter ? "opacity-100" : "opacity-0"
               }`}
@@ -98,22 +100,22 @@ export default function UpscalerDemo() {
             showingAfter ? "bg-slate-500/90" : "bg-slate/90 ring-2 ring-white"
           }`}
         >
-          Before
+          {t("home.demoBefore")}
         </span>
         <span
           className={`absolute right-3 top-3 rounded-md px-2 py-1 text-xs font-semibold text-white transition-colors ${
             showingAfter ? "bg-cyan ring-2 ring-white" : "bg-cyan/70"
           }`}
         >
-          After
+          {t("home.demoAfter")}
         </span>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600" aria-live="polite">
-          Showing:{" "}
+          {t("home.demoShowing")}
           <strong className="text-navy">
-            {showingAfter ? "After — upscaled" : "Before — 800 × 600"}
+            {showingAfter ? t("home.demoShowingAfter") : t("home.demoShowingBefore")}
           </strong>
         </p>
         <div className="flex gap-2">
@@ -122,7 +124,7 @@ export default function UpscalerDemo() {
             onClick={() => setShowingAfter((v) => !v)}
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-bg"
           >
-            Show {showingAfter ? "Before" : "After"}
+            {t("home.demoShow", { which: t(showingAfter ? "home.demoBefore" : "home.demoAfter") })}
           </button>
           <button
             type="button"
@@ -130,14 +132,13 @@ export default function UpscalerDemo() {
             aria-pressed={paused}
             className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo"
           >
-            {paused ? "▶ Play" : "⏸ Pause"}
+            {paused ? t("home.demoPlay") : t("home.demoPause")}
           </button>
         </div>
       </div>
 
       <p className="mt-2 text-xs text-slate-500">
-        Demo preview — a sample image, not your file. The Windows desktop app
-        upscales your own images on your PC.
+        {t("home.demoNote")}
       </p>
     </div>
   );

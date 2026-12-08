@@ -1,9 +1,12 @@
 // Team IT Creator Studio — gemini-fallback Edge Function (owner decision 2026-12-03 ~18:06: FALLBACK)
 //
 // WHAT IT IS
-// When a contributor's own Gemini key fails (rate limit or daily
-// quota exhausted, after the browser-side retries in src/lib/gemini.ts),
-// generation tries the owner's paid Gemini key ONCE, server-side.
+// When a paid-plan contributor's own Gemini key pool has failed with
+// a daily-quota error (after the browser-side retries in
+// src/lib/gemini.ts), generation tries the owner's paid Gemini key
+// ONCE, server-side. (Restored 2026-12-08 — the trigger is
+// daily-quota only; a per-minute rate limit, bad key, timeout or
+// network failure is NOT rescued by this function.)
 // The admin key lives in public.app_config as `gemini_api_key` and is
 // read HERE with the service-role key — it NEVER reaches a
 // contributor's browser, a response, an error message or a log line.
@@ -55,12 +58,14 @@
 //   makes the fallback report "unreachable" — the contributor's own
 //   key still works exactly as before.
 //
-// GATE 2 NOTE (2026-12-07, CH-54–CH-57): the admin-key fallback is
-// REMOVED from the client — no code calls this function any more and
-// the cap is set to 0 (CH-56), so this function is deployed but
-// unreachable. It is deleted only under CH-58 (separate approval
-// A8, after one release at cap 0 proves clean). Do NOT re-wire a
-// client call to it without that approval.
+// RESTORED 2026-12-08 (owner order, voice call — reverses the Gate 2
+// CH-54–CH-57 removal): the client calls this function again, for
+// paid-plan contributors only, when their own key pool has failed
+// with a daily-quota error. The cap is set back to 500 at go-live
+// (it was set to 0 in CH-56). This function was DELETED from live
+// on 2026-12-07 (A8) and must be REDEPLOYED before the website code
+// goes live — until then the client reports "unreachable" and the
+// contributor's own key still works exactly as before.
 //
 // SECURITY NOTES
 //   - The admin key is read with the service-role client, which
@@ -87,10 +92,7 @@ const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
  * auth + database checks that run before the Google call. It is
  * longer than the browser-side timeout (60 s) on purpose: the
  * fallback only rescues slow responses if the server waits longer
- * than the browser would. (Gate 2 note: the client fallback was
- * removed in CH-54–CH-57, so no contributor waits on this path any
- * more; the timeout stays as written for the deployed-but-unreachable
- * function until CH-58 deletes it.) Raised from 60 s on 2026-12-06:
+ * than the browser would. Raised from 60 s on 2026-12-06:
  * with both timeouts at 60 s the fallback could never rescue a slow
  * Google response. */
 const UPSTREAM_TIMEOUT_MS = 120_000;
