@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/language";
 
-type Props = { title: string; subtitle: string; primaryHref?: string; primaryLabel?: string; secondaryHref?: string; secondaryLabel?: string };
+type Props = { title: ReactNode; subtitle: ReactNode; primaryHref?: string; primaryLabel?: ReactNode; secondaryHref?: string; secondaryLabel?: ReactNode };
 
-type SlideButton = { label: string; href: string; primary: boolean };
-type Slide = { eyebrow: string; title: string; subtitle: string; buttons: SlideButton[]; footnote?: string };
+type SlideButton = { label: ReactNode; href: string; primary: boolean };
+type Slide = { eyebrow: string; title: ReactNode; subtitle: ReactNode; buttons: SlideButton[]; footnote?: string; label: string };
 
 /**
  * Homepage hero slider — Motion Hero style, in OUR brand colours only (navy /
@@ -24,10 +25,11 @@ type Slide = { eyebrow: string; title: string; subtitle: string; buttons: SlideB
 export default function Hero({ title, subtitle, primaryHref = "/pricing", primaryLabel = "See Pricing", secondaryHref = "/features", secondaryLabel = "Explore Features" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const { t } = useLanguage();
 
   const slides: Slide[] = [
     {
-      eyebrow: "A product of Team IT Center",
+      eyebrow: t("nav.productOf"),
       title,
       subtitle,
       buttons: [
@@ -35,42 +37,49 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
       footnote: "Video Studio · Image Upscaler · Metadata Generator · Script Collection · Metadata Remover · Event Calendar · Prompt Engineering",
+      label: t("home.heroTitle"),
     },
     {
-      eyebrow: "Video",
+      eyebrow: t("home.slideVideoEyebrow"),
       title: "Video Studio",
-      subtitle: "Make a motion video from your image — pick a motion style, preview it, and export a real video file in your browser.",
-      buttons: [{ label: "Open Video Studio", href: "/video-studio", primary: true }],
+      subtitle: t("home.slideVideoSub"),
+      buttons: [{ label: t("home.slideVideoBtn"), href: "/video-studio", primary: true }],
+      label: "Video Studio",
     },
     {
-      eyebrow: "Image",
+      eyebrow: t("home.slideImageEyebrow"),
       title: "Image Upscaler",
-      subtitle: "A separate downloadable Windows desktop application — upscale images on your own computer.",
-      buttons: [{ label: "Get the Image Upscaler", href: "/image-upscaler", primary: true }],
+      subtitle: t("home.slideImageSub"),
+      buttons: [{ label: t("home.slideImageBtn"), href: "/image-upscaler", primary: true }],
+      label: "Image Upscaler",
     },
     {
-      eyebrow: "Metadata",
+      eyebrow: t("home.slideMetaEyebrow"),
       title: "Metadata Generator",
-      subtitle: "Titles, descriptions and keywords tuned for Adobe Stock, Shutterstock, Freepik and Dreamstime — plus an IP Risk Checker warning.",
-      buttons: [{ label: "Open Metadata Generator", href: "/metadata-generator", primary: true }],
+      subtitle: t("home.slideMetaSub"),
+      buttons: [{ label: t("home.slideMetaBtn"), href: "/metadata-generator", primary: true }],
+      label: "Metadata Generator",
     },
     {
-      eyebrow: "Scripts",
+      eyebrow: t("home.slideScriptsEyebrow"),
       title: "Script Collection",
-      subtitle: "Useful Vector and Photoshop scripts, each with a description. Download the ZIP, unzip it, and use the .jsx file on your computer.",
-      buttons: [{ label: "Browse the Script Collection", href: "/vector-scripts", primary: true }],
+      subtitle: t("home.slideScriptsSub"),
+      buttons: [{ label: t("home.slideScriptsBtn"), href: "/vector-scripts", primary: true }],
+      label: "Script Collection",
     },
     {
-      eyebrow: "Calendar",
+      eyebrow: t("home.slideCalendarEyebrow"),
       title: "Event Calendar",
-      subtitle: "A 2026–2030 master event map for stock contributors — plan uploads, spot major commercial peaks, and copy the best keyword stack for every event.",
-      buttons: [{ label: "Open Event Calendar", href: "/event-calendar", primary: true }],
+      subtitle: t("home.slideCalendarSub"),
+      buttons: [{ label: t("home.slideCalendarBtn"), href: "/event-calendar", primary: true }],
+      label: "Event Calendar",
     },
     {
-      eyebrow: "Prompts",
+      eyebrow: t("home.slidePromptsEyebrow"),
       title: "Prompt Engineering",
-      subtitle: "Generate stock image prompts with the local prompt engine — pick a category and type, set style, lighting and camera angle, and generate ready-to-use prompts. No API key needed.",
-      buttons: [{ label: "Open Prompt Engineering", href: "/prompt-engineering", primary: true }],
+      subtitle: t("home.slidePromptsSub"),
+      buttons: [{ label: t("home.slidePromptsBtn"), href: "/prompt-engineering", primary: true }],
+      label: "Prompt Engineering",
     },
   ];
 
@@ -229,7 +238,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
     <section
       className="relative overflow-hidden bg-gradient-to-br from-navy via-navy to-indigo text-white"
       aria-roledescription="carousel"
-      aria-label="Featured products"
+      aria-label={t("home.heroFeatured")}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
@@ -255,7 +264,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       <button
         type="button"
         onClick={prev}
-        aria-label="Previous slide"
+        aria-label={t("home.heroPrev")}
         className="absolute left-3 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-navy/40 px-3 py-2 text-lg font-bold text-white hover:bg-white/20 md:flex"
       >
         ‹
@@ -263,7 +272,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       <button
         type="button"
         onClick={next}
-        aria-label="Next slide"
+        aria-label={t("home.heroNext")}
         className="absolute right-3 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-navy/40 px-3 py-2 text-lg font-bold text-white hover:bg-white/20 md:flex"
       >
         ›
@@ -275,10 +284,10 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
             const active = i === index;
             return (
               <div
-                key={slide.title}
+                key={slide.label}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${count}`}
+                aria-label={t("home.heroSlideOf", { n: i + 1, total: count })}
                 aria-hidden={!active}
                 className={`col-start-1 row-start-1 transition-[opacity,visibility] duration-500 motion-reduce:transition-none ${
                   active ? "visible opacity-100" : "invisible opacity-0"
@@ -294,11 +303,11 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
                 <div className="mt-8 flex flex-wrap gap-3">
                   {slide.buttons.map((b) =>
                     b.primary ? (
-                      <Link key={b.label} href={b.href} className="rounded-lg bg-cyan px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-dark">
+                      <Link key={b.href} href={b.href} className="rounded-lg bg-cyan px-6 py-3 text-sm font-semibold text-white hover:bg-cyan-dark">
                         {b.label}
                       </Link>
                     ) : (
-                      <Link key={b.label} href={b.href} className="rounded-lg border border-white/40 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">
+                      <Link key={b.href} href={b.href} className="rounded-lg border border-white/40 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">
                         {b.label}
                       </Link>
                     ),
@@ -314,11 +323,11 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         <div className="mt-10 flex items-center gap-2" role="tablist" aria-label="Choose slide">
           {slides.map((slide, i) => (
             <button
-              key={slide.title}
+              key={slide.label}
               type="button"
               role="tab"
               aria-selected={i === index}
-              aria-label={`Go to slide ${i + 1}: ${slide.title}`}
+              aria-label={t("home.heroGoTo", { n: i + 1, title: slide.label })}
               onClick={() => goTo(i)}
               className={`h-2.5 rounded-full transition-all duration-300 ${
                 i === index ? "w-8 bg-cyan" : "w-2.5 bg-white/40 hover:bg-white/70"

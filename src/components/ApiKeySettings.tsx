@@ -24,6 +24,7 @@ import { sanitizeProviderError } from "@/lib/providerProxy";
 import { callGeminiWithPool } from "@/lib/gemini";
 import { callMistralWithPool } from "@/lib/mistral";
 import { callOpenAiWithRetry } from "@/lib/openai";
+import { useLanguage } from "@/lib/language";
 
 /**
  * Dashboard "API Key Settings" (CH-10, CH-45; Gate 1 / P5).
@@ -51,34 +52,52 @@ import { callOpenAiWithRetry } from "@/lib/openai";
 
 const TEST_INSTRUCTION = "Reply with the single word OK and nothing else.";
 
-const PROVIDER_LINKS: Record<ApiProvider, { keys: { label: string; href: string }; usage: { label: string; href: string } }> = {
+const PROVIDER_LINKS: Record<ApiProvider, { keys: string; usage: string }> = {
   gemini: {
-    keys: { label: "Get a free Gemini key — Google AI Studio", href: "https://aistudio.google.com/app/apikey" },
-    usage: { label: "Usage & quotas — Google Cloud Console", href: "https://console.cloud.google.com/apis/api/generativelanguage.googleapis.com/quotas" },
+    keys: "https://aistudio.google.com/app/apikey",
+    usage: "https://console.cloud.google.com/apis/api/generativelanguage.googleapis.com/quotas",
   },
   mistral: {
-    keys: { label: "Get a Mistral key — Mistral Console", href: "https://console.mistral.ai/api-keys" },
-    usage: { label: "Usage & billing — Mistral Console", href: "https://console.mistral.ai/billing" },
+    keys: "https://console.mistral.ai/api-keys",
+    usage: "https://console.mistral.ai/billing",
   },
   openai: {
-    keys: { label: "Get an OpenAI key — platform.openai.com", href: "https://platform.openai.com/api-keys" },
-    usage: { label: "Usage & billing — OpenAI", href: "https://platform.openai.com/account/billing" },
+    keys: "https://platform.openai.com/api-keys",
+    usage: "https://platform.openai.com/account/billing",
   },
 };
 
-const PROVIDER_NOTES: Partial<Record<ApiProvider, string>> = {
-  openai: "ChatGPT/OpenAI API access is not free — your OpenAI account needs API credits (billing). A free ChatGPT account alone does not include API access.",
-  gemini: "Gemini keys are free from Google AI Studio. Add a second key so generation can switch keys if one hits its quota.",
-  mistral: "Mistral keys come from Mistral Console. Add a second key so generation can switch keys if one hits its quota.",
-};
+function providerNoteKey(provider: ApiProvider): string {
+  if (provider === "openai") return "dash.noteOpenai";
+  if (provider === "gemini") return "dash.noteGemini";
+  return "dash.noteMistral";
+}
 
-function statusBadge(status: KeyStatus["status"]): { text: string; className: string } {
-  if (status === "connected") return { text: "Connected ✓", className: "bg-emerald-100 text-emerald-700" };
-  if (status === "failed") return { text: "Failed", className: "bg-red-100 text-red-700" };
-  return { text: "Not tested", className: "bg-slate-100 text-slate-600" };
+function providerLinkLabelKey(provider: ApiProvider, kind: "keys" | "usage"): string {
+  if (kind === "keys") {
+    if (provider === "gemini") return "dash.getKeyGemini";
+    if (provider === "mistral") return "dash.getKeyMistral";
+    return "dash.getKeyOpenai";
+  }
+  if (provider === "gemini") return "dash.usageGemini";
+  if (provider === "mistral") return "dash.usageMistral";
+  return "dash.usageOpenai";
+}
+
+function keyPlaceholderKey(provider: ApiProvider): string {
+  if (provider === "gemini") return "dash.keyPlaceholderGemini";
+  if (provider === "mistral") return "dash.keyPlaceholderMistral";
+  return "dash.keyPlaceholderOpenai";
+}
+
+function statusBadge(status: KeyStatus["status"], t: (key: string) => string): { text: string; className: string } {
+  if (status === "connected") return { text: t("dash.keyConnected"), className: "bg-emerald-100 text-emerald-700" };
+  if (status === "failed") return { text: t("dash.keyFailed"), className: "bg-red-100 text-red-700" };
+  return { text: t("dash.keyNotTested"), className: "bg-slate-100 text-slate-600" };
 }
 
 export default function ApiKeySettings() {
+  const { t } = useLanguage();
   const [pools, setPools] = useState<Record<ApiProvider, KeyPool>>({
     gemini: { keys: [], activeId: null },
     mistral: { keys: [], activeId: null },
@@ -127,7 +146,7 @@ export default function ApiKeySettings() {
       const pool = readKeyPool(provider);
       const key = keyOverride ?? pool.keys.find((k) => k.id === pool.activeId)?.key ?? pool.keys[0]?.key ?? null;
       if (!key) {
-        setErrors((e) => ({ ...e, [provider]: "No key saved yet — paste one above first." }));
+        setErrors((e) => ({ ...e, [provider]: t("dash.noKeyYet") }));
         return;
       }
       setTesting((t) => ({ ...t, [provider]: true }));
@@ -143,7 +162,7 @@ export default function ApiKeySettings() {
         const s = getKeyStatus(provider);
         setKeyStatus(provider, { ...s, status: "connected", lastTestedAt: new Date().toISOString(), lastError: null });
       } catch (e) {
-        const raw = e instanceof Error ? e.message : "The test could not reach the provider. Try again.";
+        const raw = e instanceof Error ? e.message : t("dash.testUnreachable");
         // Strip any key substring from the stored error (T-SEC-7).
         const clean = sanitizeProviderError(raw, [key, keyLast4(key)]);
         const s = getKeyStatus(provider);
@@ -154,7 +173,7 @@ export default function ApiKeySettings() {
         refresh();
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
   /** Save (paste → auto Test Connection, CH-45). */
@@ -188,14 +207,14 @@ export default function ApiKeySettings() {
         setImportResult(bulkImportGeminiKeys(text));
         setImportError("");
       } catch {
-        setImportError("Could not read that file — try again.");
+        setImportError(t("dash.importReadFailed"));
         setImportResult(null);
       }
       clearPicker();
       refresh();
     };
     reader.onerror = () => {
-      setImportError("Could not read that file — try again.");
+      setImportError(t("dash.importReadFailed"));
       setImportResult(null);
       clearPicker();
     };
@@ -211,13 +230,13 @@ export default function ApiKeySettings() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="api-key-settings-body"
-        title={open ? "Click to close the API key box" : "Click to open the API key box"}
+        title={open ? t("dash.apiKeysCloseTitle") : t("dash.apiKeysOpenTitle")}
         className="flex w-full items-center justify-between gap-3 text-left"
       >
         <span>
-          <span className="block text-xl font-bold text-navy">API Key Settings — your own keys</span>
+          <span className="block text-xl font-bold text-navy">{t("dash.apiKeysTitle")}</span>
           <span className="mt-1 block text-sm text-slate-600">
-            {connectedCount} of 3 services connected. Each contributor uses only their own key — the owner&apos;s key is never shared.
+            {t("dash.apiKeysSubtitle", { count: connectedCount })}
           </span>
         </span>
         <span aria-hidden="true" className="shrink-0 text-2xl font-bold leading-none text-navy">
@@ -227,24 +246,22 @@ export default function ApiKeySettings() {
       {open && (
         <div id="api-key-settings-body">
       <p className="mt-3 text-xs text-slate-500">
-        Stored in this browser only — not encrypted. Encrypted server storage is coming after the next approval (Gate 2); until then
-        your keys live only in this browser.
+        {t("dash.apiKeysStoredNote")}
       </p>
 
       {migration === "pending" && (
         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-semibold text-navy">Move your keys to encrypted storage — coming soon</p>
+          <p className="text-sm font-semibold text-navy">{t("dash.migrateTitle")}</p>
           <p className="mt-1 text-sm text-slate-600">
-            Your keys are stored in this browser only right now. When encrypted server storage is ready, you will be able to test
-            each key, move it to the encrypted store, and delete the browser copy here.
+            {t("dash.migrateDesc")}
           </p>
           <button
             type="button"
             disabled
-            title="Pending Gate 2 — encrypted server storage (A9/A18)"
+            title={t("dash.migrateBtnTitle")}
             className="mt-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-400"
           >
-            Migrate to encrypted storage (pending Gate 2)
+            {t("dash.migrateBtn")}
           </button>
           <button
             type="button"
@@ -254,7 +271,7 @@ export default function ApiKeySettings() {
             }}
             className="ml-2 text-sm font-semibold text-slate-600 hover:underline"
           >
-            Dismiss
+            {t("dash.dismiss")}
           </button>
         </div>
       )}
@@ -263,7 +280,7 @@ export default function ApiKeySettings() {
         {PROVIDER_IDS.map((provider) => {
           const pool = pools[provider];
           const status = statuses[provider];
-          const badge = statusBadge(status.status);
+          const badge = statusBadge(status.status, t);
           const active = pool.keys.find((k) => k.id === pool.activeId) ?? pool.keys[0] ?? null;
           return (
             <div key={provider} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -271,18 +288,18 @@ export default function ApiKeySettings() {
                 <p className="text-sm font-semibold text-navy">{PROVIDER_LABELS[provider]}</p>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}>{badge.text}</span>
                 {active && (
-                  <span className="font-mono text-sm text-slate-600" title="Masked key — only the last 4 characters are shown">
+                  <span className="font-mono text-sm text-slate-600" title={t("dash.maskedKeyTitle")}>
                     {maskKeyLast4(active.key)}
                   </span>
                 )}
                 {status.lastTestedAt && (
                   <span className="text-xs text-slate-500">
-                    Last tested {new Date(status.lastTestedAt).toLocaleString()}
+                    {t("dash.lastTested", { date: new Date(status.lastTestedAt).toLocaleString() })}
                   </span>
                 )}
               </div>
 
-              {PROVIDER_NOTES[provider] && <p className="mt-1 text-xs text-slate-500">{PROVIDER_NOTES[provider]}</p>}
+              <p className="mt-1 text-xs text-slate-500">{t(providerNoteKey(provider))}</p>
 
               {pool.keys.length > 0 && (
                 <ul className="mt-3 space-y-2">
@@ -296,21 +313,21 @@ export default function ApiKeySettings() {
                         setActiveKey(provider, k.id);
                         refresh();
                       }}
-                      title="Click to make this key Active"
+                      title={t("dash.makeActiveTitle")}
                     >
                       <span className="min-w-0 flex-1 truncate font-mono text-sm text-slate-700">{maskKeyLast4(k.key)}</span>
-                      {k.id === pool.activeId && <span className="shrink-0 text-xs font-semibold text-emerald-600">✓ Active</span>}
+                      {k.id === pool.activeId && <span className="shrink-0 text-xs font-semibold text-emerald-600">{t("dash.activeBadge")}</span>}
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           remove(provider, k.id);
                         }}
-                        aria-label={`Remove this ${PROVIDER_LABELS[provider]} key`}
-                        title="Remove key"
+                        aria-label={t("dash.removeKeyAria", { provider: PROVIDER_LABELS[provider] })}
+                        title={t("dash.removeKeyTitle")}
                         className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
                       >
-                        Remove
+                        {t("dash.removeKey")}
                       </button>
                     </li>
                   ))}
@@ -318,7 +335,7 @@ export default function ApiKeySettings() {
               )}
               {pool.keys.length === 0 && (
                 <p className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-                  No {PROVIDER_LABELS[provider]} key saved yet.
+                  {t("dash.noKeySaved", { provider: PROVIDER_LABELS[provider] })}
                 </p>
               )}
 
@@ -330,15 +347,9 @@ export default function ApiKeySettings() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void save(provider);
                   }}
-                  placeholder={
-                    provider === "gemini"
-                      ? "AIza… or AQ.… — paste a Gemini API key"
-                      : provider === "mistral"
-                        ? "Paste a Mistral API key"
-                        : "sk-… — paste your OpenAI API key"
-                  }
+                  placeholder={t(keyPlaceholderKey(provider))}
                   autoComplete="off"
-                  aria-label={`Add a ${PROVIDER_LABELS[provider]} API key`}
+                  aria-label={t("dash.addKeyAria", { provider: PROVIDER_LABELS[provider] })}
                   className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400"
                 />
                 <button
@@ -346,7 +357,7 @@ export default function ApiKeySettings() {
                   onClick={() => void save(provider)}
                   className="shrink-0 rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
                 >
-                  {pool.keys.length > 0 ? "Update key" : "Save key"}
+                  {pool.keys.length > 0 ? t("dash.updateKey") : t("dash.saveKey")}
                 </button>
                 <button
                   type="button"
@@ -354,12 +365,12 @@ export default function ApiKeySettings() {
                   disabled={!active || testing[provider]}
                   className="shrink-0 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  {testing[provider] ? "Testing…" : "Test Connection"}
+                  {testing[provider] ? t("dash.testing") : t("dash.testConnection")}
                 </button>
               </div>
               {errors[provider] && <p className="mt-2 text-xs font-medium text-red-600">{errors[provider]}</p>}
               {status.lastError && status.status === "failed" && !errors[provider] && (
-                <p className="mt-2 text-xs font-medium text-red-600">Last test failed: {status.lastError}</p>
+                <p className="mt-2 text-xs font-medium text-red-600">{t("dash.lastTestFailed", { error: status.lastError })}</p>
               )}
 
               <label className="mt-3 flex items-center gap-2 text-xs text-slate-600">
@@ -371,15 +382,15 @@ export default function ApiKeySettings() {
                     refresh();
                   }}
                 />
-                Don&apos;t store my {PROVIDER_LABELS[provider]} key — keep it for this session only
+                {t("dash.dontStore", { provider: PROVIDER_LABELS[provider] })}
               </label>
 
               <div className="mt-3 flex flex-wrap gap-3 text-xs">
-                <a href={PROVIDER_LINKS[provider].keys.href} target="_blank" rel="noreferrer" className="font-semibold text-cyan-dark hover:underline">
-                  {PROVIDER_LINKS[provider].keys.label} ↗
+                <a href={PROVIDER_LINKS[provider].keys} target="_blank" rel="noreferrer" className="font-semibold text-cyan-dark hover:underline">
+                  {t(providerLinkLabelKey(provider, "keys"))} ↗
                 </a>
-                <a href={PROVIDER_LINKS[provider].usage.href} target="_blank" rel="noreferrer" className="font-semibold text-cyan-dark hover:underline">
-                  {PROVIDER_LINKS[provider].usage.label} ↗
+                <a href={PROVIDER_LINKS[provider].usage} target="_blank" rel="noreferrer" className="font-semibold text-cyan-dark hover:underline">
+                  {t(providerLinkLabelKey(provider, "usage"))} ↗
                 </a>
               </div>
 
@@ -390,7 +401,7 @@ export default function ApiKeySettings() {
                     type="file"
                     accept=".txt,text/plain"
                     className="hidden"
-                    aria-label="Import Gemini API keys from a .txt file"
+                    aria-label={t("dash.importKeysAria")}
                     onChange={(e) => importKeysFromFile(e.target.files?.[0])}
                   />
                   <button
@@ -398,16 +409,16 @@ export default function ApiKeySettings() {
                     onClick={() => fileInputRef.current?.click()}
                     className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    ⭳ Import keys from .txt file
+                    {t("dash.importKeys")}
                   </button>
                   <p className="mt-1 text-xs text-slate-500">
-                    One key per line. The file is read in this browser only and never uploaded. Keys already saved are skipped.
+                    {t("dash.importNote")}
                   </p>
                   {importResult && (
                     <p className={`mt-2 text-xs font-medium ${importResult.added > 0 ? "text-emerald-600" : "text-slate-500"}`}>
-                      {importResult.added > 0 ? `Added ${importResult.added} key${importResult.added === 1 ? "" : "s"} ✓` : "No new keys added."}
-                      {importResult.duplicates > 0 && ` ${importResult.duplicates} duplicate${importResult.duplicates === 1 ? "" : "s"} skipped.`}
-                      {importResult.invalid > 0 && ` ${importResult.invalid} invalid line${importResult.invalid === 1 ? "" : "s"} ignored.`}
+                      {importResult.added > 0 ? (importResult.added === 1 ? t("dash.importAddedOne") : t("dash.importAddedMany", { count: importResult.added })) : t("dash.importNone")}
+                      {importResult.duplicates > 0 && ` ${importResult.duplicates === 1 ? t("dash.importDuplicateOne") : t("dash.importDuplicates", { count: importResult.duplicates })}`}
+                      {importResult.invalid > 0 && ` ${importResult.invalid === 1 ? t("dash.importInvalidOne") : t("dash.importInvalid", { count: importResult.invalid })}`}
                     </p>
                   )}
                   {importError && <p className="mt-2 text-xs font-medium text-red-600">{importError}</p>}

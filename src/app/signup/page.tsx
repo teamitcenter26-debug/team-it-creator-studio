@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import { useLanguage } from "@/lib/language";
 import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -42,6 +43,7 @@ function safeNext(raw: string | null): string {
  */
 export default function SignupPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -74,11 +76,11 @@ export default function SignupPage() {
     setError("");
     const supabase = getSupabase();
     if (!supabase) {
-      setError("Sign-up setup is still in progress — please try again very soon.");
+      setError(t("auth.signupSetupError"));
       return;
     }
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     setBusy(true);
@@ -95,7 +97,7 @@ export default function SignupPage() {
           .eq("referral_code", code)
           .maybeSingle();
         if (!lookupError && !referrer) {
-          setReferralNote(`Referral code ${code} was not found, so no referrer will be recorded — your account will still be created.`);
+          setReferralNote(t("auth.referralNotFoundPre", { code }));
         }
       } catch {
         // Unverifiable — proceed; the RPC result below decides the note.
@@ -131,7 +133,7 @@ export default function SignupPage() {
         .single();
       const grantOk = !!granted?.plan_active;
       if (!grantOk) {
-        setPlanWarning("Your account is created, but the Free Plan could not be activated automatically. Log in — you will be sent to the Pricing page to book the Free Plan (৳0) with one click.");
+        setPlanWarning(t("auth.planWarning"));
       }
       // Referral attribution (Phase 3): apply the code, if one was
       // supplied / stored. apply_referral_code() returns 'ok' |
@@ -147,20 +149,20 @@ export default function SignupPage() {
             { p_referee_id: data.user.id, p_referral_code: code },
           );
           if (rpcError) {
-            setReferralNote("Referral attribution could not be saved yet (database update pending) — your account and Free Plan are still active.");
+            setReferralNote(t("auth.referralSavePending"));
           } else if (rpcResult === "ok") {
-            setReferralNote(`Referral code ${code} applied — thanks for joining through a referral.`);
+            setReferralNote(t("auth.referralApplied", { code }));
           } else if (rpcResult === "invalid_code") {
-            setReferralNote(`Referral code ${code} was not found, so no referrer was recorded — your account and Free Plan are still active.`);
+            setReferralNote(t("auth.referralNotFound", { code }));
           } else if (rpcResult === "self_referral") {
-            setReferralNote("You cannot use your own referral code — your account and Free Plan are still active.");
+            setReferralNote(t("auth.referralSelf"));
           } else if (rpcResult === "already_referred") {
-            setReferralNote("This account already has a referrer — your account and Free Plan are still active.");
+            setReferralNote(t("auth.referralAlready"));
           } else {
-            setReferralNote("Referral attribution could not be saved — your account and Free Plan are still active.");
+            setReferralNote(t("auth.referralSaveFailed"));
           }
         } catch {
-          setReferralNote("Referral attribution could not be saved yet (database update pending) — your account and Free Plan are still active.");
+          setReferralNote(t("auth.referralSavePending"));
         }
       }
     }
@@ -170,42 +172,42 @@ export default function SignupPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Sign up" title="Create your account" description="Create your contributor account. The Contributor Free Plan (৳0) is active on your account right away — log in and use the tools within the daily limit of 50 metadata generations a day. No payment needed." />
+        <SectionHeading align="left" eyebrow={t("auth.signupEyebrow")} title={t("auth.signupTitle")} description={t("auth.signupDesc")} />
         {!isSupabaseConfigured() && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Sign-up will open as soon as setup finishes.</p>
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("auth.setupSignup")}</p>
         )}
         {done ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Account created ✓{planWarning ? "" : " — your Contributor Free Plan is active"}</p>
+            <p className="text-sm font-semibold text-navy">{t("auth.accountCreated")}{planWarning ? "" : t("auth.freePlanActiveSuffix")}</p>
             {planWarning ? (
               <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{planWarning}</p>
             ) : (
-              <p className="mt-2 text-sm text-slate-600">Your Free Plan (৳0) is active. Log in and use the tools within the daily limit of 50 metadata generations per day, with CSV export. No payment needed — upgrade to a paid plan any time for unlimited use.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("auth.freePlanActiveDesc")}</p>
             )}
             {referralNote && <p className="mt-3 rounded-md bg-bg px-3 py-2 text-sm text-slate-600">{referralNote}</p>}
             {next ? (
-              <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Continue →</Link>
+              <Link href={next} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("auth.continueButton")}</Link>
             ) : (
-              <Link href="/login" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Log in and start →</Link>
+              <Link href="/login" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("auth.loginAndStart")}</Link>
             )}
-            <p className="mt-3 text-sm text-slate-600">Want a paid plan instead? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans →</Link></p>
+            <p className="mt-3 text-sm text-slate-600">{t("auth.wantPaidPlan")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link></p>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <label className="block text-sm font-semibold text-navy" htmlFor="signup-name">Your name</label>
-            <input id="signup-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-email">Email</label>
+            <label className="block text-sm font-semibold text-navy" htmlFor="signup-name">{t("auth.nameLabel")}</label>
+            <input id="signup-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t("auth.namePlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-email">{t("auth.emailLabel")}</label>
             <input id="signup-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-            <PasswordField id="signup-password" label="Password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} wrapperClassName="mt-4" />
-            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-referral">Referral code (optional)</label>
+            <PasswordField id="signup-password" label={t("auth.passwordLabel")} value={password} onChange={setPassword} placeholder={t("auth.passwordSignupPlaceholder")} minLength={6} wrapperClassName="mt-4" />
+            <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="signup-referral">{t("auth.referralLabel")}</label>
             <input id="signup-referral" type="text" value={referralCode} onChange={(e) => setReferralCode(normalizeReferralCode(e.target.value))} placeholder="e.g. CON100001" autoComplete="off" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-            <p className="mt-1 text-xs text-slate-500">If someone shared their referral link with you, their code is filled in here. Leave it blank if you do not have one.</p>
+            <p className="mt-1 text-xs text-slate-500">{t("auth.referralHelp")}</p>
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-              {busy ? "Creating…" : "Create account"}
+              {busy ? t("auth.creatingBusy") : t("auth.createAccountButton")}
             </button>
             <p className="mt-4 text-center text-sm text-slate-600">
-              Already have an account? <Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link>
+              {t("auth.alreadyHaveAccount")} <Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("auth.loginLink")}</Link>
             </p>
             <GoogleSignIn next={next} />
           </form>

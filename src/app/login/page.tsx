@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
+import { useLanguage } from "@/lib/language";
 import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -41,6 +42,7 @@ function safeNext(raw: string | null): string {
  */
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -57,6 +59,13 @@ export default function LoginPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
+      // Mirror the session into the ti_session cookie BEFORE
+      // redirecting (M1 race fix, 2026-12-08): the middleware that
+      // sent the user here did so because the cookie was missing,
+      // and bouncing straight back to ?next= without the cookie
+      // just loops back to /login. Writing it here guarantees the
+      // next request to the paid tool passes the gate.
+      if (data.session?.access_token) writeSessionCookie(data.session.access_token);
       if (data.session?.user) router.replace(rawNext || "/dashboard");
     });
   }, [router]);
@@ -67,13 +76,13 @@ export default function LoginPage() {
     setNotice("");
     const supabase = getSupabase();
     if (!supabase) {
-      setNotice("Login setup is still in progress — accounts open very soon. Nothing was submitted.");
+      setNotice(t("auth.loginSetupNotice"));
       return;
     }
     setBusy(true);
     const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
     if (signInError || !data.user) {
-      setError(signInError?.message || "Could not log in. Check your email and password.");
+      setError(signInError?.message || t("auth.loginFailed"));
       setBusy(false);
       return;
     }
@@ -109,32 +118,32 @@ export default function LoginPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Login" title="Login to your account" description="Login is for contributors with an active plan — a paid plan, or the free Contributor Free Plan (৳0, active on sign-up). If you have no active plan, you cannot enter — buy a plan first, then log in." />
+        <SectionHeading align="left" eyebrow={t("auth.loginEyebrow")} title={t("auth.loginTitle")} description={t("auth.loginDesc")} />
         {!isSupabaseConfigured() && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Login will open as soon as setup finishes.</p>
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("auth.setupLogin")}</p>
         )}
         <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <label className="block text-sm font-semibold text-navy" htmlFor="login-email">Email</label>
+          <label className="block text-sm font-semibold text-navy" htmlFor="login-email">{t("auth.emailLabel")}</label>
           <input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-          <PasswordField id="login-password" label="Password" value={password} onChange={setPassword} placeholder="Your password" wrapperClassName="mt-4" />
+          <PasswordField id="login-password" label={t("auth.passwordLabel")} value={password} onChange={setPassword} placeholder={t("auth.passwordPlaceholder")} wrapperClassName="mt-4" />
           {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
           {notice && <p className="mt-4 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">{notice}</p>}
           <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {busy ? "Checking…" : "Login"}
+            {busy ? t("auth.checkingBusy") : t("auth.loginButton")}
           </button>
           <p className="mt-3 text-center text-sm text-slate-600">
-            <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">Forgot password?</Link>
+            <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">{t("auth.forgotPassword")}</Link>
           </p>
           <p className="mt-4 text-center text-sm text-slate-600">
-            No plan yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">See plans →</Link> — or <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">sign up free</Link> (Free Plan, ৳0).
+            {t("auth.noPlanYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link> {t("auth.orSignup")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.signupFree")}</Link> {t("auth.freePlanSuffix")}
           </p>
           <p className="mt-2 text-center text-sm text-slate-600">
-            No account yet? <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">Create an account →</Link>
+            {t("auth.noAccountYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.createAccount")}</Link>
           </p>
           <GoogleSignIn next={next} showOneTap />
         </form>
         <p className="mt-4 text-center text-sm text-slate-500">
-          The tools need login and an active plan: <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> and <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.
+          {t("auth.toolsNeedLogin")} <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> {t("auth.and")} <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.
         </p>
       </div>
     </section>

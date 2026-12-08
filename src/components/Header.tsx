@@ -6,10 +6,14 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NAV_LINKS, SITE_NAME } from "@/lib/site";
 import { NAV_LINK_COLOURS } from "@/lib/sectionColours";
+import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
+import { useLanguage } from "@/lib/language";
+import LanguageToggle from "@/components/LanguageToggle";
 import { getSupabase } from "@/lib/supabase/client";
 
 /** Sticky site header with mobile menu. */
 export default function Header() {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
   // Script Collection and Metadata Generator top-bar links are visible
@@ -69,26 +73,30 @@ export default function Header() {
           <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-base font-bold text-navy">Team IT Creator Studio</span>
-            <span className="block text-xs text-slate-500">A product of Team IT Center</span>
+            <span className="block text-xs text-slate-500">{t("nav.productOf")}</span>
           </span>
         </Link>
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {VISIBLE_LINKS.map((l) =>
             l.external ? (
-              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{l.label}{linkBar(l.href)}</a>
+              <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
             ) : (
-              <Link key={l.href} href={l.href} aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{l.label}{linkBar(l.href)}</Link>
+              <Link key={l.href} href={l.href} aria-current={linkAriaCurrent(l.href)} className={linkClassName(l.href)}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
             ),
           )}
+          <LanguageToggle />
           {loggedIn ? (
-            <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Dashboard</Link>
+            <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("nav.dashboard")}</Link>
           ) : (
-            <Link href="/login" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">Login</Link>
+            <Link href="/login" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("nav.login")}</Link>
           )}
         </nav>
-        <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium lg:hidden" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
-          {open ? "Close menu" : "Menu"}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <LanguageToggle />
+          <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(!open)}>
+            {open ? t("nav.closeMenu") : t("nav.menu")}
+          </button>
+        </div>
       </div>
       {open && (
         <nav id="mobile-menu" aria-label="Mobile" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
@@ -96,17 +104,17 @@ export default function Header() {
             {VISIBLE_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (
-                  <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{l.label}{linkBar(l.href)}</a>
+                  <a href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</a>
                 ) : (
-                  <Link href={l.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{l.label}{linkBar(l.href)}</Link>
+                  <Link href={l.href} onClick={() => setOpen(false)} aria-current={linkAriaCurrent(l.href)} className={`block ${linkClassName(l.href)}`}>{t(l.key ?? NAV_KEY_BY_HREF[l.href] ?? l.label)}{linkBar(l.href)}</Link>
                 )}
               </li>
             ))}
             <li>
               {loggedIn ? (
-                <Link href="/dashboard" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Dashboard</Link>
+                <Link href="/dashboard" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">{t("nav.dashboard")}</Link>
               ) : (
-                <Link href="/login" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">Login</Link>
+                <Link href="/login" onClick={() => setOpen(false)} className="block rounded-md bg-navy px-3 py-2 text-sm font-semibold text-white">{t("nav.login")}</Link>
               )}
             </li>
           </ul>

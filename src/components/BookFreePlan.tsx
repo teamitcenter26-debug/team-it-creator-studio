@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 import { claimFreePlan } from "@/lib/plan";
 
 /**
@@ -19,6 +20,7 @@ import { claimFreePlan } from "@/lib/plan";
  * plan → shows it.
  */
 export default function BookFreePlan() {
+  const { t } = useLanguage();
   const [state, setState] = useState<"loading" | "signedOut" | "noPlan" | "active">("loading");
   const [planName, setPlanName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export default function BookFreePlan() {
     const ok = await claimFreePlan(supabase);
     setBusy(false);
     if (!ok) {
-      setError("Could not book the Free Plan — please try again.");
+      setError(t("auth.freeBookError"));
       return;
     }
     setPlanName("Free");
@@ -77,7 +79,7 @@ export default function BookFreePlan() {
   if (state === "loading") {
     return (
       <span className="mt-5 rounded-lg bg-slate-100 px-4 py-2 text-center text-sm font-semibold text-slate-500">
-        Checking…
+        {t("auth.freeChecking")}
       </span>
     );
   }
@@ -87,7 +89,7 @@ export default function BookFreePlan() {
         href="/signup"
         className="mt-5 rounded-lg bg-cyan px-4 py-2 text-center text-sm font-semibold text-white hover:bg-cyan-dark"
       >
-        Continue with Free
+        {t("auth.continueFree")}
       </Link>
     );
   }
@@ -95,13 +97,13 @@ export default function BookFreePlan() {
     return (
       <div className="mt-5">
         <p className="rounded-lg bg-emerald-50 px-4 py-2 text-center text-sm font-semibold text-emerald-700">
-          ✓ {planName ? `${planName} plan` : "Plan"} active
+          ✓ {planName ? t("auth.planActiveNamed", { plan: planName }) : t("auth.planActiveGeneric")}
         </p>
         <Link
           href="/dashboard"
           className="mt-2 block rounded-lg bg-navy px-4 py-2 text-center text-sm font-semibold text-white hover:bg-navyDark"
         >
-          Go to dashboard →
+          {t("auth.goToDashboard")}
         </Link>
       </div>
     );
@@ -114,10 +116,10 @@ export default function BookFreePlan() {
         disabled={busy}
         className="w-full rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
       >
-        {busy ? "Booking…" : "Continue with Free"}
+        {busy ? t("auth.bookingBusy") : t("auth.continueFree")}
       </button>
       {error && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-      <p className="mt-2 text-center text-xs text-slate-500">৳0 — no payment needed, active right away.</p>
+      <p className="mt-2 text-center text-xs text-slate-500">{t("auth.freeNoPayment")}</p>
     </div>
   );
 }

@@ -336,7 +336,17 @@ export default function ImageToMotionStudio() {
     setPlaying(true);
     const tick = (now: number) => {
       const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
-      drawPreview(t);
+      try {
+        drawPreview(t);
+      } catch (err) {
+        // A draw error used to kill the preview loop silently, leaving a
+        // frozen preview with no message. Stop the loop and say so.
+        stopLoop();
+        setStageError(
+          `Preview stopped — the motion could not be drawn (${err instanceof Error ? err.message : "unknown error"}). Press Play preview to try again, or Start Render to make the video.`
+        );
+        return;
+      }
       setProgress(t);
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -1171,6 +1181,11 @@ export default function ImageToMotionStudio() {
               </div>
               <span className="text-xs text-slate-400">{duration}s</span>
             </div>
+            {stage === "previewing" && (
+              <p className="mt-2 text-xs font-semibold text-emerald-300">
+                Preview ready — press Start Render to make the video.
+              </p>
+            )}
           </section>
 
           <section className="rounded-xl border border-slate-800 bg-[#101827] p-4">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
+import { useLanguage } from "@/lib/language";
 import PasswordField from "@/components/PasswordField";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL, RECOVERY_EMAIL } from "@/lib/site";
@@ -22,6 +23,7 @@ import { OWNER_EMAIL, RECOVERY_EMAIL } from "@/lib/site";
  * for, not cryptographic two-factor authentication.
  */
 export default function ResetPasswordPage() {
+  const { t } = useLanguage();
   const [status, setStatus] = useState<"checking" | "ready" | "invalid" | "done">("checking");
   const [accountEmail, setAccountEmail] = useState("");
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -83,23 +85,23 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("auth.passwordTooShort"));
       return;
     }
     if (password !== confirmPassword) {
-      setError("The two passwords do not match.");
+      setError(t("auth.passwordsNoMatch"));
       return;
     }
     if (
       needsRecoveryEmail &&
       recoveryEmail.trim().toLowerCase() !== RECOVERY_EMAIL.toLowerCase()
     ) {
-      setError("The recovery email does not match. Check the email and try again.");
+      setError(t("auth.recoveryEmailNoMatch"));
       return;
     }
     const supabase = getSupabase();
     if (!supabase) {
-      setError("Password reset setup is still in progress — please try again very soon.");
+      setError(t("auth.forgotSetupError"));
       return;
     }
     setBusy(true);
@@ -115,44 +117,44 @@ export default function ResetPasswordPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Reset password" title="Set a new password" description="Choose a new password for your account." />
+        <SectionHeading align="left" eyebrow={t("auth.resetEyebrow")} title={t("auth.resetTitle")} description={t("auth.resetDesc")} />
         {!isSupabaseConfigured() && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Accounts are being set up right now. Password reset will open as soon as setup finishes.</p>
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("auth.setupForgot")}</p>
         )}
         {status === "checking" && (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm text-slate-600">Checking your reset link…</p>
+            <p className="text-sm text-slate-600">{t("auth.checkingLink")}</p>
           </div>
         )}
         {status === "invalid" && (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">This reset link is invalid or has expired.</p>
-            <p className="mt-2 text-sm text-slate-600">Reset links work once and expire after a while. Request a new one and try again.</p>
-            <p className="mt-3 text-sm text-slate-600"><Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">Request a new reset link →</Link></p>
+            <p className="text-sm font-semibold text-navy">{t("auth.invalidLinkTitle")}</p>
+            <p className="mt-2 text-sm text-slate-600">{t("auth.invalidLinkDesc")}</p>
+            <p className="mt-3 text-sm text-slate-600"><Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">{t("auth.requestNewLink")}</Link></p>
           </div>
         )}
         {status === "done" && (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Password changed ✓</p>
-            <p className="mt-2 text-sm text-slate-600">Your new password is set. Log in with it now.</p>
-            <p className="mt-3 text-sm text-slate-600"><Link className="font-semibold text-cyan-dark hover:underline" href="/login">Log in →</Link></p>
+            <p className="text-sm font-semibold text-navy">{t("auth.passwordChanged")}</p>
+            <p className="mt-2 text-sm text-slate-600">{t("auth.passwordChangedDesc")}</p>
+            <p className="mt-3 text-sm text-slate-600"><Link className="font-semibold text-cyan-dark hover:underline" href="/login">{t("auth.loginLink")}</Link></p>
           </div>
         )}
         {status === "ready" && (
           <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm text-slate-600">Resetting the password for <span className="font-semibold text-slate">{accountEmail}</span>.</p>
+            <p className="text-sm text-slate-600">{t("auth.resettingFor", { email: accountEmail })}</p>
             {needsRecoveryEmail && (
               <>
-                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="reset-recovery-email">Recovery email</label>
-                <input id="reset-recovery-email" type="email" required value={recoveryEmail} onChange={(e) => setRecoveryEmail(e.target.value)} placeholder="Your recovery email" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-                <p className="mt-2 text-xs text-slate-500">For the owner account, enter the recovery email as a second check.</p>
+                <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="reset-recovery-email">{t("auth.recoveryEmailLabel")}</label>
+                <input id="reset-recovery-email" type="email" required value={recoveryEmail} onChange={(e) => setRecoveryEmail(e.target.value)} placeholder={t("auth.recoveryEmailPlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+                <p className="mt-2 text-xs text-slate-500">{t("auth.recoveryEmailHelp")}</p>
               </>
             )}
-            <PasswordField id="reset-password" label="New password" value={password} onChange={setPassword} placeholder="At least 6 characters" minLength={6} wrapperClassName="mt-4" />
-            <PasswordField id="reset-confirm-password" label="Confirm new password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat the new password" minLength={6} wrapperClassName="mt-4" />
+            <PasswordField id="reset-password" label={t("auth.newPasswordLabel")} value={password} onChange={setPassword} placeholder={t("auth.passwordSignupPlaceholder")} minLength={6} wrapperClassName="mt-4" />
+            <PasswordField id="reset-confirm-password" label={t("auth.confirmPasswordLabel")} value={confirmPassword} onChange={setConfirmPassword} placeholder={t("auth.confirmPasswordPlaceholder")} minLength={6} wrapperClassName="mt-4" />
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-              {busy ? "Saving…" : "Set new password"}
+              {busy ? t("auth.savingBusy") : t("auth.setNewPassword")}
             </button>
           </form>
         )}

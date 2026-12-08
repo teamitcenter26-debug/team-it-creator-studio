@@ -9,6 +9,7 @@ import ReferralSection from "@/components/ReferralSection";
 import DashboardPaidClasses from "@/components/DashboardPaidClasses";
 import SetPasswordForm from "@/components/SetPasswordForm";
 import { getSupabase, type Profile } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 
@@ -35,6 +36,7 @@ import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isP
  * here stays a read-only display.
  */
 export default function DashboardPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [state, setState] = useState<"loading" | "locked" | "open">("loading");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -151,7 +153,7 @@ export default function DashboardPage() {
   if (state === "loading") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Checking your account…</p>
+        <p className="text-sm text-slate-600">{t("dash.checkingAccount")}</p>
       </section>
     );
   }
@@ -160,13 +162,13 @@ export default function DashboardPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Dashboard" title="Your plan is not active" description="You are signed in, but you do not have an active plan — so you cannot enter yet." />
+          <SectionHeading align="left" eyebrow={t("dash.eyebrow")} title={t("dash.lockedTitle")} description={t("dash.lockedDesc")} />
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm text-slate-600">Signed in as <strong className="text-navy">{email}</strong>.</p>
-            <p className="mt-2 text-sm text-slate-600">Buy a plan to unlock your dashboard and the contributor tools.</p>
-            <p className="mt-2 text-sm text-slate-600">Or book the Contributor Free Plan (৳0) — no payment needed: <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">see plans →</Link></p>
-            <p className="mt-4 text-sm font-semibold text-navy">Your plan is not active yet — buy a plan to unlock the panel.</p>
-            <button type="button" onClick={logout} className="mt-3 block text-sm font-semibold text-slate-600 hover:underline">Log out</button>
+            <p className="text-sm text-slate-600">{t("dash.signedInAsBefore")}<strong className="text-navy">{email}</strong>{t("dash.signedInAsAfter")}</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.buyPlanUnlock")}</p>
+            <p className="mt-2 text-sm text-slate-600">{t("dash.bookFreePlan")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("dash.seePlans")}</Link></p>
+            <p className="mt-4 text-sm font-semibold text-navy">{t("dash.planNotActiveYet")}</p>
+            <button type="button" onClick={logout} className="mt-3 block text-sm font-semibold text-slate-600 hover:underline">{t("dash.logout")}</button>
           </div>
         </div>
       </section>
@@ -181,46 +183,52 @@ export default function DashboardPage() {
   /** Countdown for paid users: days/hours left until plan_expires_at. Null for Free / expired / no expiry. */
   const planTimeLeft = !isFree ? getPlanTimeLeft(profile?.plan_expires_at, nowMs) : null;
   const isOwner = email.toLowerCase() === OWNER_EMAIL.toLowerCase();
-  const planLabel = isFree ? "Contributor Free Plan — ৳0" : profile?.plan || "Active plan";
+  const planLabel = isFree ? "Contributor Free Plan — ৳0" : profile?.plan || t("dash.activePlan");
 
   return (
     <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
       <div>
-        <SectionHeading align="left" eyebrow="Dashboard" title={`Welcome${profile?.full_name ? `, ${profile.full_name}` : ""}`} description={`Signed in as ${email}. Your plan is active — ${planLabel}.`} />
+        <SectionHeading align="left" eyebrow={t("dash.eyebrow")} title={profile?.full_name ? t("dash.welcomeName", { name: profile.full_name }) : t("dash.welcome")} description={t("dash.welcomeDesc", { email, plan: planLabel })} />
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-          <p className="text-sm font-semibold text-navy">Plan: {planLabel}</p>
+          <p className="text-sm font-semibold text-navy">{t("dash.planLabel", { plan: planLabel })}</p>
           {isFree && (
-            <p className="text-sm text-slate-600">Today: {todayUsage === null ? "—" : todayUsage} / 50 metadata generations</p>
+            <p className="text-sm text-slate-600">{t("dash.todayMetadata", { used: todayUsage === null ? "—" : todayUsage })}</p>
           )}
           {isFree && (
-            <p className="text-sm text-slate-600">Free upscales used today: {todayUpscales === null ? "—" : todayUpscales} / 50</p>
+            <p className="text-sm text-slate-600">{t("dash.freeUpscalesToday", { used: todayUpscales === null ? "—" : todayUpscales })}</p>
           )}
           {isFree && !isOwner && (
-            <p className="text-sm text-slate-600">Video Studio — paid plans only</p>
+            <p className="text-sm text-slate-600">{t("dash.videoPaidOnly")}</p>
           )}
           {(!isFree || isOwner) && (
-            <p className="text-sm text-slate-600">Unlimited videos</p>
+            <p className="text-sm text-slate-600">{t("dash.unlimitedVideos")}</p>
           )}
           {!isFree && profile?.plan_expires_at && (
-            <p className="text-sm text-slate-600">Paid until {formatPaidUntil(profile.plan_expires_at)}</p>
+            <p className="text-sm text-slate-600">{t("dash.paidUntil", { date: formatPaidUntil(profile.plan_expires_at) })}</p>
           )}
           {planTimeLeft && (
             <p
               className={`text-sm font-semibold ${planTimeLeft.days <= 3 ? "text-red-600" : planTimeLeft.days <= 7 ? "text-amber-600" : "text-slate-600"}`}
             >
-              {planTimeLeft.text}
+              {planTimeLeft.days > 0
+                ? planTimeLeft.days === 1
+                  ? t("dash.planDayLeft", { days: planTimeLeft.days })
+                  : t("dash.planDaysLeft", { days: planTimeLeft.days })
+                : planTimeLeft.hours === 1
+                  ? t("dash.planHourLeft", { hours: planTimeLeft.hours })
+                  : t("dash.planHoursLeft", { hours: planTimeLeft.hours })}
             </p>
           )}
           {planTimeLeft && planTimeLeft.days <= 7 && (
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">
-              Renew your plan →
+              {t("dash.renewPlan")}
             </Link>
           )}
           {expiredPaid && (
-            <p className="text-sm text-slate-600">Your {profile?.plan} plan expired on {formatPaidUntil(profile?.plan_expires_at)} — you are on the Free Plan now.</p>
+            <p className="text-sm text-slate-600">{t("dash.planExpired", { plan: profile?.plan ?? "", date: formatPaidUntil(profile?.plan_expires_at) })}</p>
           )}
           {isFree && (
-            <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">Upgrade to a paid plan →</Link>
+            <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">{t("dash.upgradePaid")}</Link>
           )}
         </div>
         {/* Image Upscaler download card removed (owner, 2026-12-07): the top nav already has an Image Upscaler button — the dashboard copy was a duplicate. The download itself still lives at /image-upscaler. */}

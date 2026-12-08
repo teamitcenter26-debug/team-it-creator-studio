@@ -3,6 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import DownloadCard from "@/components/DownloadCard";
+import { T } from "@/lib/language";
 
 export const metadata: Metadata = { title: "Image Upscaler", description: "The Team IT Creator Studio Image Upscaler for Windows — AI super-resolution on your own computer. Download version 1.1.0 for Windows 10 and 11; log in with your website email and password. Not a vector tool.", alternates: { canonical: "/image-upscaler" }, openGraph: { url: "/image-upscaler", type: "website", siteName: "Team IT Creator Studio", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop Image Upscaler (version 1.1.0) for Windows 10 and 11 — AI super-resolution on your own computer.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Image Upscaler | Team IT Creator Studio", description: "Windows desktop Image Upscaler (version 1.1.0) for Windows 10 and 11 — AI super-resolution on your own computer.", images: ["/team-it-centre-logo.jpg"] } };
 
@@ -10,7 +11,7 @@ export default function ImageUpscalerPage() {
   return (
     <>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Image Upscaler" title="Image Upscaler" description="A separate downloadable Windows desktop application. It runs on your own computer — it is not a web tool, and it is not a vector tool." />
+        <SectionHeading align="left" eyebrow={<T k="upscaler.eyebrow" />} title={<T k="upscaler.title" />} description={<T k="upscaler.description" />} />
 
         <div className="mt-4">
           <PanelWorkspace
@@ -26,15 +27,15 @@ export default function ImageUpscalerPage() {
               </ToolGate>
             </div>
           <div className="p-6">
-            <h2 className="text-2xl font-bold text-navy">Before you download</h2>
+            <h2 className="text-2xl font-bold text-navy"><T k="upscaler.beforeTitle" /></h2>
             <ul className="mt-4 space-y-3 text-slate-600">
-              <li>• You need a Team IT Creator Studio account with an <strong>active plan</strong>. New here? Create an account, then buy a plan.</li>
-              <li>• The Contributor Free Plan includes <strong>50 free image upscales every day</strong>; paid plans are unlimited.</li>
-              <li>• The download is hosted on Google Drive. If the button does not start, check your browser&apos;s download bar or try again.</li>
-              <li>• Windows may show a SmartScreen warning because the app is new and unsigned — click &quot;More info&quot; then &quot;Run anyway&quot;.</li>
-              <li>• Very small or heavily compressed images will stay soft — upscaling cannot invent detail that is not there.</li>
+              <li>• <T k="upscaler.point1Start" /> <strong><T k="upscaler.activePlan" /></strong><T k="upscaler.point1End" /></li>
+              <li>• <T k="upscaler.point2Start" /> <strong><T k="upscaler.freeUpcales" /></strong><T k="upscaler.point2End" /></li>
+              <li>• <T k="upscaler.point3" /></li>
+              <li>• <T k="upscaler.point4" /></li>
+              <li>• <T k="upscaler.point5" /></li>
             </ul>
-            <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><strong>Need help?</strong> Write to us — support is available for contributors with an active plan.</p>
+            <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><strong><T k="upscaler.needHelp" /></strong> <T k="upscaler.helpText" /></p>
           </div>
           </PanelWorkspace>
         </div>

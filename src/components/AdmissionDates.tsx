@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -36,11 +37,12 @@ export function useAdmissionText() {
 
 /** The two hero pills on /admission: "ভর্তি: …" and "ক্লাস শুরু: …". */
 export function AdmissionHeroPills() {
+  const { t } = useLanguage();
   const { dates, classStart } = useAdmissionText();
   return (
     <>
-      <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">ভর্তি: {dates}</span>
-      <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">ক্লাস শুরু: {classStart}</span>
+      <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">{t("admission.pillAdmission", { value: dates })}</span>
+      <span className="rounded-full border border-white/40 px-4 py-2 text-sm font-semibold">{t("admission.pillClassStart", { value: classStart })}</span>
     </>
   );
 }
@@ -48,12 +50,13 @@ export function AdmissionHeroPills() {
 /** The key-facts grid on /admission — the two date facts follow the
  *  stored text; the other two facts never change. */
 export function AdmissionFacts() {
+  const { t } = useLanguage();
   const { dates, classStart } = useAdmissionText();
   const facts = [
-    { label: "ভর্তি চলবে", value: dates },
-    { label: "ক্লাস শুরু", value: classStart },
-    { label: "মোট ক্লাস", value: "১৬টি ক্লাস" },
-    { label: "ভর্তি ফি", value: "৳৩,০০০ এককালীন" },
+    { label: t("admission.factAdmission"), value: dates },
+    { label: t("admission.factClassStart"), value: classStart },
+    { label: t("admission.factTotalClasses"), value: t("admission.totalClassesValue") },
+    { label: t("admission.factFee"), value: t("admission.feeValue") },
   ];
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -69,20 +72,14 @@ export function AdmissionFacts() {
 
 /** Closing line on /admission. */
 export function AdmissionClosingLine() {
+  const { t } = useLanguage();
   const { dates, classStart } = useAdmissionText();
-  return (
-    <>
-      ভর্তি চলবে {dates}। ক্লাস শুরু {classStart} থেকে।
-    </>
-  );
+  return <>{t("admission.closingLine", { dates, classStart })}</>;
 }
 
 /** Hero line on /admission/apply. */
 export function AdmissionApplyHeroLine() {
+  const { t } = useLanguage();
   const { dates, classStart } = useAdmissionText();
-  return (
-    <>
-      Microstock Contributor Training — ভর্তি চলবে {dates}। ক্লাস শুরু {classStart} থেকে।
-    </>
-  );
+  return <>{t("admission.applyHeroLine", { dates, classStart })}</>;
 }

@@ -9,6 +9,7 @@ import PaidClassList from "@/components/PaidClassList";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
+import { T } from "@/lib/language";
 import { FAQS } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -19,18 +20,25 @@ export const metadata: Metadata = {
 };
 
 const HOW_IT_WORKS = [
-  { n: "1", t: "Pick a product", d: "Choose Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar or Prompt Engineering." },
-  { n: "2", t: "Create and review", d: "Prepare your work, check metadata and the IP risk warning, and review every suggestion." },
-  { n: "3", t: "Submit with confidence", d: "Use the reviewed titles, keywords and scripts in your own workflow — you stay in control." },
+  { n: "1", tk: "home.howStep1Title", dk: "home.howStep1Desc" },
+  { n: "2", tk: "home.howStep2Title", dk: "home.howStep2Desc" },
+  { n: "3", tk: "home.howStep3Title", dk: "home.howStep3Desc" },
+];
+
+const BENEFITS = [
+  { tk: "home.benefit1Title", dk: "home.benefit1Desc" },
+  { tk: "home.benefit2Title", dk: "home.benefit2Desc" },
+  { tk: "home.benefit3Title", dk: "home.benefit3Desc" },
+  { tk: "home.benefit4Title", dk: "home.benefit4Desc" },
 ];
 
 export default function HomePage() {
   return (
     <>
       <Hero
-        title="Create faster. Submit smarter."
-        subtitle="Team IT Creator Studio brings video, image upscaling, stock metadata and Vector and Photoshop scripts together for creators and stock contributors — from Team IT Center."
-        primaryHref="/pricing" primaryLabel="See Pricing" secondaryHref="/features" secondaryLabel="Explore Features"
+        title={<T k="home.heroTitle" />}
+        subtitle={<T k="home.heroSubtitle" />}
+        primaryHref="/pricing" primaryLabel={<T k="home.heroPrimary" />} secondaryHref="/features" secondaryLabel={<T k="home.heroSecondary" />}
       />
 
       {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
@@ -39,14 +47,14 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="video-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Video" title="Video Studio" description="Motion video, made approachable. Start from an image or a short prompt, preview the motion style, and export for your stock portfolio." />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ Motion styles for stock video</li><li>✓ Guided, beginner-friendly steps</li><li>✓ Preview before you commit</li></ul>
-            <Link href="/video-studio" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Video Studio →</Link>
+            <SectionHeading align="left" eyebrow={<T k="home.slideVideoEyebrow" />} title="Video Studio" description={<T k="home.videoDesc" />} />
+            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.videoBullet1" /></li><li>✓ <T k="home.videoBullet2" /></li><li>✓ <T k="home.videoBullet3" /></li></ul>
+            <Link href="/video-studio" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.videoLearnMore" /></Link>
           </div>
           <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the Video Studio tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — make a motion video from your image</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.videoWorkingTool" /></p>
             <MotionDemoLazy />
-            <p className="mt-3 text-sm text-slate-600">Motion demo — made with Video Studio. Upload an image, pick a motion style, preview it and export a real video file — in your browser.</p>
+            <p className="mt-3 text-sm text-slate-600"><T k="home.videoMotionCaption" /></p>
           </div>
         </div>
       </section>
@@ -54,9 +62,9 @@ export default function HomePage() {
       {/* Pricing */}
       <section className="bg-white" aria-labelledby="pricing-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Pricing" title="Simple plans" description="Pricing in Bangladeshi Taka (BDT). Payment and sign-up are open." />
+          <SectionHeading eyebrow={<T k="home.pricingEyebrow" />} title={<T k="home.pricingTitle" />} description={<T k="home.pricingDesc" />} />
           <PricingWithStudentCode />
-          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">See full pricing details →</Link></p>
+          <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline"><T k="home.pricingSeeFull" /></Link></p>
         </div>
       </section>
 
@@ -65,11 +73,11 @@ export default function HomePage() {
           approves that student's bKash payment. */}
       <section aria-labelledby="paid-classes-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Paid Classes" title="Learn with video classes" description="Video classes from Team IT Center — pay with bKash, and watch online from home once your payment is approved." />
+          <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
           <div className="mt-10">
             <PaidClassList />
           </div>
-          <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline">See all paid classes →</Link></p>
+          <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
       </section>
 
@@ -77,14 +85,14 @@ export default function HomePage() {
       <section aria-labelledby="image-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" role="img" aria-label="Preview of the Image Upscaler tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — upscale an image in your browser</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.upscaleWorkingTool" /></p>
             <UpscalerDemo />
-            <p className="mt-3 text-sm text-slate-600">Try 2×, 3× or 4× with a before / after preview — and download the PNG. This is not a vector tool.</p>
+            <p className="mt-3 text-sm text-slate-600"><T k="home.upscaleTryCaption" /></p>
           </div>
           <div className="order-1 lg:order-2">
-            <SectionHeading align="left" eyebrow="Image" title="Image Upscaler" description="A separate downloadable Windows desktop application — not a web tool, not a vector tool. Upscale images on your own computer." />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ Runs on Windows, on your PC</li><li>✓ AI upscaling for stock-ready images</li><li>✓ Batch-friendly workflow (planned)</li></ul>
-            <Link href="/image-upscaler" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Image Upscaler →</Link>
+            <SectionHeading align="left" eyebrow={<T k="home.slideImageEyebrow" />} title="Image Upscaler" description={<T k="home.upscaleDesc" />} />
+            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.upscaleBullet1" /></li><li>✓ <T k="home.upscaleBullet2" /></li><li>✓ <T k="home.upscaleBullet3" /></li></ul>
+            <Link href="/image-upscaler" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.upscaleLearnMore" /></Link>
           </div>
         </div>
       </section>
@@ -93,12 +101,12 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="meta-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Metadata" title="Metadata Generator" description="Titles, descriptions and keywords tuned for Adobe Stock, Shutterstock, Freepik and Dreamstime — plus an IP Risk Checker warning for Adobe Stock." />
-            <p className="mt-4 text-sm text-slate-600"><strong>AI disclaimer:</strong> generated metadata is a suggestion only. It never guarantees IP clearance or stock acceptance — you must review every file before submitting.</p>
-            <Link href="/metadata-generator" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Metadata Generator →</Link>
+            <SectionHeading align="left" eyebrow={<T k="home.slideMetaEyebrow" />} title="Metadata Generator" description={<T k="home.metaDesc" />} />
+            <p className="mt-4 text-sm text-slate-600"><strong><T k="home.metaAiStrong" /></strong>{" "}<T k="home.metaAiRest" /></p>
+            <Link href="/metadata-generator" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.metaLearnMore" /></Link>
           </div>
           <div className="space-y-3">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — generate metadata and check IP risk</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.metaWorkingTool" /></p>
             <IpRiskBadge level="green" />
             <IpRiskBadge level="yellow" />
             <IpRiskBadge level="red" />
@@ -109,16 +117,16 @@ export default function HomePage() {
       {/* Script Collection Overview */}
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Scripts" title="Script Collection" description="Useful Vector and Photoshop scripts, each with a description. Download the ZIP, unzip it, and use the .jsx file on your computer." />
-          <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Browse the Script Collection →</Link>
+          <SectionHeading eyebrow={<T k="home.slideScriptsEyebrow" />} title="Script Collection" description={<T k="home.scriptsDesc" />} />
+          <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.scriptsBrowse" /></Link>
         </div>
       </section>
 
       {/* Metadata Remover Overview */}
       <section aria-labelledby="remove-bg-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Metadata Remover" title="Metadata Remover" description="Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept. Works entirely in your browser. Paid plans only." />
-          <Link href="/metadata-remover" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Metadata Remover →</Link>
+          <SectionHeading eyebrow="Metadata Remover" title="Metadata Remover" description={<T k="home.removerDesc" />} />
+          <Link href="/metadata-remover" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.removerLearnMore" /></Link>
         </div>
       </section>
 
@@ -126,14 +134,14 @@ export default function HomePage() {
       <section className="bg-white" aria-labelledby="calendar-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Calendar" title="Event Calendar" description="A 2026–2030 master event map for stock contributors — plan uploads, spot major commercial peaks, and copy the best keyword stack for every event." />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ 2026–2030 master events with commercial scores</li><li>✓ Filter by region, audience and category</li><li>✓ Copy keywords and download CSV / Word</li></ul>
-            <Link href="/event-calendar" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Event Calendar →</Link>
+            <SectionHeading align="left" eyebrow={<T k="home.slideCalendarEyebrow" />} title="Event Calendar" description={<T k="home.calendarDesc" />} />
+            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.calendarBullet1" /></li><li>✓ <T k="home.calendarBullet2" /></li><li>✓ <T k="home.calendarBullet3" /></li></ul>
+            <Link href="/event-calendar" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.calendarLearnMore" /></Link>
           </div>
           <div className="rounded-xl border border-slate-200 bg-bg p-6" aria-label="Preview of the Event Calendar tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — plan seasonal stock uploads</p>
-            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy">2026 — 58 events · Average score 84.</strong></p>
-            <p className="mt-2 text-sm text-slate-600">Pick a year from 2026 to 2030, filter by region, audience and category, and copy the keyword stack for the event you want to shoot.</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.calendarWorkingTool" /></p>
+            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy"><T k="home.calendarStats" /></strong></p>
+            <p className="mt-2 text-sm text-slate-600"><T k="home.calendarPick" /></p>
           </div>
         </div>
       </section>
@@ -142,14 +150,14 @@ export default function HomePage() {
       <section aria-labelledby="prompts-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" aria-label="Preview of the Prompt Engineering tool">
-            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy">Working tool — generate stock image prompts</p>
-            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy">Category Business · Type Photo · 6 prompts.</strong></p>
-            <p className="mt-2 text-sm text-slate-600">Pick a category and type, set style, lighting and camera angle, then generate ready-to-use prompts — export CSV or TXT, no API key needed.</p>
+            <p className="rounded-md bg-cyan/10 px-3 py-2 text-xs font-medium text-navy"><T k="home.promptsWorkingTool" /></p>
+            <p className="mt-4 text-sm text-slate-600"><strong className="text-navy"><T k="home.promptsStats" /></strong></p>
+            <p className="mt-2 text-sm text-slate-600"><T k="home.promptsPick" /></p>
           </div>
           <div className="order-1 lg:order-2">
-            <SectionHeading align="left" eyebrow="Prompts" title="Prompt Engineering" description="Generate stock image prompts with the local prompt engine: pick a category and type, set style, lighting and camera angle, and generate ready-to-use prompts. No API key needed." />
-            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ 19 categories, 7 types and full style controls</li><li>✓ 6 prompts at a time, ready to copy</li><li>✓ Export CSV or TXT — no API key needed</li></ul>
-            <Link href="/prompt-engineering" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white">Learn more about Prompt Engineering →</Link>
+            <SectionHeading align="left" eyebrow={<T k="home.slidePromptsEyebrow" />} title="Prompt Engineering" description={<T k="home.promptsDesc" />} />
+            <ul className="mt-6 space-y-2 text-sm text-slate-600"><li>✓ <T k="home.promptsBullet1" /></li><li>✓ <T k="home.promptsBullet2" /></li><li>✓ <T k="home.promptsBullet3" /></li></ul>
+            <Link href="/prompt-engineering" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.promptsLearnMore" /></Link>
           </div>
         </div>
       </section>
@@ -157,15 +165,10 @@ export default function HomePage() {
       {/* Benefits */}
       <section className="bg-white" aria-labelledby="benefits-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Benefits" title="Why creators choose the Studio" />
+          <SectionHeading eyebrow={<T k="home.benefitsEyebrow" />} title={<T k="home.benefitsTitle" />} />
           <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { t: "Built for stock", d: "Every product is shaped around stock contributor workflows." },
-              { t: "Clear warnings", d: "The IP Risk Checker flags concerns early — never as a guarantee." },
-              { t: "Simple and fast", d: "Clean, mobile-first pages that stay light on an 8 GB PC." },
-              { t: "From Team IT Center", d: "Made by a training center that teaches creators every day." },
-            ].map((b) => (
-              <article key={b.t} className="rounded-xl border border-slate-200 bg-bg p-6"><h3 className="font-semibold text-navy">{b.t}</h3><p className="mt-2 text-sm text-slate-600">{b.d}</p></article>
+            {BENEFITS.map((b) => (
+              <article key={b.tk} className="rounded-xl border border-slate-200 bg-bg p-6"><h3 className="font-semibold text-navy"><T k={b.tk} /></h3><p className="mt-2 text-sm text-slate-600"><T k={b.dk} /></p></article>
             ))}
           </div>
         </div>
@@ -174,10 +177,10 @@ export default function HomePage() {
       {/* How It Works */}
       <section aria-labelledby="how-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="How it works" title="Three simple steps" />
+          <SectionHeading eyebrow={<T k="home.howEyebrow" />} title={<T k="home.howTitle" />} />
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {HOW_IT_WORKS.map((s) => (
-              <article key={s.n} className="rounded-xl border border-slate-200 bg-white p-6"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">{s.n}</span><h3 className="mt-4 font-semibold text-navy">{s.t}</h3><p className="mt-2 text-sm text-slate-600">{s.d}</p></article>
+              <article key={s.n} className="rounded-xl border border-slate-200 bg-white p-6"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan text-lg font-bold text-white">{s.n}</span><h3 className="mt-4 font-semibold text-navy"><T k={s.tk} /></h3><p className="mt-2 text-sm text-slate-600"><T k={s.dk} /></p></article>
             ))}
           </div>
         </div>
@@ -186,9 +189,9 @@ export default function HomePage() {
       {/* FAQ */}
       <section aria-labelledby="faq-title">
         <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="FAQ" title="Frequently asked questions" />
-          <div className="mt-8"><FaqAccordion items={FAQS.slice(0, 5)} /></div>
-          <p className="mt-6 text-center text-sm"><Link href="/faq" className="font-semibold text-cyan-dark hover:underline">See all FAQs →</Link></p>
+          <SectionHeading eyebrow={<T k="faq.eyebrow" />} title={<T k="faq.title" />} />
+          <div className="mt-8"><FaqAccordion items={FAQS.slice(0, 5)} i18nPrefix="faq" /></div>
+          <p className="mt-6 text-center text-sm"><Link href="/faq" className="font-semibold text-cyan-dark hover:underline"><T k="home.faqSeeAll" /></Link></p>
         </div>
       </section>
 

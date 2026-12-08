@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getSupabase, type ClassAccess, type ClassPayment, type PaidClass } from "@/lib/supabase/client";
+import { useLanguage } from "@/lib/language";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
@@ -21,6 +22,7 @@ function isMissingTableError(message: string): boolean {
  * from the class page with only a signed-in account.
  */
 export default function DashboardPaidClasses({ userId }: { userId: string }) {
+  const { t } = useLanguage();
   const [classes, setClasses] = useState<PaidClass[] | null>(null);
   const [grants, setGrants] = useState<Set<string>>(new Set());
   const [pendingPayments, setPendingPayments] = useState<Set<string>>(new Set());
@@ -62,9 +64,9 @@ export default function DashboardPaidClasses({ userId }: { userId: string }) {
 
   return (
     <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-bold text-navy">Paid Classes</h2>
+      <h2 className="text-lg font-bold text-navy">{t("dash.paidClassesTitle")}</h2>
       <p className="mt-1 text-sm text-slate-600">
-        Video classes from Team IT Center. Pay with bKash on the class page — the class unlocks here after the owner approves your payment.
+        {t("dash.paidClassesDesc")}
       </p>
       <div className="mt-4 space-y-3">
         {classes.map((c) => {
@@ -75,19 +77,19 @@ export default function DashboardPaidClasses({ userId }: { userId: string }) {
               <div>
                 <p className="font-semibold text-navy">{c.title}</p>
                 <p className="text-sm text-slate-600">
-                  ৳{c.price_bdt.toLocaleString("en-US")} · {c.video_count} video{c.video_count === 1 ? "" : "s"}
+                  ৳{c.price_bdt.toLocaleString("en-US")} · {c.video_count === 1 ? t("dash.classVideo", { count: c.video_count }) : t("dash.classVideos", { count: c.video_count })}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 {unlocked ? (
-                  <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">Unlocked ✓</span>
+                  <span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">{t("dash.unlocked")}</span>
                 ) : pending ? (
-                  <span className="rounded-full bg-yellow-100 px-2.5 py-1 text-xs font-semibold text-yellow-800">Payment pending</span>
+                  <span className="rounded-full bg-yellow-100 px-2.5 py-1 text-xs font-semibold text-yellow-800">{t("dash.paymentPending")}</span>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">🔒 Locked</span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{t("dash.lockedBadge")}</span>
                 )}
                 <Link href={`/paid-classes/${c.id}`} className="text-sm font-semibold text-cyan-dark hover:underline">
-                  {unlocked ? "Watch →" : "View class →"}
+                  {unlocked ? t("dash.watch") : t("dash.viewClass")}
                 </Link>
               </div>
             </div>

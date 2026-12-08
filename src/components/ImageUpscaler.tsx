@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { DESKTOP_APP_DOWNLOAD_URL } from "./DownloadCard";
 import { useUpscaleDailyQuota } from "@/lib/upscaleQuota";
+import { useLanguage } from "@/lib/language";
 
 const FACTORS = [2, 3, 4];
 const MAX_SIDE = 8000;
@@ -38,6 +39,7 @@ export default function ImageUpscaler() {
   // check_upscale_use / record_upscale_use RPCs (same counter the
   // Windows desktop app uses). The gate runs in gatedUpscale below,
   // so every upscale path (file, sample, button) is counted once.
+  const { t } = useLanguage();
   const quota = useUpscaleDailyQuota();
 
   const sharpenCanvas = (canvas: HTMLCanvasElement) => {
@@ -77,7 +79,7 @@ export default function ImageUpscaler() {
     const nw = ow * f;
     const nh = oh * f;
     if (nw > MAX_SIDE || nh > MAX_SIDE || nw * nh > 64_000_000) {
-      setError(`That image is too large to upscale ${f}× in the browser (over ${MAX_SIDE}px on a side). Try a smaller factor or a smaller image.`);
+      setError(t("upscaler.errTooLarge", { f, max: MAX_SIDE }));
       return false;
     }
     setError("");
@@ -115,13 +117,13 @@ export default function ImageUpscaler() {
    */
   const gatedUpscale = useCallback(async (img: HTMLImageElement, f: number, doSharpen: boolean) => {
     if (!quota.planKnown) {
-      setError("Checking your plan — please wait a moment, then try again.");
+      setError(t("upscaler.errPlan"));
       return;
     }
     if (quota.isFree && quota.userId) {
       const check = await quota.checkLimit();
       if (!check.allowed) {
-        setError(`You have reached today's limit of ${check.limit} free image upscales. It resets tomorrow — or upgrade to a paid plan for unlimited upscales.`);
+        setError(t("upscaler.errLimit", { limit: check.limit }));
         return;
       }
     }
@@ -138,14 +140,14 @@ export default function ImageUpscaler() {
       setDownloadName(name.replace(/\.[^.]+$/, "") + `-upscaled-${factor}x.png`);
       void gatedUpscale(img, factor, sharpen);
     };
-    img.onerror = () => setError("That image could not be read. Please try a JPG or PNG file.");
+    img.onerror = () => setError(t("upscaler.errUnreadable"));
     img.src = src;
   }, [factor, gatedUpscale, sharpen]);
 
   const onFile = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file (JPG or PNG).");
+      setError(t("upscaler.errNotImage"));
       return;
     }
     loadImage(URL.createObjectURL(file), file.name);
@@ -190,7 +192,7 @@ export default function ImageUpscaler() {
     const img = imgRef.current;
     if (!up || !img) return;
     up.toBlob((blob) => {
-      if (!blob) { setError("Could not prepare the download. Please try again."); return; }
+      if (!blob) { setError(t("upscaler.errDownload")); return; }
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
       setDownloadUrl(URL.createObjectURL(blob));
     }, "image/png");
@@ -199,44 +201,44 @@ export default function ImageUpscaler() {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-bg px-4 py-3">
-        <p className="text-sm font-semibold text-navy">Image Upscaler — enlarge your image, right here</p>
-        <p className="mt-1 text-xs text-slate-500">Runs entirely in your browser. Your image is never uploaded. This is high-quality resampling plus sharpening — not AI super-resolution. The Windows desktop app with AI upscaling is available below — Download for Windows, version 1.1.0.</p>
+        <p className="text-sm font-semibold text-navy">{t("upscaler.toolTitle")}</p>
+        <p className="mt-1 text-xs text-slate-500">{t("upscaler.desc")}</p>
       </div>
 
       <div className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <label className="cursor-pointer rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">
-            Choose an image
+            {t("upscaler.chooseImage")}
             <input type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
           <button type="button" onClick={useSample} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
-            Use a sample image
+            {t("upscaler.useSample")}
           </button>
-          {hasImage && <span className="text-xs text-slate-500">Loaded: {imageName}</span>}
+          {hasImage && <span className="text-xs text-slate-500">{t("upscaler.loaded", { name: imageName })}</span>}
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-sm font-semibold text-navy">Before {origSize && <span className="font-normal text-slate-500">· {origSize}</span>}</p>
+            <p className="text-sm font-semibold text-navy">{t("upscaler.before")} {origSize && <span className="font-normal text-slate-500">· {origSize}</span>}</p>
             <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-              <canvas ref={origCanvasRef} className="block h-auto w-full" aria-label="Original image preview" />
+              <canvas ref={origCanvasRef} className="block h-auto w-full" aria-label={t("upscaler.origPreview")} />
             </div>
           </div>
           <div>
-            <p className="text-sm font-semibold text-navy">After — upscaled {newSize && <span className="font-normal text-slate-500">· {newSize}</span>}</p>
+            <p className="text-sm font-semibold text-navy">{t("upscaler.after")} {newSize && <span className="font-normal text-slate-500">· {newSize}</span>}</p>
             <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-              <canvas ref={upCanvasRef} className="block h-auto w-full" aria-label="Upscaled image preview" />
+              <canvas ref={upCanvasRef} className="block h-auto w-full" aria-label={t("upscaler.upPreview")} />
             </div>
           </div>
         </div>
-        {!hasImage && <p className="mt-2 text-sm text-slate-600">Choose an image, or try the sample, to see the before / after preview here.</p>}
+        {!hasImage && <p className="mt-2 text-sm text-slate-600">{t("upscaler.emptyPreview")}</p>}
 
         <div className="mt-4">
-          <p className="text-sm font-semibold text-navy">Upscale size</p>
+          <p className="text-sm font-semibold text-navy">{t("upscaler.sizeTitle")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {FACTORS.map((f) => (
               <button key={f} type="button" onClick={() => setFactor(f)} aria-pressed={factor === f} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${factor === f ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}>
-                {f}× bigger
+                {t("upscaler.factor", { n: f })}
               </button>
             ))}
           </div>
@@ -244,42 +246,42 @@ export default function ImageUpscaler() {
 
         <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={sharpen} onChange={(e) => setSharpen(e.target.checked)} className="h-4 w-4 accent-[#08276a]" />
-          Sharpen after upscaling (crisper edges)
+          {t("upscaler.sharpen")}
         </label>
 
         {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
 
         {quota.isFree && quota.planKnown && (
           <p className="mt-3 text-xs text-slate-500">
-            Free plan — today: {quota.used === null ? "—" : quota.used} / {quota.limit} upscales
-            {quota.used !== null && quota.used >= quota.limit ? " — limit reached, resets tomorrow." : ""}
+            {t("upscaler.quota", { used: quota.used === null ? "—" : quota.used, limit: quota.limit })}
+            {quota.used !== null && quota.used >= quota.limit ? t("upscaler.quotaReached") : ""}
           </p>
         )}
 
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={applySettings} disabled={!hasImage || busy || !quota.planKnown} className="rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-            {busy ? "Upscaling…" : "Upscale image"}
+            {busy ? t("upscaler.upscalingBtn") : t("upscaler.upscaleBtn")}
           </button>
           <button type="button" onClick={download} disabled={!hasImage} className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-            Prepare PNG download
+            {t("upscaler.prepareBtn")}
           </button>
           {downloadUrl && (
             <a href={downloadUrl} download={downloadName} className="rounded-lg border border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-              Download upscaled PNG ↓
+              {t("upscaler.downloadBtn")}
             </a>
           )}
         </div>
-        <p className="mt-3 text-xs text-slate-500">Tip: upscaling cannot add detail that was never in the photo — it enlarges cleanly for print and stock use. Check the downloaded file before you submit it anywhere.</p>
+        <p className="mt-3 text-xs text-slate-500">{t("upscaler.tip")}</p>
 
         {/* Windows desktop app — Download for Windows (owner, 2026-12-06):
             every contributor can download it whenever they want, Free
             plan included. The app itself enforces sign-in and plan
             limits after install. */}
         <div className="mt-6 rounded-xl border border-navy/20 bg-bg p-4">
-          <p className="text-sm font-semibold text-navy">Want the full desktop app?</p>
-          <p className="mt-1 text-xs text-slate-600">Version 1.1.0 for Windows 10 and 11 (64-bit). About 146 MB. AI upscaling up to 16×, batch folders, and automatic saving — log in inside the app with the same email and password you use here.</p>
+          <p className="text-sm font-semibold text-navy">{t("upscaler.desktopTitle")}</p>
+          <p className="mt-1 text-xs text-slate-600">{t("upscaler.desktopDesc")}</p>
           <a href={DESKTOP_APP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:opacity-90">
-            Download for Windows
+            {t("upscaler.downloadWindows")}
           </a>
         </div>
       </div>

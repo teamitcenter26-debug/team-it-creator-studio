@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
+import { useLanguage } from "@/lib/language";
 import { getSupabase, isSupabaseConfigured, type Payment } from "@/lib/supabase/client";
 import { BKASH_PERSONAL_NUMBER, PRICING_PLANS, type PricingPlan } from "@/lib/site";
 
@@ -21,6 +22,7 @@ function isMissingTableError(message: string): boolean {
  * account activated. No gateway, no card, no automatic charge.
  */
 export default function PayPage() {
+  const { t, lang } = useLanguage();
   const [plan, setPlan] = useState<PricingPlan | null | undefined>(undefined);
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -59,7 +61,7 @@ export default function PayPage() {
         if (error) {
           // Most likely supabase-discount-codes.sql has not been run yet.
           setCodeValid(false);
-          setCodeMessage("Student codes are not set up yet — full price applies.");
+          setCodeMessage(t("pay.codeNotSetup"));
           return;
         }
         const row = Array.isArray(data) ? data[0] : data;
@@ -69,7 +71,7 @@ export default function PayPage() {
           setCodeMessage("");
         } else {
           setCodeValid(false);
-          setCodeMessage("That student code is not valid or has already been used — full price applies.");
+          setCodeMessage(t("pay.codeInvalid"));
         }
       });
     }
@@ -119,12 +121,12 @@ export default function PayPage() {
     if (!supabase || !user || !plan) return;
     const sender = senderNumber.replace(/[\s-]/g, "");
     if (!/^01[3-9]\d{8}$/.test(sender)) {
-      setError("Enter your 11-digit bKash number, for example 017XXXXXXXX.");
+      setError(t("pay.senderInvalid"));
       return;
     }
     const trx = trxId.trim();
     if (trx.length < 6) {
-      setError("Enter your bKash Transaction ID (TrxID) from the payment message.");
+      setError(t("pay.trxInvalid"));
       return;
     }
     setBusy(true);
@@ -139,8 +141,8 @@ export default function PayPage() {
       if (claimError || claimed !== true) {
         setBusy(false);
         setCodeValid(false);
-        setCodeMessage("This student code was just used — full price applies. Send the full amount below.");
-        setError("This student code has already been used. The price below is now the full price — send that amount instead.");
+        setCodeMessage(t("pay.codeJustUsed"));
+        setError(t("pay.codeUsedError"));
         return;
       }
       discountCode = codeParam;
@@ -174,7 +176,7 @@ export default function PayPage() {
   if (plan === undefined || !authChecked) {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <p className="text-sm text-slate-600">Loading…</p>
+        <p className="text-sm text-slate-600">{t("pay.loading")}</p>
       </section>
     );
   }
@@ -183,7 +185,7 @@ export default function PayPage() {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md">
-          <SectionHeading align="left" eyebrow="Pay" title="Choose a plan first" description="Pick a plan on the pricing page, then come back here to pay." />
+          <SectionHeading align="left" eyebrow={t("pay.chooseEyebrow")} title={t("pay.chooseTitle")} description={t("pay.chooseDesc")} />
           <div className="mt-6 space-y-2">
             {PRICING_PLANS.map((p) => (
               <Link key={p.name} href={`/pay?plan=${encodeURIComponent(p.name)}`} className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-navy">
@@ -212,10 +214,10 @@ export default function PayPage() {
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
-        <SectionHeading align="left" eyebrow="Pay with bKash" title={`Pay for ${plan.name}`} description={`Send BDT ${amountDue.toLocaleString("en-US")} via bKash Send Money, then submit your transaction details below.`} />
+        <SectionHeading align="left" eyebrow={t("pay.eyebrow")} title={t("pay.title", { plan: plan.name })} description={t("pay.desc", { amount: amountDue.toLocaleString("en-US") })} />
         {codeValid && codePercent > 0 && (
           <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
-            {codePercent}% off with student code {codeParam} — send BDT {amountDue.toLocaleString("en-US")} instead of BDT {plan.priceBdt.toLocaleString("en-US")}.
+            {t("pay.discountApplied", { percent: codePercent, code: codeParam, due: amountDue.toLocaleString("en-US"), full: plan.priceBdt.toLocaleString("en-US") })}
           </p>
         )}
         {codeParam && codeValid === false && codeMessage && (
@@ -223,80 +225,95 @@ export default function PayPage() {
         )}
         {!codeParam && (
           <p className="mt-4 rounded-md bg-white px-4 py-3 text-sm font-medium text-slate-600 ring-1 ring-slate-200">
-            Took the Team IT Center Admission &amp; Scholarship Exam? Admission-exam students get 50% off one paid plan with their student code — enter it in the student-code box on the <Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">pricing page</Link> first, then come back here to pay the halved amount.
+            {t("pay.examDiscount1")} <Link href="/pricing" className="font-semibold text-cyan-dark hover:underline">{t("pay.pricingPageLink")}</Link> {t("pay.examDiscount2")}
           </p>
         )}
         {!isSupabaseConfigured() && (
-          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">Payment setup is still in progress — please try again very soon.</p>
+          <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("pay.setupInProgress")}</p>
         )}
 
         {submitted ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Payment submitted ✓</p>
+            <p className="text-sm font-semibold text-navy">{t("pay.submittedTitle")}</p>
             <p className="mt-2 text-sm text-slate-600">
-              We received your {plan.name} payment (BDT {submitted.amount_bdt.toLocaleString("en-US")}, TrxID {submitted.trx_id}
-              {submitted.discount_code ? `, student code ${submitted.discount_code}` : ""}).
-              We will check it and activate your account after approval. You can log in once it is approved.
+              {t("pay.submittedDesc", {
+                plan: plan.name,
+                amount: submitted.amount_bdt.toLocaleString("en-US"),
+                trx: submitted.trx_id,
+                code: submitted.discount_code
+                  ? lang === "bn"
+                    ? `, স্টুডেন্ট কোড ${submitted.discount_code}`
+                    : `, student code ${submitted.discount_code}`
+                  : "",
+              })}
             </p>
-            <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">Back to pricing →</Link>
+            <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("pay.backToPricing")}</Link>
           </div>
         ) : existingPending ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">Payment already submitted</p>
+            <p className="text-sm font-semibold text-navy">{t("pay.alreadySubmittedTitle")}</p>
             <p className="mt-2 text-sm text-slate-600">
-              You already have a pending payment for {existingPending.plan} (BDT {existingPending.amount_bdt.toLocaleString("en-US")},
-              TrxID {existingPending.trx_id}{existingPending.discount_code ? `, student code ${existingPending.discount_code}` : ""}, sent from {existingPending.sender_bkash_number}).
-              We are checking it — your account will be activated after approval.
+              {t("pay.alreadySubmittedDesc", {
+                plan: existingPending.plan,
+                amount: existingPending.amount_bdt.toLocaleString("en-US"),
+                trx: existingPending.trx_id,
+                code: existingPending.discount_code
+                  ? lang === "bn"
+                    ? `, স্টুডেন্ট কোড ${existingPending.discount_code}`
+                    : `, student code ${existingPending.discount_code}`
+                  : "",
+                sender: existingPending.sender_bkash_number,
+              })}
             </p>
             <button type="button" onClick={() => setExistingPending(null)} className="mt-4 text-sm font-semibold text-cyan-dark hover:underline">
-              I sent a different payment — submit again
+              {t("pay.submitAgain")}
             </button>
           </div>
         ) : !user ? (
           <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-sm font-semibold text-navy">You need an account first</p>
-            <p className="mt-2 text-sm text-slate-600">Your payment must be linked to your account. Create an account or log in, and you will come straight back here to pay for {plan.name}.</p>
-            <Link href={`/signup?next=${encodeURIComponent(returnUrl)}`} className="mt-4 block rounded-lg bg-navy px-5 py-3 text-center text-sm font-semibold text-white hover:bg-navyDark">Create an account →</Link>
-            <Link href={`/login?next=${encodeURIComponent(returnUrl)}`} className="mt-3 block rounded-lg border border-navy px-5 py-3 text-center text-sm font-semibold text-navy hover:bg-bg">Log in →</Link>
+            <p className="text-sm font-semibold text-navy">{t("pay.needAccountTitle")}</p>
+            <p className="mt-2 text-sm text-slate-600">{t("pay.needAccountDesc", { plan: plan.name })}</p>
+            <Link href={`/signup?next=${encodeURIComponent(returnUrl)}`} className="mt-4 block rounded-lg bg-navy px-5 py-3 text-center text-sm font-semibold text-white hover:bg-navyDark">{t("pay.createAccount")}</Link>
+            <Link href={`/login?next=${encodeURIComponent(returnUrl)}`} className="mt-3 block rounded-lg border border-navy px-5 py-3 text-center text-sm font-semibold text-navy hover:bg-bg">{t("pay.loginLink")}</Link>
           </div>
         ) : (
           <>
             <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <p className="text-sm text-slate-600">Send this amount via bKash <strong className="text-navy">Send Money</strong> to:</p>
+              <p className="text-sm text-slate-600">{t("pay.sendAmountLabel")}</p>
               <p className="mt-2 text-2xl font-bold tracking-wide text-navy">{BKASH_PERSONAL_NUMBER}</p>
               <button type="button" onClick={copyNumber} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
-                {copied ? "Copied ✓" : "Copy number"}
+                {copied ? t("pay.copied") : t("pay.copyNumber")}
               </button>
               <p className="mt-4 text-sm text-slate-600">
-                Amount:{" "}
+                {t("pay.amountLabel")}{" "}
                 {codeValid && codePercent > 0 ? (
                   <>
                     <span className="text-slate-400 line-through">BDT {plan.priceBdt.toLocaleString("en-US")}</span>{" "}
                     <strong className="text-navy">BDT {amountDue.toLocaleString("en-US")}</strong>
-                    <span className="font-semibold text-green-700"> · {codePercent}% off with student code {codeParam}</span>
+                    <span className="font-semibold text-green-700"> · {t("pay.offWithCode", { percent: codePercent, code: codeParam })}</span>
                   </>
                 ) : (
                   <strong className="text-navy">BDT {plan.priceBdt.toLocaleString("en-US")}</strong>
                 )}{" "}
-                · Plan: <strong className="text-navy">{plan.name}</strong>
+                · {t("pay.planLabel")} <strong className="text-navy">{plan.name}</strong>
               </p>
-              <p className="mt-2 text-sm text-slate-600">Signed in as <strong className="text-navy">{user.email}</strong> — the payment will be linked to this account.</p>
+              <p className="mt-2 text-sm text-slate-600">{t("pay.signedInAs", { email: user.email })}</p>
             </div>
             <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <label className="block text-sm font-semibold text-navy" htmlFor="pay-sender">Your bKash number</label>
-              <input id="pay-sender" type="tel" required value={senderNumber} onChange={(e) => setSenderNumber(e.target.value)} placeholder="01XXXXXXXXX — the number you sent from" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="pay-trxid">bKash Transaction ID (TrxID)</label>
-              <input id="pay-trxid" type="text" required value={trxId} onChange={(e) => setTrxId(e.target.value)} placeholder="From your bKash payment message" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+              <label className="block text-sm font-semibold text-navy" htmlFor="pay-sender">{t("pay.senderLabel")}</label>
+              <input id="pay-sender" type="tel" required value={senderNumber} onChange={(e) => setSenderNumber(e.target.value)} placeholder={t("pay.senderPlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="pay-trxid">{t("pay.trxLabel")}</label>
+              <input id="pay-trxid" type="text" required value={trxId} onChange={(e) => setTrxId(e.target.value)} placeholder={t("pay.trxPlaceholder")} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
               {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
               {setupMissing && (
                 <p className="mt-4 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">
-                  Payment submissions are not set up yet. Please try again soon — your money is safe, nothing was recorded.
+                  {t("pay.setupMissing")}
                 </p>
               )}
               <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {busy ? "Submitting…" : "Submit payment"}
+                {busy ? t("pay.submittingBusy") : t("pay.submitButton")}
               </button>
-              <p className="mt-3 text-center text-xs text-slate-500">We check every payment by hand. Your account is activated after approval.</p>
+              <p className="mt-3 text-center text-xs text-slate-500">{t("pay.manualCheck")}</p>
             </form>
           </>
         )}

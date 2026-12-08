@@ -2,11 +2,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/language";
 import {
   AUDIENCE_OPTIONS,
   CATEGORY_OPTIONS,
   EVENT_YEARS,
-  MONTH_SHORT,
   REGION_OPTIONS,
   TRENDING_KEYWORDS_2026,
   getEventStatus,
@@ -15,7 +15,7 @@ import {
   todayDhakaDate,
   type CalendarEvent,
 } from "@/lib/event-calendar-data";
-import { TOOL_USE_NOUNS, useToolDailyQuota } from "@/lib/toolQuota";
+import { useToolDailyQuota } from "@/lib/toolQuota";
 
 /**
  * Event Calendar — Team IT Creator Studio.
@@ -36,10 +36,11 @@ import { TOOL_USE_NOUNS, useToolDailyQuota } from "@/lib/toolQuota";
  * filtering, browsing and viewing cost nothing.
  */
 
-const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+const MONTH_KEYS = [
+  "events.monthJan", "events.monthFeb", "events.monthMar", "events.monthApr",
+  "events.monthMay", "events.monthJun", "events.monthJul", "events.monthAug",
+  "events.monthSep", "events.monthOct", "events.monthNov", "events.monthDec",
+] as const;
 
 function demandBadge(demand: CalendarEvent["demand"]): string {
   if (demand === "Hero event") return "bg-indigo-500/20 text-indigo-300 ring-indigo-400/40";
@@ -101,6 +102,18 @@ function downloadBlob(blob: Blob, filename: string): void {
 }
 
 export default function EventCalendarTool() {
+  const { t } = useLanguage();
+  // Translated month abbreviations (Jan…Dec) for the filter buttons
+  // and the event date badges.
+  const months = MONTH_KEYS.map((k) => t(k));
+  // Data values stay English (they match src/lib/event-calendar-data.ts);
+  // only the displayed label is translated.
+  const demandLabel = (demand: CalendarEvent["demand"]): string =>
+    demand === "Hero event" ? t("events.demandHero") : demand === "High value" ? t("events.demandHigh") : t("events.demandSteady");
+  const statusLabel = (status: string): string =>
+    status === "Live now" ? t("events.statusLive") : status === "Upload now" ? t("events.statusUpload") : status === "Shoot now" ? t("events.statusShoot") : status === "Plan ahead" ? t("events.statusPlan") : t("events.statusPassed");
+  const dateKindLabel = (kind: CalendarEvent["dateKind"]): string =>
+    kind === "Fixed date" ? t("events.dateFixed") : kind === "Calculated date" ? t("events.dateCalculated") : t("events.dateTentative");
   const [year, setYear] = useState(2026);
   const [month, setMonth] = useState<number | null>(null);
   const [keyword, setKeyword] = useState("");
@@ -231,7 +244,7 @@ export default function EventCalendarTool() {
       const check = await quota.checkLimit();
       if (!check.allowed) {
         setLimitError(
-          `You have reached today's free limit of ${check.limit} ${TOOL_USE_NOUNS["event-calendar"]}. It resets tomorrow — upgrade to a paid plan for unlimited downloads.`,
+          t("events.limitError", { limit: check.limit }),
         );
         return;
       }
@@ -248,12 +261,12 @@ export default function EventCalendarTool() {
       <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
         {/* Left filter column */}
         <aside className="rounded-xl border border-slate-800 bg-slate/70 p-4">
-          <h2 className="text-xl font-bold text-white">Event Calendar</h2>
+          <h2 className="text-xl font-bold text-white">{t("events.title")}</h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Contributor-first events, timing, and keyword systems
+            {t("events.subtitle")}
           </p>
 
-          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Select year</p>
+          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.selectYear")}</p>
           <div className="mt-2 grid grid-cols-5 gap-1.5">
             {EVENT_YEARS.map((y) => (
               <button
@@ -272,9 +285,9 @@ export default function EventCalendarTool() {
             ))}
           </div>
 
-          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Select month</p>
+          <p className="mt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.selectMonth")}</p>
           <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {MONTHS.map((m, i) => (
+            {months.map((m, i) => (
               <button
                 key={m}
                 type="button"
@@ -292,7 +305,7 @@ export default function EventCalendarTool() {
           </div>
 
           <label htmlFor="ec-keyword" className="mt-5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Keyword search
+            {t("events.keywordSearch")}
           </label>
           <input
             id="ec-keyword"
@@ -306,40 +319,40 @@ export default function EventCalendarTool() {
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div>
               <label htmlFor="ec-region" className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Region
+                {t("events.region")}
               </label>
               <select id="ec-region" value={region} onChange={(e) => setRegion(e.target.value)} className={`${selectClass} mt-2`}>
                 {REGION_OPTIONS.map((r) => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>{r === "All regions" ? t("events.allRegions") : r}</option>
                 ))}
               </select>
             </div>
             <div>
               <label htmlFor="ec-audience" className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Audience
+                {t("events.audience")}
               </label>
               <select id="ec-audience" value={audience} onChange={(e) => setAudience(e.target.value)} className={`${selectClass} mt-2`}>
                 {AUDIENCE_OPTIONS.map((a) => (
-                  <option key={a} value={a}>{a}</option>
+                  <option key={a} value={a}>{a === "All audiences" ? t("events.allAudiences") : a}</option>
                 ))}
               </select>
             </div>
           </div>
 
           <label htmlFor="ec-category" className="mt-4 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Category
+            {t("events.category")}
           </label>
           <select id="ec-category" value={category} onChange={(e) => setCategory(e.target.value)} className={`${selectClass} mt-2`}>
             {CATEGORY_OPTIONS.map((c) => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>{c === "All categories" ? t("events.allCategories") : c}</option>
             ))}
           </select>
 
           <div className="mt-4 flex items-center justify-between">
             <label htmlFor="ec-score" className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Min score
+              {t("events.minScore")}
             </label>
-            <span className="text-xs font-semibold text-cyan-300">{minScore >= 70 ? "Strong only" : `Score ${minScore}+`}</span>
+            <span className="text-xs font-semibold text-cyan-300">{minScore >= 70 ? t("events.strongOnly") : t("events.scorePlus", { score: minScore })}</span>
           </div>
           <input
             id="ec-score"
@@ -358,10 +371,10 @@ export default function EventCalendarTool() {
         <div className="min-w-0">
           <div className="grid gap-4 xl:grid-cols-[1fr_280px]">
             <div className="rounded-xl border border-slate-800 bg-slate/70 p-4 sm:p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-cyan">Microstock Planner</p>
-              <h2 className="mt-1 text-2xl font-bold text-white">{year} master event map</h2>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-cyan">{t("events.microstockPlanner")}</p>
+              <h2 className="mt-1 text-2xl font-bold text-white">{t("events.masterMap", { year })}</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-400">
-                Browse the full year to plan uploads, spot major commercial peaks, and compare seasonal demand across months.
+                {t("events.masterMapDesc")}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
@@ -369,14 +382,14 @@ export default function EventCalendarTool() {
                   onClick={downloadCsv}
                   className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
                 >
-                  Download CSV
+                  {t("events.downloadCsv")}
                 </button>
                 <button
                   type="button"
                   onClick={downloadWord}
                   className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
                 >
-                  Download Word File
+                  {t("events.downloadWord")}
                 </button>
               </div>
               {/* Free-plan daily usage (paid plans are unlimited, so no
@@ -384,14 +397,14 @@ export default function EventCalendarTool() {
                   user_daily_tool_usage table is missing). */}
               {quota.isFree && (
                 <p className="mt-3 text-xs font-semibold text-slate-300">
-                  Today: {quota.used === null ? "—" : quota.used} / {quota.limit} {TOOL_USE_NOUNS["event-calendar"]}
+                  {t("events.today", { used: quota.used === null ? "—" : quota.used, limit: quota.limit })}
                 </p>
               )}
               {quota.isFree && quota.used !== null && quota.used >= quota.limit && (
                 <p className="mt-1 text-xs text-slate-400">
-                  Free daily limit reached —{" "}
+                  {t("events.limitReached")}{" "}
                   <Link href="/pricing" className="font-semibold text-cyan hover:underline">
-                    upgrade to a paid plan for unlimited downloads →
+                    {t("events.upgradeUnlimited")}
                   </Link>
                 </p>
               )}
@@ -402,10 +415,10 @@ export default function EventCalendarTool() {
               )}
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  { label: "Visible events", value: stats.visible, sub: "Filtered contributor-ready events" },
-                  { label: "Actionable now", value: stats.actionable, sub: "Shoot or upload windows open" },
-                  { label: "Hero events", value: stats.heroes, sub: "Highest earning event windows" },
-                  { label: "Average score", value: stats.average, sub: "Commercial potential across results" },
+                  { label: t("events.visibleEvents"), value: stats.visible, sub: t("events.visibleSub") },
+                  { label: t("events.actionableNow"), value: stats.actionable, sub: t("events.actionableSub") },
+                  { label: t("events.heroEvents"), value: stats.heroes, sub: t("events.heroSub") },
+                  { label: t("events.avgScore"), value: stats.average, sub: t("events.avgSub") },
                 ].map((s) => (
                   <div key={s.label} className="rounded-lg border border-slate-800 bg-slate/60 p-3">
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{s.label}</p>
@@ -418,7 +431,7 @@ export default function EventCalendarTool() {
 
             <div className="rounded-xl border border-slate-800 bg-slate/70 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">
-                Trending keywords for {year}
+                {t("events.trending", { year })}
               </p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {TRENDING_KEYWORDS_2026.map((k) => (
@@ -428,10 +441,9 @@ export default function EventCalendarTool() {
                 ))}
               </div>
               <div className="mt-4 rounded-lg border border-slate-800 bg-slate/60 p-3">
-                <p className="text-sm font-semibold text-white">Contributor edge</p>
+                <p className="text-sm font-semibold text-white">{t("events.contributorEdge")}</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  This page is built around buyer intent, not just holiday names. Each event includes timing
-                  windows, keyword boosters, and safer creative directions for stock use.
+                  {t("events.contributorEdgeText")}
                 </p>
               </div>
             </div>
@@ -439,20 +451,20 @@ export default function EventCalendarTool() {
 
           <div className="mt-5 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Events</p>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{t("events.eventsHeading")}</p>
               <h3 className="text-xl font-bold text-white">
-                Events in {year} <span className="text-base font-semibold text-cyan-300">({filtered.length} results)</span>
+                {t("events.eventsInYear", { year })} <span className="text-base font-semibold text-cyan-300">{t("events.results", { count: filtered.length })}</span>
               </h3>
-              <p className="text-xs text-slate-400">Year inventory: {yearEvents.length} events in {year}</p>
+              <p className="text-xs text-slate-400">{t("events.yearInventory", { total: yearEvents.length, year })}</p>
             </div>
             <span className="rounded-full border border-slate-700 bg-slate px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-              2026, 2027, 2028, 2029, 2030 built in
+              {t("events.yearsBuiltIn")}
             </span>
           </div>
 
           {filtered.length === 0 ? (
             <p className="mt-4 rounded-xl border border-slate-800 bg-slate/70 p-6 text-center text-sm text-slate-400">
-              No events match these filters.
+              {t("events.noMatch")}
             </p>
           ) : (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -474,7 +486,7 @@ export default function EventCalendarTool() {
                     <div className="flex items-start gap-3">
                       <div className="shrink-0 rounded-lg border border-slate-700 bg-slate px-2.5 py-1.5 text-center">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {MONTH_SHORT[ev.month - 1]}
+                          {months[ev.month - 1]}
                         </p>
                         <p className="text-lg font-bold leading-none text-white">{ev.day}</p>
                       </div>
@@ -491,10 +503,10 @@ export default function EventCalendarTool() {
 
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${demandBadge(ev.demand)}`}>
-                        {ev.demand}
+                        {demandLabel(ev.demand)}
                       </span>
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusBadge(status)}`}>
-                        {status}
+                        {statusLabel(status)}
                       </span>
                       <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
                         {ev.regionLabel}
@@ -503,7 +515,7 @@ export default function EventCalendarTool() {
                         {ev.category}
                       </span>
                       <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                        {ev.dateKind}
+                        {dateKindLabel(ev.dateKind)}
                       </span>
                     </div>
 
@@ -511,23 +523,23 @@ export default function EventCalendarTool() {
 
                     <div className="mt-3 grid grid-cols-3 gap-2">
                       <div className="rounded-lg border border-slate-800 bg-slate/60 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Commercial score</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("events.commercialScore")}</p>
                         <p className={`mt-1 text-xl font-bold ${scoreColor(ev.score)}`}>{ev.score}%</p>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
                           <div className={`h-full ${scoreBar(ev.score)}`} style={{ width: `${ev.score}%` }} />
                         </div>
                       </div>
                       <div className="rounded-lg border border-slate-800 bg-slate/60 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Shoot lead</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("events.shootLead")}</p>
                         <p className="mt-1 text-xl font-bold text-white">{ev.shootLead}d</p>
                       </div>
                       <div className="rounded-lg border border-slate-800 bg-slate/60 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Upload lead</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{t("events.uploadLead")}</p>
                         <p className="mt-1 text-xl font-bold text-white">{ev.uploadLead}d</p>
                       </div>
                     </div>
 
-                    <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Markets</p>
+                    <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.markets")}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {ev.markets.map((m) => (
                         <span key={m} className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-300">{m}</span>
@@ -535,7 +547,7 @@ export default function EventCalendarTool() {
                     </div>
 
                     <div className="mt-4 flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Best keyword stack</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.bestKeywords")}</p>
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                         <button
                           type="button"
@@ -546,13 +558,13 @@ export default function EventCalendarTool() {
                               : "bg-cyan/15 text-cyan-300 ring-cyan/40 hover:bg-cyan/25"
                           }`}
                         >
-                          {copied ? "Copied ✓" : "Copy keywords"}
+                          {copied ? t("events.copied") : t("events.copyKeywords")}
                         </button>
                         <Link
                           href={promptHref(ev)}
                           className="shrink-0 rounded-full bg-cyan px-3 py-1 text-xs font-semibold text-white hover:bg-cyan-dark"
                         >
-                          ✨ Generate prompts
+                          {t("events.generatePrompts")}
                         </Link>
                       </div>
                     </div>
@@ -566,7 +578,7 @@ export default function EventCalendarTool() {
 
                     <div className="mt-4 grid grid-cols-2 gap-2">
                       <div className="rounded-lg border border-slate-800 bg-slate/60 p-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Creative angles</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.creativeAngles")}</p>
                         <ul className="mt-1.5 space-y-1">
                           {ev.angles.map((a) => (
                             <li key={a} className="text-xs leading-snug text-slate-300">• {a}</li>
@@ -574,7 +586,7 @@ export default function EventCalendarTool() {
                         </ul>
                       </div>
                       <div className="rounded-lg border border-slate-800 bg-slate/60 p-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Avoid overused visuals</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("events.avoidVisuals")}</p>
                         <ul className="mt-1.5 space-y-1">
                           {ev.avoid.map((a) => (
                             <li key={a} className="text-xs leading-snug text-slate-300">• {a}</li>

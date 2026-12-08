@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
+import { useLanguage } from "@/lib/language";
 
 /** Google OAuth client ID for One Tap (a public identifier, not a secret). */
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -47,6 +48,7 @@ export default function GoogleSignIn({
   showOneTap?: boolean;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const oneTapLoaded = useRef(false);
@@ -83,7 +85,7 @@ export default function GoogleSignIn({
     setError("");
     const supabase = getSupabase();
     if (!supabase) {
-      setError("Login setup is still in progress — please try again very soon.");
+      setError(t("auth.googleSetupError"));
       return;
     }
     setBusy(true);
@@ -118,7 +120,7 @@ export default function GoogleSignIn({
             token: response.credential,
           });
           if (tokenError || !data.user) {
-            setError(tokenError?.message || "Could not sign in with Google.");
+            setError(tokenError?.message || t("auth.googleFailed"));
             setBusy(false);
             return;
           }
@@ -135,7 +137,7 @@ export default function GoogleSignIn({
     <div className="mt-6">
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-slate-200" />
-        <span className="text-xs font-medium text-slate-500">or</span>
+        <span className="text-xs font-medium text-slate-500">{t("auth.or")}</span>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
       <button
@@ -162,11 +164,11 @@ export default function GoogleSignIn({
             d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"
           />
         </svg>
-        {busy ? "Connecting…" : "Continue with Google"}
+        {busy ? t("auth.connectingGoogle") : t("auth.continueGoogle")}
       </button>
       {showOneTap && GOOGLE_CLIENT_ID && (
         <p className="mt-2 text-center text-xs text-slate-500">
-          Already signed in to Google in this browser? Your Google account shows automatically — one click signs you in.
+          {t("auth.oneTapHelp")}
         </p>
       )}
       {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}

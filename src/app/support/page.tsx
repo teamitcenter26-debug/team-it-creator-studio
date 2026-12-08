@@ -3,29 +3,31 @@ import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 import CtaSection from "@/components/CtaSection";
+import type { ReactNode } from "react";
+import { T } from "@/lib/language";
 
 export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: ["/team-it-centre-logo.jpg"] } };
 
-const TOPICS = [
-  { t: "Video Studio", d: "How motion video previews work.", href: "/video-studio" },
-  { t: "Image Upscaler", d: "The Windows desktop app (version 1.0.9) and system notes.", href: "/image-upscaler" },
-  { t: "Metadata Generator", d: "Four marketplaces, and what the IP Risk Checker can and cannot do.", href: "/metadata-generator" },
-  { t: "Script Collection", d: "Viewing and copying Vector and Photoshop scripts, and running them safely.", href: "/vector-scripts" },
-  { t: "Metadata Remover", d: "Inspect any image and clean its private metadata — GPS, camera and device details removed, original quality kept. Paid plans only.", href: "/metadata-remover" },
-  { t: "Pricing and plans", d: "BDT pricing and what each plan includes.", href: "/pricing" },
-  { t: "Accounts and payment", d: "Accounts and payment are live — sign up, choose a plan and pay with bKash.", href: "/faq" },
+const TOPICS: { title: ReactNode; dk: string; href: string }[] = [
+  { title: "Video Studio", dk: "support.topicVideoDesc", href: "/video-studio" },
+  { title: "Image Upscaler", dk: "support.topicUpscaleDesc", href: "/image-upscaler" },
+  { title: "Metadata Generator", dk: "support.topicMetaDesc", href: "/metadata-generator" },
+  { title: "Script Collection", dk: "support.topicScriptsDesc", href: "/vector-scripts" },
+  { title: "Metadata Remover", dk: "support.topicRemoverDesc", href: "/metadata-remover" },
+  { title: <T k="support.topicPricingTitle" />, dk: "support.topicPricingDesc", href: "/pricing" },
+  { title: <T k="support.topicAccountsTitle" />, dk: "support.topicAccountsDesc", href: "/faq" },
 ];
 
 export default function SupportPage() {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionHeading align="left" eyebrow="Support" title="How can we help?" description="Browse help topics, check the FAQ, or send a message. There is no live chat yet — the form below sends your message to the team." />
+        <SectionHeading align="left" eyebrow={<T k="support.eyebrow" />} title={<T k="support.title" />} description={<T k="support.desc" />} />
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {TOPICS.map((t) => (<article key={t.t} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy">{t.t}</h2><p className="mt-2 text-sm text-slate-600">{t.d}</p><Link href={t.href} className="mt-3 inline-block text-sm font-semibold text-cyan-dark hover:underline">Learn more →</Link></article>))}
+          {TOPICS.map((t) => (<article key={t.href} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy">{t.title}</h2><p className="mt-2 text-sm text-slate-600"><T k={t.dk} /></p><Link href={t.href} className="mt-3 inline-block text-sm font-semibold text-cyan-dark hover:underline"><T k="support.learnMore" /></Link></article>))}
         </div>
         <div className="mt-12 grid gap-8 lg:grid-cols-2">
-          <div><h2 className="text-2xl font-bold text-navy">Still need help?</h2><p className="mt-3 text-slate-600">Check the <Link href="/faq" className="font-semibold text-cyan-dark hover:underline">FAQ</Link> first — it answers the most common questions. If that does not help, use the form.</p></div>
+          <div><h2 className="text-2xl font-bold text-navy"><T k="support.stillTitle" /></h2><p className="mt-3 text-slate-600"><T k="support.stillBefore" /><Link href="/faq" className="font-semibold text-cyan-dark hover:underline"><T k="support.faqLink" /></Link><T k="support.stillAfter" /></p></div>
           <ContactForm />
         </div>
       </section>

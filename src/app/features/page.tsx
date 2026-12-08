@@ -2,35 +2,36 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import ProductCard from "@/components/ProductCard";
 import CtaSection from "@/components/CtaSection";
+import { T } from "@/lib/language";
 
 export const metadata: Metadata = { title: "Features", description: "Features of Team IT Creator Studio: Video Studio, Image Upscaler, Metadata Generator with IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering.", alternates: { canonical: "/features" }, openGraph: { url: "/features", type: "website", siteName: "Team IT Creator Studio", title: "Features | Team IT Creator Studio", description: "All seven studio products at a glance: video, upscaler, metadata, scripts, Metadata Remover, Event Calendar and Prompt Engineering.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Features | Team IT Creator Studio", description: "All seven studio products at a glance: video, upscaler, metadata, scripts, Metadata Remover, Event Calendar and Prompt Engineering.", images: ["/team-it-centre-logo.jpg"] } };
 
 const FEATURES = [
-  { t: "Motion video previews", d: "See motion styles before you commit to a video workflow." },
-  { t: "Desktop image upscaling", d: "Upscale on Windows, on your own PC — no upload needed in the planned app." },
-  { t: "Four-marketplace metadata", d: "Titles, descriptions and keywords shaped for Adobe Stock, Shutterstock, Freepik and Dreamstime." },
-  { t: "IP Risk Checker warnings", d: "GREEN, YELLOW and RED warnings for Adobe Stock drafts — a warning aid, never a guarantee." },
-  { t: "Illustrator scripts, ZIP download", d: "Download the ZIP, unzip it, and use the .jsx file in your own Illustrator." },
-  { t: "Metadata Remover", d: "Inspect any image and clean its private metadata — GPS, camera and device details removed, original quality kept." },
-  { t: "Light and mobile-first", d: "Clean pages that load fast and stay usable on phones and low-memory PCs." },
+  { tk: "features.feat1Title", dk: "features.feat1Desc" },
+  { tk: "features.feat2Title", dk: "features.feat2Desc" },
+  { tk: "features.feat3Title", dk: "features.feat3Desc" },
+  { tk: "features.feat4Title", dk: "features.feat4Desc" },
+  { tk: "features.feat5Title", dk: "features.feat5Desc" },
+  { tk: "features.feat6Title", dk: "features.feat6Desc" },
+  { tk: "features.feat7Title", dk: "features.feat7Desc" },
 ];
 
 export default function FeaturesPage() {
   return (
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <SectionHeading eyebrow="Features" title="Everything in the Studio" description="Seven products, one consistent workflow." />
+        <SectionHeading eyebrow={<T k="features.eyebrow" />} title={<T k="features.title" />} description={<T k="features.desc" />} />
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <ProductCard icon="🎬" title="Video Studio" description="Motion video from images and ideas, with guided steps." href="/video-studio" linkLabel="Explore Video Studio" />
-          <ProductCard icon="🖼️" title="Image Upscaler" description="Separate Windows desktop app for AI upscaling." href="/image-upscaler" linkLabel="Explore Image Upscaler" note="Windows desktop app" />
-          <ProductCard icon="🏷️" title="Metadata Generator" description="Metadata for four marketplaces, with IP risk warnings." href="/metadata-generator" linkLabel="Explore Metadata Generator" />
-          <ProductCard icon="✒️" title="Script Collection" description="Download the ZIP, unzip it, and use the .jsx file." href="/vector-scripts" linkLabel="Explore Script Collection" note="Download ZIP included" />
-          <ProductCard icon="🧹" title="Metadata Remover" description="Inspect any image and clean its private metadata — GPS, camera and device details removed, original quality kept." href="/metadata-remover" linkLabel="Explore Metadata Remover" note="Paid plans only" />
-          <ProductCard icon="📅" title="Event Calendar" description="Master event map for 2026–2030 — plan uploads and copy the best keywords." href="/event-calendar" linkLabel="Explore Event Calendar" />
-          <ProductCard icon="✨" title="Prompt Engineering" description="Stock image prompts from the local prompt engine — no API key needed." href="/prompt-engineering" linkLabel="Explore Prompt Engineering" />
+          <ProductCard icon="🎬" title="Video Studio" description={<T k="features.cardVideoDesc" />} href="/video-studio" linkLabel={<T k="features.cardVideoLink" />} />
+          <ProductCard icon="🖼️" title="Image Upscaler" description={<T k="features.cardUpscaleDesc" />} href="/image-upscaler" linkLabel={<T k="features.cardUpscaleLink" />} note={<T k="features.cardUpscaleNote" />} />
+          <ProductCard icon="🏷️" title="Metadata Generator" description={<T k="features.cardMetaDesc" />} href="/metadata-generator" linkLabel={<T k="features.cardMetaLink" />} />
+          <ProductCard icon="✒️" title="Script Collection" description={<T k="features.cardScriptsDesc" />} href="/vector-scripts" linkLabel={<T k="features.cardScriptsLink" />} note={<T k="features.cardScriptsNote" />} />
+          <ProductCard icon="🧹" title="Metadata Remover" description={<T k="features.cardRemoverDesc" />} href="/metadata-remover" linkLabel={<T k="features.cardRemoverLink" />} note={<T k="features.cardRemoverNote" />} />
+          <ProductCard icon="📅" title="Event Calendar" description={<T k="features.cardCalendarDesc" />} href="/event-calendar" linkLabel={<T k="features.cardCalendarLink" />} />
+          <ProductCard icon="✨" title="Prompt Engineering" description={<T k="features.cardPromptsDesc" />} href="/prompt-engineering" linkLabel={<T k="features.cardPromptsLink" />} />
         </div>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f) => (<article key={f.t} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy">{f.t}</h2><p className="mt-2 text-sm text-slate-600">{f.d}</p></article>))}
+          {FEATURES.map((f) => (<article key={f.tk} className="rounded-xl border border-slate-200 bg-white p-6"><h2 className="font-semibold text-navy"><T k={f.tk} /></h2><p className="mt-2 text-sm text-slate-600"><T k={f.dk} /></p></article>))}
         </div>
       </section>
       <CtaSection />

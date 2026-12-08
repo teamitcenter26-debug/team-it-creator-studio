@@ -1,5 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/lib/language";
+
 /**
  * DownloadCard — the Windows download section of /image-upscaler.
  * LIVE (owner, 2026-12-03): v1.0.6 is verified and published — the
@@ -12,17 +14,17 @@ export const DESKTOP_APP_DOWNLOAD_URL =
   "https://drive.google.com/uc?export=download&id=1HiLDaeoyzCE8ty5b6LJMV5YW45r-yAQI";
 
 export default function DownloadCard() {
+  const { t } = useLanguage();
   return (
     <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
       <div className="flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-navy">Download the desktop app</h2>
+          <h2 className="text-2xl font-bold text-navy">{t("dash.downloadAppTitle")}</h2>
           <p className="mt-2 max-w-2xl text-slate-600">
-            Version 1.1.0 for Windows 10 and 11 (64-bit). About 146 MB. Once the download opens, install it, then log in
-            with the same email and password you use on this website — an active plan is required.
+            {t("dash.downloadAppDesc")}
           </p>
           <p className="mt-2 text-sm text-slate-500">
-            System: Windows 10 or 11, 8 GB RAM or more, SSD recommended.
+            {t("dash.downloadAppSystem")}
           </p>
         </div>
         <a
@@ -31,13 +33,13 @@ export default function DownloadCard() {
           rel="noopener noreferrer"
           className="inline-flex shrink-0 items-center gap-2 rounded-full bg-cyan px-8 py-4 text-lg font-bold text-white shadow-sm transition hover:bg-navy"
         >
-          Download for Windows
+          {t("dash.downloadWindows")}
         </a>
       </div>
       <ol className="mt-8 grid gap-4 text-slate-600 md:grid-cols-3">
-        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">1. Download &amp; install</strong><br />When the download opens, run the installer and follow the steps. It adds a Start menu and desktop shortcut.</li>
-        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">2. Log in</strong><br />Sign in inside the app with your website email and password. Only accounts with an active plan can use it — buy a plan first if you have not.</li>
-        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">3. Upscale</strong><br />Drop in your images, pick a scale up to 16×, press Start Enhancement. Finished files save automatically into your output folder.</li>
+        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">{t("dash.stepDownloadInstall")}</strong><br />{t("dash.stepDownloadInstallDesc")}</li>
+        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">{t("dash.stepLogin")}</strong><br />{t("dash.stepLoginDesc")}</li>
+        <li className="rounded-xl bg-bg p-4"><strong className="text-navy">{t("dash.stepUpscale")}</strong><br />{t("dash.stepUpscaleDesc")}</li>
       </ol>
     </div>
   );
