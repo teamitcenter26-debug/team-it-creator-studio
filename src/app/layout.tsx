@@ -4,6 +4,8 @@ import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import ReferralCapture from "@/components/ReferralCapture";
 import SessionCookieSync from "@/components/SessionCookieSync";
+import VisitRecorder from "@/components/VisitRecorder";
+import ImageProtector from "@/components/ImageProtector";
 import { LanguageProvider } from "@/lib/language";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -56,6 +58,8 @@ gtag('config', '${gaId}');`}
         ) : null}
         <ReferralCapture />
         <SessionCookieSync />
+        <VisitRecorder />
+        <ImageProtector />
         <LanguageProvider>
           <SiteChrome>{children}</SiteChrome>
         </LanguageProvider>
