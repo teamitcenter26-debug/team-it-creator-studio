@@ -21,14 +21,14 @@ export const metadata: Metadata = {
     title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Center",
     description:
       "Microstock Contributor Training-এ ভর্তির আবেদন করুন — ১৬–৩০ ডিসেম্বর ২০২৬। ভর্তি ফি এককালীন ৳৩,০০০ (bKash Personal)।",
-    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+    images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "ভর্তির আবেদন | Microstock Contributor Training — Team IT Center",
     description:
       "Microstock Contributor Training-এ ভর্তির আবেদন করুন — ১৬–৩০ ডিসেম্বর ২০২৬। ভর্তি ফি এককালীন ৳৩,০০০ (bKash Personal)।",
-    images: ["/team-it-centre-logo.jpg"],
+    images: ["/og-image-centre.jpg"],
   },
 };
 
