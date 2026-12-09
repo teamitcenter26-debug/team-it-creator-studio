@@ -1031,10 +1031,21 @@ export default function AdminDashboardPage() {
   const [studentPhotosBusy, setStudentPhotosBusy] = useState(false);
   const [studentPhotosSaved, setStudentPhotosSaved] = useState("");
   const [studentPhotoName, setStudentPhotoName] = useState("");
-  const [studentPhotoBatch, setStudentPhotoBatch] = useState("");
+  // Batch month range (owner, voice call 2026-12-09 ~21:26): two
+  // month pickers — From and To — instead of a free-text batch.
+  // Stored as e.g. "JANUARY TO MARCH" / "JUNE TO DECEMBER".
+  const [studentPhotoBatchFrom, setStudentPhotoBatchFrom] = useState("");
+  const [studentPhotoBatchTo, setStudentPhotoBatchTo] = useState("");
   const [studentPhotoFile, setStudentPhotoFile] = useState<File | null>(null);
   const [studentPhotoFileName, setStudentPhotoFileName] = useState("");
   const [deletingStudentPhotoId, setDeletingStudentPhotoId] = useState<string | null>(null);
+  // Daily visitor graph (owner, voice call 2026-12-09 ~21:17) — one
+  // bar per day for the last 30 days at the top of Overview. The
+  // rows come from public.visitor_stats (supabase-visitor-stats.sql);
+  // a missing table leaves the graph empty, never breaks the page.
+  const [visitorDays, setVisitorDays] = useState<{ date: string; count: number }[]>([]);
+  const [visitorStatsMissing, setVisitorStatsMissing] = useState(false);
+  const [visitorStatsLoaded, setVisitorStatsLoaded] = useState(false);
   // Group-photo banner SLIDESHOW (owner, voice call 2026-12-09
   // ~19:38 — supersedes the old single-photo replace/restore,
   // which is removed below): the owner uploads several wide group
@@ -1685,6 +1696,48 @@ export default function AdminDashboardPage() {
       if (isMissingTableError(bannerPhotoFetchError.message)) setBannerPhotosMissing(true);
     } else {
       setBannerPhotos((bannerPhotoData as StudentBannerPhotoRecord[]) || []);
+    }
+    // Daily visitor counts (owner, voice call 2026-12-09 ~21:17):
+    // distinct visitors per day for the last 30 days — the graph
+    // at the top of Overview. Dates are local (Dhaka) keys, the
+    // same day the /api/visit route stamps in Asia/Dhaka time.
+    // A missing table (or a missing grant, which the same SQL file
+    // fixes) leaves the graph empty instead of breaking the
+    // dashboard (run supabase-visitor-stats.sql).
+    {
+      const localKey = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const fromDate = new Date();
+      fromDate.setDate(fromDate.getDate() - 29);
+      const { data: visitData, error: visitError } = await supabase
+        .from("visitor_stats")
+        .select("visitor_id, visited_on")
+        .gte("visited_on", localKey(fromDate));
+      if (visitError) {
+        if (isMissingTableError(visitError.message) || /42501|permission denied/i.test(visitError.message)) {
+          setVisitorStatsMissing(true);
+        }
+      } else {
+        const perDay = new Map<string, Set<string>>();
+        for (const row of (visitData as { visitor_id: string; visited_on: string }[]) || []) {
+          if (!row.visited_on) continue;
+          let set = perDay.get(row.visited_on);
+          if (!set) {
+            set = new Set<string>();
+            perDay.set(row.visited_on, set);
+          }
+          set.add(row.visitor_id);
+        }
+        const days: { date: string; count: number }[] = [];
+        for (let i = 29; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = localKey(d);
+          days.push({ date: key, count: perDay.get(key)?.size ?? 0 });
+        }
+        setVisitorDays(days);
+      }
+      setVisitorStatsLoaded(true);
     }
     // Group-photo banner override: null when no override is saved.
     setStudentBannerSrc(await getStudentBanner(supabase));
@@ -2467,6 +2520,11 @@ export default function AdminDashboardPage() {
     await loadCertificatesOnly();
   };
 
+  /** All 12 months for the batch range pickers (owner, voice call
+   *  2026-12-09 ~21:26): the owner picks a From month and a To month;
+   *  the stored batch is "<FROM> TO <TO>" in uppercase English. */
+  const BATCH_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
   /** Upload an offline student photo (owner, voice call 2026-12-09
    *  ~19:25): the owner types the student's name + batch (the
    *  session, e.g. "January–June") and picks a passport-size photo
@@ -2482,11 +2540,20 @@ export default function AdminDashboardPage() {
       setStudentPhotosError(t("admin.studentPhotos.nameFirst"));
       return;
     }
-    const batch = studentPhotoBatch.trim();
-    if (!batch) {
+    // Batch range (owner, voice call 2026-12-09 ~21:26): both months
+    // must be picked, and the To month must not be before the From
+    // month (same-year range). Stored uppercase, e.g. "JUNE TO DECEMBER".
+    const fromIdx = studentPhotoBatchFrom === "" ? -1 : Number(studentPhotoBatchFrom);
+    const toIdx = studentPhotoBatchTo === "" ? -1 : Number(studentPhotoBatchTo);
+    if (fromIdx < 0 || toIdx < 0) {
       setStudentPhotosError(t("admin.studentPhotos.batchFirst"));
       return;
     }
+    if (toIdx < fromIdx) {
+      setStudentPhotosError(t("admin.studentPhotos.batchOrder"));
+      return;
+    }
+    const batch = `${BATCH_MONTHS[fromIdx].toUpperCase()} TO ${BATCH_MONTHS[toIdx].toUpperCase()}`;
     if (!studentPhotoFile) {
       setStudentPhotosError(t("admin.studentPhotos.fileFirst"));
       return;
@@ -2525,7 +2592,8 @@ export default function AdminDashboardPage() {
       setStudentPhotoFile(null);
       setStudentPhotoFileName("");
       setStudentPhotoName("");
-      setStudentPhotoBatch("");
+      setStudentPhotoBatchFrom("");
+      setStudentPhotoBatchTo("");
       setStudentPhotosSaved(t("admin.studentPhotos.saved"));
       await loadStudentPhotosOnly();
     };
@@ -3371,6 +3439,17 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Daily visitor graph totals (owner, 2026-12-09 ~21:17): today's
+  // count is the last day in the 30-day window; the total is the
+  // sum of all 30 days; the range label shows the window's dates.
+  const visitorTodayCount = visitorDays.length > 0 ? visitorDays[visitorDays.length - 1].count : 0;
+  const visitorTotalCount = visitorDays.reduce((sum, d) => sum + d.count, 0);
+  const visitorMaxCount = Math.max(1, ...visitorDays.map((d) => d.count));
+  const visitorTodayKey = visitorDays.length > 0 ? visitorDays[visitorDays.length - 1].date : "";
+  const visitorRangeLabel =
+    visitorDays.length === 30
+      ? `${new Date(`${visitorDays[0].date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${new Date(`${visitorDays[29].date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+      : "";
   const stats = [
     { labelKey: "admin.dashboard.statTotalContributors", value: state === "loading" ? "…" : String(totalContributors) },
     { labelKey: "admin.dashboard.statActivePlans", value: state === "loading" ? "…" : String(activePlans) },
@@ -3540,6 +3619,51 @@ export default function AdminDashboardPage() {
             {activeTab !== null ? (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
           <h2 className="text-2xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
           {activeTab === "overview" && (<>
+            {/* Daily visitors graph (owner, voice call 2026-12-09
+                ~21:17): one bar per day for the last 30 days, at
+                the top of Overview — above the stat cards. Plain
+                CSS/Tailwind bars, no chart package. Today's bar is
+                navy, other days cyan, empty days a faint grey
+                baseline. Counts are distinct visitors per day. */}
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-navy">{t("admin.dashboard.visitorsTitle")}</h3>
+                  <p className="mt-1 text-sm text-slate-600">{t("admin.dashboard.visitorsLast30")}{visitorRangeLabel ? ` · ${visitorRangeLabel}` : ""}</p>
+                </div>
+                <div className="flex gap-6">
+                  <div>
+                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsToday")}</p>
+                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTodayCount : "…"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsLast30")}</p>
+                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTotalCount : "…"}</p>
+                  </div>
+                </div>
+              </div>
+              {visitorStatsMissing ? (
+                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("admin.dashboard.visitorsMissing")}</p>
+              ) : !visitorStatsLoaded ? (
+                <p className="mt-4 text-sm text-slate-600">…</p>
+              ) : visitorTotalCount === 0 ? (
+                <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.dashboard.visitorsEmpty")}</p>
+              ) : (
+                <div className="mt-5 flex items-end gap-1" role="img" aria-label={`${t("admin.dashboard.visitorsTitle")} — ${t("admin.dashboard.visitorsLast30")}`}>
+                  {visitorDays.map((d) => (
+                    <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.count}`}>
+                      <span className="text-[10px] font-semibold leading-none text-navy">{d.count > 0 ? d.count : ""}</span>
+                      <div
+                        className={`w-full rounded-t ${d.count > 0 ? (d.date === visitorTodayKey ? "bg-navy" : "bg-cyan") : "bg-slate-200"}`}
+                        style={{ height: `${Math.max(d.count > 0 ? 6 : 2, (d.count / visitorMaxCount) * 120)}px` }}
+                      />
+                      <span className="text-[10px] leading-none text-slate-500">{Number(d.date.slice(8, 10))}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {stats.map((s) => (
                 <div key={s.labelKey} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -4415,15 +4539,37 @@ export default function AdminDashboardPage() {
                 placeholder={t("admin.studentPhotos.namePh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-student-photo-batch">{t("admin.studentPhotos.batchLabel")}</label>
-              <input
-                id="admin-student-photo-batch"
-                type="text"
-                value={studentPhotoBatch}
-                onChange={(e) => setStudentPhotoBatch(e.target.value)}
-                placeholder={t("admin.studentPhotos.batchPh")}
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.studentPhotos.batchLabel")}</label>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500" htmlFor="admin-student-photo-batch-from">{t("admin.studentPhotos.batchFromLabel")}</label>
+                  <select
+                    id="admin-student-photo-batch-from"
+                    value={studentPhotoBatchFrom}
+                    onChange={(e) => setStudentPhotoBatchFrom(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                  >
+                    <option value="">{t("admin.studentPhotos.batchSelectMonth")}</option>
+                    {BATCH_MONTHS.map((m, i) => (
+                      <option key={m} value={String(i)}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500" htmlFor="admin-student-photo-batch-to">{t("admin.studentPhotos.batchToLabel")}</label>
+                  <select
+                    id="admin-student-photo-batch-to"
+                    value={studentPhotoBatchTo}
+                    onChange={(e) => setStudentPhotoBatchTo(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                  >
+                    <option value="">{t("admin.studentPhotos.batchSelectMonth")}</option>
+                    {BATCH_MONTHS.map((m, i) => (
+                      <option key={m} value={String(i)}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.studentPhotos.fileLabel")}</label>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
