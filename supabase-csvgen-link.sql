@@ -1,5 +1,5 @@
--- CSB Gen Pro link box (owner, 2026-12-09 ~16:10): the name + link in
--- the box on the public /about page — "CSB Gen Pro" linking out to his
+-- CSVGen Pro link box (owner, 2026-12-09 ~16:10): the name + link in
+-- the box on the public /about page — "CSVGen Pro" linking out to his
 -- separate panel — stored in public.app_config so the owner edits them
 -- himself from the Admin panel, with no code change. The public page
 -- reads them from app_config and falls back to the values below when
@@ -17,6 +17,6 @@
 -- runs, the Admin editor shows the setup notice and the public page
 -- keeps showing the current name + link below.
 insert into public.app_config (key, value) values
-  ('csvgen_name', 'CSB Gen Pro'),
+  ('csvgen_name', 'CSVGen Pro'),
   ('csvgen_link', 'https://csvgen.pro/?ref=DC4BG')
 on conflict (key) do nothing;
