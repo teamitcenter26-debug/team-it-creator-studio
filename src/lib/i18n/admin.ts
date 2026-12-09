@@ -73,6 +73,7 @@ export const admin: Dict = {
   "admin.tabs.promptsNiches": { en: "Prompts & Niches", bn: "প্রম্পট ও নিশ" },
   "admin.tabs.contact": { en: "Contact", bn: "যোগাযোগ" },
   "admin.tabs.csvgen": { en: "CSVGen Pro", bn: "CSVGen Pro" },
+  "admin.tabs.payoneer": { en: "Payoneer Sign Up", bn: "Payoneer Sign Up" },
   "admin.tabs.stockMarket": { en: "All Stock Market", bn: "অল স্টক মার্কেট" },
   // ---- Left sidebar (owner, 2026-12-08 ~18:29-18:30) ----
   // Settings holds the owner's own Gemini API key box (the old
@@ -144,6 +145,17 @@ export const admin: Dict = {
   "admin.csvgen.bothFields": { en: "Type both the name and the link first — and the link must start with http:// or https://.", bn: "আগে নাম ও লিংক দুটোই লিখুন — আর লিংকটি http:// বা https:// দিয়ে শুরু হতে হবে।" },
   "admin.csvgen.saved": { en: "CSVGen Pro link saved — the About page box now shows the new name and link.", bn: "CSVGen Pro লিংক সংরক্ষিত হয়েছে — About পৃষ্ঠার বাক্সে এখন নতুন নাম ও লিংক দেখাচ্ছে।" },
   "admin.csvgen.missing": { en: "The CSVGen Pro link is not set up yet. Run supabase-csvgen-link.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "CSVGen Pro লিংক এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-csvgen-link.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
+  // ---- Payoneer Sign Up header button (owner, voice call 2026-12-09 ~18:54) ----
+  "admin.payoneer.title": { en: "Payoneer Sign Up link", bn: "Payoneer Sign Up লিংক" },
+  "admin.payoneer.desc": { en: "The name and link in the Payoneer Sign Up button in the site header, between All Stock Market and CSVGen Pro. Contributors click it and go outside to Payoneer in a new tab, where they can open an account with your referral link. Change them here — the new name and link show there right away after you save.", bn: "সাইটের হেডারে All Stock Market আর CSVGen Pro-র মাঝে থাকা Payoneer Sign Up বোতামের নাম ও লিংক। কন্ট্রিবিউটররা ক্লিক করলে নতুন ট্যাবে বাইরে Payoneer-এ যাবে, যেখানে আপনার রেফারেল লিংক দিয়ে অ্যাকাউন্ট খুলতে পারবে। এখানে বদলান — সংরক্ষণ করার সাথে সাথেই নতুন নাম ও লিংক সেখানে দেখাবে।" },
+  "admin.payoneer.nameLabel": { en: "Name", bn: "নাম" },
+  "admin.payoneer.linkLabel": { en: "Link", bn: "লিংক" },
+  "admin.payoneer.namePh": { en: "Example: Payoneer Sign Up", bn: "উদাহরণ: Payoneer Sign Up" },
+  "admin.payoneer.linkPh": { en: "Example: http://share.payoneer.com/nav/jrKtU13oQumhfRPwB7CAeBOTMS721aUL05PSJaLcUbRTtnLzu6kNTUENMVoF6IPFpe7mkm39Le5G5Wme8DDbgA2", bn: "উদাহরণ: http://share.payoneer.com/nav/jrKtU13oQumhfRPwB7CAeBOTMS721aUL05PSJaLcUbRTtnLzu6kNTUENMVoF6IPFpe7mkm39Le5G5Wme8DDbgA2" },
+  "admin.payoneer.save": { en: "Save link", bn: "লিংক সংরক্ষণ করুন" },
+  "admin.payoneer.bothFields": { en: "Type both the name and the link first — and the link must start with http:// or https://.", bn: "আগে নাম ও লিংক দুটোই লিখুন — আর লিংকটি http:// বা https:// দিয়ে শুরু হতে হবে।" },
+  "admin.payoneer.saved": { en: "Payoneer Sign Up link saved — the header button now shows the new name and link.", bn: "Payoneer Sign Up লিংক সংরক্ষিত হয়েছে — হেডারের বোতামে এখন নতুন নাম ও লিংক দেখাচ্ছে।" },
+  "admin.payoneer.missing": { en: "The Payoneer Sign Up link is not set up yet. Run supabase-payoneer-link.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "Payoneer Sign Up লিংক এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-payoneer-link.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
   // ---- All Stock Market referral links (owner, voice call 2026-12-09 ~16:19): the
   // referral links in the box on the public About page, next to the CSVGen Pro
   // box — editable here, stored in app_config, read by the About page. ----
@@ -174,6 +186,7 @@ export const admin: Dict = {
   // ---- Offline Admission (owner, 2026-12-08 ~18:18): a SEPARATE
   // admin panel from Online Admission — its own tab, box and list. ----
   "admin.tabs.offlineAdmission": { en: "অফলাইন ভর্তি / Offline Admission", bn: "অফলাইন ভর্তি" },
+  "admin.tabs.studentPhotos": { en: "অফলাইন ছাত্রদের ছবি / Offline Student Photos", bn: "অফলাইন ছাত্রদের ছবি" },
   "admin.offlineAdmission.ariaApplications": { en: "Offline admission applications", bn: "অফলাইন ভর্তির আবেদনসমূহ" },
   "admin.offlineAdmission.intro": { en: "Computer Basics with Graphics Design + AI Course — in-person at Team IT Centre. Applications below come from the offline admission form on our website (/offline-admission), filled in by the students themselves. Review each one and approve it — approval means the admission is OK.", bn: "Computer Basics with Graphics Design + AI Course — টিম আইটি সেন্টারে সরাসরি। নিচের আবেদনগুলো আমাদের ওয়েবসাইটের অফলাইন ভর্তি ফরম (/offline-admission) থেকে এসেছে, শিক্ষার্থীরা নিজেরাই পূরণ করেছে। প্রতিটি পর্যালোচনা করে অনুমোদন করুন — অনুমোদন মানেই ভর্তি ঠিক আছে।" },
   "admin.offlineAdmission.tableMissing": { en: "The offline-admission-applications table is not set up yet. Run supabase-offline-admissions.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "offline-admission-applications টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-offline-admissions.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
@@ -191,7 +204,24 @@ export const admin: Dict = {
   "admin.offlineAdmission.email": { en: "Email", bn: "ইমেইল" },
   "admin.offlineAdmission.photo": { en: "Photo", bn: "ছবি" },
   "admin.offlineAdmission.signature": { en: "Signature", bn: "স্বাক্ষর" },
+  "admin.offlineAdmission.guardianSignature": { en: "Guardian's signature", bn: "অভিভাবকের স্বাক্ষর" },
   "admin.offlineAdmission.declaration": { en: "Declaration", bn: "অঙ্গীকার" },
+  // ---- Payment (owner, voice call 2026-12-09 ~19:03) ----
+  // The student's payment choice on the form card, + the payment
+  // settings box (bKash number + amount) the owner controls here.
+  "admin.offlineAdmission.payment": { en: "Payment", bn: "পেমেন্ট" },
+  "admin.offlineAdmission.paymentMethod": { en: "Payment method", bn: "পেমেন্ট মাধ্যম" },
+  "admin.offlineAdmission.paymentAmount": { en: "Amount", bn: "টাকা" },
+  "admin.offlineAdmission.paymentMobile": { en: "bKash number (sender)", bn: "বিকাশ নম্বর (প্রেরক)" },
+  "admin.offlineAdmission.paymentTrxid": { en: "Transaction ID", bn: "ট্রানজেকশন আইডি" },
+  "admin.offlinePayment.title": { en: "Payment settings", bn: "পেমেন্ট সেটিংস" },
+  "admin.offlinePayment.desc": { en: "What the payment box on the offline admission form shows — the bKash number and the amount. Change them here — the form shows the new number and amount right after you save. Students who choose bKash enter their sender number and TrxID; students who choose Cash see only the amount.", bn: "অফলাইন ভর্তি ফরমের পেমেন্ট বাক্সে যা দেখাবে — বিকাশ নম্বর ও টাকার অংক। এখানে বদলান — সংরক্ষণের সাথে সাথেই ফরমে নতুন নম্বর ও অংক দেখাবে। বিকাশ বেছে নেওয়া ছাত্ররা তাদের প্রেরক নম্বর ও TrxID লিখবে; ক্যাশ বেছে নেওয়া ছাত্ররা শুধু টাকার অংক দেখবে।" },
+  "admin.offlinePayment.bkashLabel": { en: "bKash number", bn: "বিকাশ নম্বর" },
+  "admin.offlinePayment.amountLabel": { en: "Amount (৳)", bn: "টাকার পরিমাণ (৳)" },
+  "admin.offlinePayment.save": { en: "Save payment settings", bn: "পেমেন্ট সেটিংস সংরক্ষণ করুন" },
+  "admin.offlinePayment.bothFields": { en: "Enter both the bKash number and the amount — the amount in digits only.", bn: "বিকাশ নম্বর ও টাকার অংক — দুটোই লিখুন; অংকটা শুধু সংখ্যায় লিখুন।" },
+  "admin.offlinePayment.saved": { en: "Payment settings saved — the form now shows the new number and amount.", bn: "পেমেন্ট সেটিংস সংরক্ষিত হয়েছে — ফরমে এখন নতুন নম্বর ও অংক দেখাচ্ছে।" },
+  "admin.offlinePayment.missing": { en: "The payment settings are not set up yet. Run supabase-offline-payment.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "পেমেন্ট সেটিংস এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-offline-payment.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
 
   // ---- Paid classes ----
   "admin.classes.intro": { en: "Video classes students pay for with bKash. Create a class, set its price, add its videos — then check each student's payment here and Approve it. Only after your approval does the class unlock for that student, so they can watch online from home. Every class stays locked until then.", bn: "শিক্ষার্থীরা bKash দিয়ে যে ভিডিও ক্লাসগুলোর জন্য পেমেন্ট করে। একটি ক্লাস তৈরি করুন, দাম নির্ধারণ করুন, ভিডিও যোগ করুন — তারপর প্রতিটি শিক্ষার্থীর পেমেন্ট এখানে যাচাই করে Approve করুন। আপনার অনুমোদনের পরেই শুধু সেই শিক্ষার্থীর জন্য ক্লাসটি আনলক হবে, যাতে তারা বাড়ি থেকে অনলাইনে দেখতে পারে। ততক্ষণ প্রতিটি ক্লাস লক থাকে।" },
@@ -297,6 +327,43 @@ export const admin: Dict = {
   "admin.certs.duplicate": { en: "A certificate for registration number {reg} already exists — delete it first to replace it.", bn: "{reg} রেজিস্ট্রেশন নম্বরের একটি সার্টিফিকেট ইতিমধ্যে আছে — বদলাতে হলে আগে সেটি মুছে ফেলুন।" },
   "admin.certs.uploaded": { en: "Certificate uploaded for {reg}.", bn: "{reg}-এর জন্য সার্টিফিকেট আপলোড হয়েছে।" },
   "admin.certs.deleteConfirm": { en: "Delete the certificate for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর সার্টিফিকেটটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
+
+  // ---- Offline student photos (owner, voice call 2026-12-09
+  // ~19:25) ---- The owner uploads offline students' passport-size
+  // photos here; they slide on the homepage under the heading
+  // "আমাদের অফলাইন ছাত্রসমূহ". The name is optional.
+  "admin.studentPhotos.intro": { en: "Upload offline students' passport-size photos. They slide one after another on the homepage, under the heading \"Our Offline Students\". Only upload photos you have the students' permission to show.", bn: "অফলাইন ছাত্রদের পাসপোর্ট সাইজের ছবি আপলোড করুন। হোমপেজে \"আমাদের অফলাইন ছাত্রসমূহ\" লেখার নিচে ছবিগুলো একটার পর একটা স্লাইড হবে। শুধু সেই ছবিগুলোই দিন যেগুলো দেখানোর অনুমতি ছাত্রদের কাছ থেকে নিয়েছেন।" },
+  "admin.studentPhotos.tableMissing": { en: "The student photos table is not set up yet. Run supabase-student-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ছাত্রদের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.studentPhotos.uploadTitle": { en: "Upload a student photo", bn: "ছাত্রের ছবি আপলোড করুন" },
+  "admin.studentPhotos.nameLabel": { en: "Student name", bn: "ছাত্রের নাম" },
+  "admin.studentPhotos.namePh": { en: "Example: Md Abdullah", bn: "উদাহরণ: মোঃ আব্দুল্লাহ" },
+  "admin.studentPhotos.nameFirst": { en: "Type the student's name first.", bn: "আগে ছাত্রের নামটি লিখুন।" },
+  "admin.studentPhotos.batchLabel": { en: "Batch", bn: "ব্যাচ" },
+  "admin.studentPhotos.batchPh": { en: "Example: January–June", bn: "উদাহরণ: January–June" },
+  "admin.studentPhotos.batchFirst": { en: "Type the batch first.", bn: "আগে ব্যাচটি লিখুন।" },
+  "admin.studentPhotos.fileLabel": { en: "Passport-size photo (JPG, PNG or WebP, max 2 MB)", bn: "পাসপোর্ট সাইজের ছবি (JPG, PNG বা WebP, সর্বোচ্চ 2 MB)" },
+  "admin.studentPhotos.chooseFile": { en: "Choose a photo", bn: "একটি ছবি বেছে নিন" },
+  "admin.studentPhotos.fileFirst": { en: "Choose a photo first (JPG, PNG or WebP).", bn: "আগে একটি ছবি বেছে নিন (JPG, PNG বা WebP)।" },
+  "admin.studentPhotos.invalidFile": { en: "That file is not a JPG, PNG or WebP image.", bn: "এই ফাইলটি JPG, PNG বা WebP ছবি নয়।" },
+  "admin.studentPhotos.tooBig": { en: "That photo is over 2 MB — pick a smaller one.", bn: "এই ছবিটি 2 MB-এর বেশি — ছোট একটি ছবি বেছে নিন।" },
+  "admin.studentPhotos.uploadBtn": { en: "Save photo", bn: "ছবি সংরক্ষণ করুন" },
+  "admin.studentPhotos.saved": { en: "Student photo saved — it now slides on the homepage.", bn: "ছাত্রের ছবি সংরক্ষণ হয়েছে — এখন এটি হোমপেজে স্লাইড হবে।" },
+  "admin.studentPhotos.heading": { en: "Offline student photos", bn: "অফলাইন ছাত্রদের ছবি" },
+  "admin.studentPhotos.noPhotos": { en: "No student photos uploaded yet.", bn: "এখনো কোনো ছাত্রের ছবি আপলোড হয়নি।" },
+  "admin.studentPhotos.deleteConfirm": { en: "Delete this student photo? It will stop showing on the homepage.", bn: "এই ছাত্রের ছবিটি মুছে ফেলবেন? এটি আর হোমপেজে দেখাবে না।" },
+  "admin.studentPhotos.deleted": { en: "Student photo deleted.", bn: "ছাত্রের ছবি মুছে ফেলা হয়েছে।" },
+  "admin.studentPhotos.bannerTitle": { en: "Group photo banner", bn: "দলগত ছবির ব্যানার" },
+  "admin.studentPhotos.bannerDesc": { en: "The wide photos above the \"Our Offline Students\" heading. Upload several group photos — the homepage shows them one after another, each for about 5 seconds. The first photo you upload shows first. While no banner photo is uploaded here, the homepage shows the default group photo.", bn: "\"আমাদের অফলাইন ছাত্রসমূহ\" লেখার উপরের চওড়া ছবিগুলো। কয়েকটি দলগত ছবি আপলোড করুন — হোমপেজে ছবিগুলো একটার পর একটা দেখাবে, প্রতিটি প্রায় ৫ সেকেন্ড। প্রথমে যে ছবিটি আপলোড করবেন সেটি প্রথমে দেখাবে। এখানে কোনো ব্যানার ছবি না থাকলে হোমপেজে ডিফল্ট দলগত ছবিটি দেখাবে।" },
+  "admin.studentPhotos.bannerCurrent": { en: "Current banner", bn: "বর্তমান ব্যানার" },
+  "admin.studentPhotos.bannerChooseFile": { en: "Choose a banner photo", bn: "একটি ব্যানার ছবি বেছে নিন" },
+  "admin.studentPhotos.bannerFileFirst": { en: "Choose a banner photo first (JPG, PNG or WebP).", bn: "আগে একটি ব্যানার ছবি বেছে নিন (JPG, PNG বা WebP)।" },
+  "admin.studentPhotos.bannerAddBtn": { en: "Add banner photo", bn: "ব্যানারের ছবি যোগ করুন" },
+  "admin.studentPhotos.bannerAdded": { en: "Banner photo added — it now shows in the homepage slideshow.", bn: "ব্যানারের ছবি যোগ হয়েছে — এখন এটি হোমপেজের স্লাইডশোতে দেখাবে।" },
+  "admin.studentPhotos.bannerDeleted": { en: "Banner photo deleted.", bn: "ব্যানারের ছবি মুছে ফেলা হয়েছে।" },
+  "admin.studentPhotos.bannerDeleteConfirm": { en: "Delete this banner photo? It will stop showing in the homepage slideshow.", bn: "এই ব্যানারের ছবিটি মুছে ফেলবেন? এটি আর হোমপেজের স্লাইডশোতে দেখাবে না।" },
+  "admin.studentPhotos.bannerNoPhotos": { en: "No banner photos uploaded yet — the homepage shows the default group photo.", bn: "এখনো কোনো ব্যানারের ছবি আপলোড হয়নি — হোমপেজে ডিফল্ট দলগত ছবিটি দেখাচ্ছে।" },
+  "admin.studentPhotos.bannerTableMissing": { en: "The banner photos table is not set up yet. Run supabase-student-banner-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ব্যানারের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-banner-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.studentPhotos.bannerPhotoLabel": { en: "Banner photo {n}", bn: "ব্যানারের ছবি {n}" },
   "admin.certs.deleted": { en: "Certificate deleted.", bn: "সার্টিফিকেট মোছা হয়েছে।" },
 
   // ---- ID cards (PDF only) ----

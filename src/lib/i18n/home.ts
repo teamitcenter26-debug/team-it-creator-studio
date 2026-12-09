@@ -31,6 +31,16 @@ export const home: Dict = {
   "home.studentsOffline": { en: "Offline students", bn: "অফলাইন শিক্ষার্থী" },
   "home.studentsTotal": { en: "Total students", bn: "মোট শিক্ষার্থী" },
 
+  // ---- Homepage: offline student photo slider (owner, voice call
+  // 2026-12-09 ~19:25, placement corrected ~19:26) ---- The slider
+  // is its own section under the "আমাদের শিক্ষার্থী" count band,
+  // headed "আমাদের অফলাইন ছাত্রসমূহ". The owner uploads the
+  // passport-size photos from the admin panel; they auto-slide.
+  "home.studentsOfflineTitle": { en: "Our Offline Students", bn: "আমাদের অফলাইন ছাত্রসমূহ" },
+  "home.studentsGroupPhoto": { en: "Offline students of Team IT Center holding their certificates", bn: "সার্টিফিকেট হাতে টিম আইটি সেন্টারের অফলাইন শিক্ষার্থীরা" },
+  "home.studentsBannerPhoto": { en: "Group photo {n} of the offline students", bn: "অফলাইন ছাত্রদের দলগত ছবি {n}" },
+  "home.studentsSliderPhoto": { en: "Offline student photo {n}", bn: "অফলাইন ছাত্রের ছবি {n}" },
+
   // ---- Team IT Center homepage (owner, 2026-12-08 ~19:29) ----
   // The homepage (/) is now the Centre page: admissions + paid
   // classes + student counts only. Framing copy only — every fact

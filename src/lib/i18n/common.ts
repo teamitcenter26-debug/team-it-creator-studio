@@ -79,6 +79,11 @@ export const common: Dict = {
   // same text in both languages.
   "nav.allStockMarket": { en: "All Stock Market", bn: "অল স্টক মার্কেট" },
   "nav.csbGenPro": { en: "CSVGen Pro", bn: "CSVGen Pro" },
+  // Payoneer Sign Up header button (owner, voice call 2026-12-09
+  // ~18:54): the name the owner dictated — "Payoneer Sign Up", not
+  // "Sign In", because a new contributor opening an account signs
+  // up. Brand + dictated name — the same text in both languages.
+  "nav.payoneerSignUp": { en: "Payoneer Sign Up", bn: "Payoneer Sign Up" },
   "nav.eventCalendar": { en: "Event Calendar", bn: "ইভেন্ট ক্যালেন্ডার" },
   "nav.promptEngineering": { en: "Prompt Engineering", bn: "প্রম্পট ইঞ্জিনিয়ারিং" },
   "nav.menu": { en: "Menu", bn: "মেনু" },
