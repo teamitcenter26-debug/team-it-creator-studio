@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import OfflineAdmissionApplyForm from "@/components/OfflineAdmissionApplyForm";
+import OfflineAdmissionStatusCheck from "@/components/OfflineAdmissionStatusCheck";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
@@ -265,6 +266,16 @@ export default function OfflineAdmissionPage() {
         <div className="mx-auto mt-10 max-w-3xl">
           <OfflineAdmissionApplyForm />
         </div>
+      </section>
+
+      {/* Admission status + form download (owner, voice call
+          2026-12-09 ~19:10): after the admin approves an
+          application, the student checks here with the mobile
+          number + date of birth in words from their application
+          and downloads their filled 3-page form as a PDF. Hidden
+          when printing. */}
+      <section className="mx-auto max-w-[1600px] px-4 pb-14 sm:px-6 lg:px-8 print:hidden">
+        <OfflineAdmissionStatusCheck />
       </section>
 
       {/* Closing CTA — hidden when printing. */}
