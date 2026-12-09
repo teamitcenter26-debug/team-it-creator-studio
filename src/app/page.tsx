@@ -208,14 +208,16 @@ export default async function HomePage() {
       <section id="centre-hero" className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
         {/* Homepage hero entrance + page motion (owner, voice call
             2026-12-09 ~20:32, title staged ~20:53, scroll-in
-            ~20:53): when someone visits the homepage, the hero
-            dissolves in one element after another — logo slides in
-            first, then the title appears DIM and brightens to full
-            white as it rises, then motto, description and the
-            address/mobile/email line dissolve in after it; and every
-            section below the hero fades in and rises as it scrolls
-            into view. Same calm 0.9s ease-out feel throughout.
-            Scoped <style> here so this page alone carries it. */}
+            ~20:53, per-element staging ~21:04): when someone
+            visits the homepage, the hero dissolves in one element
+            after another — logo slides in first, then the title
+            appears DIM and brightens to full white as it rises,
+            then motto, description and the address/mobile/email
+            line dissolve in after it; and every section below the
+            hero stages its own elements in one after another as it
+            scrolls into view. Same calm 0.9s ease-out feel
+            throughout. Scoped <style> here so this page alone
+            carries it. */}
         <style>{`
           /* Hero title entrance — staged dim-to-bright (owner, voice
              call 2026-12-09 ~20:53): in the reference site's intro
@@ -261,23 +263,42 @@ export default async function HomePage() {
           @media (prefers-reduced-motion: reduce) {
             .hero-px { transform: none; }
           }
-          /* Scroll-in reveal for the homepage sections below the
-             hero (owner, voice call 2026-12-09 ~20:53): in the
-             reference site's spirit, each section dissolves in and
-             rises gently as it scrolls into view — the page feels
-             like scenes fading into each other, not a normal
-             scrolling page. The script at the end of the page adds
+          /* Per-element staged entrance for the sections below the
+             hero (owner, voice call 2026-12-09 ~21:04): the SAME
+             staged rule as the hero — when a section scrolls into
+             view, its elements dissolve in one after another in
+             sequence (heading first, then subtext, then the content
+             one by one), instead of the whole section fading in as
+             one block. The script at the end of the page adds
              .is-visible once per section (IntersectionObserver);
-             without JavaScript the <noscript> style below keeps
-             every section visible. Same calm 0.9s easing. */
-          .home-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
-          .home-reveal.is-visible { opacity: 1; transform: translateY(0); }
+             each .home-step inside then runs with its own delay.
+             Same calm 0.9s easing as the hero. Without JavaScript
+             the <noscript> style below keeps every element visible. */
+          .home-stage .home-step { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+          .home-stage.is-visible .home-step { opacity: 1; transform: translateY(0); }
+          .home-stage.is-visible .home-step-1 { transition-delay: 0s; }
+          .home-stage.is-visible .home-step-2 { transition-delay: 0.2s; }
+          .home-stage.is-visible .home-step-3 { transition-delay: 0.4s; }
+          .home-stage.is-visible .home-step-4 { transition-delay: 0.6s; }
+          .home-stage.is-visible .home-step-5 { transition-delay: 0.8s; }
+          /* Paid-class cards, one after another (owner, ~21:04):
+             the cards are rendered by PaidClassList (untouched),
+             so their stagger is CSS-only — each card dissolves in
+             after the one before it. The wrapper itself has no
+             transition, so only the cards move. */
+          .home-stage .home-step-cards article { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+          .home-stage.is-visible .home-step-cards article { opacity: 1; transform: translateY(0); }
+          .home-stage.is-visible .home-step-cards article:nth-child(1) { transition-delay: 0.2s; }
+          .home-stage.is-visible .home-step-cards article:nth-child(2) { transition-delay: 0.4s; }
+          .home-stage.is-visible .home-step-cards article:nth-child(3) { transition-delay: 0.6s; }
+          .home-stage.is-visible .home-step-cards article:nth-child(4) { transition-delay: 0.8s; }
+          .home-stage.is-visible .home-step-cards article:nth-child(n+5) { transition-delay: 1s; }
           @media (prefers-reduced-motion: reduce) {
-            .home-reveal { opacity: 1; transform: none; transition: none; }
+            .home-stage .home-step, .home-stage .home-step-cards article { opacity: 1; transform: none; transition: none; }
           }
         `}</style>
         <noscript>
-          <style>{`.home-reveal { opacity: 1 !important; transform: none !important; }`}</style>
+          <style>{`.home-stage .home-step, .home-stage .home-step-cards article { opacity: 1 !important; transform: none !important; }`}</style>
         </noscript>
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
           <div className="hero-px hero-px-logo rounded-2xl bg-white p-2 shadow-xl">
@@ -378,20 +399,20 @@ export default async function HomePage() {
           Hidden until supabase-student-counts.sql runs (getStudentCounts
           returns null), so the page never errors before then. */}
       {counts && (
-        <section className="home-reveal bg-navy" aria-labelledby="students-title">
+        <section className="home-stage bg-navy" aria-labelledby="students-title">
           <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
-            <h2 id="students-title" className="text-center text-2xl font-bold text-white sm:text-3xl"><T k="home.studentsTitle" /></h2>
-            <p className="mt-2 text-center text-sm text-white/80"><T k="home.studentsDesc" /></p>
+            <h2 id="students-title" className="home-step home-step-1 text-center text-2xl font-bold text-white sm:text-3xl"><T k="home.studentsTitle" /></h2>
+            <p className="home-step home-step-2 mt-2 text-center text-sm text-white/80"><T k="home.studentsDesc" /></p>
             <div className="mx-auto mt-8 grid max-w-3xl gap-4 sm:grid-cols-3">
-              <div className="rounded-xl bg-white/10 px-6 py-6 text-center">
+              <div className="home-step home-step-3 rounded-xl bg-white/10 px-6 py-6 text-center">
                 <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.online}</p>
                 <p className="mt-2 text-sm font-medium text-cyan"><T k="home.studentsOnline" /></p>
               </div>
-              <div className="rounded-xl bg-white/10 px-6 py-6 text-center">
+              <div className="home-step home-step-4 rounded-xl bg-white/10 px-6 py-6 text-center">
                 <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.offline}</p>
                 <p className="mt-2 text-sm font-medium text-cyan"><T k="home.studentsOffline" /></p>
               </div>
-              <div className="rounded-xl bg-cyan px-6 py-6 text-center">
+              <div className="home-step home-step-5 rounded-xl bg-cyan px-6 py-6 text-center">
                 <p className="text-4xl font-extrabold text-white sm:text-5xl">{counts.total}</p>
                 <p className="mt-2 text-sm font-semibold text-white"><T k="home.studentsTotal" /></p>
               </div>
@@ -403,19 +424,19 @@ export default async function HomePage() {
       {/* Admissions — Online Admission and Offline Admission cards.
           Each card reuses its own admission page's copy; the buttons
           go to the apply/info pages. */}
-      <section className="home-reveal mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+      <section className="home-stage mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="centre.admissionsEyebrow" /></p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="centre.admissionsTitle" /></h2>
-          <p className="mt-3 text-base text-slate-600"><T k="centre.admissionsDesc" /></p>
+          <p className="home-step home-step-1 text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="centre.admissionsEyebrow" /></p>
+          <h2 className="home-step home-step-2 mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="centre.admissionsTitle" /></h2>
+          <p className="home-step home-step-3 mt-3 text-base text-slate-600"><T k="centre.admissionsDesc" /></p>
         </div>
         <div className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="home-step home-step-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <h3 className="text-xl font-bold text-navy"><T k="nav.admission" /></h3>
             <p className="mt-2 text-slate-600"><T k="admission.heroDesc" /></p>
             <Link href="/admission/apply" className="mt-6 inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="admission.applyButton" /></Link>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="home-step home-step-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <h3 className="text-xl font-bold text-navy"><T k="nav.offlineAdmission" /></h3>
             <p className="mt-2 text-slate-600"><T k="offlineAdmission.heroDesc" /></p>
             <Link href="/offline-admission" className="mt-6 inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="admission.applyButton" /></Link>
@@ -435,13 +456,15 @@ export default async function HomePage() {
           no slideshow photo exists yet, or the default supplied
           group photo; the heading + carousel show only once the
           owner uploads the first student photo. */}
-      <section className="home-reveal bg-bg">
+      <section className="home-stage bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
-          <StudentGroupBanner photos={bannerSrcs} />
+          <div className="home-step home-step-1">
+            <StudentGroupBanner photos={bannerSrcs} />
+          </div>
           {photos.length > 0 && (
             <>
-              <h2 id="offline-students-title" className="mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
-              <div className="mt-8">
+              <h2 id="offline-students-title" className="home-step home-step-2 mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
+              <div className="home-step home-step-3 mt-8">
                 <StudentPhotoSlider photos={photos} />
               </div>
             </>
@@ -452,20 +475,23 @@ export default async function HomePage() {
       {/* Paid Classes (owner, 2026-12-06) — video classes from
           Team IT Center. Every class stays locked until the owner
           approves that student's bKash payment. */}
-      <section className="home-reveal" aria-labelledby="paid-classes-title">
+      <section className="home-stage" aria-labelledby="paid-classes-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
-          <div className="mt-10">
+          <div className="home-step home-step-1">
+            <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
+          </div>
+          <div className="home-step-cards mt-10">
             <PaidClassList />
           </div>
-          <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
+          <p className="home-step home-step-5 mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
       </section>
 
       {/* Scroll-in reveal driver (owner, voice call 2026-12-09
-          ~20:53): watches every .home-reveal section and adds
-          .is-visible the first time it scrolls into view, so each
-          section dissolves in and rises gently — once only.
+          ~20:53, per-element staging ~21:04): watches every
+          .home-stage section and adds .is-visible the first time
+          it scrolls into view, so each section's elements dissolve
+          in one after another with their own delays — once only.
           No-op under prefers-reduced-motion (the CSS above keeps
           everything visible) and when IntersectionObserver is
           unavailable (all sections show at once). next/script runs
@@ -474,7 +500,7 @@ export default async function HomePage() {
         (function () {
           function initHomeReveal() {
             if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-            var sections = document.querySelectorAll(".home-reveal");
+            var sections = document.querySelectorAll(".home-stage");
             if (!sections.length) return;
             if (!("IntersectionObserver" in window)) {
               sections.forEach(function (el) { el.classList.add("is-visible"); });
