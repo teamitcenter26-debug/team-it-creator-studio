@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   // title so the global Studio template does not append Studio
   // branding to this Centre page's search result.
   title: { absolute: "Contact Team IT Center — Habiganj, Bangladesh" },
-  description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org. Send a message through the contact form for questions about admissions, classes and support.",
-  keywords: ["contact Team IT Center", "Team IT Center phone", "টিম আইটি সেন্টার যোগাযোগ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ", "Aushkandi Bazar", "teamitcenter.org"],
+  description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.",
+  keywords: ["contact Team IT Center", "Team IT Center phone", "টিম আইটি সেন্টার যোগাযোগ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ", "Aushkandi Bazar", "teamitcenter.com"],
   alternates: { canonical: "/contact" },
-  openGraph: { url: "/contact", type: "website", siteName: "Team IT Center", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }] },
-  twitter: { card: "summary_large_image", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.org.", images: ["/team-it-centre-logo.jpg"] } };
+  openGraph: { url: "/contact", type: "website", siteName: "Team IT Center", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.", images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }] },
+  twitter: { card: "summary_large_image", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.", images: ["/og-image-centre.jpg"] } };
 
 export default function ContactPage() {
   return (
@@ -26,7 +26,7 @@ export default function ContactPage() {
             <h2 className="text-xl font-bold text-navy">Team IT Center</h2>
             <p className="mt-3 text-slate-600"><T k="contact.orgDesc" /></p>
             <p className="mt-3 text-sm text-slate-600"><strong>{DIRECTOR_NAME}</strong><br /><T k="contact.directorLabel" /></p>
-            <ul className="mt-4 space-y-2 text-sm text-slate-600"><li><strong><T k="contact.phoneLabel" /></strong> {CONTACT_PHONES.map((p, i) => (<span key={p}>{i > 0 ? ", " : ""}<a className="font-semibold text-cyan-dark hover:underline" href={`tel:${p}`}>{p}</a></span>))}</li><li><strong><T k="contact.addressLabel" /></strong> <T k="contact.addressValue" /></li><li><strong><T k="contact.websiteLabel" /></strong> teamitcenter.org</li><li><strong><T k="contact.supportLabel" /></strong> <T k="contact.supportBefore" /><a className="font-semibold text-cyan-dark hover:underline" href="/support"><T k="contact.supportLink" /></a></li></ul>
+            <ul className="mt-4 space-y-2 text-sm text-slate-600"><li><strong><T k="contact.phoneLabel" /></strong> {CONTACT_PHONES.map((p, i) => (<span key={p}>{i > 0 ? ", " : ""}<a className="font-semibold text-cyan-dark hover:underline" href={`tel:${p}`}>{p}</a></span>))}</li><li><strong><T k="contact.addressLabel" /></strong> <T k="contact.addressValue" /></li><li><strong><T k="contact.websiteLabel" /></strong> teamitcenter.com</li><li><strong><T k="contact.supportLabel" /></strong> <T k="contact.supportBefore" /><a className="font-semibold text-cyan-dark hover:underline" href="/support"><T k="contact.supportLink" /></a></li></ul>
             <p className="mt-6 rounded-lg bg-bg px-4 py-3 text-sm text-slate-600"><T k="contact.replyNote" /></p>
           </div>
           <ContactForm />
