@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
 import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
-import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -20,6 +20,23 @@ import {
   getCsvgenLink,
   setCsvgenLink,
 } from "@/lib/csvgenLink";
+import {
+  PAYONEER_LINK_DEFAULT,
+  PAYONEER_NAME_DEFAULT,
+  getPayoneerLink,
+  setPayoneerLink,
+} from "@/lib/payoneerLink";
+import {
+  formatTaka,
+  getOfflinePaymentSettings,
+  OFFLINE_BKASH_NUMBER_DEFAULT,
+  OFFLINE_PAYMENT_AMOUNT_DEFAULT,
+  setOfflinePaymentSettings,
+} from "@/lib/offlinePayment";
+import {
+  clearStudentBanner,
+  getStudentBanner,
+} from "@/lib/studentBanner";
 import {
   STOCK_MARKET_LINKS_DEFAULT,
   getStockMarketLinks,
@@ -49,7 +66,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -87,6 +104,11 @@ const ADMIN_TAB_GROUPS: {
       { id: "offlineAdmission", labelKey: "admin.tabs.offlineAdmission" },
       { id: "paidClasses", labelKey: "admin.tabs.paidClasses" },
       { id: "certificates", labelKey: "admin.tabs.certificates" },
+      // Offline student photos (owner, voice call 2026-12-09
+      // ~19:25): the owner uploads offline students' passport-size
+      // photos here; they slide on the homepage under the heading
+      // "আমাদের অফলাইন ছাত্রসমূহ".
+      { id: "studentPhotos", labelKey: "admin.tabs.studentPhotos" },
     ],
   },
   {
@@ -103,6 +125,10 @@ const ADMIN_TAB_GROUPS: {
       // CSVGen Pro (owner, voice call 2026-12-09 ~16:10): its own
       // item — the owner edits the About-page box name + link here.
       { id: "csvgen", labelKey: "admin.tabs.csvgen" },
+      // Payoneer Sign Up (owner, voice call 2026-12-09 ~18:54):
+      // its own item — the owner edits the header button name +
+      // referral link here.
+      { id: "payoneer", labelKey: "admin.tabs.payoneer" },
       // All Stock Market (owner, voice call 2026-12-09 ~16:19): its
       // own item — the owner edits the About-page referral links here.
       { id: "stockMarket", labelKey: "admin.tabs.stockMarket" },
@@ -150,6 +176,13 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <circle cx="12" cy="9" r="5" />
       <path d="M8.6 13.4L7 21l5-2.6L17 21l-1.6-7.6" />
+    </svg>
+  ),
+  studentPhotos: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="M21 15l-4.5-4.5L6 21" />
     </svg>
   ),
   contributors: (
@@ -207,6 +240,13 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" />
       <path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1" />
+    </svg>
+  ),
+  payoneer: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="2.5" y="6" width="19" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M6 9.5h.01M18 14.5h.01" />
     </svg>
   ),
   stockMarket: (
@@ -370,6 +410,10 @@ type OfflineAdmissionApplication = {
   email: string | null;
   photo_data: string;
   signature_data: string;
+  /** Guardian signature (owner, voice call 2026-12-09 ~19:13):
+   *  collected on the public form; null when the guardian was not
+   *  present. Shown on the card + print sheet page 3. */
+  guardian_signature_data: string | null;
   declaration: boolean;
   status: "pending" | "approved" | "rejected";
   submitted_at: string;
@@ -381,6 +425,15 @@ type OfflineAdmissionApplication = {
   office_serial_no: string | null;
   office_receiver_signature: string | null;
   office_date: string | null;
+  /** Payment (supabase-offline-payment.sql, owner, voice call
+   *  2026-12-09 ~19:03): the student's choice from the form's
+   *  payment box. 'bkash' or 'cash'; sender mobile + TrxID only
+   *  for bKash (null for Cash); amount in taka. Null on rows
+   *  submitted before the payment box existed. */
+  payment_method: "bkash" | "cash" | null;
+  payment_mobile: string | null;
+  payment_trxid: string | null;
+  payment_amount: number | null;
 };
 
 /** One offline admission application card — the same fields in every
@@ -440,12 +493,31 @@ function OfflineAdmissionApplicationCard({
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.education")}</dt><dd className="text-navy">{a.education || "—"}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.mobile")}</dt><dd className="text-navy">{a.mobile}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.email")}</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentMethod")}</dt><dd className="text-navy">{a.payment_method === "bkash" ? "বিকাশ" : a.payment_method === "cash" ? "ক্যাশ" : "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentAmount")}</dt><dd className="text-navy">{a.payment_amount != null ? formatTaka(String(a.payment_amount)) : "—"}</dd></div>
+        {a.payment_method === "bkash" && (
+          <>
+            <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentMobile")}</dt><dd className="text-navy">{a.payment_mobile || "—"}</dd></div>
+            <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentTrxid")}</dt><dd className="text-navy">{a.payment_trxid || "—"}</dd></div>
+          </>
+        )}
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.declaration")}</dt><dd className="text-navy">{a.declaration ? t("admin.admission.confirmed") : t("admin.admission.notConfirmed")}</dd></div>
         <div>
           <dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.signature")}</dt>
           <dd className="mt-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={a.signature_data} alt={t("admin.offlineAdmission.signature")} className="h-16 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
+          </dd>
+        </div>
+        <div>
+          <dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.guardianSignature")}</dt>
+          <dd className="mt-1">
+            {a.guardian_signature_data ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={a.guardian_signature_data} alt={t("admin.offlineAdmission.guardianSignature")} className="h-16 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
+            ) : (
+              <span className="text-navy">—</span>
+            )}
           </dd>
         </div>
       </dl>
@@ -807,6 +879,23 @@ export default function AdminDashboardPage() {
   const [csvgenBusy, setCsvgenBusy] = useState(false);
   const [csvgenMessage, setCsvgenMessage] = useState("");
   const [csvgenSeedMissing, setCsvgenSeedMissing] = useState(false);
+  // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): the
+  // name + referral link in the header button between All Stock
+  // Market and CSVGen Pro — editable here, stored in app_config,
+  // read by the Header. Same pattern as the CSVGen Pro link above.
+  const [payoneerName, setPayoneerName] = useState(PAYONEER_NAME_DEFAULT);
+  const [payoneerLink, setPayoneerLinkField] = useState(PAYONEER_LINK_DEFAULT);
+  const [payoneerBusy, setPayoneerBusy] = useState(false);
+  const [payoneerMessage, setPayoneerMessage] = useState("");
+  const [payoneerSeedMissing, setPayoneerSeedMissing] = useState(false);
+  // Offline admission payment settings (owner, 2026-12-09 ~19:03):
+  // the bKash receiving number + amount the form's payment box
+  // shows — editable here, stored in app_config, read by the form.
+  const [offlineBkashNumber, setOfflineBkashNumber] = useState(OFFLINE_BKASH_NUMBER_DEFAULT);
+  const [offlinePaymentAmount, setOfflinePaymentAmount] = useState(OFFLINE_PAYMENT_AMOUNT_DEFAULT);
+  const [offlinePaymentBusy, setOfflinePaymentBusy] = useState(false);
+  const [offlinePaymentMessage, setOfflinePaymentMessage] = useState("");
+  const [offlinePaymentSeedMissing, setOfflinePaymentSeedMissing] = useState(false);
   // All Stock Market referral links (owner, 2026-12-09 ~16:19): the
   // list of marketplace referral links in the box on the public
   // /about page, next to the CSVGen Pro box — editable here,
@@ -932,6 +1021,37 @@ export default function AdminDashboardPage() {
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [idCardFileName, setIdCardFileName] = useState("");
   const [deletingIdCardId, setDeletingIdCardId] = useState<string | null>(null);
+  // Offline student photos (public.student_photos, owner
+  // 2026-12-09 ~19:25) — the owner uploads offline students'
+  // passport-size photos (name + batch + photo); they slide on
+  // the homepage under "আমাদের অফলাইন ছাত্রসমূহ".
+  const [studentPhotos, setStudentPhotos] = useState<StudentPhotoRecord[]>([]);
+  const [studentPhotosMissing, setStudentPhotosMissing] = useState(false);
+  const [studentPhotosError, setStudentPhotosError] = useState("");
+  const [studentPhotosBusy, setStudentPhotosBusy] = useState(false);
+  const [studentPhotosSaved, setStudentPhotosSaved] = useState("");
+  const [studentPhotoName, setStudentPhotoName] = useState("");
+  const [studentPhotoBatch, setStudentPhotoBatch] = useState("");
+  const [studentPhotoFile, setStudentPhotoFile] = useState<File | null>(null);
+  const [studentPhotoFileName, setStudentPhotoFileName] = useState("");
+  const [deletingStudentPhotoId, setDeletingStudentPhotoId] = useState<string | null>(null);
+  // Group-photo banner SLIDESHOW (owner, voice call 2026-12-09
+  // ~19:38 — supersedes the old single-photo replace/restore,
+  // which is removed below): the owner uploads several wide group
+  // photos; they show one after another on the homepage.
+  // studentBannerSrc is kept ONLY to show what the homepage
+  // currently displays while no slideshow photo is uploaded yet
+  // (the default file, or an old single-photo override) — it is
+  // no longer settable from here.
+  const [bannerPhotos, setBannerPhotos] = useState<StudentBannerPhotoRecord[]>([]);
+  const [bannerPhotosMissing, setBannerPhotosMissing] = useState(false);
+  const [bannerPhotosError, setBannerPhotosError] = useState("");
+  const [bannerPhotosBusy, setBannerPhotosBusy] = useState(false);
+  const [bannerPhotosSaved, setBannerPhotosSaved] = useState("");
+  const [bannerPhotoFile, setBannerPhotoFile] = useState<File | null>(null);
+  const [bannerPhotoFileName, setBannerPhotoFileName] = useState("");
+  const [deletingBannerPhotoId, setDeletingBannerPhotoId] = useState<string | null>(null);
+  const [studentBannerSrc, setStudentBannerSrc] = useState<string | null>(null);
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
   const [sCategory, setSCategory] = useState<"vector" | "photoshop">("vector");
@@ -1223,27 +1343,59 @@ export default function AdminDashboardPage() {
   const OFFLINE_BASE_COLUMNS =
     "id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at";
   const OFFLINE_OFFICE_COLUMNS = "office_serial_no, office_receiver_signature, office_date";
+  const OFFLINE_PAYMENT_COLUMNS = "payment_method, payment_mobile, payment_trxid, payment_amount";
+  const OFFLINE_GUARDIAN_COLUMNS = "guardian_signature_data";
   const fetchOfflineApplications = async (client: NonNullable<ReturnType<typeof getSupabase>>) => {
+    // Level 1 — everything (needs supabase-office-fields.sql +
+    // supabase-offline-payment.sql + supabase-offline-guardian-
+    // signature.sql all run live).
     const first = await client
       .from("offline_admission_applications")
-      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}`)
+      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}, ${OFFLINE_PAYMENT_COLUMNS}, ${OFFLINE_GUARDIAN_COLUMNS}`)
       .order("submitted_at", { ascending: false });
     if (!first.error && first.data) return { data: first.data as OfflineAdmissionApplication[], error: null as { message: string } | null };
     if (first.error && !isMissingTableError(first.error.message)) {
+      // Level 2 — office columns only (payment SQL not run yet):
+      // payment fields come back null, the list still works.
       const retry = await client
         .from("offline_admission_applications")
-        .select(OFFLINE_BASE_COLUMNS)
+        .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}`)
         .order("submitted_at", { ascending: false });
       if (!retry.error && retry.data) {
         return {
-          data: (retry.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date">[]).map((r) => ({
+          data: (retry.data as Omit<OfflineAdmissionApplication, "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data">[]).map((r) => ({
             ...r,
-            office_serial_no: null,
-            office_receiver_signature: null,
-            office_date: null,
+            payment_method: null,
+            payment_mobile: null,
+            payment_trxid: null,
+            payment_amount: null,
+            guardian_signature_data: null,
           })),
           error: null as { message: string } | null,
         };
+      }
+      if (retry.error && !isMissingTableError(retry.error.message)) {
+        // Level 3 — base columns only (neither SQL run yet).
+        const retry2 = await client
+          .from("offline_admission_applications")
+          .select(OFFLINE_BASE_COLUMNS)
+          .order("submitted_at", { ascending: false });
+        if (!retry2.error && retry2.data) {
+          return {
+            data: (retry2.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data">[]).map((r) => ({
+              ...r,
+              office_serial_no: null,
+              office_receiver_signature: null,
+              office_date: null,
+              payment_method: null,
+              payment_mobile: null,
+              payment_trxid: null,
+              payment_amount: null,
+              guardian_signature_data: null,
+            })),
+            error: null as { message: string } | null,
+          };
+        }
       }
     }
     return { data: null as OfflineAdmissionApplication[] | null, error: first.error };
@@ -1435,6 +1587,21 @@ export default function AdminDashboardPage() {
     setCsvgenName(csvgen.name);
     setCsvgenLinkField(csvgen.link);
     setCsvgenSeedMissing(!csvgen.seeded);
+    // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): a
+    // missing row leaves the current name + link in the fields —
+    // the editor only saves once supabase-payoneer-link.sql has run.
+    const payoneer = await getPayoneerLink(supabase);
+    setPayoneerName(payoneer.name);
+    setPayoneerLinkField(payoneer.link);
+    setPayoneerSeedMissing(!payoneer.seeded);
+    // Offline admission payment settings (owner, 2026-12-09 ~19:03):
+    // a missing row leaves the current number + amount in the
+    // fields — the editor only saves once
+    // supabase-offline-payment.sql has run.
+    const offlinePayment = await getOfflinePaymentSettings(supabase);
+    setOfflineBkashNumber(offlinePayment.bkashNumber);
+    setOfflinePaymentAmount(offlinePayment.amount);
+    setOfflinePaymentSeedMissing(!offlinePayment.seeded);
     // All Stock Market referral links (owner, 2026-12-09 ~16:19):
     // a missing row leaves the current list in the editor — the
     // editor only saves once supabase-stock-market-links.sql has run.
@@ -1494,6 +1661,33 @@ export default function AdminDashboardPage() {
     } else {
       setIdCards((idCardData as IdCardRecord[]) || []);
     }
+    // Offline student photos: a missing table leaves the list
+    // empty instead of breaking the dashboard (run
+    // supabase-student-photos.sql).
+    const { data: studentPhotoData, error: studentPhotoFetchError } = await supabase
+      .from("student_photos")
+      .select("id, image_data, name, batch, created_at")
+      .order("created_at", { ascending: false });
+    if (studentPhotoFetchError) {
+      if (isMissingTableError(studentPhotoFetchError.message)) setStudentPhotosMissing(true);
+    } else {
+      setStudentPhotos((studentPhotoData as StudentPhotoRecord[]) || []);
+    }
+    // Group-photo banner slideshow: a missing table leaves the
+    // list empty instead of breaking the dashboard (run
+    // supabase-student-banner-photos.sql). First uploaded shows
+    // first on the homepage, so oldest first here.
+    const { data: bannerPhotoData, error: bannerPhotoFetchError } = await supabase
+      .from("student_banner_photos")
+      .select("id, image_data, created_at")
+      .order("created_at", { ascending: true });
+    if (bannerPhotoFetchError) {
+      if (isMissingTableError(bannerPhotoFetchError.message)) setBannerPhotosMissing(true);
+    } else {
+      setBannerPhotos((bannerPhotoData as StudentBannerPhotoRecord[]) || []);
+    }
+    // Group-photo banner override: null when no override is saved.
+    setStudentBannerSrc(await getStudentBanner(supabase));
     // The owner's admin Gemini key — null when it has not been set yet.
     setGeminiKey(await getAdminGeminiKey(supabase));
     // Monthly fallback budget + usage (restored 2026-12-08 with the
@@ -1654,6 +1848,63 @@ export default function AdminDashboardPage() {
     setCsvgenMessage(t("admin.csvgen.saved"));
   };
 
+  /** Save the Payoneer Sign Up name + link (owner, 2026-12-09
+   *  ~18:54): the name + referral link in the header button between
+   *  All Stock Market and CSVGen Pro. Only works once the rows exist
+   *  (supabase-payoneer-link.sql). The link must be a full http(s)
+   *  URL — it opens in a new tab. */
+  const savePayoneerLink = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const name = payoneerName.trim();
+    const link = payoneerLink.trim();
+    if (!name || !link || !/^https?:\/\//i.test(link)) {
+      setPayoneerMessage(t("admin.payoneer.bothFields"));
+      return;
+    }
+    setPayoneerMessage("");
+    setPayoneerSeedMissing(false);
+    setPayoneerBusy(true);
+    const result = await setPayoneerLink(supabase, name, link);
+    setPayoneerBusy(false);
+    if (!result.ok) {
+      setPayoneerSeedMissing(result.seedMissing);
+      setPayoneerMessage(result.message);
+      return;
+    }
+    setPayoneerName(name);
+    setPayoneerLinkField(link);
+    setPayoneerMessage(t("admin.payoneer.saved"));
+  };
+
+  /** Save the offline payment settings (owner, 2026-12-09 ~19:03):
+   *  the bKash receiving number + amount the form's payment box
+   *  shows. Only works once the rows exist
+   *  (supabase-offline-payment.sql). The amount is digits only. */
+  const saveOfflinePaymentSettings = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const bkashNumber = offlineBkashNumber.trim();
+    const amount = offlinePaymentAmount.trim().replace(/[^\d]/g, "");
+    if (!bkashNumber || !amount || Number(amount) <= 0) {
+      setOfflinePaymentMessage(t("admin.offlinePayment.bothFields"));
+      return;
+    }
+    setOfflinePaymentMessage("");
+    setOfflinePaymentSeedMissing(false);
+    setOfflinePaymentBusy(true);
+    const result = await setOfflinePaymentSettings(supabase, bkashNumber, amount);
+    setOfflinePaymentBusy(false);
+    if (!result.ok) {
+      setOfflinePaymentSeedMissing(result.seedMissing);
+      setOfflinePaymentMessage(result.message);
+      return;
+    }
+    setOfflineBkashNumber(bkashNumber);
+    setOfflinePaymentAmount(amount);
+    setOfflinePaymentMessage(t("admin.offlinePayment.saved"));
+  };
+
   /** Save the All Stock Market referral links (owner, 2026-12-09
    *  ~16:19): the referral links in the box on the public /about
    *  page, next to the CSVGen Pro box. Only works once the row
@@ -1713,6 +1964,26 @@ export default function AdminDashboardPage() {
       .select("id, registration_number, mobile_number, file_path, file_name, created_at")
       .order("created_at", { ascending: false });
     if (data) setCertificates(data as CertificateRecord[]);
+  };
+
+  const loadStudentPhotosOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("student_photos")
+      .select("id, image_data, name, batch, created_at")
+      .order("created_at", { ascending: false });
+    if (data) setStudentPhotos(data as StudentPhotoRecord[]);
+  };
+
+  const loadBannerPhotosOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("student_banner_photos")
+      .select("id, image_data, created_at")
+      .order("created_at", { ascending: true });
+    if (data) setBannerPhotos(data as StudentBannerPhotoRecord[]);
   };
 
   const loadIdCardsOnly = async () => {
@@ -2194,6 +2465,178 @@ export default function AdminDashboardPage() {
     }
     setCertSaved(t("admin.certs.deleted"));
     await loadCertificatesOnly();
+  };
+
+  /** Upload an offline student photo (owner, voice call 2026-12-09
+   *  ~19:25): the owner types the student's name + batch (the
+   *  session, e.g. "January–June") and picks a passport-size photo
+   *  (JPG/PNG/WebP, max 2 MB — same limit as the application
+   *  photo). The photo is read as a base64 data URL and stored in
+   *  public.student_photos, so the homepage slider reads it with a
+   *  plain SELECT — no Storage bucket involved. */
+  const uploadStudentPhoto = () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const name = studentPhotoName.trim();
+    if (!name) {
+      setStudentPhotosError(t("admin.studentPhotos.nameFirst"));
+      return;
+    }
+    const batch = studentPhotoBatch.trim();
+    if (!batch) {
+      setStudentPhotosError(t("admin.studentPhotos.batchFirst"));
+      return;
+    }
+    if (!studentPhotoFile) {
+      setStudentPhotosError(t("admin.studentPhotos.fileFirst"));
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(studentPhotoFile.type)) {
+      setStudentPhotosError(t("admin.studentPhotos.invalidFile"));
+      return;
+    }
+    if (studentPhotoFile.size > 2 * 1024 * 1024) {
+      setStudentPhotosError(t("admin.studentPhotos.tooBig"));
+      return;
+    }
+    setStudentPhotosError("");
+    setStudentPhotosSaved("");
+    setStudentPhotosBusy(true);
+    const file = studentPhotoFile;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) {
+        setStudentPhotosBusy(false);
+        setStudentPhotosError(t("admin.studentPhotos.invalidFile"));
+        return;
+      }
+      const { error } = await supabase.from("student_photos").insert({
+        image_data: dataUrl,
+        name,
+        batch,
+      });
+      setStudentPhotosBusy(false);
+      if (error) {
+        if (isMissingTableError(error.message)) setStudentPhotosMissing(true);
+        else setStudentPhotosError(error.message);
+        return;
+      }
+      setStudentPhotoFile(null);
+      setStudentPhotoFileName("");
+      setStudentPhotoName("");
+      setStudentPhotoBatch("");
+      setStudentPhotosSaved(t("admin.studentPhotos.saved"));
+      await loadStudentPhotosOnly();
+    };
+    reader.onerror = () => {
+      setStudentPhotosBusy(false);
+      setStudentPhotosError(t("admin.studentPhotos.invalidFile"));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  /** Delete an offline student photo (owner only) — the row only;
+   *  the photo lives in the row itself (base64 data URL), so there
+   *  is no Storage file to remove. */
+  const deleteStudentPhoto = async (photo: StudentPhotoRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.studentPhotos.deleteConfirm"))) return;
+    setStudentPhotosError("");
+    setDeletingStudentPhotoId(photo.id);
+    const { error } = await supabase.from("student_photos").delete().eq("id", photo.id);
+    setDeletingStudentPhotoId(null);
+    if (error) {
+      setStudentPhotosError(error.message);
+      return;
+    }
+    setStudentPhotosSaved(t("admin.studentPhotos.deleted"));
+    await loadStudentPhotosOnly();
+  };
+
+  /** Add a photo to the group-photo banner slideshow (owner,
+   *  voice call 2026-12-09 ~19:38): the owner picks a wide group
+   *  photo (JPG/PNG/WebP, max 2 MB); it is read as a base64 data
+   *  URL and stored in public.student_banner_photos, so the
+   *  homepage shows it in the slideshow — first uploaded shows
+   *  first. On the FIRST upload, a stale single-photo override
+   *  from before the slideshow (app_config student_photos_banner)
+   *  is cleared as well, so that old photo can never reappear if
+   *  the owner later deletes every slideshow photo. */
+  const uploadBannerPhoto = () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!bannerPhotoFile) {
+      setBannerPhotosError(t("admin.studentPhotos.bannerFileFirst"));
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(bannerPhotoFile.type)) {
+      setBannerPhotosError(t("admin.studentPhotos.invalidFile"));
+      return;
+    }
+    if (bannerPhotoFile.size > 2 * 1024 * 1024) {
+      setBannerPhotosError(t("admin.studentPhotos.tooBig"));
+      return;
+    }
+    setBannerPhotosError("");
+    setBannerPhotosSaved("");
+    setBannerPhotosBusy(true);
+    const file = bannerPhotoFile;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) {
+        setBannerPhotosBusy(false);
+        setBannerPhotosError(t("admin.studentPhotos.invalidFile"));
+        return;
+      }
+      const { error } = await supabase.from("student_banner_photos").insert({
+        image_data: dataUrl,
+      });
+      setBannerPhotosBusy(false);
+      if (error) {
+        if (isMissingTableError(error.message)) setBannerPhotosMissing(true);
+        else setBannerPhotosError(error.message);
+        return;
+      }
+      // One-time migration: clear the stale single-photo override
+      // (best effort — the upload already succeeded, so a failure
+      // here never blocks the save).
+      if (studentBannerSrc) {
+        const cleared = await clearStudentBanner(supabase);
+        if (cleared.ok) setStudentBannerSrc(null);
+      }
+      setBannerPhotoFile(null);
+      setBannerPhotoFileName("");
+      setBannerPhotosSaved(t("admin.studentPhotos.bannerAdded"));
+      await loadBannerPhotosOnly();
+    };
+    reader.onerror = () => {
+      setBannerPhotosBusy(false);
+      setBannerPhotosError(t("admin.studentPhotos.invalidFile"));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  /** Delete a banner slideshow photo (owner only) — the row only;
+   *  the photo lives in the row itself (base64 data URL), so there
+   *  is no Storage file to remove. When the last photo is deleted,
+   *  the homepage falls back to the default group photo. */
+  const deleteBannerPhoto = async (photo: StudentBannerPhotoRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.studentPhotos.bannerDeleteConfirm"))) return;
+    setBannerPhotosError("");
+    setDeletingBannerPhotoId(photo.id);
+    const { error } = await supabase.from("student_banner_photos").delete().eq("id", photo.id);
+    setDeletingBannerPhotoId(null);
+    if (error) {
+      setBannerPhotosError(error.message);
+      return;
+    }
+    setBannerPhotosSaved(t("admin.studentPhotos.bannerDeleted"));
+    await loadBannerPhotosOnly();
   };
 
   /** Upload an ID card PDF (owner, 2026-12-08): an ID card PDF for
@@ -2907,6 +3350,8 @@ export default function AdminDashboardPage() {
           : null;
       case "certificates":
         return String(certificates.length);
+      case "studentPhotos":
+        return String(studentPhotos.length);
       case "contributors":
         return String(totalContributors);
       case "plan":
@@ -3290,6 +3735,52 @@ export default function AdminDashboardPage() {
                 one click opens the box, clicking the same tab again
                 closes/hides everything. */}
             <p className="text-sm text-slate-600">{t("admin.offlineAdmission.intro")}</p>
+            {/* Payment settings (owner, voice call 2026-12-09
+                ~19:03): the bKash number + amount the form's
+                payment box shows — the owner controls both here,
+                no code change. Students who choose bKash enter
+                their sender number + TrxID; Cash shows only the
+                amount. */}
+            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.offlinePayment.title")}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t("admin.offlinePayment.desc")}</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-offline-bkash">{t("admin.offlinePayment.bkashLabel")}</label>
+                  <input
+                    id="admin-offline-bkash"
+                    type="text"
+                    value={offlineBkashNumber}
+                    onChange={(e) => setOfflineBkashNumber(e.target.value)}
+                    inputMode="tel"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-navy" htmlFor="admin-offline-amount">{t("admin.offlinePayment.amountLabel")}</label>
+                  <input
+                    id="admin-offline-amount"
+                    type="text"
+                    value={offlinePaymentAmount}
+                    onChange={(e) => setOfflinePaymentAmount(e.target.value)}
+                    inputMode="numeric"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">{formatTaka(offlinePaymentAmount)}</p>
+                </div>
+              </div>
+              <button type="button" onClick={saveOfflinePaymentSettings} disabled={offlinePaymentBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {offlinePaymentBusy ? t("admin.common.saving") : t("admin.offlinePayment.save")}
+              </button>
+              {offlinePaymentSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.offlinePayment.missing")}
+                </p>
+              )}
+              {offlinePaymentMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${offlinePaymentSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{offlinePaymentMessage}</p>
+              )}
+            </div>
             {offlineApplicationsMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 {t("admin.offlineAdmission.tableMissing")}
@@ -3892,6 +4383,148 @@ export default function AdminDashboardPage() {
                     </div>
                     <button type="button" disabled={deletingIdCardId === card.id} onClick={() => deleteIdCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                       {deletingIdCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>)}
+
+          {activeTab === "studentPhotos" && (<>
+            <p className="text-sm text-slate-600">{t("admin.studentPhotos.intro")}</p>
+            {studentPhotosMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.studentPhotos.tableMissing")}
+              </p>
+            )}
+            {studentPhotosError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{studentPhotosError}</p>
+            )}
+            {studentPhotosSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{studentPhotosSaved}</p>
+            )}
+
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.studentPhotos.uploadTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-student-photo-name">{t("admin.studentPhotos.nameLabel")}</label>
+              <input
+                id="admin-student-photo-name"
+                type="text"
+                value={studentPhotoName}
+                onChange={(e) => setStudentPhotoName(e.target.value)}
+                placeholder={t("admin.studentPhotos.namePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-student-photo-batch">{t("admin.studentPhotos.batchLabel")}</label>
+              <input
+                id="admin-student-photo-batch"
+                type="text"
+                value={studentPhotoBatch}
+                onChange={(e) => setStudentPhotoBatch(e.target.value)}
+                placeholder={t("admin.studentPhotos.batchPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.studentPhotos.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.studentPhotos.chooseFile")}<input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setStudentPhotoFile(f);
+                        setStudentPhotoFileName(f.name);
+                      }
+                    }}
+                  />
+                </label>
+                {studentPhotoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {studentPhotoFileName}</span>}
+              </div>
+              <button type="button" onClick={uploadStudentPhoto} disabled={studentPhotosBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {studentPhotosBusy ? t("admin.common.uploading") : t("admin.studentPhotos.uploadBtn")}
+              </button>
+            </div>
+
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.studentPhotos.bannerTitle")}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t("admin.studentPhotos.bannerDesc")}</p>
+              {bannerPhotosMissing && (
+                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.studentPhotos.bannerTableMissing")}
+                </p>
+              )}
+              {bannerPhotos.length === 0 && (
+                <>
+                  <p className="mt-4 text-sm font-semibold text-navy">{t("admin.studentPhotos.bannerCurrent")}</p>
+                  <img src={studentBannerSrc ?? "/team-it-students-group.jpg"} alt={t("admin.studentPhotos.bannerCurrent")} className="mt-2 h-auto w-full rounded-xl border border-slate-200" />
+                </>
+              )}
+              {bannerPhotosError && (
+                <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{bannerPhotosError}</p>
+              )}
+              {bannerPhotosSaved && (
+                <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{bannerPhotosSaved}</p>
+              )}
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.studentPhotos.bannerChooseFile")}<input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setBannerPhotoFile(f);
+                        setBannerPhotoFileName(f.name);
+                      }
+                    }}
+                  />
+                </label>
+                {bannerPhotoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {bannerPhotoFileName}</span>}
+              </div>
+              <button type="button" onClick={uploadBannerPhoto} disabled={bannerPhotosBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {bannerPhotosBusy ? t("admin.common.uploading") : t("admin.studentPhotos.bannerAddBtn")}
+              </button>
+              {bannerPhotos.length === 0 ? (
+                <p className="mt-4 text-sm text-slate-600">{t("admin.studentPhotos.bannerNoPhotos")}</p>
+              ) : (
+                <div className="mt-4 space-y-2">
+                  {bannerPhotos.map((photo, i) => (
+                    <div key={photo.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                      <div className="flex items-center gap-3">
+                        <img src={photo.image_data} alt={t("admin.studentPhotos.bannerPhotoLabel", { n: i + 1 })} className="aspect-video w-32 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                        <div>
+                          <p className="font-semibold text-navy">{t("admin.studentPhotos.bannerPhotoLabel", { n: i + 1 })}</p>
+                          <p className="text-sm text-slate-600">{t("admin.common.uploaded")} {new Date(photo.created_at).toLocaleDateString("en-GB")}</p>
+                        </div>
+                      </div>
+                      <button type="button" disabled={deletingBannerPhotoId === photo.id} onClick={() => deleteBannerPhoto(photo)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {deletingBannerPhotoId === photo.id ? t("admin.common.deleting") : t("common.delete")}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.studentPhotos.heading")} ({studentPhotos.length})</h3>
+            {studentPhotos.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.studentPhotos.noPhotos")}</p>
+            ) : (
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {studentPhotos.map((photo) => (
+                  <div key={photo.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div className="flex items-center gap-3">
+                      <img src={photo.image_data} alt={photo.name} className="aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                      <div>
+                        <p className="font-semibold text-navy">{photo.name}</p>
+                        <p className="text-sm text-slate-600">{photo.batch} · {t("admin.common.uploaded")} {new Date(photo.created_at).toLocaleDateString("en-GB")}</p>
+                      </div>
+                    </div>
+                    <button type="button" disabled={deletingStudentPhotoId === photo.id} onClick={() => deleteStudentPhoto(photo)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deletingStudentPhotoId === photo.id ? t("admin.common.deleting") : t("common.delete")}
                     </button>
                   </div>
                 ))}
@@ -4523,6 +5156,48 @@ export default function AdminDashboardPage() {
               )}
               {csvgenMessage && (
                 <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${csvgenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{csvgenMessage}</p>
+              )}
+            </div>
+          </>)}
+
+          {activeTab === "payoneer" && (<>
+            {/* Payoneer Sign Up header button (owner, 2026-12-09
+                ~18:54): the name + referral link in the header
+                button between All Stock Market and CSVGen Pro —
+                change them here, no code change needed. The link
+                still opens in a new tab to Payoneer, where new
+                contributors open an account. */}
+            <p className="text-sm text-slate-600">{t("admin.payoneer.desc")}</p>
+            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.payoneer.title")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-payoneer-name">{t("admin.payoneer.nameLabel")}</label>
+              <input
+                id="admin-payoneer-name"
+                type="text"
+                value={payoneerName}
+                onChange={(e) => setPayoneerName(e.target.value)}
+                placeholder={t("admin.payoneer.namePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-payoneer-link">{t("admin.payoneer.linkLabel")}</label>
+              <input
+                id="admin-payoneer-link"
+                type="url"
+                value={payoneerLink}
+                onChange={(e) => setPayoneerLinkField(e.target.value)}
+                placeholder={t("admin.payoneer.linkPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <button type="button" onClick={savePayoneerLink} disabled={payoneerBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {payoneerBusy ? t("admin.common.saving") : t("admin.payoneer.save")}
+              </button>
+              {payoneerSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.payoneer.missing")}
+                </p>
+              )}
+              {payoneerMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${payoneerSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{payoneerMessage}</p>
               )}
             </div>
           </>)}
