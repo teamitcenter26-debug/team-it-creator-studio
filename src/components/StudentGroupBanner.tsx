@@ -22,7 +22,17 @@ import { useLanguage } from "@/lib/language";
  *  crossfade — it just shows, exactly like the old single banner.
  *  The list always has at least one photo: the homepage passes
  *  the uploaded slideshow photos, or the old single override, or
- *  the default file public/team-it-students-group.jpg. */
+ *  the default file public/team-it-students-group.jpg.
+ *
+ *  Download protection (owner, voice call 2026-12-09 ~21:21):
+ *  these photos must not be easy to download from the website —
+ *  right-click save, drag-out and mobile long-press save are
+ *  blocked on the banner images and their containers, and the
+ *  images cannot be selected or dragged. This is a DETERRENT
+ *  only: a browser must download an image to display it, so
+ *  view-source / devtools can still copy it — downloads cannot
+ *  be made impossible. Admin panel untouched (owner still
+ *  manages photos there); no watermark, no look change. */
 export default function StudentGroupBanner({ photos }: { photos: string[] }) {
   const { t } = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
@@ -73,8 +83,14 @@ export default function StudentGroupBanner({ photos }: { photos: string[] }) {
       className={visible ? "scroll-fade-up" : "opacity-0"}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{ userSelect: "none", WebkitTouchCallout: "none" }}
     >
-      <div className="grid [&>*]:[grid-area:1/1]">
+      <div
+        className="grid [&>*]:[grid-area:1/1]"
+        onContextMenu={(e) => e.preventDefault()}
+        style={{ userSelect: "none", WebkitTouchCallout: "none" }}
+      >
         {photos.map((src, i) => (
           <img
             key={i}
@@ -87,8 +103,19 @@ export default function StudentGroupBanner({ photos }: { photos: string[] }) {
             width={1672}
             height={941}
             aria-hidden={i === index ? undefined : true}
+            draggable={false}
+            onDragStart={(e) => e.preventDefault()}
+            onContextMenu={(e) => e.preventDefault()}
             className="h-auto w-full rounded-2xl shadow-md transition-opacity duration-1000"
-            style={{ opacity: i === index ? 1 : 0 }}
+            style={{
+              opacity: i === index ? 1 : 0,
+              userSelect: "none",
+              WebkitTouchCallout: "none",
+              // WebkitUserDrag is a real WebKit property but is not in
+              // csstype's Properties, hence the cast.
+              WebkitUserDrag: "none",
+              pointerEvents: "none",
+            } as React.CSSProperties}
           />
         ))}
       </div>
