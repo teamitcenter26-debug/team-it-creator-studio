@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import Script from "next/script";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
 import StudentGroupBanner from "@/components/StudentGroupBanner";
@@ -204,9 +205,44 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
       {/* Centre hero — logo, name and motto only (same hero pattern
           as the admission pages). No Studio content here. */}
-      <section className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
+      <section id="centre-hero" className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
+        {/* Homepage hero TEXT entrance (owner, voice call 2026-12-09
+            ~20:32): when someone visits the homepage, the hero text
+            animates in one line after another — title, motto,
+            description, then the address/mobile/email line — each
+            fading and sliding up, same 0.9s ease-out feel as the
+            logo's hero-logo-in above. The logo itself is untouched.
+            Scoped <style> here so this page alone carries it. */}
+        <style>{`
+          @keyframes hero-text-in {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+          .hero-text-in { animation: hero-text-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+          .hero-text-in-1 { animation-delay: 0.12s; }
+          .hero-text-in-2 { animation-delay: 0.24s; }
+          .hero-text-in-3 { animation-delay: 0.36s; }
+          .hero-text-in-4 { animation-delay: 0.48s; }
+          @media (prefers-reduced-motion: reduce) {
+            .hero-text-in { animation: none; }
+          }
+          /* Hero mouse parallax (owner, voice call 2026-12-09 ~20:34):
+             the logo and title gently follow the visitor's mouse — a
+             few pixels of parallax, smooth and calm, so the hero feels
+             alive, not printed. The small script at the end of this
+             section sets --hero-mx / --hero-my (-1..1) on the hero
+             section; these two elements read them. The 0.4s
+             transition smooths the follow and the settle-back when
+             the mouse leaves. Reduced motion: no mouse motion at all. */
+          .hero-px { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+          .hero-px-logo { transform: translate3d(calc(var(--hero-mx, 0) * 8px), calc(var(--hero-my, 0) * 6px), 0); }
+          .hero-px-title { transform: translate3d(calc(var(--hero-mx, 0) * 5px), calc(var(--hero-my, 0) * 4px), 0); }
+          @media (prefers-reduced-motion: reduce) {
+            .hero-px { transition: none; transform: none; }
+          }
+        `}</style>
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
-          <div className="rounded-2xl bg-white p-2 shadow-xl">
+          <div className="hero-px hero-px-logo rounded-2xl bg-white p-2 shadow-xl">
             <Image
               src="/team-it-centre-logo.jpg"
               alt="Team IT Center"
@@ -217,14 +253,16 @@ export default async function HomePage() {
             />
           </div>
           <div>
-            <h1 className="text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
-            <p className="mt-4 text-xl font-semibold text-cyan">
+            <div className="hero-px hero-px-title">
+              <h1 className="hero-text-in hero-text-in-1 text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
+            </div>
+            <p className="hero-text-in hero-text-in-2 mt-4 text-xl font-semibold text-cyan">
               <T k="offlineAdmission.motto" />
             </p>
-            <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
+            <p className="hero-text-in hero-text-in-3 mx-auto mt-4 max-w-2xl text-lg text-white/85">
               <T k="offlineAdmission.heroDesc" />
             </p>
-            <p className="mx-auto mt-4 max-w-2xl text-base text-white/75">
+            <p className="hero-text-in hero-text-in-4 mx-auto mt-4 max-w-2xl text-base text-white/75">
               <T k="offlineAdmission.addressLabel" />: <T k="offlineAdmission.address" />
               {" · "}
               <T k="offlineAdmission.phoneLabel" />: 01618-422240
@@ -233,6 +271,40 @@ export default async function HomePage() {
             </p>
           </div>
         </div>
+        {/* Hero mouse parallax driver (owner, voice call 2026-12-09
+            ~20:34): tiny inline script — on mouse move over the hero
+            it writes --hero-mx / --hero-my (-1..1) onto the section;
+            on mouse leave it writes 0 so logo and title settle back
+            to place. No listeners at all under prefers-reduced-motion.
+            next/script runs it after hydration and again on
+            client-side navigation to this page. */}
+        <Script id="centre-hero-parallax" strategy="afterInteractive">{`
+          (function () {
+            function initHeroParallax() {
+              if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+              var hero = document.getElementById("centre-hero");
+              if (!hero) return;
+              hero.addEventListener("mousemove", function (e) {
+                var r = hero.getBoundingClientRect();
+                var mx = ((e.clientX - r.left) / r.width) * 2 - 1;
+                var my = ((e.clientY - r.top) / r.height) * 2 - 1;
+                mx = Math.max(-1, Math.min(1, mx));
+                my = Math.max(-1, Math.min(1, my));
+                hero.style.setProperty("--hero-mx", mx.toFixed(3));
+                hero.style.setProperty("--hero-my", my.toFixed(3));
+              });
+              hero.addEventListener("mouseleave", function () {
+                hero.style.setProperty("--hero-mx", "0");
+                hero.style.setProperty("--hero-my", "0");
+              });
+            }
+            if (document.readyState === "loading") {
+              document.addEventListener("DOMContentLoaded", initHeroParallax);
+            } else {
+              initHeroParallax();
+            }
+          })();
+        `}</Script>
       </section>
 
       {/* Student counts (owner, 2026-12-08 ~18:42-18:43) — JUST the
