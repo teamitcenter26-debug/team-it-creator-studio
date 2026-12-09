@@ -23,6 +23,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       url: `${SITE_URL}/blog/${post.slug}`,
       type: "article",
       siteName: "Team IT Creator Studio",
+      images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${post.title} | Team IT Creator Studio`,
+      description: post.description,
+      images: ["/og-image.jpg"],
     },
   };
 }
@@ -113,8 +120,26 @@ function renderBlock(block: ArticleBlock, key: number) {
 export default function BlogPostPage({ params }: { params: { slug: string } }) {
   const post = getBlogPost(params.slug);
   if (!post) notFound();
+  // BlogPosting structured data (SEO 2026-12-09): the post's own
+  // title, description and date — nothing new is claimed.
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.description,
+    datePublished: post.date,
+    author: { "@type": "Organization", name: "Team IT Creator Studio", url: `${SITE_URL}/creator-studio` },
+    publisher: {
+      "@type": "Organization",
+      name: "Team IT Creator Studio",
+      url: `${SITE_URL}/creator-studio`,
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/team-it-centre-logo.jpg` },
+    },
+    mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE_URL}/blog/${post.slug}` },
+  };
   return (
     <div className="bg-bg text-slate">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <Link href="/blog" className="inline-block rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-cyan hover:text-cyan">
