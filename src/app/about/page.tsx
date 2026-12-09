@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import CtaSection from "@/components/CtaSection";
+import CsvgenBox from "@/components/CsvgenBox";
+import StockMarketBox from "@/components/StockMarketBox";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
@@ -13,8 +15,8 @@ export const metadata: Metadata = {
   description: "About Team IT Center — a freelancing training center in Bangladesh, and the home of Team IT Creator Studio. Built by teachers, for creators.",
   keywords: ["Team IT Center", "টিম আইটি সেন্টার", "about Team IT Center", "freelancing training center Bangladesh", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার", "Team IT Creator Studio", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ"],
   alternates: { canonical: "/about" },
-  openGraph: { url: "/about", type: "website", siteName: "Team IT Center", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }] },
-  twitter: { card: "summary_large_image", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: ["/team-it-centre-logo.jpg"] } };
+  openGraph: { url: "/about", type: "website", siteName: "Team IT Center", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }] },
+  twitter: { card: "summary_large_image", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: ["/og-image-centre.jpg"] } };
 
 export default function AboutPage() {
   return (
@@ -35,7 +37,7 @@ export default function AboutPage() {
             <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreAddressLabel" /></dt><dd><T k="about.centreAddress" /></dd></div>
             <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centrePhoneLabel" /></dt><dd><a href="tel:+8801618422240" className="hover:underline">01618-422240</a>{", "}<a href="tel:+8801778742446" className="hover:underline">+8801778742446</a></dd></div>
             <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreEmailLabel" /></dt><dd><a href="mailto:teamitcenter26@gmail.com" className="hover:underline">teamitcenter26@gmail.com</a></dd></div>
-            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreWebsiteLabel" /></dt><dd><a href="https://teamitcenter.org" target="_blank" rel="noreferrer" className="hover:underline">teamitcenter.org</a></dd></div>
+            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreWebsiteLabel" /></dt><dd><a href="https://teamitcenter.com" target="_blank" rel="noreferrer" className="hover:underline">teamitcenter.com</a></dd></div>
           </dl>
           <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.centreCoursesTitle" /></h3>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-slate-600">
@@ -53,6 +55,17 @@ export default function AboutPage() {
             <Link href="/admission" className="inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="about.centreOnlineAdmission" /></Link>
             <Link href="/offline-admission" className="inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="about.centreOfflineAdmission" /></Link>
           </div>
+        </div>
+        {/* CSB Gen Pro + All Stock Market (owner, voice call
+            2026-12-09 ~16:19): the two external-link boxes sit
+            side by side in this one middle place on the About
+            page — between the Team IT Center card above and the
+            Studio text below — and nowhere else on the public
+            site. Each box keeps its own top margin, so the row
+            starts at the same place the single box did. */}
+        <div className="grid gap-6 md:grid-cols-2">
+          <CsvgenBox />
+          <StockMarketBox />
         </div>
         <div className="mt-8 space-y-4 text-slate-600 leading-relaxed">
           <p><T k="about.p1" /></p>
