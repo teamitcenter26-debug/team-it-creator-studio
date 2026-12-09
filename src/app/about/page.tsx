@@ -3,8 +3,6 @@ import Image from "next/image";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import CtaSection from "@/components/CtaSection";
-import CsvgenBox from "@/components/CsvgenBox";
-import StockMarketBox from "@/components/StockMarketBox";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
@@ -55,17 +53,6 @@ export default function AboutPage() {
             <Link href="/admission" className="inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="about.centreOnlineAdmission" /></Link>
             <Link href="/offline-admission" className="inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="about.centreOfflineAdmission" /></Link>
           </div>
-        </div>
-        {/* CSB Gen Pro + All Stock Market (owner, voice call
-            2026-12-09 ~16:19): the two external-link boxes sit
-            side by side in this one middle place on the About
-            page — between the Team IT Center card above and the
-            Studio text below — and nowhere else on the public
-            site. Each box keeps its own top margin, so the row
-            starts at the same place the single box did. */}
-        <div className="grid gap-6 md:grid-cols-2">
-          <CsvgenBox />
-          <StockMarketBox />
         </div>
         <div className="mt-8 space-y-4 text-slate-600 leading-relaxed">
           <p><T k="about.p1" /></p>
