@@ -60,7 +60,7 @@ export const metadata: Metadata = {
   // title so the global " | Team IT Creator Studio" template does not
   // append Studio branding to the Centre's search result.
   title: { absolute: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj" },
-  description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes. Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj.",
+  description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
   keywords: ["Team IT Center", "টিম আইটি সেন্টার", "Team IT Centre", "freelancing training centre Habiganj", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার হবিগঞ্জ", "graphic design course Habiganj", "গ্রাফিক ডিজাইন কোর্স", "digital marketing course", "ডিজিটাল মার্কেটিং", "video editing course", "ভিডিও এডিটিং", "POD dropshipping", "microstock contributor training", "মাইক্রোস্টক", "online admission", "অনলাইন ভর্তি", "offline admission", "অফলাইন ভর্তি", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার", "Adobe Stock", "Shutterstock", "Dreamstime"],
   alternates: { canonical: "/" },
   openGraph: {
@@ -69,13 +69,13 @@ export const metadata: Metadata = {
     siteName: "Team IT Center",
     title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
     description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
-    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+    images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
     description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
-    images: ["/team-it-centre-logo.jpg"],
+    images: ["/og-image-centre.jpg"],
   },
 };
 
@@ -105,7 +105,7 @@ const centreJsonLd = {
     email: "teamitcenter26@gmail.com",
     contactType: "admissions",
   },
-  sameAs: ["https://teamitcenter.org"],
+  sameAs: ["https://teamitcenter.com"],
   subOrganization: {
     "@type": "Organization",
     name: "Team IT Creator Studio",
