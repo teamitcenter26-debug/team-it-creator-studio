@@ -100,7 +100,7 @@ const ADMIN_TAB_GROUPS: {
       { id: "codes", labelKey: "admin.tabs.codes" },
       { id: "scripts", labelKey: "admin.tabs.scripts" },
       { id: "promptsNiches", labelKey: "admin.tabs.promptsNiches" },
-      // CSB Gen Pro (owner, voice call 2026-12-09 ~16:10): its own
+      // CSVGen Pro (owner, voice call 2026-12-09 ~16:10): its own
       // item — the owner edits the About-page box name + link here.
       { id: "csvgen", labelKey: "admin.tabs.csvgen" },
       // All Stock Market (owner, voice call 2026-12-09 ~16:19): its
@@ -798,7 +798,7 @@ export default function AdminDashboardPage() {
   const [admissionTextBusy, setAdmissionTextBusy] = useState(false);
   const [admissionTextMessage, setAdmissionTextMessage] = useState("");
   const [admissionTextSeedMissing, setAdmissionTextSeedMissing] = useState(false);
-  // CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name + link in
+  // CSVGen Pro link (owner, 2026-12-09 ~16:10): the name + link in
   // the box on the public /about page — editable here, stored in
   // app_config, read by the About page. Same pattern as the
   // admission text above.
@@ -809,9 +809,9 @@ export default function AdminDashboardPage() {
   const [csvgenSeedMissing, setCsvgenSeedMissing] = useState(false);
   // All Stock Market referral links (owner, 2026-12-09 ~16:19): the
   // list of marketplace referral links in the box on the public
-  // /about page, next to the CSB Gen Pro box — editable here,
+  // /about page, next to the CSVGen Pro box — editable here,
   // stored in app_config, read by the About page. Same pattern as
-  // the CSB Gen Pro link above. No cap on the number of rows.
+  // the CSVGen Pro link above. No cap on the number of rows.
   const [stockLinks, setStockLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
   const [stockLinksBusy, setStockLinksBusy] = useState(false);
   const [stockLinksMessage, setStockLinksMessage] = useState("");
@@ -1427,7 +1427,7 @@ export default function AdminDashboardPage() {
     setAdmissionTextDates(admissionText.dates);
     setAdmissionTextClassStart(admissionText.classStart);
     setAdmissionTextSeedMissing(!admissionText.seeded);
-    // CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name + link
+    // CSVGen Pro link (owner, 2026-12-09 ~16:10): the name + link
     // in the box on the public /about page. A missing row leaves the
     // current name + link in the fields — the editor only saves once
     // supabase-csvgen-link.sql has run.
@@ -1626,7 +1626,7 @@ export default function AdminDashboardPage() {
     setAdmissionTextMessage(t("admin.admission.textSaved"));
   };
 
-  /** Save the CSB Gen Pro name + link (owner, 2026-12-09 ~16:10):
+  /** Save the CSVGen Pro name + link (owner, 2026-12-09 ~16:10):
    *  the name + link in the box on the public /about page. Only
    *  works once the rows exist (supabase-csvgen-link.sql). The link
    *  must be a full http(s) URL — it opens in a new tab. */
@@ -1656,7 +1656,7 @@ export default function AdminDashboardPage() {
 
   /** Save the All Stock Market referral links (owner, 2026-12-09
    *  ~16:19): the referral links in the box on the public /about
-   *  page, next to the CSB Gen Pro box. Only works once the row
+   *  page, next to the CSVGen Pro box. Only works once the row
    *  exists (supabase-stock-market-links.sql). Rows left blank on
    *  both fields are dropped; every other row needs a name and a
    *  full http(s) link. No cap on the number of links. */
@@ -4488,7 +4488,7 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "csvgen" && (<>
-            {/* CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name +
+            {/* CSVGen Pro link (owner, 2026-12-09 ~16:10): the name +
                 link in the box on the public /about page — change them
                 here, no code change needed. The link still opens in a
                 new tab to the external panel. */}
@@ -4530,7 +4530,7 @@ export default function AdminDashboardPage() {
           {activeTab === "stockMarket" && (<>
             {/* All Stock Market referral links (owner, 2026-12-09
                 ~16:19): the referral links in the box on the public
-                /about page, next to the CSB Gen Pro box — change
+                /about page, next to the CSVGen Pro box — change
                 them here, no code change needed. Each row is one
                 marketplace; add as many as needed. */}
             <p className="text-sm text-slate-600">{t("admin.stockMarket.desc")}</p>
