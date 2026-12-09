@@ -4,9 +4,27 @@ import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import { T } from "@/lib/language";
-import { BKASH_PERSONAL_NUMBER } from "@/lib/site";
+import { BKASH_PERSONAL_NUMBER, FREE_PLAN, PRICING_PLANS, SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Pricing", description: "Team IT Creator Studio pricing: Free Plan ৳0 (50 metadata per day, 50 image upscales per day, 50 image prompts per day, 50 prompt generations per day, Event Calendar access), 1 Month BDT 199 and 6 Months BDT 999. Paid plans: pay with bKash Send Money.", alternates: { canonical: "/pricing" }, openGraph: { url: "/pricing", type: "website", siteName: "Team IT Creator Studio", title: "Pricing | Team IT Creator Studio", description: "Free Plan ৳0, 1 Month BDT 199 and 6 Months BDT 999 — pay with bKash Send Money.", images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Pricing | Team IT Creator Studio", description: "Free Plan ৳0, 1 Month BDT 199 and 6 Months BDT 999 — pay with bKash Send Money.", images: ["/team-it-centre-logo.jpg"] } };
+export const metadata: Metadata = { title: "Pricing", description: "Team IT Creator Studio pricing: Free Plan ৳0, 1 Month BDT 199 and 6 Months BDT 999. Paid plans: pay with bKash Send Money.", alternates: { canonical: "/pricing" }, openGraph: { url: "/pricing", type: "website", siteName: "Team IT Creator Studio", title: "Pricing | Team IT Creator Studio", description: "Free Plan ৳0, 1 Month BDT 199 and 6 Months BDT 999 — pay with bKash Send Money.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Pricing | Team IT Creator Studio", description: "Free Plan ৳0, 1 Month BDT 199 and 6 Months BDT 999 — pay with bKash Send Money.", images: ["/og-image.jpg"] } };
+
+// Product/Offer structured data (SEO 2026-12-09): the three plans
+// already sold on this page — prices from PRICING_PLANS in lib/site.
+const pricingJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: "Team IT Creator Studio",
+  description: "Creator tools for stock contributors and designers.",
+  brand: { "@type": "Organization", name: "Team IT Center" },
+  offers: [FREE_PLAN, ...PRICING_PLANS].map((p) => ({
+    "@type": "Offer",
+    name: p.displayName ?? p.name,
+    price: p.priceBdt,
+    priceCurrency: "BDT",
+    url: `${SITE_URL}/pricing`,
+    availability: "https://schema.org/InStock",
+  })),
+};
 
 const PRICING_FAQS = [
   { q: "Are these prices final?", a: "Prices may change at any time." },
@@ -19,6 +37,7 @@ const PRICING_FAQS = [
 export default function PricingPage({ searchParams }: { searchParams?: { noplan?: string } }) {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         {searchParams?.noplan === "1" && (
           <p className="mx-auto mb-8 max-w-3xl rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
