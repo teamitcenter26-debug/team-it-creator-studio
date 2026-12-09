@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   // branding to this Centre page's search result.
   title: { absolute: "অফলাইন ভর্তি — Computer Basics with Graphics Design + AI Course | Team IT Center" },
   description:
-    "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
+    "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
   keywords: ["অফলাইন ভর্তি", "offline admission", "Team IT Center", "টিম আইটি সেন্টার", "Computer Basics with Graphics Design", "AI course", "গ্রাফিক ডিজাইন কোর্স", "computer basics course Habiganj", "কম্পিউটার বেসিক কোর্স", "Photoshop", "Illustrator", "T-shirt design", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার"],
   alternates: { canonical: "/offline-admission" },
   openGraph: {
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
     title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Center",
     description:
       "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
-    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+    images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "অফলাইন ভর্তি | Computer Basics with Graphics Design + AI Course — Team IT Center",
     description:
       "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
-    images: ["/team-it-centre-logo.jpg"],
+    images: ["/og-image-centre.jpg"],
   },
 };
 
