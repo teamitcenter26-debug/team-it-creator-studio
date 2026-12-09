@@ -10,7 +10,7 @@ import {
 } from "@/lib/csvgenLink";
 
 /**
- * CSB Gen Pro — external link box (owner, voice call 2026-12-09
+ * CSVGen Pro — external link box (owner, voice call 2026-12-09
  * ~15:57): only the name shows; inside is his link. Contributors
  * click and go outside to that separate panel in a new tab — not our
  * site. The name + link live in app_config (owner, 2026-12-09

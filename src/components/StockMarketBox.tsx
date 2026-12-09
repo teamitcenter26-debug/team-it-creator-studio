@@ -11,7 +11,7 @@ import {
 
 /**
  * All Stock Market — referral links box (owner, voice call
- * 2026-12-09 ~16:19): sits next to the CSB Gen Pro box in the
+ * 2026-12-09 ~16:19): sits next to the CSVGen Pro box in the
  * same middle place on the public /about page. Each stock
  * marketplace gets its own small box inside — name shown on the
  * box, click opens the owner's referral link in a new tab, where
@@ -19,8 +19,8 @@ import {
  * fit (grid: 2 across on mobile, up to 5 across on desktop,
  * wrapping as links are added). The links live in app_config
  * (owner, 2026-12-09 ~16:19) so he adds them himself from the
- * Admin panel, with no code change — same pattern as the CSB Gen
- * Pro box. Until the row exists, the current list below shows.
+ * Admin panel, with no code change — same pattern as the CSVGen Pro
+ * box. Until the row exists, the current list below shows.
  */
 export default function StockMarketBox() {
   const [links, setLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
