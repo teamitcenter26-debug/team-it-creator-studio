@@ -5,7 +5,7 @@ import { BLOG_POSTS } from "./blog";
 
 export const SITE_NAME = "Team IT Creator Studio";
 export const SITE_PARENT = "Team IT Center";
-export const SITE_URL = "https://team-it-creator-studio.vercel.app";
+export const SITE_URL = "https://teamitcenter.com";
 // Payment — manual bKash (Phase 3 step 2). Our personal bKash number,
 // given by the owner. Contributors send the plan amount here via Send Money.
 export const BKASH_PERSONAL_NUMBER = "01778742446";
