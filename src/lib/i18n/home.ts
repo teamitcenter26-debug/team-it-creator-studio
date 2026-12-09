@@ -297,6 +297,16 @@ export const home: Dict = {
   "about.centreOnlineAdmission": { en: "Online Admission — Microstock Contributor Training", bn: "অনলাইন ভর্তি — মাইক্রোস্টক কন্ট্রিবিউটর ট্রেনিং" },
   "about.centreOfflineAdmission": { en: "Offline Admission — Computer Basics with Graphics Design + AI Course", bn: "অফলাইন ভর্তি — কম্পিউটার বেসিকস উইথ গ্রাফিক্স ডিজাইন + এআই কোর্স" },
 
+  // ---- About page: CSVGen Pro box (owner, voice call 2026-12-09 ~15:55) ----
+  // External link box: contributors click and go to csvgen.pro in a new tab.
+  "about.csvgenTitle": { en: "CSB Gen Pro", bn: "CSB Gen Pro" },
+  "about.csvgenButton": { en: "Open CSB Gen Pro", bn: "CSB Gen Pro খুলুন" },
+
+  // ---- About page: All Stock Market box (owner, voice call 2026-12-09 ~16:19) ----
+  // Referral links to stock marketplaces; each market is its own small box.
+  "about.stockMarketTitle": { en: "All Stock Market", bn: "All Stock Market" },
+  "about.stockMarketEmpty": { en: "Referral links to stock marketplaces will appear here soon.", bn: "স্টক মার্কেটপ্লেসের রেফারেল লিংক শীঘ্রই এখানে যুক্ত হবে।" },
+
   // ---- Features page ----
   "features.eyebrow": { en: "Features", bn: "ফিচার" },
   "features.title": { en: "Everything in the Studio", bn: "স্টুডিওর সবকিছু" },

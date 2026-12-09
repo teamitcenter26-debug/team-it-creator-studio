@@ -72,6 +72,8 @@ export const admin: Dict = {
   "admin.tabs.scripts": { en: "Scripts", bn: "স্ক্রিপ্ট" },
   "admin.tabs.promptsNiches": { en: "Prompts & Niches", bn: "প্রম্পট ও নিশ" },
   "admin.tabs.contact": { en: "Contact", bn: "যোগাযোগ" },
+  "admin.tabs.csvgen": { en: "CSB Gen Pro", bn: "CSB Gen Pro" },
+  "admin.tabs.stockMarket": { en: "All Stock Market", bn: "All Stock Market" },
   // ---- Left sidebar (owner, 2026-12-08 ~18:29-18:30) ----
   // Settings holds the owner's own Gemini API key box (the old
   // "Gemini key" tab, shown as Settings).
@@ -128,6 +130,36 @@ export const admin: Dict = {
   "admin.admission.notConfirmed": { en: "Not confirmed", bn: "নিশ্চিত নয়" },
   "admin.admission.bothLines": { en: "Type both lines first — the admission period and the class start.", bn: "আগে দুটি লাইনই লিখুন — ভর্তির সময়কাল এবং ক্লাস শুরুর তারিখ।" },
   "admin.admission.textSaved": { en: "Admission page text saved — the public admission page now shows the new dates.", bn: "ভর্তি পৃষ্ঠার লেখা সংরক্ষিত হয়েছে — পাবলিক ভর্তি পৃষ্ঠায় এখন নতুন তারিখ দেখাচ্ছে।" },
+
+  // ---- CSB Gen Pro link (owner, voice call 2026-12-09 ~16:10): the
+  // name + link in the box on the public About page — editable here,
+  // stored in app_config, read by the About page. ----
+  "admin.csvgen.title": { en: "CSB Gen Pro link", bn: "CSB Gen Pro লিংক" },
+  "admin.csvgen.desc": { en: "The name and link in the box on the public About page (/about). Contributors click it and go outside to that separate panel in a new tab. Change them here — the new name and link show there right away after you save.", bn: "পাবলিক About পৃষ্ঠায় (/about) বাক্সে থাকা নাম ও লিংক। কন্ট্রিবিউটররা ক্লিক করলে নতুন ট্যাবে বাইরে ওই আলাদা প্যানেলে যাবে। এখানে বদলান — সংরক্ষণ করার সাথে সাথেই নতুন নাম ও লিংক সেখানে দেখাবে।" },
+  "admin.csvgen.nameLabel": { en: "Name", bn: "নাম" },
+  "admin.csvgen.linkLabel": { en: "Link", bn: "লিংক" },
+  "admin.csvgen.namePh": { en: "Example: CSB Gen Pro", bn: "উদাহরণ: CSB Gen Pro" },
+  "admin.csvgen.linkPh": { en: "Example: https://csvgen.pro/?ref=DC4BG", bn: "উদাহরণ: https://csvgen.pro/?ref=DC4BG" },
+  "admin.csvgen.save": { en: "Save link", bn: "লিংক সংরক্ষণ করুন" },
+  "admin.csvgen.bothFields": { en: "Type both the name and the link first — and the link must start with http:// or https://.", bn: "আগে নাম ও লিংক দুটোই লিখুন — আর লিংকটি http:// বা https:// দিয়ে শুরু হতে হবে।" },
+  "admin.csvgen.saved": { en: "CSB Gen Pro link saved — the About page box now shows the new name and link.", bn: "CSB Gen Pro লিংক সংরক্ষিত হয়েছে — About পৃষ্ঠার বাক্সে এখন নতুন নাম ও লিংক দেখাচ্ছে।" },
+  "admin.csvgen.missing": { en: "The CSB Gen Pro link is not set up yet. Run supabase-csvgen-link.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "CSB Gen Pro লিংক এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-csvgen-link.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
+  // ---- All Stock Market referral links (owner, voice call 2026-12-09 ~16:19): the
+  // referral links in the box on the public About page, next to the CSB Gen Pro
+  // box — editable here, stored in app_config, read by the About page. ----
+  "admin.stockMarket.title": { en: "All Stock Market referral links", bn: "All Stock Market রেফারেল লিংক" },
+  "admin.stockMarket.desc": { en: "The referral links in the All Stock Market box on the public About page (/about), next to the CSB Gen Pro box. Each market is its own small box there — contributors click it and go outside to that marketplace in a new tab, where they can open an account with your referral link. Add as many markets as you like (at least ten fit). Change them here — the new links show there right away after you save.", bn: "পাবলিক About পৃষ্ঠায় (/about) All Stock Market বাক্সে থাকা রেফারেল লিংক, CSB Gen Pro বাক্সের পাশে। প্রতিটি মার্কেট সেখানে আলাদা ছোট বাক্স — কন্ট্রিবিউটররা ক্লিক করলে নতুন ট্যাবে বাইরে ওই মার্কেটপ্লেসে যাবে, যেখানে আপনার রেফারেল লিংক দিয়ে অ্যাকাউন্ট খুলতে পারবে। যত খুশি মার্কেট যোগ করুন (কমপক্ষে দশটি ধরবে)। এখানে বদলান — সংরক্ষণ করার সাথে সাথেই নতুন লিংক সেখানে দেখাবে।" },
+  "admin.stockMarket.nameLabel": { en: "Market name", bn: "মার্কেটের নাম" },
+  "admin.stockMarket.linkLabel": { en: "Referral link", bn: "রেফারেল লিংক" },
+  "admin.stockMarket.namePh": { en: "Type the market name", bn: "মার্কেটের নাম লিখুন" },
+  "admin.stockMarket.linkPh": { en: "Example: https://…", bn: "উদাহরণ: https://…" },
+  "admin.stockMarket.addRow": { en: "Add another market", bn: "আরেকটি মার্কেট যোগ করুন" },
+  "admin.stockMarket.removeRow": { en: "Remove", bn: "মুছুন" },
+  "admin.stockMarket.save": { en: "Save links", bn: "লিংক সংরক্ষণ করুন" },
+  "admin.stockMarket.invalid": { en: "Each market needs both a name and a link, and every link must start with http:// or https://.", bn: "প্রতিটি মার্কেটের নাম ও লিংক দুটোই লাগবে, আর প্রতিটি লিংক http:// বা https:// দিয়ে শুরু হতে হবে।" },
+  "admin.stockMarket.saved": { en: "All Stock Market links saved — the About page box now shows the new links.", bn: "All Stock Market লিংক সংরক্ষিত হয়েছে — About পৃষ্ঠার বাক্সে এখন নতুন লিংক দেখাচ্ছে।" },
+  "admin.stockMarket.missing": { en: "The All Stock Market links are not set up yet. Run supabase-stock-market-links.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "All Stock Market লিংক এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-stock-market-links.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
+  "admin.stockMarket.noLinks": { en: "No referral links yet. Add the first market below, then save.", bn: "এখনো কোনো রেফারেল লিংক নেই। নিচে প্রথম মার্কেটটি যোগ করুন, তারপর সংরক্ষণ করুন।" },
   // ---- Online student count + Student Information submenu (owner,
   // voice call 2026-12-08 ~20:05): the count is approved online
   // students only — the same number as the homepage online count. ----
