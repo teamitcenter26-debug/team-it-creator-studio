@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   // branding to this Centre page's search result.
   title: { absolute: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center" },
   description:
-    "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
+    "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home.",
   keywords: ["paid classes", "পেইড ক্লাস", "Adobe Stock Advance", "Shutterstock Advance", "Dreamstime Advance", "video classes", "ভিডিও ক্লাস", "Team IT Center", "টিম আইটি সেন্টার", "online course", "অনলাইন কোর্স", "microstock course"],
   alternates: { canonical: "/paid-classes" },
   openGraph: {
@@ -19,14 +19,14 @@ export const metadata: Metadata = {
     title: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center",
     description:
       "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
-    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+    images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center",
     description:
       "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home once your payment is approved.",
-    images: ["/team-it-centre-logo.jpg"],
+    images: ["/og-image-centre.jpg"],
   },
 };
 
