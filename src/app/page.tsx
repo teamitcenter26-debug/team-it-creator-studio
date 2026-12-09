@@ -206,46 +206,79 @@ export default async function HomePage() {
       {/* Centre hero — logo, name and motto only (same hero pattern
           as the admission pages). No Studio content here. */}
       <section id="centre-hero" className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
-        {/* Homepage hero TEXT entrance (owner, voice call 2026-12-09
-            ~20:32): when someone visits the homepage, the hero text
-            animates in one line after another — title, motto,
-            description, then the address/mobile/email line — each
-            fading and sliding up, same 0.9s ease-out feel as the
-            logo's hero-logo-in above. The logo itself is untouched.
+        {/* Homepage hero entrance + page motion (owner, voice call
+            2026-12-09 ~20:32, title staged ~20:53, scroll-in
+            ~20:53): when someone visits the homepage, the hero
+            dissolves in one element after another — logo slides in
+            first, then the title appears DIM and brightens to full
+            white as it rises, then motto, description and the
+            address/mobile/email line dissolve in after it; and every
+            section below the hero fades in and rises as it scrolls
+            into view. Same calm 0.9s ease-out feel throughout.
             Scoped <style> here so this page alone carries it. */}
         <style>{`
+          /* Hero title entrance — staged dim-to-bright (owner, voice
+             call 2026-12-09 ~20:53): in the reference site's intro
+             spirit, the huge name fades in DIM first and brightens
+             to full white as it rises — it appears muted, then
+             resolves bright. The 45% stop holds the dim stage
+             before the final brighten. */
+          @keyframes hero-title-in {
+            0% { opacity: 0; transform: translateY(16px); }
+            45% { opacity: 0.35; transform: translateY(6px); }
+            100% { opacity: 1; transform: translateY(0); }
+          }
+          .hero-title-in { animation: hero-title-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: 0.15s; }
           @keyframes hero-text-in {
             from { opacity: 0; transform: translateY(16px); }
             to { opacity: 1; transform: translateY(0); }
           }
           .hero-text-in { animation: hero-text-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
-          .hero-text-in-1 { animation-delay: 0.12s; }
-          .hero-text-in-2 { animation-delay: 0.24s; }
-          .hero-text-in-3 { animation-delay: 0.36s; }
-          .hero-text-in-4 { animation-delay: 0.48s; }
+          .hero-text-in-2 { animation-delay: 0.35s; }
+          .hero-text-in-3 { animation-delay: 0.55s; }
+          .hero-text-in-4 { animation-delay: 0.75s; }
           @media (prefers-reduced-motion: reduce) {
-            .hero-text-in { animation: none; }
+            .hero-title-in, .hero-text-in { animation: none; }
           }
           /* Hero mouse parallax (owner, voice call 2026-12-09 ~20:34,
-             corrected ~20:45): EVERY hero element gently follows the
-             visitor's mouse — logo, title, motto, description and the
-             address/mobile/email line, each at its own depth so the
-             hero feels layered and alive, not printed. The small
-             script at the end of this section sets --hero-mx /
-             --hero-my (-1..1) on the hero section; these elements
-             read them. The 0.4s transition smooths the follow and
-             the settle-back when the mouse leaves. Reduced motion:
-             no mouse motion at all. */
-          .hero-px { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
-          .hero-px-logo { transform: translate3d(calc(var(--hero-mx, 0) * 8px), calc(var(--hero-my, 0) * 6px), 0); }
-          .hero-px-title { transform: translate3d(calc(var(--hero-mx, 0) * 5px), calc(var(--hero-my, 0) * 4px), 0); }
-          .hero-px-motto { transform: translate3d(calc(var(--hero-mx, 0) * 4px), calc(var(--hero-my, 0) * 3px), 0); }
-          .hero-px-desc { transform: translate3d(calc(var(--hero-mx, 0) * 3px), calc(var(--hero-my, 0) * 2px), 0); }
-          .hero-px-contact { transform: translate3d(calc(var(--hero-mx, 0) * 2px), calc(var(--hero-my, 0) * 1px), 0); }
+             corrected ~20:45, deepened ~20:53): EVERY hero element
+             follows the visitor's mouse — logo, title, motto,
+             description and the address/mobile/email line, each at
+             its own depth so the hero feels layered and alive, not
+             printed. The small script at the end of this section
+             eases --hero-mx / --hero-my (-1..1) toward the pointer
+             a little each animation frame (soft trailing lag, gentle
+             settle-back on mouse leave); the values below are the
+             travel in pixels. No CSS transition here — the script's
+             easing owns the motion. Reduced motion / touch: no
+             mouse motion at all. */
+          .hero-px { will-change: transform; }
+          .hero-px-logo { transform: translate3d(calc(var(--hero-mx, 0) * 14px), calc(var(--hero-my, 0) * 10px), 0); }
+          .hero-px-title { transform: translate3d(calc(var(--hero-mx, 0) * 10px), calc(var(--hero-my, 0) * 7px), 0); }
+          .hero-px-motto { transform: translate3d(calc(var(--hero-mx, 0) * 8px), calc(var(--hero-my, 0) * 6px), 0); }
+          .hero-px-desc { transform: translate3d(calc(var(--hero-mx, 0) * 6px), calc(var(--hero-my, 0) * 4px), 0); }
+          .hero-px-contact { transform: translate3d(calc(var(--hero-mx, 0) * 4px), calc(var(--hero-my, 0) * 3px), 0); }
           @media (prefers-reduced-motion: reduce) {
-            .hero-px { transition: none; transform: none; }
+            .hero-px { transform: none; }
+          }
+          /* Scroll-in reveal for the homepage sections below the
+             hero (owner, voice call 2026-12-09 ~20:53): in the
+             reference site's spirit, each section dissolves in and
+             rises gently as it scrolls into view — the page feels
+             like scenes fading into each other, not a normal
+             scrolling page. The script at the end of the page adds
+             .is-visible once per section (IntersectionObserver);
+             without JavaScript the <noscript> style below keeps
+             every section visible. Same calm 0.9s easing. */
+          .home-reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+          .home-reveal.is-visible { opacity: 1; transform: translateY(0); }
+          @media (prefers-reduced-motion: reduce) {
+            .home-reveal { opacity: 1; transform: none; transition: none; }
           }
         `}</style>
+        <noscript>
+          <style>{`.home-reveal { opacity: 1 !important; transform: none !important; }`}</style>
+        </noscript>
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
           <div className="hero-px hero-px-logo rounded-2xl bg-white p-2 shadow-xl">
             <Image
@@ -259,7 +292,7 @@ export default async function HomePage() {
           </div>
           <div>
             <div className="hero-px hero-px-title">
-              <h1 className="hero-text-in hero-text-in-1 text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
+              <h1 className="hero-title-in text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
             </div>
             <div className="hero-px hero-px-motto">
               <p className="hero-text-in hero-text-in-2 mt-4 text-xl font-semibold text-cyan">
@@ -283,30 +316,52 @@ export default async function HomePage() {
           </div>
         </div>
         {/* Hero mouse parallax driver (owner, voice call 2026-12-09
-            ~20:34): tiny inline script — on mouse move over the hero
-            it writes --hero-mx / --hero-my (-1..1) onto the section;
-            on mouse leave it writes 0 so logo and title settle back
-            to place. No listeners at all under prefers-reduced-motion.
+            ~20:34, deepened ~20:53): tiny inline script — on mouse
+            move over the hero it eases --hero-mx / --hero-my (-1..1)
+            toward the pointer a little each animation frame, so all
+            five hero elements trail the mouse with a soft lag and
+            settle back gently when it leaves. No listeners at all
+            under prefers-reduced-motion or on touch devices.
             next/script runs it after hydration and again on
             client-side navigation to this page. */}
         <Script id="centre-hero-parallax" strategy="afterInteractive">{`
           (function () {
             function initHeroParallax() {
               if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+              if (!window.matchMedia("(pointer: fine)").matches) return;
               var hero = document.getElementById("centre-hero");
               if (!hero) return;
+              var target = { x: 0, y: 0 };
+              var current = { x: 0, y: 0 };
+              var raf = null;
+              function tick() {
+                current.x += (target.x - current.x) * 0.12;
+                current.y += (target.y - current.y) * 0.12;
+                hero.style.setProperty("--hero-mx", current.x.toFixed(3));
+                hero.style.setProperty("--hero-my", current.y.toFixed(3));
+                if (Math.abs(target.x - current.x) > 0.001 || Math.abs(target.y - current.y) > 0.001) {
+                  raf = requestAnimationFrame(tick);
+                } else {
+                  hero.style.setProperty("--hero-mx", target.x.toFixed(3));
+                  hero.style.setProperty("--hero-my", target.y.toFixed(3));
+                  raf = null;
+                }
+              }
+              function kick() {
+                if (raf === null) raf = requestAnimationFrame(tick);
+              }
               hero.addEventListener("mousemove", function (e) {
                 var r = hero.getBoundingClientRect();
                 var mx = ((e.clientX - r.left) / r.width) * 2 - 1;
                 var my = ((e.clientY - r.top) / r.height) * 2 - 1;
-                mx = Math.max(-1, Math.min(1, mx));
-                my = Math.max(-1, Math.min(1, my));
-                hero.style.setProperty("--hero-mx", mx.toFixed(3));
-                hero.style.setProperty("--hero-my", my.toFixed(3));
+                target.x = Math.max(-1, Math.min(1, mx));
+                target.y = Math.max(-1, Math.min(1, my));
+                kick();
               });
               hero.addEventListener("mouseleave", function () {
-                hero.style.setProperty("--hero-mx", "0");
-                hero.style.setProperty("--hero-my", "0");
+                target.x = 0;
+                target.y = 0;
+                kick();
               });
             }
             if (document.readyState === "loading") {
@@ -323,7 +378,7 @@ export default async function HomePage() {
           Hidden until supabase-student-counts.sql runs (getStudentCounts
           returns null), so the page never errors before then. */}
       {counts && (
-        <section className="bg-navy" aria-labelledby="students-title">
+        <section className="home-reveal bg-navy" aria-labelledby="students-title">
           <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
             <h2 id="students-title" className="text-center text-2xl font-bold text-white sm:text-3xl"><T k="home.studentsTitle" /></h2>
             <p className="mt-2 text-center text-sm text-white/80"><T k="home.studentsDesc" /></p>
@@ -348,7 +403,7 @@ export default async function HomePage() {
       {/* Admissions — Online Admission and Offline Admission cards.
           Each card reuses its own admission page's copy; the buttons
           go to the apply/info pages. */}
-      <section className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+      <section className="home-reveal mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="centre.admissionsEyebrow" /></p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="centre.admissionsTitle" /></h2>
@@ -380,7 +435,7 @@ export default async function HomePage() {
           no slideshow photo exists yet, or the default supplied
           group photo; the heading + carousel show only once the
           owner uploads the first student photo. */}
-      <section className="bg-bg">
+      <section className="home-reveal bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
           <StudentGroupBanner photos={bannerSrcs} />
           {photos.length > 0 && (
@@ -397,7 +452,7 @@ export default async function HomePage() {
       {/* Paid Classes (owner, 2026-12-06) — video classes from
           Team IT Center. Every class stays locked until the owner
           approves that student's bKash payment. */}
-      <section aria-labelledby="paid-classes-title">
+      <section className="home-reveal" aria-labelledby="paid-classes-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
           <div className="mt-10">
@@ -406,6 +461,42 @@ export default async function HomePage() {
           <p className="mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
       </section>
+
+      {/* Scroll-in reveal driver (owner, voice call 2026-12-09
+          ~20:53): watches every .home-reveal section and adds
+          .is-visible the first time it scrolls into view, so each
+          section dissolves in and rises gently — once only.
+          No-op under prefers-reduced-motion (the CSS above keeps
+          everything visible) and when IntersectionObserver is
+          unavailable (all sections show at once). next/script runs
+          it after hydration and again on client-side navigation. */}
+      <Script id="home-section-reveal" strategy="afterInteractive">{`
+        (function () {
+          function initHomeReveal() {
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            var sections = document.querySelectorAll(".home-reveal");
+            if (!sections.length) return;
+            if (!("IntersectionObserver" in window)) {
+              sections.forEach(function (el) { el.classList.add("is-visible"); });
+              return;
+            }
+            var observer = new IntersectionObserver(function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add("is-visible");
+                  observer.unobserve(entry.target);
+                }
+              });
+            }, { threshold: 0.15 });
+            sections.forEach(function (el) { observer.observe(el); });
+          }
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", initHomeReveal);
+          } else {
+            initHomeReveal();
+          }
+        })();
+      `}</Script>
     </>
   );
 }
