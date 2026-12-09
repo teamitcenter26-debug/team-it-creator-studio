@@ -100,6 +100,15 @@ export const admin: Dict = {
   "admin.dashboard.statPaidPlans": { en: "Paid Plans", bn: "পেইড প্ল্যান" },
   "admin.dashboard.statPendingPayments": { en: "Pending payments", bn: "মুলতুবি পেমেন্ট" },
   "admin.dashboard.statApprovedRevenue": { en: "Total approved revenue (BDT)", bn: "মোট অনুমোদিত আয় (BDT)" },
+  // ---- Daily visitors graph (owner, voice call 2026-12-09 ~21:17):
+  // one bar per day for the last 30 days at the top of Overview.
+  // Google Analytics is inactive (no measurement ID), so the site
+  // counts visits itself — no Analytics dependency. ----
+  "admin.dashboard.visitorsTitle": { en: "Daily visitors", bn: "প্রতিদিনের ভিজিটর" },
+  "admin.dashboard.visitorsToday": { en: "Today", bn: "আজ" },
+  "admin.dashboard.visitorsLast30": { en: "Last 30 days", bn: "শেষ ৩০ দিন" },
+  "admin.dashboard.visitorsEmpty": { en: "No visits recorded yet — counting starts once this update is live.", bn: "এখনো কোনো ভিজিট রেকর্ড হয়নি — এই আপডেট লাইভ হলে গণনা শুরু হবে।" },
+  "admin.dashboard.visitorsMissing": { en: "Visitor stats are not set up yet. Run supabase-visitor-stats.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ভিজিটর পরিসংখ্যান এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-visitor-stats.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
   "admin.dashboard.paymentsReview": { en: "Payments review →", bn: "পেমেন্ট পর্যালোচনা →" },
   "admin.dashboard.referralMgmt": { en: "Referral management →", bn: "রেফারেল ব্যবস্থাপনা →" },
   "admin.dashboard.withdrawalReview": { en: "Withdrawal review →", bn: "উইথড্র পর্যালোচনা →" },
@@ -339,8 +348,11 @@ export const admin: Dict = {
   "admin.studentPhotos.namePh": { en: "Example: Md Abdullah", bn: "উদাহরণ: মোঃ আব্দুল্লাহ" },
   "admin.studentPhotos.nameFirst": { en: "Type the student's name first.", bn: "আগে ছাত্রের নামটি লিখুন।" },
   "admin.studentPhotos.batchLabel": { en: "Batch", bn: "ব্যাচ" },
-  "admin.studentPhotos.batchPh": { en: "Example: January–June", bn: "উদাহরণ: January–June" },
-  "admin.studentPhotos.batchFirst": { en: "Type the batch first.", bn: "আগে ব্যাচটি লিখুন।" },
+  "admin.studentPhotos.batchFromLabel": { en: "From month", bn: "শুরুর মাস" },
+  "admin.studentPhotos.batchToLabel": { en: "To month", bn: "শেষের মাস" },
+  "admin.studentPhotos.batchSelectMonth": { en: "Select month", bn: "মাস বেছে নিন" },
+  "admin.studentPhotos.batchFirst": { en: "Pick the start and end months first.", bn: "আগে শুরুর ও শেষের মাস দুটি বেছে নিন।" },
+  "admin.studentPhotos.batchOrder": { en: "The end month cannot be before the start month — pick the months in order.", bn: "শেষের মাস শুরুর মাসের আগে হতে পারবে না — মাসগুলো ঠিক ক্রমে বেছে নিন।" },
   "admin.studentPhotos.fileLabel": { en: "Passport-size photo (JPG, PNG or WebP, max 2 MB)", bn: "পাসপোর্ট সাইজের ছবি (JPG, PNG বা WebP, সর্বোচ্চ 2 MB)" },
   "admin.studentPhotos.chooseFile": { en: "Choose a photo", bn: "একটি ছবি বেছে নিন" },
   "admin.studentPhotos.fileFirst": { en: "Choose a photo first (JPG, PNG or WebP).", bn: "আগে একটি ছবি বেছে নিন (JPG, PNG বা WebP)।" },
