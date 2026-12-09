@@ -4,6 +4,11 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/lib/language";
+import {
+  getOfflinePaymentSettings,
+  OFFLINE_BKASH_NUMBER_DEFAULT,
+  OFFLINE_PAYMENT_AMOUNT_DEFAULT,
+} from "@/lib/offlinePayment";
 
 /**
  * Offline admission form — Team IT Centre in-person course
@@ -15,14 +20,34 @@ import { useLanguage } from "@/lib/language";
  * (status starts as pending) and the owner reviews it in the admin
  * panel's separate "Offline Admission" section.
  *
- * Fields (from the paper form, 3-page.pdf): date (auto-filled),
- * name, father, mother, date of birth IN WORDS, address, educational
- * qualification, mobile, email, passport-size photo (max 2 MB),
- * signature, declaration to follow the centre's rules.
+ * Layout matches today's 3-page paper form
+ * (src/components/OfflineAdmissionPrintSheet.tsx, source
+ * workspace/user/files/3-page-2.pdf) — owner order 2026-12-09
+ * ~18:44: today's form REPLACES the old public form online.
+ * Same field order, bilingual (Bengali / English) labels, centred
+ * paper-form header, passport-size photo box top-right,
+ * declaration, student signature block. It stays a usable web form
+ * (not fixed Letter pages) so students can fill it on a mobile or
+ * computer.
  *
- * NO fee / money content anywhere on this form (owner, voice call
- * 2026-12-08) — no fee amounts, no payment fields, no payment text.
- * The terms bullet about the one-time fee is dropped entirely.
+ * Fields (paper form order): date (auto-filled), name, father,
+ * mother, date of birth IN WORDS, address (4 boxes: গ্রাম, পোস্ট
+ * অফিস, উপজেলা, জেলা), educational qualification, mobile, email,
+ * passport-size photo (max 2 MB), signature, declaration to follow
+ * the centre's rules.
+ *
+ * NO fee-term content anywhere on this form (owner, voice call
+ * 2026-12-08, re-confirmed 2026-12-09) — the fee term sentence
+ * (৳20,000 one-time / ৳10,000 to confirm) and the office-use part
+ * stay ADMIN-ONLY (admin panel box + admin print sheet). EXCEPTION
+ * (owner, voice call 2026-12-09 ~19:03): the PAYMENT box below —
+ * the student clicks it, chooses bKash or Cash; bKash shows the
+ * receiving bKash number + sender-mobile + TrxID fields, Cash
+ * shows only the amount. The amount is EDITABLE (owner, voice
+ * call 2026-12-09 ~19:08): many students pay less than the full
+ * ৳10,000, so the student types the amount they actually paid,
+ * prefilled with the admin amount. The number + default amount
+ * are admin-controlled (app_config, Offline Admission section).
  *
  * Needs supabase-offline-admissions.sql run live first — until it
  * runs, inserts fail and the visitor sees the error message below.
@@ -33,9 +58,23 @@ import { useLanguage } from "@/lib/language";
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024; // 2 MB (owner, 2026-12-08)
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** Signature pad — fixed internal size; CSS scales it to the box. */
+/** Signature pad — SMALL and compact (owner, voice call
+ *  2026-12-09 ~18:44): a student on mobile signs on white paper,
+ *  takes a photo/screenshot of it and uploads it here, so the pad
+ *  only needs to be big enough for a quick finger/mouse signature.
+ *  Fixed internal size; CSS scales it to the box. */
 const PAD_WIDTH = 600;
-const PAD_HEIGHT = 220;
+const PAD_HEIGHT = 120;
+
+/** Bilingual field label — Bengali first, English second, exactly
+ *  like the paper form's table (Bengali left / English right). */
+function FieldLabel({ bn, en }: { bn: string; en: string }) {
+  return (
+    <>
+      {bn} <span className="font-normal text-slate-500">/ {en}</span>
+    </>
+  );
+}
 
 export default function OfflineAdmissionApplyForm() {
   const { t } = useLanguage();
@@ -49,7 +88,9 @@ export default function OfflineAdmissionApplyForm() {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Signature: drawn on the pad (finger/mouse) or uploaded as an
-  // image — both land in the same signatureData (PNG data URL).
+  // image — both land in the same signatureData (PNG data URL), so
+  // an uploaded signature flows into the submission exactly like a
+  // drawn one and appears on the admin print sheet.
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -59,9 +100,36 @@ export default function OfflineAdmissionApplyForm() {
   const [signatureFromUpload, setSignatureFromUpload] = useState(false);
   const signatureInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Today's date, auto-filled (the paper form's তারিখ field).
+  // Guardian signature — SAME as the student's (owner, voice call
+  // 2026-12-09 ~19:13): small pad or an uploaded photo of the
+  // signature on white paper (auto-trimmed to the box, same rule).
+  // OPTIONAL: the guardian may not be present when the student
+  // fills the form — the print sheet shows a blank guardian line
+  // when none was given.
+  const guardianCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const guardianDrawingRef = useRef(false);
+  const guardianLastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const guardianStrokeRef = useRef(false);
+  const [guardianHasSignature, setGuardianHasSignature] = useState(false);
+  const [guardianSignatureData, setGuardianSignatureData] = useState<string | null>(null);
+  const [guardianFromUpload, setGuardianFromUpload] = useState(false);
+  const guardianInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Payment box (owner, voice call 2026-12-09 ~19:03): the student
+  // clicks the box, then chooses bKash or Cash. bKash shows the
+  // receiving number + amount + sender-mobile + TrxID fields; Cash
+  // shows only the amount. The number + amount come from app_config
+  // (owner-controlled in the admin panel) with the current values
+  // as fallback.
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"bkash" | "cash" | null>(null);
+  const [bkashNumber, setBkashNumber] = useState(OFFLINE_BKASH_NUMBER_DEFAULT);
+  const [paymentAmount, setPaymentAmount] = useState(OFFLINE_PAYMENT_AMOUNT_DEFAULT);
+
+  // Today's date, auto-filled (the paper form's তারিখ field),
+  // shown in Bengali like on the paper form.
   const todayIso = new Date().toISOString().slice(0, 10);
-  const todayDisplay = new Date().toLocaleDateString("en-GB", {
+  const todayDisplay = new Date().toLocaleDateString("bn-BD", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -81,6 +149,33 @@ export default function OfflineAdmissionApplyForm() {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#08276A";
+  }, []);
+
+  // Guardian pad — same setup as the student's pad above.
+  useEffect(() => {
+    const canvas = guardianCanvasRef.current;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = PAD_WIDTH * dpr;
+    canvas.height = PAD_HEIGHT * dpr;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#08276A";
+  }, []);
+
+  // Payment settings (owner-controlled in admin): the bKash
+  // receiving number + amount the payment box shows.
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    void getOfflinePaymentSettings(supabase).then((v) => {
+      setBkashNumber(v.bkashNumber);
+      setPaymentAmount(v.amount);
+    });
   }, []);
 
   const padPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -167,6 +262,79 @@ export default function OfflineAdmissionApplyForm() {
     reader.readAsDataURL(file);
   };
 
+  // Auto-trim an uploaded signature photo (owner, voice call
+  // 2026-12-09 ~19:12): the student/guardian signs on white paper
+  // and photographs it — the photo carries big white margins. This
+  // finds the dark ink, crops the white paper away (plus a small
+  // margin), and returns just the signature, so it fits the small
+  // signature box exactly — even when the uploaded photo is much
+  // bigger than the box. A blank photo or a load failure keeps the
+  // original image unchanged.
+  const trimSignatureImage = async (dataUrl: string): Promise<string> => {
+    try {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const img = await createImageBitmap(blob);
+      try {
+        // Downscale huge photos for the pixel scan; the crop
+        // itself is taken from the full-size image below.
+        const scanW = Math.min(img.width, 800);
+        const scanH = Math.max(1, Math.round((img.height * scanW) / img.width));
+        const scan = document.createElement("canvas");
+        scan.width = scanW;
+        scan.height = scanH;
+        const sctx = scan.getContext("2d");
+        if (!sctx) return dataUrl;
+        sctx.drawImage(img, 0, 0, scanW, scanH);
+        const { data } = sctx.getImageData(0, 0, scanW, scanH);
+        let minX = scanW;
+        let minY = scanH;
+        let maxX = -1;
+        let maxY = -1;
+        // Ink = a pixel clearly darker than white paper. 240
+        // leaves room for paper shading and JPEG noise.
+        for (let y = 0; y < scanH; y++) {
+          for (let x = 0; x < scanW; x++) {
+            const i = (y * scanW + x) * 4;
+            if (data[i] < 240 || data[i + 1] < 240 || data[i + 2] < 240) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        // No ink found (blank photo) — keep the original.
+        if (maxX < 0 || maxY < 0) return dataUrl;
+        const pad = Math.max(4, Math.round(Math.min(scanW, scanH) * 0.02));
+        minX = Math.max(0, minX - pad);
+        minY = Math.max(0, minY - pad);
+        maxX = Math.min(scanW - 1, maxX + pad);
+        maxY = Math.min(scanH - 1, maxY + pad);
+        // Crop from the FULL-size image for a crisp result,
+        // capped at 1200px wide to keep the stored data sane.
+        const scale = img.width / scanW;
+        const sx = Math.round(minX * scale);
+        const sy = Math.round(minY * scale);
+        const sw = Math.round((maxX - minX + 1) * scale);
+        const sh = Math.round((maxY - minY + 1) * scale);
+        const outW = sw > 1200 ? 1200 : sw;
+        const outH = Math.max(1, Math.round((sh * outW) / sw));
+        const out = document.createElement("canvas");
+        out.width = outW;
+        out.height = outH;
+        const octx = out.getContext("2d");
+        if (!octx) return dataUrl;
+        octx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+        return out.toDataURL("image/png");
+      } finally {
+        img.close();
+      }
+    } catch {
+      return dataUrl;
+    }
+  };
+
   const onPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -183,12 +351,99 @@ export default function OfflineAdmissionApplyForm() {
     if (!file) return;
     setError("");
     readImageFile(file, (dataUrl) => {
-      // Upload replaces the pad drawing (and vice versa — drawing
-      // after an upload overwrites it on the next stroke).
-      clearPad();
-      setSignatureData(dataUrl);
-      setSignatureFromUpload(true);
-      setHasSignature(true);
+      // Auto-trim the white paper away (owner, 2026-12-09 ~19:12),
+      // then store the trimmed signature like a drawn one.
+      void trimSignatureImage(dataUrl).then((trimmed) => {
+        // Upload replaces the pad drawing (and vice versa — drawing
+        // after an upload overwrites it on the next stroke).
+        clearPad();
+        setSignatureData(trimmed);
+        setSignatureFromUpload(true);
+        setHasSignature(true);
+      });
+    });
+    e.target.value = "";
+  };
+
+  // Guardian pad — same handlers as the student's pad above.
+  const guardianPadPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = guardianCanvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * PAD_WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * PAD_HEIGHT,
+    };
+  };
+
+  const onGuardianPadDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const canvas = guardianCanvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
+    guardianDrawingRef.current = true;
+    guardianLastPointRef.current = guardianPadPoint(e);
+  };
+
+  const onGuardianPadMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!guardianDrawingRef.current) return;
+    e.preventDefault();
+    const canvas = guardianCanvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx || !guardianLastPointRef.current) return;
+    const p = guardianPadPoint(e);
+    ctx.beginPath();
+    ctx.moveTo(guardianLastPointRef.current.x, guardianLastPointRef.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    guardianLastPointRef.current = p;
+    guardianStrokeRef.current = true;
+  };
+
+  const finishGuardianStroke = () => {
+    if (!guardianDrawingRef.current) return;
+    guardianDrawingRef.current = false;
+    guardianLastPointRef.current = null;
+    if (guardianStrokeRef.current) {
+      const canvas = guardianCanvasRef.current;
+      if (canvas) {
+        setGuardianSignatureData(canvas.toDataURL("image/png"));
+        setGuardianFromUpload(false);
+        setGuardianHasSignature(true);
+      }
+    }
+  };
+
+  const clearGuardianPad = () => {
+    const canvas = guardianCanvasRef.current;
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+    }
+    guardianStrokeRef.current = false;
+    setGuardianSignatureData(null);
+    setGuardianFromUpload(false);
+    setGuardianHasSignature(false);
+  };
+
+  const onGuardianSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError("");
+    readImageFile(file, (dataUrl) => {
+      // Same auto-trim as the student's signature (owner, 2026-12-09
+      // ~19:13): a bigger photo is cropped to the ink and fits the box.
+      void trimSignatureImage(dataUrl).then((trimmed) => {
+        clearGuardianPad();
+        setGuardianSignatureData(trimmed);
+        setGuardianFromUpload(true);
+        setGuardianHasSignature(true);
+      });
     });
     e.target.value = "";
   };
@@ -210,6 +465,27 @@ export default function OfflineAdmissionApplyForm() {
     const mobile = String(data.get("mobile") || "").trim();
     const email = String(data.get("email") || "").trim();
     const declaration = data.get("declaration") === "on";
+    // Payment (owner, voice call 2026-12-09 ~19:03): the student
+    // must pick bKash or Cash. bKash also needs the sender's bKash
+    // number + TrxID; Cash needs nothing more.
+    const paymentMobile = String(data.get("payment_mobile") || "").trim();
+    const paymentTrxid = String(data.get("payment_trxid") || "").trim();
+    // The amount is what the student actually paid — many pay less
+    // than the full ৳10,000 (owner, voice call 2026-12-09 ~19:08),
+    // so it is an editable field, prefilled with the admin amount.
+    const paymentAmountValue = String(data.get("payment_amount") || "").trim().replace(/[^\d]/g, "");
+    if (!paymentMethod) {
+      setError(t("offlineAdmission.formPaymentMethodRequired"));
+      return;
+    }
+    if (!paymentAmountValue || Number(paymentAmountValue) <= 0) {
+      setError(t("offlineAdmission.formPaymentAmountRequired"));
+      return;
+    }
+    if (paymentMethod === "bkash" && (!paymentMobile || !paymentTrxid)) {
+      setError(t("offlineAdmission.formPaymentBkashIncomplete"));
+      return;
+    }
     // Honeypot — a bot that fills the hidden "website" field is ignored.
     if (String(data.get("website") || "").trim() !== "") {
       setSent(true);
@@ -240,6 +516,19 @@ export default function OfflineAdmissionApplyForm() {
         application_date: todayIso,
         photo_data: photoData,
         signature_data: signatureData,
+        // Guardian signature (owner, voice call 2026-12-09 ~19:13):
+        // optional — null when the guardian was not present.
+        // Needs supabase-offline-guardian-signature.sql run live first.
+        guardian_signature_data: guardianSignatureData,
+        // Payment (owner, voice call 2026-12-09 ~19:03): the
+        // student's choice travels to admin with the application.
+        // Sender mobile + TrxID only for bKash; Cash has neither.
+        // Needs supabase-offline-payment.sql run live first.
+        payment_method: paymentMethod,
+        payment_mobile: paymentMethod === "bkash" ? paymentMobile : null,
+        payment_trxid: paymentMethod === "bkash" ? paymentTrxid : null,
+        // The amount the student actually paid (editable field above).
+        payment_amount: Number(paymentAmountValue),
       });
     setSending(false);
     if (insertError) {
@@ -275,118 +564,215 @@ export default function OfflineAdmissionApplyForm() {
 
   return (
     <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none sm:p-8" onSubmit={handleSubmit}>
-      {/* Form header — like the paper form (3-page.pdf): Team IT Center
-          logo + name first, passport-size photo place top-right. On
-          mobile the photo box stacks above the fields. */}
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={64} height={64} className="h-14 w-14 rounded-xl sm:h-16 sm:w-16" />
-          <p className="text-2xl font-bold text-navy sm:text-3xl">Team IT Center</p>
+      {/* Form header — centred exactly like the paper form
+          (3-page-2.pdf p1): form title, our logo, Team IT Center,
+          address, mobile, email, motto, course. Passport-size
+          photo box top-right. On mobile the photo box sits above
+          the header, centred. */}
+      <div className="relative">
+        <div className="sm:px-32">
+          <p className="text-center text-lg font-bold text-[#2e75b6]">📄 ভর্তি আবেদন ফরম 📄</p>
+          <div className="mt-1 flex justify-center">
+            <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={44} height={44} className="h-11 w-11 rounded-lg object-cover" />
+          </div>
+          <p className="mt-1 text-center font-serif text-3xl font-bold leading-tight text-[#2f5597]">Team IT Center</p>
+          <p className="mt-1 text-center text-sm text-[#7030a0]">সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ</p>
+          <p className="text-center text-sm text-[#7030a0]">মোবাইল: 01618-422240</p>
+          <p className="text-center text-sm text-[#7030a0]">ইমেইল: teamitcenter26@gmail.com</p>
+          <p className="mt-1 text-center text-base font-bold text-[#7030a0]">দক্ষতা ও বিশ্বস্ততায় আমরা প্রতিজ্ঞাবদ্ধ</p>
+          <p className="text-center text-base font-bold text-[#7030a0]">Computer Basics with Graphics Design + AI Course</p>
         </div>
-        <div className="shrink-0">
-          <p className={labelClass}>{t("offlineAdmission.formPhoto")}</p>
-          <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formPhotoHint")}</p>
+        <div className="mx-auto mt-4 w-[128px] sm:absolute sm:right-0 sm:top-0 sm:mx-0 sm:mt-0">
+          <p className="text-center text-sm font-semibold text-navy">
+            <FieldLabel bn="পাসপোর্ট সাইজ ছবি" en="Passport-size photo" />
+          </p>
+          <p className="mt-0.5 text-center text-xs text-slate-500">JPG, PNG অথবা WebP, সর্বোচ্চ 2 MB / JPG, PNG or WebP, maximum 2 MB</p>
           {photoData ? (
-            <div className="mt-3 flex items-start gap-4">
+            <div className="mt-2 flex flex-col items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photoData} alt={photoName || "photo"} className="h-32 w-28 rounded-lg border border-slate-300 object-cover" />
-              <div className="flex flex-col gap-2 print:hidden">
-                <p className="break-all text-sm text-slate-600">{photoName}</p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => photoInputRef.current?.click()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
-                    {t("offlineAdmission.formPhotoChange")}
-                  </button>
-                  <button type="button" onClick={() => { setPhotoData(null); setPhotoName(""); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50">
-                    {t("offlineAdmission.formPhotoRemove")}
-                  </button>
-                </div>
+              <img src={photoData} alt={photoName || "photo"} className="h-[110px] w-[112px] rounded-lg border border-slate-300 object-cover" />
+              <p className="w-full break-all text-center text-xs text-slate-600">{photoName}</p>
+              <div className="flex w-full flex-col gap-1.5 print:hidden">
+                <button type="button" onClick={() => photoInputRef.current?.click()} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold text-navy hover:bg-bg">
+                  {t("offlineAdmission.formPhotoChange")}
+                </button>
+                <button type="button" onClick={() => { setPhotoData(null); setPhotoName(""); }} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                  {t("offlineAdmission.formPhotoRemove")}
+                </button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-3 flex h-32 w-28 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 px-2 text-center text-sm font-semibold text-navy hover:border-cyan hover:bg-bg">
-              {t("offlineAdmission.formPhoto")}
+            <button type="button" onClick={() => photoInputRef.current?.click()} className="mt-2 flex h-[110px] w-[112px] flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 px-2 text-center text-xs font-semibold text-navy hover:border-cyan hover:bg-bg">
+              Passport Size Photo
             </button>
           )}
           <input ref={photoInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={onPhotoChange} className="hidden" aria-label={t("offlineAdmission.formPhoto")} />
         </div>
       </div>
       <div>
-        <p className={labelClass}>{t("offlineAdmission.formDate")}</p>
+        <p className={labelClass}><FieldLabel bn="তারিখঃ" en="Date" /></p>
         <p className="mt-1 rounded-lg border border-slate-200 bg-bg px-3 py-2 text-base text-slate-700">{todayDisplay}</p>
       </div>
       <div>
-        <label htmlFor="oa-name" className={labelClass}>{t("offlineAdmission.formName")}</label>
+        <label htmlFor="oa-name" className={labelClass}><FieldLabel bn="নামঃ" en="Name" /></label>
         <input id="oa-name" name="name" required autoComplete="name" className={inputClass} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="oa-father" className={labelClass}>{t("offlineAdmission.formFather")}</label>
+          <label htmlFor="oa-father" className={labelClass}><FieldLabel bn="পিতার নামঃ" en="Father" /></label>
           <input id="oa-father" name="father_name" required className={inputClass} />
         </div>
         <div>
-          <label htmlFor="oa-mother" className={labelClass}>{t("offlineAdmission.formMother")}</label>
+          <label htmlFor="oa-mother" className={labelClass}><FieldLabel bn="মাতার নামঃ" en="Mother" /></label>
           <input id="oa-mother" name="mother_name" required className={inputClass} />
         </div>
       </div>
       <div>
-        <label htmlFor="oa-dob" className={labelClass}>{t("offlineAdmission.formDob")} <span className="font-normal text-slate-500">({t("offlineAdmission.formDobHint")})</span></label>
+        <label htmlFor="oa-dob" className={labelClass}>
+          <FieldLabel bn="জন্ম তারিখঃ" en="In Word" />{" "}
+          <span className="font-normal text-slate-500">(কথায় লিখুন / In words)</span>
+        </label>
         <input id="oa-dob" name="dob_words" required className={inputClass} />
       </div>
       <div>
-        <p className={labelClass}>{t("offlineAdmission.formAddress")}</p>
+        <p className={labelClass}><FieldLabel bn="ঠিকানা" en="Address" /></p>
         <div className="mt-1 grid gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="oa-village" className={labelClass}>{t("offlineAdmission.formVillage")}</label>
-            <input id="oa-village" name="village" required placeholder={t("offlineAdmission.formVillagePlaceholder")} className={inputClass} />
+            <label htmlFor="oa-village" className={labelClass}><FieldLabel bn="গ্রামঃ" en="Village" /></label>
+            <input id="oa-village" name="village" required placeholder="গ্রাম / Village" className={inputClass} />
           </div>
           <div>
-            <label htmlFor="oa-post-office" className={labelClass}>{t("offlineAdmission.formPostOffice")}</label>
-            <input id="oa-post-office" name="post_office" required placeholder={t("offlineAdmission.formPostOfficePlaceholder")} className={inputClass} />
+            <label htmlFor="oa-post-office" className={labelClass}><FieldLabel bn="পোস্ট অফিসঃ" en="Post Office" /></label>
+            <input id="oa-post-office" name="post_office" required placeholder="পোস্ট অফিস / Post Office" className={inputClass} />
           </div>
           <div>
-            <label htmlFor="oa-upazila" className={labelClass}>{t("offlineAdmission.formUpazila")}</label>
-            <input id="oa-upazila" name="upazila" required placeholder={t("offlineAdmission.formUpazilaPlaceholder")} className={inputClass} />
+            <label htmlFor="oa-upazila" className={labelClass}><FieldLabel bn="উপজেলাঃ" en="Upazila" /></label>
+            <input id="oa-upazila" name="upazila" required placeholder="উপজেলা / Upazila" className={inputClass} />
           </div>
           <div>
-            <label htmlFor="oa-district" className={labelClass}>{t("offlineAdmission.formDistrict")}</label>
-            <input id="oa-district" name="district" required placeholder={t("offlineAdmission.formDistrictPlaceholder")} className={inputClass} />
+            <label htmlFor="oa-district" className={labelClass}><FieldLabel bn="জেলাঃ" en="District" /></label>
+            <input id="oa-district" name="district" required placeholder="জেলা / District" className={inputClass} />
           </div>
         </div>
       </div>
       <div>
-        <label htmlFor="oa-education" className={labelClass}>{t("offlineAdmission.formEducation")} <span className="font-normal text-slate-500">{t("admission.formOptional")}</span></label>
+        <label htmlFor="oa-education" className={labelClass}>
+          <FieldLabel bn="শিক্ষাগত যোগ্যতাঃ" en="Educational qualification" />{" "}
+          <span className="font-normal text-slate-500">(ঐচ্ছিক / Optional)</span>
+        </label>
         <input id="oa-education" name="education" className={inputClass} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="oa-mobile" className={labelClass}>{t("offlineAdmission.formMobile")}</label>
+          <label htmlFor="oa-mobile" className={labelClass}><FieldLabel bn="মোবাইলঃ" en="Mobile" /></label>
           <input id="oa-mobile" name="mobile" required autoComplete="tel" inputMode="tel" className={inputClass} />
         </div>
         <div>
-          <label htmlFor="oa-email" className={labelClass}>{t("offlineAdmission.formEmail")} <span className="font-normal text-slate-500">{t("admission.formOptional")}</span></label>
+          <label htmlFor="oa-email" className={labelClass}>
+            <FieldLabel bn="ইমেইল" en="Email" />{" "}
+            <span className="font-normal text-slate-500">(ঐচ্ছিক / Optional)</span>
+          </label>
           <input id="oa-email" name="email" type="email" autoComplete="email" className={inputClass} />
         </div>
       </div>
 
-      {/* Declaration — paper form order (3-page.pdf): declaration
-          first, then the signature below it. */}
+      {/* Payment box (owner, voice call 2026-12-09 ~19:03): the
+          student clicks the box, then two options appear — bKash
+          or Cash. bKash shows the receiving number + amount +
+          sender-mobile + TrxID fields; Cash shows only the amount.
+          The number + amount are admin-controlled (app_config). */}
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setPaymentOpen((v) => !v)}
+          aria-expanded={paymentOpen}
+          className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left"
+        >
+          <span className="text-base font-semibold text-navy">
+            <FieldLabel bn="পেমেন্ট মাধ্যম" en="Payment method" />
+          </span>
+          <span aria-hidden="true" className="text-lg text-navy">{paymentOpen ? "▾" : "▸"}</span>
+        </button>
+        {paymentOpen && (
+          <div className="border-t border-slate-200 px-4 py-4">
+            <p className="text-sm text-slate-500">{t("offlineAdmission.formPaymentHint")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("bkash")}
+                aria-pressed={paymentMethod === "bkash"}
+                className={`rounded-lg border px-5 py-2.5 text-base font-semibold ${paymentMethod === "bkash" ? "border-pink-600 bg-pink-600 text-white" : "border-slate-300 text-navy hover:bg-bg"}`}
+              >
+                {t("offlineAdmission.formPaymentBkash")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("cash")}
+                aria-pressed={paymentMethod === "cash"}
+                className={`rounded-lg border px-5 py-2.5 text-base font-semibold ${paymentMethod === "cash" ? "border-green-600 bg-green-600 text-white" : "border-slate-300 text-navy hover:bg-bg"}`}
+              >
+                {t("offlineAdmission.formPaymentCash")}
+              </button>
+            </div>
+            <input type="hidden" name="payment_method" value={paymentMethod ?? ""} />
+            {paymentMethod === "bkash" && (
+              <div className="mt-4 space-y-4">
+                <div className="rounded-lg bg-pink-50 px-4 py-3">
+                  <p className="text-sm font-semibold text-navy">{t("offlineAdmission.formPaymentNumber")}: <span className="text-base font-bold">{bkashNumber}</span></p>
+                  <p className="mt-1 text-sm text-slate-600">{t("offlineAdmission.formPaymentNumberHint")}</p>
+                  <div className="mt-3">
+                    <label htmlFor="oa-payment-amount" className={labelClass}><FieldLabel bn="টাকার পরিমাণ" en="Amount" /></label>
+                    <input id="oa-payment-amount" name="payment_amount" defaultValue={paymentAmount} required inputMode="numeric" className={inputClass} />
+                    <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formPaymentAmountHint")}</p>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="oa-payment-mobile" className={labelClass}><FieldLabel bn="যে বিকাশ নম্বর থেকে টাকা পাঠিয়েছেন" en="bKash number you sent from" /></label>
+                  <input id="oa-payment-mobile" name="payment_mobile" required={paymentMethod === "bkash"} inputMode="tel" className={inputClass} />
+                </div>
+                <div>
+                  <label htmlFor="oa-payment-trxid" className={labelClass}><FieldLabel bn="ট্রানজেকশন আইডি (TrxID)" en="Transaction ID (TrxID)" /></label>
+                  <input id="oa-payment-trxid" name="payment_trxid" required={paymentMethod === "bkash"} className={inputClass} />
+                </div>
+              </div>
+            )}
+            {paymentMethod === "cash" && (
+              <div className="mt-4 rounded-lg bg-green-50 px-4 py-3">
+                <label htmlFor="oa-payment-amount-cash" className={labelClass}><FieldLabel bn="টাকার পরিমাণ" en="Amount" /></label>
+                <input id="oa-payment-amount-cash" name="payment_amount" defaultValue={paymentAmount} required inputMode="numeric" className={inputClass} />
+                <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formPaymentAmountHint")}</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Declaration — paper form wording (3-page-2.pdf p1), then
+          the student signature block below it, paper form order. */}
       <div>
         <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <input id="oa-declaration" name="declaration" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
           <span className="text-base text-slate-700">
-            {t("offlineAdmission.formDeclaration")}
+            আমি এই মর্মে অঙ্গীকার করছি যে, উপরোক্ত সকল তথ্য সঠিক এবং TEAM IT Center-এর সকল নিয়মাবলী ও শর্তাবলী মেনে চলতে বাধ্য থাকব।
+            <span className="mt-1 block text-sm text-slate-500">
+              I declare that all the information above is correct, and I am bound to follow all the rules and terms of TEAM IT Center.
+            </span>
           </span>
         </label>
       </div>
 
-      {/* Signature pad — draw with finger or mouse; or upload. */}
+      {/* Student signature — SMALL pad (owner 2026-12-09): the pad
+          is compact; beside/below it a small upload option takes a
+          photo/screenshot of a signature on white paper from the
+          student's phone. Uploaded image lands in the same
+          signatureData as a drawn signature. */}
       <div>
-        <p className={labelClass}>{t("offlineAdmission.formSignature")}</p>
+        <p className={labelClass}><FieldLabel bn="শিক্ষার্থীর স্বাক্ষর :" en="Student's signature" /></p>
         <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formSignatureHint")}</p>
         <canvas
           ref={canvasRef}
           aria-label={t("offlineAdmission.formSignature")}
-          className="mt-3 h-[180px] w-full touch-none rounded-lg border border-slate-300 bg-white"
+          className="mt-3 h-[100px] w-full touch-none rounded-lg border border-slate-300 bg-white"
           onPointerDown={onPadDown}
           onPointerMove={onPadMove}
           onPointerUp={finishStroke}
@@ -394,20 +780,56 @@ export default function OfflineAdmissionApplyForm() {
           onPointerLeave={finishStroke}
         />
         {signatureFromUpload && signatureData && (
-          <div className="mt-3">
+          <div className="mt-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={signatureData} alt="signature" className="h-20 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
+            <img src={signatureData} alt="signature" className="h-12 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
           </div>
         )}
-        <div className="mt-3 flex flex-wrap gap-2 print:hidden">
-          <button type="button" onClick={clearPad} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+        <div className="mt-2 flex flex-wrap gap-2 print:hidden">
+          <button type="button" onClick={clearPad} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
             {t("offlineAdmission.formSignatureClear")}
           </button>
-          <button type="button" onClick={() => signatureInputRef.current?.click()} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+          <button type="button" onClick={() => signatureInputRef.current?.click()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
             {t("offlineAdmission.formSignatureUpload")}
           </button>
         </div>
-        <input ref={signatureInputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={onSignatureUpload} className="hidden" aria-label={t("offlineAdmission.formSignatureUpload")} />
+        <input ref={signatureInputRef} type="file" accept="image/*" onChange={onSignatureUpload} className="hidden" aria-label={t("offlineAdmission.formSignatureUpload")} />
+      </div>
+
+      {/* Guardian signature — SAME as the student's (owner, voice
+          call 2026-12-09 ~19:13): small pad + upload of a photo of
+          the signature on white paper; the upload is auto-trimmed
+          to the box, even when the photo is much bigger. Optional —
+          the guardian may not be present when the student fills the
+          form; the print sheet shows a blank guardian line then. */}
+      <div>
+        <p className={labelClass}><FieldLabel bn="অভিভাবকের স্বাক্ষর :" en="Guardian's signature" /></p>
+        <p className="mt-1 text-sm text-slate-500">{t("offlineAdmission.formGuardianSignatureHint")}</p>
+        <canvas
+          ref={guardianCanvasRef}
+          aria-label={t("offlineAdmission.formGuardianSignature")}
+          className="mt-3 h-[100px] w-full touch-none rounded-lg border border-slate-300 bg-white"
+          onPointerDown={onGuardianPadDown}
+          onPointerMove={onGuardianPadMove}
+          onPointerUp={finishGuardianStroke}
+          onPointerCancel={finishGuardianStroke}
+          onPointerLeave={finishGuardianStroke}
+        />
+        {guardianFromUpload && guardianSignatureData && (
+          <div className="mt-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={guardianSignatureData} alt="guardian signature" className="h-12 w-auto rounded-lg border border-slate-300 bg-white object-contain" />
+          </div>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2 print:hidden">
+          <button type="button" onClick={clearGuardianPad} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
+            {t("offlineAdmission.formSignatureClear")}
+          </button>
+          <button type="button" onClick={() => guardianInputRef.current?.click()} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg">
+            {t("offlineAdmission.formSignatureUpload")}
+          </button>
+        </div>
+        <input ref={guardianInputRef} type="file" accept="image/*" onChange={onGuardianSignatureUpload} className="hidden" aria-label={t("offlineAdmission.formSignatureUpload")} />
       </div>
       {/* Honeypot — hidden from real visitors, catches bots. */}
       <div aria-hidden="true" className="hidden">

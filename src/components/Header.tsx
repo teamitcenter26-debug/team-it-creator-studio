@@ -11,6 +11,7 @@ import { useLanguage } from "@/lib/language";
 import LanguageToggle from "@/components/LanguageToggle";
 import { getSupabase } from "@/lib/supabase/client";
 import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/csvgenLink";
+import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
 import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
 
 /** Sticky site header with mobile menu. */
@@ -63,6 +64,18 @@ export default function Header() {
   const [marketLinks, setMarketLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
   const [csvgenName, setCsvgenName] = useState(CSVGEN_NAME_DEFAULT);
   const [csvgenLink, setCsvgenLink] = useState(CSVGEN_LINK_DEFAULT);
+  // Payoneer Sign Up header button (owner, voice call 2026-12-09
+  // ~18:54): same pattern as CSVGen Pro above — admin-editable
+  // name + link in app_config, fallback to the current values.
+  const [payoneerName, setPayoneerName] = useState(PAYONEER_NAME_DEFAULT);
+  const [payoneerLink, setPayoneerLink] = useState(PAYONEER_LINK_DEFAULT);
+  // Display name (owner, voice call 2026-12-09 ~18:54): the name
+  // is exactly "Payoneer Sign Up" — Sign Up, not Sign In, because
+  // a new contributor opening an account signs up. When the owner
+  // has not renamed the link, show nav.payoneerSignUp; a custom
+  // admin name is shown exactly as typed.
+  const payoneerDisplayName =
+    payoneerName === PAYONEER_NAME_DEFAULT ? t("nav.payoneerSignUp") : payoneerName;
   // Display name (owner, voice call 2026-12-09 ~18:01 — decisive
   // correction, supersedes the ~15:55 "CSB Gen Pro" reading): the name
   // is exactly "CSVGen Pro", copied verbatim, in both modes. When the
@@ -81,6 +94,12 @@ export default function Header() {
       if (alive) {
         setCsvgenName(v.name);
         setCsvgenLink(v.link);
+      }
+    });
+    void getPayoneerLink(supabase).then((v) => {
+      if (alive) {
+        setPayoneerName(v.name);
+        setPayoneerLink(v.link);
       }
     });
     return () => {
@@ -321,6 +340,21 @@ export default function Header() {
               </div>
             )}
           </div>
+          {/* Payoneer Sign Up direct link (owner, voice call
+              2026-12-09 ~18:54): between All Stock Market and
+              CSVGen Pro, before About. Opens the owner's Payoneer
+              referral link in a new tab, where new contributors
+              open an account. The name + link are admin-editable
+              (app_config) and default to "Payoneer Sign Up" /
+              his share.payoneer.com referral link. */}
+          <a
+            href={payoneerLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`block ${linkClassName(payoneerLink)}`}
+          >
+            {payoneerDisplayName}
+          </a>
           {/* CSVGen Pro direct link (owner, voice call 2026-12-09
               evening, FINAL): same spot, beside All Stock Market,
               before About. Opens the owner's separate panel in a
@@ -437,6 +471,20 @@ export default function Header() {
                   )}
                 </ul>
               )}
+            </li>
+            {/* Payoneer Sign Up — same spot as desktop: between All
+                Stock Market and CSVGen Pro (owner, voice call
+                2026-12-09 ~18:54). */}
+            <li>
+              <a
+                href={payoneerLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className={`block ${linkClassName(payoneerLink)}`}
+              >
+                {payoneerDisplayName}
+              </a>
             </li>
             <li>
               <a

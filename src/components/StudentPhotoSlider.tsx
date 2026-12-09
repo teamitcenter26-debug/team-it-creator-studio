@@ -1,0 +1,93 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLanguage } from "@/lib/language";
+
+/** One offline student photo (public.student_photos). The owner
+ *  fills in all three from the admin panel: name, photo and batch
+ *  (the session, free text, e.g. "January–June") — all required. */
+export type StudentPhoto = {
+  id: string;
+  image_data: string;
+  name: string;
+  batch: string;
+};
+
+/** Homepage offline-student photo carousel (owner, voice call
+ *  2026-12-09 ~19:25, behaviour corrected ~19:28): a CONTINUOUS
+ *  right-to-left carousel — photos glide in from the right and
+ *  exit to the left, looping seamlessly and never stopping, so all
+ *  uploaded photos keep coming one after another (20 photos means
+ *  all 20 cycle). Six cards are visible at once on desktop
+ *  (2–3 on mobile, where they fit). No arrows or dots — they do
+ *  not fit a continuous carousel. Hovering pauses the glide, and
+ *  prefers-reduced-motion stops it entirely (a still row).
+ *  Renders nothing when there are no photos yet (before the owner
+ *  uploads the first one, or before supabase-student-photos.sql
+ *  runs). */
+export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] }) {
+  const { t } = useLanguage();
+  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  if (photos.length === 0) return null;
+
+  // Seamless loop: the track holds TWO copies of the list, so
+  // translating it by -50% (exactly one copy) and repeating looks
+  // endless. The gap lives on each card (mr-4), never on the flex
+  // track itself, so -50% lands exactly on the copy boundary.
+  // Duration scales with the photo count so the glide speed stays
+  // constant — about one card-width every 4 seconds.
+  const loop = [...photos, ...photos];
+  const durationSeconds = photos.length * 4;
+
+  return (
+    // Window: exactly six cards on desktop (6 × 160px + 5 × 16px
+    // gap = 1040px); on mobile the full width shows 2–3.
+    <div
+      className="mx-auto max-w-[1040px] overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div
+        className="flex w-max"
+        style={
+          reducedMotion
+            ? undefined
+            : {
+                animation: `student-photo-slide ${durationSeconds}s linear infinite`,
+                animationPlayState: paused ? "paused" : "running",
+              }
+        }
+      >
+        {loop.map((photo, i) => (
+          <figure key={`${photo.id}-${i}`} className="mr-4 w-[128px] shrink-0 sm:w-[160px]">
+            {/* Bangladesh passport-photo box (owner, voice call
+                2026-12-09 ~19:28): portrait 35:45 — about 160px
+                wide × 205px tall on desktop, proportionally
+                smaller on mobile. object-cover crops any larger
+                upload into that box; the photos stay
+                passport-size, never large or full-width. */}
+            <img
+              src={photo.image_data}
+              alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
+              className="aspect-[35/45] w-full rounded-xl border-2 border-navy bg-white object-cover shadow-md"
+            />
+            <figcaption className="mt-2 text-center">
+              <p className="text-sm font-semibold text-navy">{photo.name}</p>
+              <p className="text-xs text-slate-600">{photo.batch}</p>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  );
+}

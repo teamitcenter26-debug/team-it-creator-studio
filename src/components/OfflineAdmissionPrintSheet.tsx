@@ -59,6 +59,11 @@ export type OfflineAdmissionPrintData = {
   email: string | null;
   photo_data: string;
   signature_data: string;
+  /** Guardian signature (owner, voice call 2026-12-09 ~19:13):
+   *  collected on the public form (pad or uploaded photo,
+   *  auto-trimmed). Optional — null when the guardian was not
+   *  present; the sheet shows a blank guardian line then. */
+  guardian_signature_data?: string | null;
   /** Admin-only office-use fields (supabase-office-fields.sql):
    *  saved values when the admin filled them, null/blank
    *  otherwise. Optional: rows fetched before the SQL runs have
@@ -577,7 +582,7 @@ export default function OfflineAdmissionPrintSheet({ a }: { a: OfflineAdmissionP
           <DottedField label="শিক্ষার্থীর নাম :" value={a.name} />
           <DottedField label="ব্যাচ নং :" />
           <DottedField label="শিক্ষার্থীর স্বাক্ষর :" signature={a.signature_data} />
-          <DottedField label="অভিভাবকের স্বাক্ষর :" />
+          <DottedField label="অভিভাবকের স্বাক্ষর :" signature={a.guardian_signature_data ?? undefined} />
         </div>
       </PrintPage>
     </div>
