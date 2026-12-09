@@ -1,18 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * All Stock Market referral links (owner, 2026-12-09 ~16:19): the
- * list of stock-marketplace referral links in the box on the public
- * /about page, next to the CSB Gen Pro box. Contributors click a
- * market's box and go outside to that marketplace in a new tab,
- * where they can open an account with the owner's referral link.
+ * All Stock Market links (owner, 2026-12-09 ~16:19): the list of
+ * stock-marketplace links in the "All Stock Market" dropdown in the
+ * site header, right beside the "Team IT Creator Studio" nav group
+ * (owner, voice call 2026-12-09 evening, FINAL — the boxes used to
+ * sit on the public /about page; that placement was wrong and the
+ * boxes were removed from /about). Contributors click a market and
+ * go outside to that marketplace in a new tab, where they can open
+ * an account with the owner's referral link.
  * The links live in public.app_config as one JSON array so the
  * owner adds them himself from the Admin panel, with no code
- * change. The public page reads them here and falls back to the
+ * change. The public header reads them here and falls back to the
  * current list below when the row is missing or unreadable — the
- * first link is the owner's own Shutterstock referral link
- * (supplied 2026-12-09 ~16:20), the rest he adds himself; no
- * market names or links are invented here.
+ * first link is the owner's plain Adobe Stock contributor link
+ * (supplied 2026-12-09 ~17:49 — Adobe Stock has NO referral link;
+ * it is listed for the contributors' convenience), then his
+ * referral links; no market names or links are invented here.
  *
  * No new policy or grant is needed for this key:
  *  * reads — the live "Anyone can view public app config" policy lets
@@ -28,7 +32,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 /** app_config key for the All Stock Market referral links. */
 export const STOCK_MARKET_LINKS_CONFIG = "stock_market_links";
 
-/** One referral link: a stock marketplace name + the owner's referral link. */
+/** One stock-market link: a marketplace name + link (a referral
+ *  link for most markets; Adobe Stock is a plain contributor
+ *  link — it has no referral link). */
 export type StockMarketLink = {
   name: string;
   link: string;
@@ -36,10 +42,14 @@ export type StockMarketLink = {
 
 /** Current list — the fallback when the row is missing or
  *  unreadable. Entries supplied by the owner, verbatim (voice
- *  calls 2026-12-09 ~16:20 Shutterstock, ~16:21 Magnific,
- *  ~16:21 Vecteezy, ~16:22 Pond5, ~16:25 Dreamstime). More links follow from him,
- *  one by one — never invent any. */
+ *  calls 2026-12-09 ~17:49 Adobe Stock, ~16:20 Shutterstock,
+ *  ~16:21 Magnific, ~16:21 Vecteezy, ~16:22 Pond5, ~16:25
+ *  Dreamstime). Adobe Stock is FIRST, before Shutterstock (owner,
+ *  voice call 2026-12-09 ~17:49), and it is a plain contributor
+ *  link — Adobe Stock has no referral link. More links follow from
+ *  him, one by one — never invent any. */
 export const STOCK_MARKET_LINKS_DEFAULT: StockMarketLink[] = [
+  { name: "Adobe Stock", link: "https://contributor.stock.adobe.com/" },
   { name: "Shutterstock", link: "https://submit.shutterstock.com/?rid=398826969&language=en" },
   { name: "Magnific", link: "https://contributor.magnific.com?utm_campaign=amirunbegum93&utm_medium=referral-content&utm_source=referral" },
   { name: "Vecteezy", link: "https://www.vecteezy.com/contributors?ref=25d77782-cded-4614-b473-dbf17af55a17&sub_id=default" },

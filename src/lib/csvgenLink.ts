@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * CSB Gen Pro link box (owner, 2026-12-09 ~16:10): the name + link in
- * the box on the public /about page — "CSB Gen Pro" linking out to
+ * CSVGen Pro link box (owner, 2026-12-09 ~16:10): the name + link in
+ * the box on the public /about page — "CSVGen Pro" linking out to
  * his separate panel — live in public.app_config so the owner edits
  * them himself from the Admin panel, with no code change. The public
  * page reads them here and falls back to the current name/link when
@@ -19,11 +19,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * editor only saves once those rows exist.
  */
 
-/** app_config keys for the CSB Gen Pro name and link. */
+/** app_config keys for the CSVGen Pro name and link. */
 export const CSVGEN_NAME_CONFIG = "csvgen_name";
 export const CSVGEN_LINK_CONFIG = "csvgen_link";
 /** Current name + link — the fallback when a row is missing or unreadable. */
-export const CSVGEN_NAME_DEFAULT = "CSB Gen Pro";
+export const CSVGEN_NAME_DEFAULT = "CSVGen Pro";
 export const CSVGEN_LINK_DEFAULT = "https://csvgen.pro/?ref=DC4BG";
 
 export type CsvgenLink = {
@@ -33,7 +33,7 @@ export type CsvgenLink = {
   seeded: boolean;
 };
 
-/** Read the CSB Gen Pro name + link; defaults when a row is missing, empty, or unreadable. */
+/** Read the CSVGen Pro name + link; defaults when a row is missing, empty, or unreadable. */
 export async function getCsvgenLink(supabase: SupabaseClient): Promise<CsvgenLink> {
   try {
     const { data, error } = await supabase
@@ -60,7 +60,7 @@ export type SetCsvgenLinkResult =
   | { ok: true; seedMissing: false }
   | { ok: false; seedMissing: boolean; message: string };
 
-/** Save the CSB Gen Pro name + link (owner only, from the Admin panel).
+/** Save the CSVGen Pro name + link (owner only, from the Admin panel).
  *  Only works once the rows exist (supabase-csvgen-link.sql). */
 export async function setCsvgenLink(
   supabase: SupabaseClient,
@@ -90,7 +90,7 @@ export async function setCsvgenLink(
         ok: false,
         seedMissing: true,
         message:
-          "The CSB Gen Pro link could not be saved — its app_config rows are not set up yet. Run supabase-csvgen-link.sql in the Supabase dashboard (SQL Editor), then try again.",
+          "The CSVGen Pro link could not be saved — its app_config rows are not set up yet. Run supabase-csvgen-link.sql in the Supabase dashboard (SQL Editor), then try again.",
       };
     }
     return { ok: true, seedMissing: false };
@@ -98,7 +98,7 @@ export async function setCsvgenLink(
     return {
       ok: false,
       seedMissing: false,
-      message: e instanceof Error ? e.message : "Could not save the CSB Gen Pro link.",
+      message: e instanceof Error ? e.message : "Could not save the CSVGen Pro link.",
     };
   }
 }
