@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   // branding to this Centre page's search result.
   title: { absolute: "ভর্তি — Microstock Contributor Training | Team IT Center" },
   description:
-    "Team IT Center-এর Microstock Contributor Training-এ ভর্তি চলছে — ১৬–৩০ ডিসেম্বর ২০২৬। জানুয়ারি ২০২৭ থেকে ১৬টি অনলাইন ক্লাস। Adobe Stock, Shutterstock ও Dreamstime-এ কাজ শিখুন। ভর্তি ফি এককালীন ৳৩,০০০।",
+    "Team IT Center-এর Microstock Contributor Training-এ ভর্তি চলছে — ১৬–৩০ ডিসেম্বর ২০২৬। জানুয়ারি ২০২৭ থেকে ১৬টি অনলাইন ক্লাস। ভর্তি ফি এককালীন ৳৩,০০০।",
   keywords: ["অনলাইন ভর্তি", "online admission", "Microstock Contributor Training", "মাইক্রোস্টক", "Adobe Stock", "Shutterstock", "Dreamstime", "Team IT Center", "টিম আইটি সেন্টার", "stock contributor course", "freelancing training", "ফ্রিল্যান্সিং প্রশিক্ষণ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ"],
   alternates: { canonical: "/admission" },
   openGraph: {
@@ -20,14 +20,14 @@ export const metadata: Metadata = {
     title: "ভর্তি | Microstock Contributor Training — Team IT Center",
     description:
       "Team IT Center-এর Microstock Contributor Training-এ ভর্তি চলছে — ১৬–৩০ ডিসেম্বর ২০২৬। জানুয়ারি ২০২৭ থেকে ১৬টি অনলাইন ক্লাস, Adobe Stock, Shutterstock ও Dreamstime-এ কাজ শিখুন। ভর্তি ফি এককালীন ৳৩,০০০।",
-    images: [{ url: "/team-it-centre-logo.jpg", width: 4096, height: 4096, alt: "Team IT Center" }],
+    images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "ভর্তি | Microstock Contributor Training — Team IT Center",
     description:
       "Team IT Center-এর Microstock Contributor Training-এ ভর্তি চলছে — ১৬–৩০ ডিসেম্বর ২০২৬। জানুয়ারি ২০২৭ থেকে ১৬টি অনলাইন ক্লাস। ভর্তি ফি এককালীন ৳৩,০০০।",
-    images: ["/team-it-centre-logo.jpg"],
+    images: ["/og-image-centre.jpg"],
   },
 };
 
