@@ -5,7 +5,7 @@ import MasterPromptBox from "@/components/MasterPromptBox";
 import NichePdfBox from "@/components/NichePdfBox";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Prompt Engineering — Stock Image Prompt Generator", description: "Generate stock image prompts with the local prompt engine: pick a category and type, set style, lighting and camera angle, and generate ready-to-use prompts. No API key needed.", alternates: { canonical: "/prompt-engineering" }, openGraph: { url: "/prompt-engineering", type: "website", siteName: "Team IT Creator Studio", title: "Prompt Engineering | Team IT Creator Studio", description: "Stock Image Prompt Generator — local prompt engine, no API key needed." } };
+export const metadata: Metadata = { title: "Prompt Engineering — Stock Image Prompt Generator", description: "Generate stock image prompts with the local prompt engine: pick a category and type, set style, lighting and camera angle. No API key needed.", alternates: { canonical: "/prompt-engineering" }, openGraph: { url: "/prompt-engineering", type: "website", siteName: "Team IT Creator Studio", title: "Prompt Engineering | Team IT Creator Studio", description: "Stock Image Prompt Generator — local prompt engine, no API key needed.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Prompt Engineering | Team IT Creator Studio", description: "Stock Image Prompt Generator — local prompt engine, no API key needed.", images: ["/og-image.jpg"] } };
 
 export default function PromptEngineeringPage() {
   return (
