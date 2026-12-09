@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
+import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
 import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
@@ -13,6 +14,18 @@ import {
   getAdmissionText,
   setAdmissionText,
 } from "@/lib/admissionText";
+import {
+  CSVGEN_LINK_DEFAULT,
+  CSVGEN_NAME_DEFAULT,
+  getCsvgenLink,
+  setCsvgenLink,
+} from "@/lib/csvgenLink";
+import {
+  STOCK_MARKET_LINKS_DEFAULT,
+  getStockMarketLinks,
+  setStockMarketLinks,
+  type StockMarketLink,
+} from "@/lib/stockMarketLinks";
 import { OWNER_EMAIL } from "@/lib/site";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
@@ -36,7 +49,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact";
+type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -87,6 +100,12 @@ const ADMIN_TAB_GROUPS: {
       { id: "codes", labelKey: "admin.tabs.codes" },
       { id: "scripts", labelKey: "admin.tabs.scripts" },
       { id: "promptsNiches", labelKey: "admin.tabs.promptsNiches" },
+      // CSB Gen Pro (owner, voice call 2026-12-09 ~16:10): its own
+      // item — the owner edits the About-page box name + link here.
+      { id: "csvgen", labelKey: "admin.tabs.csvgen" },
+      // All Stock Market (owner, voice call 2026-12-09 ~16:19): its
+      // own item — the owner edits the About-page referral links here.
+      { id: "stockMarket", labelKey: "admin.tabs.stockMarket" },
       { id: "contact", labelKey: "admin.tabs.contact" },
       // Settings opens the owner's own Gemini API key box (the old
       // geminiKey section, content unchanged) — never an OpenAI key.
@@ -182,6 +201,18 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3.5 7.5L12 13l8.5-5.5" />
+    </svg>
+  ),
+  csvgen: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" />
+      <path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1" />
+    </svg>
+  ),
+  stockMarket: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M3 20h18" />
+      <path d="M6 20v-6M11 20V6M16 20v-9M21 20V4" />
     </svg>
   ),
 };
@@ -344,6 +375,12 @@ type OfflineAdmissionApplication = {
   submitted_at: string;
   reviewed_at: string | null;
   created_at: string;
+  /** Admin-only office-use fields (supabase-office-fields.sql,
+   *  owner, voice call 2026-12-09 ~15:42): null until the admin
+   *  fills + saves them in the card below. */
+  office_serial_no: string | null;
+  office_receiver_signature: string | null;
+  office_date: string | null;
 };
 
 /** One offline admission application card — the same fields in every
@@ -357,6 +394,7 @@ function OfflineAdmissionApplicationCard({
   onPrint,
   onDownloadPdf,
   pdfBusyId,
+  onSaveOffice,
 }: {
   a: OfflineAdmissionApplication;
   reviewingId: string | null;
@@ -364,8 +402,20 @@ function OfflineAdmissionApplicationCard({
   onPrint: (a: OfflineAdmissionApplication) => void;
   onDownloadPdf: (a: OfflineAdmissionApplication) => void;
   pdfBusyId: string | null;
+  onSaveOffice: (
+    id: string,
+    fields: { office_serial_no: string; office_receiver_signature: string; office_date: string },
+  ) => Promise<{ ok: boolean; message?: string }>;
 }) {
   const { t } = useLanguage();
+  // Office fields are editable here (owner, voice call 2026-12-09
+  // ~15:42): the inputs start from the saved values and the Save
+  // button writes them into this student's record.
+  const [officeSerial, setOfficeSerial] = useState(a.office_serial_no ?? "");
+  const [officeSignature, setOfficeSignature] = useState(a.office_receiver_signature ?? "");
+  const [officeDate, setOfficeDate] = useState(a.office_date ?? "");
+  const [officeSaving, setOfficeSaving] = useState(false);
+  const [officeMessage, setOfficeMessage] = useState("");
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -399,6 +449,80 @@ function OfflineAdmissionApplicationCard({
           </dd>
         </div>
       </dl>
+      {/* Admin-only office section (owner, voice call 2026-12-09):
+          the fee term and the office-use fields moved here from the
+          student's 3-page form — students never see them. The 3
+          office fields are EDITABLE + SAVED (owner, voice call
+          2026-12-09 ~15:42): the Save button writes them into this
+          student's record (supabase-office-fields.sql), and the
+          admin Print/PDF shows the saved values. Hardcoded Bengali,
+          like the paper form — deliberately not i18n. */}
+      <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <p className="text-sm font-bold text-navy">
+          অফিস কর্তৃক পূরণীয়
+          <span className="ml-2 rounded bg-amber-200 px-2 py-0.5 text-xs font-semibold text-amber-900">শুধু অ্যাডমিন</span>
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+          <span className="font-semibold">শর্ত ১:</span> {FEE_TERM}
+        </p>
+        <div className="mt-3 space-y-3 text-sm text-slate-700">
+          <label className="flex items-end gap-2">
+            <span className="shrink-0 font-semibold">ভর্তি ক্রমিক নং:</span>
+            <input
+              type="text"
+              value={officeSerial}
+              onChange={(e) => setOfficeSerial(e.target.value)}
+              placeholder="—"
+              aria-label="ভর্তি ক্রমিক নং"
+              className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-navy"
+            />
+          </label>
+          <div className="flex flex-wrap items-end gap-6">
+            <label className="flex min-w-0 flex-1 items-end gap-2">
+              <span className="shrink-0 font-semibold">গ্রহণকারীর স্বাক্ষর :</span>
+              <input
+                type="text"
+                value={officeSignature}
+                onChange={(e) => setOfficeSignature(e.target.value)}
+                placeholder="—"
+                aria-label="গ্রহণকারীর স্বাক্ষর"
+                className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-navy"
+              />
+            </label>
+            <label className="flex w-[180px] shrink-0 items-end gap-2">
+              <span className="shrink-0 font-semibold">তারিখ :</span>
+              <input
+                type="date"
+                value={officeDate}
+                onChange={(e) => setOfficeDate(e.target.value)}
+                aria-label="তারিখ"
+                className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-navy"
+              />
+            </label>
+          </div>
+          <div className="flex items-center gap-3 pt-1">
+            <button
+              type="button"
+              disabled={officeSaving}
+              onClick={async () => {
+                setOfficeSaving(true);
+                setOfficeMessage("");
+                const result = await onSaveOffice(a.id, {
+                  office_serial_no: officeSerial,
+                  office_receiver_signature: officeSignature,
+                  office_date: officeDate,
+                });
+                setOfficeSaving(false);
+                setOfficeMessage(result.ok ? "সংরক্ষিত ✓" : result.message || "সংরক্ষণ হয়নি");
+              }}
+              className="rounded-lg bg-navy px-4 py-1.5 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+            >
+              {officeSaving ? "সংরক্ষণ হচ্ছে…" : "সংরক্ষণ করুন"}
+            </button>
+            {officeMessage && <span className="text-sm font-semibold text-navy">{officeMessage}</span>}
+          </div>
+        </div>
+      </div>
       {a.reviewed_at && (
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
@@ -615,6 +739,22 @@ export default function AdminDashboardPage() {
         const { default: html2canvas } = await import("html2canvas");
         const { jsPDF } = await import("jspdf");
         if (cancelled) return;
+        // Offline: the sheet is exactly 3 fixed Letter pages matching
+        // the owner's paper form (3-page-2.pdf) — capture each page
+        // on its own so the download is exactly 3 Letter pages, no
+        // slicing. Online keeps the old A4 slicing below.
+        if (pdfTarget.kind === "offline") {
+          const pages = Array.from(el.querySelectorAll<HTMLElement>("[data-print-page]"));
+          const pdf = new jsPDF({ unit: "pt", format: "letter", orientation: "portrait" });
+          for (let i = 0; i < pages.length; i++) {
+            const canvas = await html2canvas(pages[i], { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
+            if (cancelled) return;
+            if (i > 0) pdf.addPage("letter", "portrait");
+            pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 612, 792);
+          }
+          pdf.save(`admission-form-${sanitizeFileName(pdfTarget.a.name)}.pdf`);
+          return;
+        }
         const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff" });
         if (cancelled) return;
         const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
@@ -658,6 +798,24 @@ export default function AdminDashboardPage() {
   const [admissionTextBusy, setAdmissionTextBusy] = useState(false);
   const [admissionTextMessage, setAdmissionTextMessage] = useState("");
   const [admissionTextSeedMissing, setAdmissionTextSeedMissing] = useState(false);
+  // CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name + link in
+  // the box on the public /about page — editable here, stored in
+  // app_config, read by the About page. Same pattern as the
+  // admission text above.
+  const [csvgenName, setCsvgenName] = useState(CSVGEN_NAME_DEFAULT);
+  const [csvgenLink, setCsvgenLinkField] = useState(CSVGEN_LINK_DEFAULT);
+  const [csvgenBusy, setCsvgenBusy] = useState(false);
+  const [csvgenMessage, setCsvgenMessage] = useState("");
+  const [csvgenSeedMissing, setCsvgenSeedMissing] = useState(false);
+  // All Stock Market referral links (owner, 2026-12-09 ~16:19): the
+  // list of marketplace referral links in the box on the public
+  // /about page, next to the CSB Gen Pro box — editable here,
+  // stored in app_config, read by the About page. Same pattern as
+  // the CSB Gen Pro link above. No cap on the number of rows.
+  const [stockLinks, setStockLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
+  const [stockLinksBusy, setStockLinksBusy] = useState(false);
+  const [stockLinksMessage, setStockLinksMessage] = useState("");
+  const [stockLinksSeedMissing, setStockLinksSeedMissing] = useState(false);
   const pendingApplications = applications.filter((a) => a.status === "pending").length;
   const pendingApplicationList = applications.filter((a) => a.status === "pending");
   const approvedApplicationList = applications.filter((a) => a.status === "approved");
@@ -1057,6 +1215,40 @@ export default function AdminDashboardPage() {
     setFallbackMessage(t("admin.gemini.fallbackSaved", { cap: parsed }));
   };
 
+  /** Offline admission columns. The office columns come from
+   *  supabase-office-fields.sql; until that SQL runs, a select
+   *  naming them errors — so fetchOfflineApplications tries them
+   *  first and falls back to the base columns with office fields
+   *  null, keeping the admin list working either way. */
+  const OFFLINE_BASE_COLUMNS =
+    "id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at";
+  const OFFLINE_OFFICE_COLUMNS = "office_serial_no, office_receiver_signature, office_date";
+  const fetchOfflineApplications = async (client: NonNullable<ReturnType<typeof getSupabase>>) => {
+    const first = await client
+      .from("offline_admission_applications")
+      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}`)
+      .order("submitted_at", { ascending: false });
+    if (!first.error && first.data) return { data: first.data as OfflineAdmissionApplication[], error: null as { message: string } | null };
+    if (first.error && !isMissingTableError(first.error.message)) {
+      const retry = await client
+        .from("offline_admission_applications")
+        .select(OFFLINE_BASE_COLUMNS)
+        .order("submitted_at", { ascending: false });
+      if (!retry.error && retry.data) {
+        return {
+          data: (retry.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date">[]).map((r) => ({
+            ...r,
+            office_serial_no: null,
+            office_receiver_signature: null,
+            office_date: null,
+          })),
+          error: null as { message: string } | null,
+        };
+      }
+    }
+    return { data: null as OfflineAdmissionApplication[] | null, error: first.error };
+  };
+
   const load = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -1218,16 +1410,13 @@ export default function AdminDashboardPage() {
     // empty instead of breaking the dashboard (run
     // supabase-offline-admissions.sql). Fully separate from the online
     // applications above — own table, own state, own list.
-    const { data: offlineApplicationData, error: offlineApplicationFetchError } = await supabase
-      .from("offline_admission_applications")
-      .select("id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at")
-      .order("submitted_at", { ascending: false });
+    const { data: offlineApplicationData, error: offlineApplicationFetchError } = await fetchOfflineApplications(supabase);
     if (offlineApplicationFetchError) {
       if (isMissingTableError(offlineApplicationFetchError.message)) {
         setOfflineApplicationsMissing(true);
       }
     } else {
-      setOfflineApplications((offlineApplicationData as OfflineAdmissionApplication[]) || []);
+      setOfflineApplications(offlineApplicationData || []);
     }
     // Admission page text (owner, 2026-12-06 ~15:03): the two date
     // lines on the public /admission page. The owner edits them from
@@ -1238,6 +1427,20 @@ export default function AdminDashboardPage() {
     setAdmissionTextDates(admissionText.dates);
     setAdmissionTextClassStart(admissionText.classStart);
     setAdmissionTextSeedMissing(!admissionText.seeded);
+    // CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name + link
+    // in the box on the public /about page. A missing row leaves the
+    // current name + link in the fields — the editor only saves once
+    // supabase-csvgen-link.sql has run.
+    const csvgen = await getCsvgenLink(supabase);
+    setCsvgenName(csvgen.name);
+    setCsvgenLinkField(csvgen.link);
+    setCsvgenSeedMissing(!csvgen.seeded);
+    // All Stock Market referral links (owner, 2026-12-09 ~16:19):
+    // a missing row leaves the current list in the editor — the
+    // editor only saves once supabase-stock-market-links.sql has run.
+    const stockMarket = await getStockMarketLinks(supabase);
+    setStockLinks(stockMarket.links);
+    setStockLinksSeedMissing(!stockMarket.seeded);
     // Paid classes + videos + class payments: a missing table leaves
     // the lists empty instead of breaking the dashboard (run
     // supabase-paid-classes.sql).
@@ -1347,11 +1550,8 @@ export default function AdminDashboardPage() {
   const loadOfflineApplicationsOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data, error: fetchError } = await supabase
-      .from("offline_admission_applications")
-      .select("id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at")
-      .order("submitted_at", { ascending: false });
-    if (!fetchError && data) setOfflineApplications(data as OfflineAdmissionApplication[]);
+    const { data, error: fetchError } = await fetchOfflineApplications(supabase);
+    if (!fetchError && data) setOfflineApplications(data);
   };
 
   /** Approve or reject one offline application — the same rule as the
@@ -1372,6 +1572,31 @@ export default function AdminDashboardPage() {
       return;
     }
     await loadOfflineApplicationsOnly();
+  };
+
+  /** Save the admin-only office fields for one offline application
+   *  (owner, voice call 2026-12-09 ~15:42 — "অফিসের ঘর এডিট-সেভ
+   *  চালু করো"): serial no, receiver signature, date go into that
+   *  student's record (supabase-office-fields.sql), so the admin
+   *  Print/PDF shows the filled values. Empty = clear (null). Same
+   *  admin-only update pattern as reviewOfflineApplication above. */
+  const saveOfflineOfficeFields = async (
+    id: string,
+    fields: { office_serial_no: string; office_receiver_signature: string; office_date: string },
+  ): Promise<{ ok: boolean; message?: string }> => {
+    const supabase = getSupabase();
+    if (!supabase) return { ok: false, message: "Supabase সংযুক্ত নয়" };
+    const { error: updateError } = await supabase
+      .from("offline_admission_applications")
+      .update({
+        office_serial_no: fields.office_serial_no.trim() || null,
+        office_receiver_signature: fields.office_receiver_signature.trim() || null,
+        office_date: fields.office_date || null,
+      })
+      .eq("id", id);
+    if (updateError) return { ok: false, message: updateError.message };
+    await loadOfflineApplicationsOnly();
+    return { ok: true };
   };
 
   /** Save the admission page text (owner, 2026-12-06 ~15:03): the two
@@ -1399,6 +1624,64 @@ export default function AdminDashboardPage() {
     setAdmissionTextDates(dates);
     setAdmissionTextClassStart(classStart);
     setAdmissionTextMessage(t("admin.admission.textSaved"));
+  };
+
+  /** Save the CSB Gen Pro name + link (owner, 2026-12-09 ~16:10):
+   *  the name + link in the box on the public /about page. Only
+   *  works once the rows exist (supabase-csvgen-link.sql). The link
+   *  must be a full http(s) URL — it opens in a new tab. */
+  const saveCsvgenLink = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const name = csvgenName.trim();
+    const link = csvgenLink.trim();
+    if (!name || !link || !/^https?:\/\//i.test(link)) {
+      setCsvgenMessage(t("admin.csvgen.bothFields"));
+      return;
+    }
+    setCsvgenMessage("");
+    setCsvgenSeedMissing(false);
+    setCsvgenBusy(true);
+    const result = await setCsvgenLink(supabase, name, link);
+    setCsvgenBusy(false);
+    if (!result.ok) {
+      setCsvgenSeedMissing(result.seedMissing);
+      setCsvgenMessage(result.message);
+      return;
+    }
+    setCsvgenName(name);
+    setCsvgenLinkField(link);
+    setCsvgenMessage(t("admin.csvgen.saved"));
+  };
+
+  /** Save the All Stock Market referral links (owner, 2026-12-09
+   *  ~16:19): the referral links in the box on the public /about
+   *  page, next to the CSB Gen Pro box. Only works once the row
+   *  exists (supabase-stock-market-links.sql). Rows left blank on
+   *  both fields are dropped; every other row needs a name and a
+   *  full http(s) link. No cap on the number of links. */
+  const saveStockMarketLinks = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const cleaned = stockLinks
+      .map((row) => ({ name: row.name.trim(), link: row.link.trim() }))
+      .filter((row) => row.name || row.link);
+    if (cleaned.some((row) => !row.name || !row.link || !/^https?:\/\//i.test(row.link))) {
+      setStockLinksMessage(t("admin.stockMarket.invalid"));
+      return;
+    }
+    setStockLinksMessage("");
+    setStockLinksSeedMissing(false);
+    setStockLinksBusy(true);
+    const result = await setStockMarketLinks(supabase, cleaned);
+    setStockLinksBusy(false);
+    if (!result.ok) {
+      setStockLinksSeedMissing(result.seedMissing);
+      setStockLinksMessage(result.message);
+      return;
+    }
+    setStockLinks(cleaned);
+    setStockLinksMessage(t("admin.stockMarket.saved"));
   };
 
   const loadPaidClassesOnly = async () => {
@@ -3034,7 +3317,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -3045,7 +3328,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -3056,7 +3339,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4203,6 +4486,100 @@ export default function AdminDashboardPage() {
               </div>
             )}
           </>)}
+
+          {activeTab === "csvgen" && (<>
+            {/* CSB Gen Pro link (owner, 2026-12-09 ~16:10): the name +
+                link in the box on the public /about page — change them
+                here, no code change needed. The link still opens in a
+                new tab to the external panel. */}
+            <p className="text-sm text-slate-600">{t("admin.csvgen.desc")}</p>
+            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.csvgen.title")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-csvgen-name">{t("admin.csvgen.nameLabel")}</label>
+              <input
+                id="admin-csvgen-name"
+                type="text"
+                value={csvgenName}
+                onChange={(e) => setCsvgenName(e.target.value)}
+                placeholder={t("admin.csvgen.namePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-csvgen-link">{t("admin.csvgen.linkLabel")}</label>
+              <input
+                id="admin-csvgen-link"
+                type="url"
+                value={csvgenLink}
+                onChange={(e) => setCsvgenLinkField(e.target.value)}
+                placeholder={t("admin.csvgen.linkPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <button type="button" onClick={saveCsvgenLink} disabled={csvgenBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {csvgenBusy ? t("admin.common.saving") : t("admin.csvgen.save")}
+              </button>
+              {csvgenSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.csvgen.missing")}
+                </p>
+              )}
+              {csvgenMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${csvgenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{csvgenMessage}</p>
+              )}
+            </div>
+          </>)}
+
+          {activeTab === "stockMarket" && (<>
+            {/* All Stock Market referral links (owner, 2026-12-09
+                ~16:19): the referral links in the box on the public
+                /about page, next to the CSB Gen Pro box — change
+                them here, no code change needed. Each row is one
+                marketplace; add as many as needed. */}
+            <p className="text-sm text-slate-600">{t("admin.stockMarket.desc")}</p>
+            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.stockMarket.title")}</h3>
+              {stockLinks.length === 0 && (
+                <p className="mt-3 text-sm text-slate-500">{t("admin.stockMarket.noLinks")}</p>
+              )}
+              {stockLinks.map((row, i) => (
+                <div key={i} className="mt-4 rounded-lg border border-slate-200 p-4">
+                  <label className="block text-sm font-semibold text-navy" htmlFor={`admin-stock-name-${i}`}>{t("admin.stockMarket.nameLabel")}</label>
+                  <input
+                    id={`admin-stock-name-${i}`}
+                    type="text"
+                    value={row.name}
+                    onChange={(e) => setStockLinks(stockLinks.map((r, j) => (j === i ? { ...r, name: e.target.value } : r)))}
+                    placeholder={t("admin.stockMarket.namePh")}
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  <label className="mt-3 block text-sm font-semibold text-navy" htmlFor={`admin-stock-link-${i}`}>{t("admin.stockMarket.linkLabel")}</label>
+                  <input
+                    id={`admin-stock-link-${i}`}
+                    type="url"
+                    value={row.link}
+                    onChange={(e) => setStockLinks(stockLinks.map((r, j) => (j === i ? { ...r, link: e.target.value } : r)))}
+                    placeholder={t("admin.stockMarket.linkPh")}
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                  <button type="button" onClick={() => setStockLinks(stockLinks.filter((_, j) => j !== i))} className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
+                    {t("admin.stockMarket.removeRow")}
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setStockLinks([...stockLinks, { name: "", link: "" }])} className="mt-4 rounded-lg border border-navy px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
+                {t("admin.stockMarket.addRow")}
+              </button>
+              <button type="button" onClick={saveStockMarketLinks} disabled={stockLinksBusy} className="ml-3 mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {stockLinksBusy ? t("admin.common.saving") : t("admin.stockMarket.save")}
+              </button>
+              {stockLinksSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.stockMarket.missing")}
+                </p>
+              )}
+              {stockLinksMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${stockLinksSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{stockLinksMessage}</p>
+              )}
+            </div>
+          </>)}
         </div>) : (
           <p className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600 shadow-sm">{t("admin.sidebar.chooseSection")}</p>
         )}
@@ -4219,10 +4596,19 @@ export default function AdminDashboardPage() {
   body * { visibility: hidden !important; }
   #admin-print-sheet, #admin-print-sheet * { visibility: visible !important; }
   #admin-print-sheet { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+  ${sheetTarget?.kind === "offline" ? "@page { size: letter; margin: 0; }" : ""}
 }`}</style>
       {sheetTarget && (
-        <div id="admin-print-sheet" ref={printSheetRef} className="fixed left-[-10000px] top-0 w-[210mm] bg-white">
-          <AdmissionPrintSheet target={sheetTarget} />
+        <div
+          id="admin-print-sheet"
+          ref={printSheetRef}
+          className={sheetTarget.kind === "offline" ? "fixed left-[-10000px] top-0 w-[816px] bg-white" : "fixed left-[-10000px] top-0 w-[210mm] bg-white"}
+        >
+          {sheetTarget.kind === "offline" ? (
+            <OfflineAdmissionPrintSheet a={sheetTarget.a} />
+          ) : (
+            <AdmissionPrintSheet target={sheetTarget} />
+          )}
         </div>
       )}
     </div>
