@@ -7,7 +7,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Creator Blog",
   description:
-    "High-intent SEO guides for stock contributors. Learn practical keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows for cleaner stock delivery.",
+    "High-intent SEO guides for stock contributors — practical keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows.",
   keywords: BLOG_KEYWORDS,
   alternates: { canonical: "/blog" },
   openGraph: {
@@ -17,6 +17,14 @@ export const metadata: Metadata = {
     url: `${SITE_URL}/blog`,
     type: "website",
     siteName: "Team IT Creator Studio",
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Creator Blog | Team IT Creator Studio",
+    description:
+      "High-intent SEO guides for stock contributors — keyword workflows for Adobe Stock, Shutterstock, and Freepik, plus image upscale workflows.",
+    images: ["/og-image.jpg"],
   },
 };
 
