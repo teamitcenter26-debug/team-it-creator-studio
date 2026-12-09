@@ -24,7 +24,17 @@ export type StudentPhoto = {
  *  prefers-reduced-motion stops it entirely (a still row).
  *  Renders nothing when there are no photos yet (before the owner
  *  uploads the first one, or before supabase-student-photos.sql
- *  runs). */
+ *  runs).
+ *
+ *  Download protection (owner, voice call 2026-12-09 ~21:21):
+ *  these photos must not be easy to download from the website —
+ *  right-click save, drag-out and mobile long-press save are
+ *  blocked on the slider images and their containers, and the
+ *  images cannot be selected or dragged. This is a DETERRENT
+ *  only: a browser must download an image to display it, so
+ *  view-source / devtools can still copy it — downloads cannot
+ *  be made impossible. Admin panel untouched (owner still
+ *  manages photos there); no watermark, no look change. */
 export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] }) {
   const { t } = useLanguage();
   const [paused, setPaused] = useState(false);
@@ -56,6 +66,8 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
       className="mx-auto max-w-[1040px] overflow-hidden"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{ userSelect: "none", WebkitTouchCallout: "none" }}
     >
       <div
         className="flex w-max"
@@ -79,7 +91,18 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
             <img
               src={photo.image_data}
               alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
+              draggable={false}
+              onDragStart={(e) => e.preventDefault()}
+              onContextMenu={(e) => e.preventDefault()}
               className="aspect-[35/45] w-full rounded-xl border-2 border-navy bg-white object-cover shadow-md"
+              style={{
+                userSelect: "none",
+                WebkitTouchCallout: "none",
+                // WebkitUserDrag is a real WebKit property but is not in
+                // csstype's Properties, hence the cast.
+                WebkitUserDrag: "none",
+                pointerEvents: "none",
+              } as React.CSSProperties}
             />
             <figcaption className="mt-2 text-center">
               <p className="text-sm font-semibold text-navy">{photo.name}</p>
