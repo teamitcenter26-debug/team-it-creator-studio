@@ -75,11 +75,23 @@ async function getStudentPhotos(): Promise<{ id: string; image_data: string; nam
       .select("id, image_data, name, batch")
       .order("created_at", { ascending: false })
       .limit(20);
+    // TEMPORARY diagnostic logging (2026-12-09 ~21:35): the live
+    // Vercel render returns no photos while the code + data + anon
+    // key are all proven good — log what the server actually sees
+    // so the Vercel runtime logs show it. REMOVE after the live
+    // log check. Server log only — nothing in the page HTML.
+    console.error("[diag student_photos]", {
+      hasClient: !!supabase,
+      error: error ? error.message : null,
+      rows: Array.isArray(data) ? data.length : null,
+    });
     if (error || !data) return [];
     return (data as { id: string; image_data: string; name: string; batch: string }[]).filter(
       (p) => typeof p.image_data === "string" && p.image_data.length > 0,
     );
-  } catch {
+  } catch (e) {
+    // TEMPORARY diagnostic logging (2026-12-09 ~21:35) — see above.
+    console.error("[diag student_photos] threw", e instanceof Error ? e.message : String(e));
     return [];
   }
 }
