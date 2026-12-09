@@ -226,17 +226,22 @@ export default async function HomePage() {
           @media (prefers-reduced-motion: reduce) {
             .hero-text-in { animation: none; }
           }
-          /* Hero mouse parallax (owner, voice call 2026-12-09 ~20:34):
-             the logo and title gently follow the visitor's mouse — a
-             few pixels of parallax, smooth and calm, so the hero feels
-             alive, not printed. The small script at the end of this
-             section sets --hero-mx / --hero-my (-1..1) on the hero
-             section; these two elements read them. The 0.4s
-             transition smooths the follow and the settle-back when
-             the mouse leaves. Reduced motion: no mouse motion at all. */
+          /* Hero mouse parallax (owner, voice call 2026-12-09 ~20:34,
+             corrected ~20:45): EVERY hero element gently follows the
+             visitor's mouse — logo, title, motto, description and the
+             address/mobile/email line, each at its own depth so the
+             hero feels layered and alive, not printed. The small
+             script at the end of this section sets --hero-mx /
+             --hero-my (-1..1) on the hero section; these elements
+             read them. The 0.4s transition smooths the follow and
+             the settle-back when the mouse leaves. Reduced motion:
+             no mouse motion at all. */
           .hero-px { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
           .hero-px-logo { transform: translate3d(calc(var(--hero-mx, 0) * 8px), calc(var(--hero-my, 0) * 6px), 0); }
           .hero-px-title { transform: translate3d(calc(var(--hero-mx, 0) * 5px), calc(var(--hero-my, 0) * 4px), 0); }
+          .hero-px-motto { transform: translate3d(calc(var(--hero-mx, 0) * 4px), calc(var(--hero-my, 0) * 3px), 0); }
+          .hero-px-desc { transform: translate3d(calc(var(--hero-mx, 0) * 3px), calc(var(--hero-my, 0) * 2px), 0); }
+          .hero-px-contact { transform: translate3d(calc(var(--hero-mx, 0) * 2px), calc(var(--hero-my, 0) * 1px), 0); }
           @media (prefers-reduced-motion: reduce) {
             .hero-px { transition: none; transform: none; }
           }
@@ -256,19 +261,25 @@ export default async function HomePage() {
             <div className="hero-px hero-px-title">
               <h1 className="hero-text-in hero-text-in-1 text-4xl font-bold leading-tight sm:text-5xl">Team IT Center</h1>
             </div>
-            <p className="hero-text-in hero-text-in-2 mt-4 text-xl font-semibold text-cyan">
-              <T k="offlineAdmission.motto" />
-            </p>
-            <p className="hero-text-in hero-text-in-3 mx-auto mt-4 max-w-2xl text-lg text-white/85">
-              <T k="offlineAdmission.heroDesc" />
-            </p>
-            <p className="hero-text-in hero-text-in-4 mx-auto mt-4 max-w-2xl text-base text-white/75">
-              <T k="offlineAdmission.addressLabel" />: <T k="offlineAdmission.address" />
-              {" · "}
-              <T k="offlineAdmission.phoneLabel" />: 01618-422240
-              {" · "}
-              <T k="offlineAdmission.emailLabel" />: teamitcenter26@gmail.com
-            </p>
+            <div className="hero-px hero-px-motto">
+              <p className="hero-text-in hero-text-in-2 mt-4 text-xl font-semibold text-cyan">
+                <T k="offlineAdmission.motto" />
+              </p>
+            </div>
+            <div className="hero-px hero-px-desc">
+              <p className="hero-text-in hero-text-in-3 mx-auto mt-4 max-w-2xl text-lg text-white/85">
+                <T k="offlineAdmission.heroDesc" />
+              </p>
+            </div>
+            <div className="hero-px hero-px-contact">
+              <p className="hero-text-in hero-text-in-4 mx-auto mt-4 max-w-2xl text-base text-white/75">
+                <T k="offlineAdmission.addressLabel" />: <T k="offlineAdmission.address" />
+                {" · "}
+                <T k="offlineAdmission.phoneLabel" />: 01618-422240
+                {" · "}
+                <T k="offlineAdmission.emailLabel" />: teamitcenter26@gmail.com
+              </p>
+            </div>
           </div>
         </div>
         {/* Hero mouse parallax driver (owner, voice call 2026-12-09
