@@ -73,6 +73,12 @@ export const common: Dict = {
   // "A product of Team IT Center" tagline under it was removed.
   "nav.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
   "nav.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
+  // Header items beside the Team IT Creator Studio group (owner,
+  // voice call 2026-12-09 evening, FINAL): the All Stock Market
+  // dropdown and the CSVGen Pro direct link. Brand names — the
+  // same text in both languages.
+  "nav.allStockMarket": { en: "All Stock Market", bn: "অল স্টক মার্কেট" },
+  "nav.csbGenPro": { en: "CSVGen Pro", bn: "CSVGen Pro" },
   "nav.eventCalendar": { en: "Event Calendar", bn: "ইভেন্ট ক্যালেন্ডার" },
   "nav.promptEngineering": { en: "Prompt Engineering", bn: "প্রম্পট ইঞ্জিনিয়ারিং" },
   "nav.menu": { en: "Menu", bn: "মেনু" },

@@ -299,8 +299,8 @@ export const home: Dict = {
 
   // ---- About page: CSVGen Pro box (owner, voice call 2026-12-09 ~15:55) ----
   // External link box: contributors click and go to csvgen.pro in a new tab.
-  "about.csvgenTitle": { en: "CSB Gen Pro", bn: "CSB Gen Pro" },
-  "about.csvgenButton": { en: "Open CSB Gen Pro", bn: "CSB Gen Pro খুলুন" },
+  "about.csvgenTitle": { en: "CSVGen Pro", bn: "CSVGen Pro" },
+  "about.csvgenButton": { en: "Open CSVGen Pro", bn: "CSVGen Pro খুলুন" },
 
   // ---- About page: All Stock Market box (owner, voice call 2026-12-09 ~16:19) ----
   // Referral links to stock marketplaces; each market is its own small box.
