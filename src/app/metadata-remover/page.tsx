@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import ToolGate from "@/components/ToolGate";
 
-export const metadata: Metadata = { title: "Metadata Remover", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept. Works entirely in your browser.", alternates: { canonical: "/metadata-remover" }, openGraph: { url: "/metadata-remover", type: "website", siteName: "Team IT Creator Studio", title: "Metadata Remover | Team IT Creator Studio", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept." } };
+export const metadata: Metadata = { title: "Metadata Remover", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept. Works entirely in your browser.", alternates: { canonical: "/metadata-remover" }, openGraph: { url: "/metadata-remover", type: "website", siteName: "Team IT Creator Studio", title: "Metadata Remover | Team IT Creator Studio", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Metadata Remover | Team IT Creator Studio", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept.", images: ["/og-image.jpg"] } };
 
 // Owner (voice call, 2026-12-06 ~14:38, from a screenshot of this page):
 // no outer heading block and no PanelWorkspace card chrome — the tool
