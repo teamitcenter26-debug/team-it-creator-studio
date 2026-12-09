@@ -253,6 +253,31 @@ export type CertificateRecord = {
   created_at: string;
 };
 
+/** One offline student photo for the homepage slider
+ *  (public.student_photos). The photo is stored as a base64 data
+ *  URL in image_data; name and batch (the session, e.g.
+ *  "January–June") are both required — the owner types them in the
+ *  admin panel. */
+export type StudentPhotoRecord = {
+  id: string;
+  image_data: string;
+  name: string;
+  batch: string;
+  created_at: string;
+};
+
+/** One wide group photo for the homepage banner slideshow
+ *  (public.student_banner_photos, owner voice call 2026-12-09
+ *  ~19:38). The photo is stored as a base64 data URL in
+ *  image_data; the owner uploads several from the admin panel
+ *  and they show one after another above "আমাদের অফলাইন
+ *  ছাত্রসমূহ". First uploaded shows first (created_at). */
+export type StudentBannerPhotoRecord = {
+  id: string;
+  image_data: string;
+  created_at: string;
+};
+
 /** One uploaded ID card PDF (public.id_cards). The file lives in
  *  the private id-cards Storage bucket; students find it only by
  *  exact registration number (lookup_id_card RPC), same number as
