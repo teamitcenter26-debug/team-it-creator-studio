@@ -3,6 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
+import StudentGroupBanner from "@/components/StudentGroupBanner";
+import StudentPhotoSlider from "@/components/StudentPhotoSlider";
+import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
@@ -50,6 +53,72 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
     const online = rpcOnline + BASE_ONLINE_STUDENTS;
     const offline = rpcOffline + BASE_OFFLINE_STUDENTS;
     return { online, offline, total: online + offline };
+  } catch {
+    return null;
+  }
+}
+
+/** Offline student photos for the homepage slider (owner, voice
+ *  call 2026-12-09 ~19:25): the owner uploads passport-size photos
+ *  from the admin panel; they slide in their own section between
+ *  the Admissions section and the Paid Classes section. Newest
+ *  first, at most 20. Returns [] when Supabase is not configured,
+ *  the SQL has not run yet, or the call fails — the slider then
+ *  renders nothing and the page never errors. */
+async function getStudentPhotos(): Promise<{ id: string; image_data: string; name: string; batch: string }[]> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from("student_photos")
+      .select("id, image_data, name, batch")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error || !data) return [];
+    return (data as { id: string; image_data: string; name: string; batch: string }[]).filter(
+      (p) => typeof p.image_data === "string" && p.image_data.length > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Group-photo banner SLIDESHOW photos (owner, voice call
+ *  2026-12-09 ~19:38): the owner uploads several wide group
+ *  photos from the admin panel; they show one after another above
+ *  the "আমাদের অফলাইন ছাত্রসমূহ" heading. First uploaded shows
+ *  first (created_at ascending), at most 20. Returns [] when
+ *  Supabase is not configured, the SQL has not run yet, or the
+ *  call fails — the banner then falls back to the old single
+ *  override or the default file, and the page never errors. */
+async function getBannerPhotos(): Promise<string[]> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from("student_banner_photos")
+      .select("image_data")
+      .order("created_at", { ascending: true })
+      .limit(20);
+    if (error || !data) return [];
+    return (data as { image_data: string }[])
+      .map((p) => p.image_data)
+      .filter((src) => typeof src === "string" && src.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** Group-photo banner override (owner, voice call 2026-12-09
+ *  ~19:30): the admin-uploaded replacement for the default group
+ *  photo, read from app_config (src/lib/studentBanner.ts).
+ *  Returns null when there is no override — the homepage then
+ *  shows the default file public/team-it-students-group.jpg. */
+async function getStudentBannerSrc(): Promise<string | null> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    return await getStudentBanner(supabase);
   } catch {
     return null;
   }
@@ -116,6 +185,20 @@ const centreJsonLd = {
 
 export default async function HomePage() {
   const counts = await getStudentCounts();
+  const photos = await getStudentPhotos();
+  // Banner fallback chain (slideshow, owner voice call 2026-12-09
+  // ~19:38): uploaded slideshow photos first; when none are
+  // uploaded yet, the old single-photo override (if the owner set
+  // one before the slideshow); otherwise the default supplied
+  // group photo — so the banner always shows.
+  const slideshowPhotos = await getBannerPhotos();
+  const bannerOverride = await getStudentBannerSrc();
+  const bannerSrcs =
+    slideshowPhotos.length > 0
+      ? slideshowPhotos
+      : bannerOverride
+        ? [bannerOverride]
+        : [STUDENT_BANNER_DEFAULT_SRC];
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
@@ -199,6 +282,32 @@ export default async function HomePage() {
             <p className="mt-2 text-slate-600"><T k="offlineAdmission.heroDesc" /></p>
             <Link href="/offline-admission" className="mt-6 inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="admission.applyButton" /></Link>
           </div>
+        </div>
+      </section>
+
+      {/* Offline student photo section (owner, voice call 2026-12-09
+          ~19:25, placement corrected ~19:26 then ~19:27; group
+          banner ~19:30, banner changeable from admin ~19:30,
+          banner animation ~19:31, banner slideshow ~19:38): its
+          OWN section — NOT inside the navy count band. Final order:
+          hero → count band → Admissions → group banner slideshow
+          → "আমাদের অফলাইন ছাত্রসমূহ" heading → carousel → Paid
+          Classes. The banner ALWAYS shows: the uploaded slideshow
+          photos one after another, or the old single override when
+          no slideshow photo exists yet, or the default supplied
+          group photo; the heading + carousel show only once the
+          owner uploads the first student photo. */}
+      <section className="bg-bg">
+        <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
+          <StudentGroupBanner photos={bannerSrcs} />
+          {photos.length > 0 && (
+            <>
+              <h2 id="offline-students-title" className="mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
+              <div className="mt-8">
+                <StudentPhotoSlider photos={photos} />
+              </div>
+            </>
+          )}
         </div>
       </section>
 

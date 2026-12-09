@@ -26,6 +26,48 @@
     animation: none;
   }
 }
+
+/* Offline student photo carousel (owner, voice call 2026-12-09
+   ~19:28): CONTINUOUS right-to-left glide — photos enter from
+   the right and exit to the left, looping seamlessly. The track
+   holds TWO copies of the photo list, so translating it by -50%
+   (exactly one copy) and repeating looks endless. The component
+   sets the duration inline so the glide speed stays constant
+   whatever the photo count; hover pause and the reduced-motion
+   stop are handled in the component. */
+@keyframes student-photo-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Group banner entrance (owner, voice call 2026-12-09 ~19:31):
+   the same gentle fade + slide-up style as the hero logo
+   slide-in — but NO zoom/scale, so the whole group photo stays
+   visible and nobody is cropped out (no Ken Burns). The class is
+   added when the banner scrolls into view (StudentGroupBanner);
+   before that the element stays transparent. */
+@keyframes scroll-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.scroll-fade-up {
+  animation: scroll-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-fade-up {
+    animation: none;
+  }
+}
 html {
   scroll-behavior: smooth;
 }
