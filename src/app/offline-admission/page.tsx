@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import OfflineAdmissionApplyForm from "@/components/OfflineAdmissionApplyForm";
 import OfflineAdmissionStatusCheck from "@/components/OfflineAdmissionStatusCheck";
+import OfflineStudentLoginSetup from "@/components/OfflineStudentLoginSetup";
 import { T } from "@/lib/language";
 
 export const metadata: Metadata = {
@@ -276,6 +277,12 @@ export default function OfflineAdmissionPage() {
           when printing. */}
       <section className="mx-auto max-w-[1600px] px-4 pb-14 sm:px-6 lg:px-8 print:hidden">
         <OfflineAdmissionStatusCheck />
+        {/* Student login setup (owner, voice call 2026-12-10 ~12:59):
+            same facility as online students — an approved offline
+            student sets a password with the email + mobile number
+            from their application, then logs in to watch the
+            recorded classes on YouTube from home. */}
+        <OfflineStudentLoginSetup />
       </section>
 
       {/* Closing CTA — hidden when printing. */}
