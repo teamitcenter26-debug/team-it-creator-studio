@@ -13,6 +13,8 @@ export type ScriptEntry = {
   description: string;
   code: string;
   category: ScriptCategory;
+  /** True when the owner marked this script free (supabase-scripts-free.sql). */
+  is_free: boolean;
 };
 
 // Built-in scripts REMOVED by the owner (2026-12-02): the two vector
@@ -86,29 +88,34 @@ export default function ScriptLibrary() {
   // (public.scripts). If the table does not exist yet (supabase-scripts.sql
   // not run), the library simply shows the built-in scripts.
   // Category lives in public.scripts.category (supabase-scripts-category.sql).
-  // Until that file is run the column does not exist: the first select fails,
-  // so we retry without it and every uploaded script counts as Vector.
+  // Free/paid lives in public.scripts.is_free (supabase-scripts-free.sql).
+  // Until a file is run its column does not exist: the select fails, so
+  // we retry without that column — first without is_free, then without
+  // category too. A script without is_free counts as paid; without a
+  // category it counts as Vector. Free users only ever receive free
+  // rows here: the RLS policy only lets plan_active users read is_free
+  // rows, so paid scripts stay hidden from them.
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) return;
-    supabase
-      .from("scripts")
-      .select("id, title, description, code, category, created_at")
-      .order("created_at", { ascending: false })
-      .then(({ data, error }) => {
+    const selects = [
+      "id, title, description, code, category, is_free, created_at",
+      "id, title, description, code, category, created_at",
+      "id, title, description, code, created_at",
+    ];
+    (async () => {
+      for (const columns of selects) {
+        const { data, error } = await supabase
+          .from("scripts")
+          .select(columns)
+          .order("created_at", { ascending: false });
         if (!error && data) {
-          setAdminScripts(mapRows(data as Script[]));
+          setAdminScripts(mapRows(data as unknown as Script[]));
           return;
         }
-        supabase
-          .from("scripts")
-          .select("id, title, description, code, created_at")
-          .order("created_at", { ascending: false })
-          .then(({ data: fallbackData, error: fallbackError }) => {
-            if (fallbackError || !fallbackData) return;
-            setAdminScripts(mapRows(fallbackData as Script[]));
-          });
-      });
+        if (!error || !/column/i.test(error.message)) return;
+      }
+    })();
   }, []);
 
   const scripts = [...BUILTIN_SCRIPTS, ...adminScripts];
@@ -185,7 +192,14 @@ export default function ScriptLibrary() {
               {viewScripts.map((s) => (
                 <div key={s.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                   <div className="min-w-0">
-                    <h3 className="text-lg font-bold text-navy">{s.title}</h3>
+                    <h3 className="text-lg font-bold text-navy">
+                      {s.title}
+                      {s.is_free && (
+                        <span className="ml-2 inline-block rounded-full bg-green-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-green-800">
+                          {t("scripts.freeBadge")}
+                        </span>
+                      )}
+                    </h3>
                     {s.description && <p className="mt-1 max-w-3xl text-sm text-slate-600">{s.description}</p>}
                   </div>
                   <button
@@ -217,5 +231,7 @@ function mapRows(rows: Script[]): ScriptEntry[] {
     code: s.code,
     // No category value (column not added yet) counts as Vector.
     category: s.category === "photoshop" ? "photoshop" : "vector",
+    // No is_free value (column not added yet) counts as paid.
+    is_free: s.is_free === true,
   }));
 }
