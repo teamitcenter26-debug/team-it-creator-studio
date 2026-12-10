@@ -28,6 +28,20 @@ import { getSupabase } from "@/lib/supabase/client";
  *  would freeze the counts at build time, so this page is dynamic. */
 export const dynamic = "force-dynamic";
 
+/** Fresh data on every visit (owner, 2026-12-10 ~12:00 — the
+ *  student-photo slider diagnosis): `force-dynamic` above only
+ *  makes the page RENDER per request; it does NOT stop Next.js
+ *  from caching the Supabase `fetch()` calls themselves in its
+ *  Data Cache. The student-photos query was first cached EMPTY
+ *  (2026-12-09 ~20:14, before the owner uploaded the photos),
+ *  and that empty result survived every redeploy — the live
+ *  server kept logging rows: 0 while a differently-shaped
+ *  query (no image_data column) returned the 2 rows fresh in
+ *  the same render. `force-no-store` makes every fetch on this
+ *  page hit Supabase live, so new photos and new counts show
+ *  as soon as they exist. */
+export const fetchCache = "force-no-store";
+
 type StudentCounts = { online: number; offline: number; total: number };
 
 /** Owner-supplied base counts (owner, voice call 2026-12-08 ~20:49):
