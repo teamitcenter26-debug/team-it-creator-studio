@@ -19,7 +19,7 @@ export default function VectorScriptsPage() {
             titles={["Script Library", "How to use a script"]}
           >
             <div className="p-6">
-              <ToolGate tool="Script Collection" next="/vector-scripts" paidOnly>
+              <ToolGate tool="Script Collection" next="/vector-scripts">
                 <ScriptLibrary />
               </ToolGate>
             </div>
