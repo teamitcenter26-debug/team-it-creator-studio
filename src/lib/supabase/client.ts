@@ -49,6 +49,8 @@ export type Script = {
   code: string;
   /** 'vector' | 'photoshop' — supabase-scripts-category.sql. Null until that file is run; null means Vector. */
   category: string | null;
+  /** True when the owner marked this script free (supabase-scripts-free.sql). Null until that file is run; null means paid. */
+  is_free: boolean | null;
   created_at: string;
 };
 
