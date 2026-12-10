@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
+import FooterSocialLinks from "@/components/FooterSocialLinks";
 
 /**
  * Site footer — all policy/support links required by the brief.
@@ -13,6 +14,14 @@ import { T } from "@/lib/language";
  * line anywhere in it (the Studio-specific tagline is hidden there
  * too). On /creator-studio (the Studio panel) and every other page
  * the footer stays exactly as before.
+ *
+ * Social links (owner, voice call 2026-12-10 ~13:02): under the
+ * brand, the social profiles the owner set in the Admin panel
+ * ("সোশ্যাল মিডিয়া" tab). A visitor clicking one goes straight to
+ * that profile (new tab). Platforms with no link saved are hidden.
+ * The row is a client component (FooterSocialLinks) because this
+ * footer is rendered inside the client-side SiteChrome — an async
+ * server fetch cannot live here.
  */
 export default function Footer({ centreOnly = false }: { centreOnly?: boolean }) {
   const brandName = centreOnly ? SITE_PARENT : SITE_NAME;
@@ -30,6 +39,7 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
               <p className="mt-3 text-sm text-white/70"><T k="nav.productOf" />.</p>
             </>
           )}
+          <FooterSocialLinks />
         </div>
         <nav aria-label="Products">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/70"><T k="footer.products" /></p>
