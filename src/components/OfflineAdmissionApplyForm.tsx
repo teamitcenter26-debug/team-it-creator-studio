@@ -714,11 +714,11 @@ export default function OfflineAdmissionApplyForm() {
       </div>
 
       {/* Course contents, right above the payment box (owner, voice call
-          2026-12-10 ~14:07): the same 6 items as the course-contents
-          section above, headed "আমাদের অফলাইন কোর্সে যা যা থাকছে".
-          Hidden when printing, so the 3-page print sheet stays
-          exactly as it is. */}
-      <div className="rounded-2xl border border-slate-200 bg-bg p-5 print:hidden sm:p-6">
+          2026-12-10 ~14:07) — HIDDEN from the website (owner, voice call
+          2026-12-10 ~16:19): the same 6 items stay only in the 3-page
+          print sheet (OfflineAdmissionPrintSheet CONTENTS, page 2), so
+          they still appear on the admin print / PDF download. */}
+      <div className="hidden rounded-2xl border border-slate-200 bg-bg p-5 print:hidden sm:p-6">
         <h3 className="text-lg font-bold text-navy">{t("offlineAdmission.formCourseContentsTitle")}</h3>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-base text-slate-700">
           {[
