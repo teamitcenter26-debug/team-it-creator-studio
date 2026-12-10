@@ -34,20 +34,21 @@ type LanguageContextValue = {
 };
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: "en",
+  lang: "bn",
   setLang: () => {},
-  t: (key) => translate("en", key),
+  t: (key) => translate("bn", key),
 });
 
 /**
- * Language provider (owner, 2026-12-08, voice call): the whole site
- * has two language modes, Bengali and English. Default is English
- * (current behaviour unchanged); the visitor's choice is remembered
- * in localStorage and applies on every page. No i18n library —
- * hand-rolled context + dictionary.
+ * Language provider (owner, 2026-12-08, voice call; default changed to
+ * Bengali by owner order 2026-12-10 ~13:37 — "ডিফল্ট এ সব সময় বাংলা
+ * থাকবে"): the whole site has two language modes, Bengali and English.
+ * Default is Bengali; the visitor's choice is remembered in
+ * localStorage and applies on every page — a visitor who saved English
+ * keeps English. No i18n library — hand-rolled context + dictionary.
  */
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>("en");
+  const [lang, setLangState] = useState<Language>("bn");
 
   // Read the remembered choice after mount (keeps the first render
   // identical to the server render, so hydration never mismatches).
@@ -56,7 +57,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
       if (saved === "bn" || saved === "en") setLangState(saved);
     } catch {
-      // Private mode / storage blocked — stay on English.
+      // Private mode / storage blocked — stay on Bengali (the default).
     }
   }, []);
 
