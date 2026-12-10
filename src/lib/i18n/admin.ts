@@ -361,7 +361,7 @@ export const admin: Dict = {
   "admin.classes.paymentRejected": { en: "Payment rejected.", bn: "পেমেন্ট প্রত্যাখ্যাত হয়েছে।" },
 
   // ---- Certificates ----
-  "admin.certs.intro": { en: "Upload a student's certificate (PDF or image) and their ID card (PDF only), each against their registration number and mobile number. The student then types those numbers on the /certificate page and downloads both files. Only the exact numbers find them — there is no public list anywhere.", bn: "শিক্ষার্থীর সার্টিফিকেট (PDF বা ছবি) ও আইডি কার্ড (শুধু PDF) তার রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বরের বিপরীতে আপলোড করুন। শিক্ষার্থী এরপর /certificate পৃষ্ঠায় সেই নম্বরগুলো লিখে দুটি ফাইলই ডাউনলোড করবে। শুধু হুবহু নম্বর দিলেই এগুলো পাওয়া যাবে — কোথাও কোনো পাবলিক তালিকা নেই।" },
+  "admin.certs.intro": { en: "Upload a student's certificate (PDF or image), their ID card (PDF only), and their student registration card (PDF only), each against their registration number and mobile number. The student then types those numbers on the /certificate page and downloads the files — the ID card and the registration card download together in one click. Only the exact numbers find them — there is no public list anywhere.", bn: "শিক্ষার্থীর সার্টিফিকেট (PDF বা ছবি), আইডি কার্ড (শুধু PDF) ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড (শুধু PDF) তার রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বরের বিপরীতে আপলোড করুন। শিক্ষার্থী এরপর /certificate পৃষ্ঠায় সেই নম্বরগুলো লিখে ফাইলগুলো ডাউনলোড করবে — আইডি কার্ড ও রেজিস্ট্রেশন কার্ড এক ক্লিকেই একসাথে ডাউনলোড হবে। শুধু হুবহু নম্বর দিলেই এগুলো পাওয়া যাবে — কোথাও কোনো পাবলিক তালিকা নেই।" },
   "admin.certs.tableMissing": { en: "The certificates table is not set up yet. Run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "certificates টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-certificates.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
   "admin.certs.uploadTitle": { en: "Upload a certificate", bn: "সার্টিফিকেট আপলোড করুন" },
   "admin.certs.fileLabel": { en: "Certificate file (PDF or image)", bn: "সার্টিফিকেট ফাইল (PDF বা ছবি)" },
@@ -438,6 +438,24 @@ export const admin: Dict = {
   "admin.idCards.uploaded": { en: "ID card uploaded for {reg}.", bn: "{reg}-এর জন্য আইডি কার্ড আপলোড হয়েছে।" },
   "admin.idCards.deleteConfirm": { en: "Delete the ID card for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর আইডি কার্ডটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
   "admin.idCards.deleted": { en: "ID card deleted.", bn: "আইডি কার্ড মোছা হয়েছে।" },
+
+  // ---- Student registration cards (owner, voice call 2026-12-10
+  // ~18:53): a third upload box beside the ID card box, same rules
+  // (registration + mobile, PDF only, own list, delete) ----
+  "admin.regCards.tableMissing": { en: "The registration cards table is not set up yet. Run supabase-registration-cards.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "রেজিস্ট্রেশন কার্ড টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-registration-cards.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.regCards.uploadTitle": { en: "Upload a student registration card (PDF only)", bn: "স্টুডেন্ট রেজিস্ট্রেশন কার্ড আপলোড করুন (শুধু PDF)" },
+  "admin.regCards.fileLabel": { en: "Registration card file (PDF only — JPG is not accepted)", bn: "রেজিস্ট্রেশন কার্ড ফাইল (শুধু PDF — JPG গ্রহণ করা হয় না)" },
+  "admin.regCards.chooseFile": { en: "Choose a PDF file", bn: "একটি PDF ফাইল বেছে নিন" },
+  "admin.regCards.uploadBtn": { en: "Upload registration card", bn: "রেজিস্ট্রেশন কার্ড আপলোড করুন" },
+  "admin.regCards.heading": { en: "Student registration cards", bn: "স্টুডেন্ট রেজিস্ট্রেশন কার্ডসমূহ" },
+  "admin.regCards.noCards": { en: "No registration cards uploaded yet.", bn: "এখনো কোনো রেজিস্ট্রেশন কার্ড আপলোড হয়নি।" },
+  "admin.regCards.fileFirst": { en: "Choose the registration card PDF file first.", bn: "আগে রেজিস্ট্রেশন কার্ডের PDF ফাইলটি বেছে নিন।" },
+  "admin.regCards.notPdf": { en: "The registration card must be a PDF file — JPG and other files are not accepted.", bn: "রেজিস্ট্রেশন কার্ড অবশ্যই PDF ফাইল হতে হবে — JPG বা অন্য ফাইল গ্রহণ করা হয় না।" },
+  "admin.regCards.storageMissing": { en: "Registration card storage is not set up yet — run supabase-registration-cards.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "রেজিস্ট্রেশন কার্ড স্টোরেজ এখনো সেট আপ হয়নি — Supabase ড্যাশবোর্ডে (SQL Editor) supabase-registration-cards.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.regCards.duplicate": { en: "A registration card for registration number {reg} already exists — delete it first to replace it.", bn: "{reg} রেজিস্ট্রেশন নম্বরের একটি রেজিস্ট্রেশন কার্ড ইতিমধ্যে আছে — বদলাতে হলে আগে সেটি মুছে ফেলুন।" },
+  "admin.regCards.uploaded": { en: "Registration card uploaded for {reg}.", bn: "{reg}-এর জন্য রেজিস্ট্রেশন কার্ড আপলোড হয়েছে।" },
+  "admin.regCards.deleteConfirm": { en: "Delete the registration card for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর রেজিস্ট্রেশন কার্ডটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
+  "admin.regCards.deleted": { en: "Registration card deleted.", bn: "রেজিস্ট্রেশন কার্ড মোছা হয়েছে।" },
 
   // ---- Contributors tab ----
   "admin.contributors.loading": { en: "Loading contributors…", bn: "কন্ট্রিবিউটর লোড হচ্ছে…" },

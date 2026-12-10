@@ -370,8 +370,8 @@ export const auth: Dict = {
   "cert.eyebrow": { en: "Certificate", bn: "সার্টিফিকেট" },
   "cert.title": { en: "Download your certificate", bn: "আপনার সার্টিফিকেট ডাউনলোড করুন" },
   "cert.desc": {
-    en: "Enter the registration number and mobile number the owner gave you, in the certificate box or the ID card box, and your file will download.",
-    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো সার্টিফিকেটের ঘরে অথবা আইডি কার্ডের ঘরে দিন, আপনার ফাইল ডাউনলোড হবে।",
+    en: "Enter the registration number and mobile number the owner gave you — in the certificate box for your certificate, or in the ID card box for your ID card and student registration card together in one click — and your files will download.",
+    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো সার্টিফিকেটের ঘরে দিন সার্টিফিকেটের জন্য, অথবা আইডি কার্ডের ঘরে দিন আইডি কার্ড ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড এক ক্লিকেই একসাথে পেতে — আপনার ফাইল ডাউনলোড হবে।",
   },
   "cert.note": {
     en: "Your registration number is on the certificate notice from Team IT Center. If the number does not work, contact the centre.",
@@ -411,8 +411,12 @@ export const auth: Dict = {
   // ---- Certificate + ID card split (owner, 2026-12-08): two fully
   // separate lookup boxes on /certificate, one per file ----
   "cert.boxTitle": { en: "Certificate", bn: "সার্টিফিকেট" },
-  "cert.idCardBoxTitle": { en: "ID Card", bn: "আইডি কার্ড" },
-  "cert.idCardFindButton": { en: "Find my ID card", bn: "আমার আইডি কার্ড খুঁজুন" },
+  // ---- ID card box is a COMBINED download (owner, voice call
+  // 2026-12-10 ~18:54): one registration number + mobile number,
+  // one click, and the ID card AND the student registration card
+  // download together. The certificate box stays separate. ----
+  "cert.idCardBoxTitle": { en: "ID Card & Registration Card", bn: "আইডি কার্ড ও রেজিস্ট্রেশন কার্ড" },
+  "cert.idCardFindButton": { en: "Find my ID card & registration card", bn: "আমার আইডি কার্ড ও রেজিস্ট্রেশন কার্ড খুঁজুন" },
   "cert.idCardSetupError": {
     en: "ID card lookup is not set up yet — please try again soon.",
     bn: "আইডি কার্ড খোঁজার ব্যবস্থা এখনো সেটআপ হয়নি — অনুগ্রহ করে শীঘ্রই আবার চেষ্টা করুন।",
@@ -430,6 +434,28 @@ export const auth: Dict = {
     en: "Your ID card is ready to download. The link expires in 5 minutes.",
     bn: "আপনার আইডি কার্ড ডাউনলোডের জন্য প্রস্তুত। লিংকটি 5 মিনিট পর মেয়াদ শেষ হবে।",
   },
+  // ---- Combined ID card + registration card download (owner,
+  // 2026-12-10 ~18:54): both files in one click; if only one
+  // exists, only that one downloads and the page says which one
+  // is missing. ----
+  "cert.idCardRegCardNotFound": {
+    en: "No ID card or registration card found for this registration number. Check the number and try again.",
+    bn: "এই রেজিস্ট্রেশন নম্বরে কোনো আইডি কার্ড বা রেজিস্ট্রেশন কার্ড পাওয়া যায়নি। নম্বরটি যাচাই করে আবার চেষ্টা করুন।",
+  },
+  "cert.idCardRegCardFoundTitle": { en: "ID card & registration card found ✓", bn: "আইডি কার্ড ও রেজিস্ট্রেশন কার্ড পাওয়া গেছে ✓" },
+  "cert.idCardRegCardFoundDesc": {
+    en: "Both files are ready to download together in one click. The links expire in 5 minutes.",
+    bn: "দুটো ফাইলই এক ক্লিকে একসাথে ডাউনলোডের জন্য প্রস্তুত। লিংক 5 মিনিট পর মেয়াদ শেষ হবে।",
+  },
+  "cert.idCardRegCardDownloadButton": { en: "Download ID card + registration card ↓", bn: "আইডি কার্ড + রেজিস্ট্রেশন কার্ড ডাউনলোড করুন ↓" },
+  "cert.regCardFoundTitle": { en: "Registration card found ✓", bn: "রেজিস্ট্রেশন কার্ড পাওয়া গেছে ✓" },
+  "cert.regCardFoundDesc": {
+    en: "Your registration card is ready to download. The link expires in 5 minutes.",
+    bn: "আপনার রেজিস্ট্রেশন কার্ড ডাউনলোডের জন্য প্রস্তুত। লিংকটি 5 মিনিট পর মেয়াদ শেষ হবে।",
+  },
+  "cert.regCardDownloadButton": { en: "Download registration card (PDF) ↓", bn: "রেজিস্ট্রেশন কার্ড (PDF) ডাউনলোড করুন ↓" },
+  "cert.regCardMissingNote": { en: "Registration card not uploaded yet.", bn: "রেজিস্ট্রেশন কার্ড এখনো আপলোড হয়নি।" },
+  "cert.idCardMissingNote": { en: "ID card not uploaded yet.", bn: "আইডি কার্ড এখনো আপলোড হয়নি।" },
 
   // ---- Admission (pages were already in Bengali; en is the English
   // version so the toggle shows English in English mode) ----
