@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import JSZip from "jszip";
+import Link from "next/link";
 import { getSupabase, type Script } from "@/lib/supabase/client";
+import { OWNER_EMAIL } from "@/lib/site";
+import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 import { useLanguage } from "@/lib/language";
 
 export type ScriptCategory = "vector" | "photoshop";
@@ -59,12 +62,18 @@ export default function ScriptLibrary() {
   const [view, setView] = useState<ScriptCategory | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string>("");
+  /** True once the viewer is proven to be a paid-plan contributor (or the owner) — the only viewers who may download a paid script. Null while the plan check is still running: fail closed, the lock shows until then. */
+  const [canDownloadPaid, setCanDownloadPaid] = useState<boolean | null>(null);
 
   // Build a ZIP holding this script's original .jsx file (exact code
   // text from public.scripts) and download it — all client-side, the
   // ZIP is generated in the contributor's browser. No database or
   // storage change: the ZIP itself is never stored.
   const downloadZip = async (s: ScriptEntry) => {
+    // Paid-download gate: a paid script never downloads for a viewer
+    // the plan check has not cleared (defence in depth — the button
+    // is already hidden for them, this stops any other caller too).
+    if (!s.is_free && !canDownloadPaid) return;
     setDownloadError("");
     setDownloadingId(s.id);
     try {
@@ -116,6 +125,33 @@ export default function ScriptLibrary() {
         if (!error || !/column/i.test(error.message)) return;
       }
     })();
+  }, []);
+
+  // Paid-download gate (owner, 2026-12-10): a paid script (is_free =
+  // false — only "VectorPilot Pattern Generator") downloads only for a
+  // paid, active, unexpired-plan contributor, or the owner. A Free-plan
+  // viewer gets a lock / upgrade prompt instead of a working Download
+  // button. RLS already hides paid rows from free users
+  // (supabase-scripts-free.sql), so this is the client-side gate for
+  // rows the viewer does receive (owner session included). Same rule
+  // as ToolGate's paidOnly path (plan.ts getEffectivePlan, owner exempt).
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    supabase.auth.getSession().then(async ({ data }) => {
+      const user = data.session?.user;
+      if (!user) {
+        setCanDownloadPaid(false);
+        return;
+      }
+      const profile = await readPlanColumns(supabase, user.id);
+      const planValue = getEffectivePlan(profile ?? { plan: "", plan_expires_at: null });
+      const isOwner =
+        !!user.email && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
+      setCanDownloadPaid(
+        profile?.plan_active === true && (planValue !== "Free" || isOwner),
+      );
+    });
   }, []);
 
   const scripts = [...BUILTIN_SCRIPTS, ...adminScripts];
@@ -194,22 +230,35 @@ export default function ScriptLibrary() {
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold text-navy">
                       {s.title}
-                      {s.is_free && (
+                      {s.is_free ? (
                         <span className="ml-2 inline-block rounded-full bg-green-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-green-800">
                           {t("scripts.freeBadge")}
+                        </span>
+                      ) : (
+                        <span className="ml-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-amber-800">
+                          {t("scripts.paidBadge")}
                         </span>
                       )}
                     </h3>
                     {s.description && <p className="mt-1 max-w-3xl text-sm text-slate-600">{s.description}</p>}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => downloadZip(s)}
-                    disabled={downloadingId === s.id}
-                    className="shrink-0 rounded-lg bg-cyan px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
-                  >
-                    {downloadingId === s.id ? t("scripts.preparingZip") : t("scripts.downloadZip")}
-                  </button>
+                  {s.is_free || canDownloadPaid ? (
+                    <button
+                      type="button"
+                      onClick={() => downloadZip(s)}
+                      disabled={downloadingId === s.id}
+                      className="shrink-0 rounded-lg bg-cyan px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                    >
+                      {downloadingId === s.id ? t("scripts.preparingZip") : t("scripts.downloadZip")}
+                    </button>
+                  ) : (
+                    <Link
+                      href="/pricing"
+                      className="shrink-0 rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                    >
+                      {t("scripts.upgradeToDownload")}
+                    </Link>
+                  )}
                 </div>
               ))}
             </div>
