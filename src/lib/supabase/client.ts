@@ -293,3 +293,21 @@ export type IdCardRecord = {
   file_size: number | null;
   created_at: string;
 };
+
+/** One uploaded student registration card PDF
+ *  (public.registration_cards, owner voice call 2026-12-10 ~18:53:
+ *  "শুধু ওই বক্সটাই অ্যাড করবে... আইডি কার্ডের পাশে শুধু অ্যাড
+ *  করবে"). The file lives in the private registration-cards
+ *  Storage bucket; on /certificate the student types the SAME
+ *  registration number + mobile number once and the ID card and
+ *  the registration card download together in one click
+ *  (lookup_registration_card RPC). PDF only, never JPG. */
+export type RegistrationCardRecord = {
+  id: string;
+  registration_number: string;
+  mobile_number: string | null;
+  file_path: string;
+  file_name: string | null;
+  file_size: number | null;
+  created_at: string;
+};
