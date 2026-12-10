@@ -101,16 +101,22 @@ function LookupBox({
       return;
     }
     // Short-lived signed URL (5 minutes) from the private bucket.
+    // { download: fileName } makes the browser AUTO-DOWNLOAD the
+    // PDF instead of opening it in the viewer (owner order
+    // 2026-12-10 ~18:35): the signed URL is cross-origin
+    // (*.supabase.co), so the anchor's `download` attribute alone
+    // is ignored. Same pattern as MasterPromptBox / NichePdfBox.
+    const fileName = (row.file_name as string) || (isCertificate ? "certificate" : "id-card.pdf");
     const { data: signed, error: signError } = await supabase.storage
       .from(isCertificate ? "certificates" : "id-cards")
-      .createSignedUrl(row.file_path as string, 300);
+      .createSignedUrl(row.file_path as string, 300, { download: fileName });
     setBusy(false);
     if (signError || !signed?.signedUrl) {
       setError(t(isCertificate ? "cert.linkFailed" : "cert.idCardLinkFailed"));
       return;
     }
     setFound({
-      fileName: (row.file_name as string) || (isCertificate ? "certificate" : "id-card.pdf"),
+      fileName,
       downloadUrl: signed.signedUrl,
     });
   };
