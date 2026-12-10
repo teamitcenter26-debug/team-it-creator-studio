@@ -4,6 +4,35 @@ import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
 import { BLOG_POSTS, getBlogPost, type ArticleBlock } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
+import { getSupabase } from "@/lib/supabase/client";
+
+// Blog articles render per request (same as the homepage): the featured
+// image is controlled from the admin panel (/admin/blog-images) and must
+// appear right after the owner uploads it, never from a stale cache.
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+
+/**
+ * Featured (cover) image for one post, controlled from the admin panel
+ * (public.blog_featured_images). Defensive: the table may not exist yet
+ * (SQL not run) or the fetch may fail — the article renders without an
+ * image either way.
+ */
+async function getFeaturedImage(slug: string): Promise<{ src: string; alt: string } | null> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("blog_featured_images")
+      .select("image_data, alt_text")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (error || !data?.image_data) return null;
+    return { src: data.image_data, alt: data.alt_text ?? "" };
+  } catch {
+    return null;
+  }
+}
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((post) => ({ slug: post.slug }));
@@ -12,13 +41,15 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const post = getBlogPost(params.slug);
   if (!post) return { title: "Guide not found", robots: { index: false, follow: false } };
+  // Owner-supplied SEO title (2026-12-10) is the meta title; the on-page H1 stays the article title.
+  const metaTitle = post.seoTitle ?? post.title;
   return {
-    title: post.title,
+    title: metaTitle,
     description: post.description,
     keywords: post.tags,
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
-      title: `${post.title} | Team IT Creator Studio`,
+      title: `${metaTitle} | Team IT Creator Studio`,
       description: post.description,
       url: `${SITE_URL}/blog/${post.slug}`,
       type: "article",
@@ -27,7 +58,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     },
     twitter: {
       card: "summary_large_image",
-      title: `${post.title} | Team IT Creator Studio`,
+      title: `${metaTitle} | Team IT Creator Studio`,
       description: post.description,
       images: ["/og-image.jpg"],
     },
@@ -44,9 +75,38 @@ function renderBlock(block: ArticleBlock, key: number) {
       );
     case "h2":
       return (
-        <h2 key={key} className="mt-10 text-2xl font-bold text-navy">
+        <h2 key={key} className="mt-10 border-l-4 border-cyan pl-4 text-2xl font-bold text-navy">
           {block.text}
         </h2>
+      );
+    case "links":
+      // Clickable link list (owner SEO checklist 2026-12-10: internal links
+      // to Features, Pricing and About). Internal paths use Next Link;
+      // the website URL and mailto use a plain anchor.
+      return (
+        <div key={key} className="mt-6 rounded-xl border border-cyan/30 bg-white p-5">
+          {block.links.map((link) => {
+            const display = link.href.startsWith("/") ? `${SITE_URL}${link.href}` : link.href.replace("mailto:", "");
+            return (
+              <p key={link.href} className="mt-1 text-base leading-relaxed text-slate-700 first:mt-0">
+                <span className="font-semibold text-navy">{link.label}: </span>
+                {link.href.startsWith("/") ? (
+                  <Link href={link.href} className="font-medium text-cyan hover:underline">
+                    {display}
+                  </Link>
+                ) : (
+                  <a
+                    href={link.href}
+                    {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    className="font-medium text-cyan hover:underline"
+                  >
+                    {display}
+                  </a>
+                )}
+              </p>
+            );
+          })}
+        </div>
       );
     case "lead":
       // Bold lead-in followed by regular text, exactly as in the reference.
@@ -117,9 +177,12 @@ function renderBlock(block: ArticleBlock, key: number) {
  * Posts without a body yet show the supplied description and a "coming soon"
  * note until he sends that article.
  */
-export default function BlogPostPage({ params }: { params: { slug: string } }) {
+export default async function BlogPostPage({ params }: { params: { slug: string } }) {
   const post = getBlogPost(params.slug);
   if (!post) notFound();
+  // Featured image: admin-uploaded first, else the post's own image
+  // when set. Nothing when neither exists.
+  const featured = (await getFeaturedImage(post.slug)) ?? post.image ?? null;
   // BlogPosting structured data (SEO 2026-12-09): the post's own
   // title, description and date — nothing new is claimed.
   const articleJsonLd = {
@@ -147,7 +210,9 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
           </Link>
         </div>
 
-        <p className="mt-8 text-xs font-semibold uppercase tracking-widest text-cyan">{post.category}</p>
+        <p className="mt-8">
+          <span className="rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-cyan">{post.category}</span>
+        </p>
         <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>
         <p className="mt-3 text-xs text-slate-500">
           {post.date}
@@ -160,6 +225,12 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
             ""
           )}
         </p>
+
+        {featured ? (
+          // Featured image (admin-uploaded, or the post's own image).
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={featured.src} alt={featured.alt} className="mt-8 w-full rounded-xl border border-slate-200" />
+        ) : null}
 
         {post.body ? (
           <div>{post.body.map((block, i) => renderBlock(block, i))}</div>
