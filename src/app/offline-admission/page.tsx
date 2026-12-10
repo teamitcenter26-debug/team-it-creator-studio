@@ -193,8 +193,11 @@ export default function OfflineAdmissionPage() {
         </div>
       </section>
 
-      {/* Course contents — hidden when printing. */}
-      <section className="bg-bg print:hidden">
+      {/* Course contents — HIDDEN from the website (owner, voice call
+          2026-12-10 ~16:19): the list stays only in the 3-page print
+          sheet (OfflineAdmissionPrintSheet CONTENTS, page 2), so it
+          still appears on the admin print / PDF download. */}
+      <section className="hidden bg-bg print:hidden">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="offlineAdmission.contentsEyebrow" /></p>
