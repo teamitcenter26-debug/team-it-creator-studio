@@ -22,7 +22,20 @@ export const metadata: Metadata = {
   // export is the honest link: the Metadata Generator downloads
   // results as CSV.
   keywords: ["CSV", "CSVGen Pro", "CSVGen", "Team IT Creator Studio", "stock metadata generator", "image upscaler", "AI motion video studio", "vector scripts"],
-  icons: { icon: "/team-it-centre-logo.jpg", apple: "/team-it-centre-logo.jpg" },
+  // Favicon (owner, 2026-12-10 — the icon was not showing in Chrome/Edge):
+  // the 4096px logo JPG was declared as the page icon and browsers would
+  // not use it as the tab icon. Properly sized icons now: favicon.ico
+  // (16/32/48/64, already live) + 32px/192px PNGs, Apple touch icon
+  // 180px. The JPG logo itself is unchanged and still the header/footer
+  // logo.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
