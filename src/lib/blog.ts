@@ -23,6 +23,10 @@ export type BlogPost = {
   date: string; // YYYY-MM-DD, newest first in this list
   /** Shown under the title on the article page, e.g. "7 min read". */
   readTime?: string;
+  /** SEO title for the page <title> / meta title (owner-supplied). When set, generateMetadata uses this; the on-page H1 stays `title`. */
+  seoTitle?: string;
+  /** Featured image for the article page (owner-supplied). Shown above the body with `alt` text; unset until he sends the image. */
+  image?: { src: string; alt: string };
   /** Full article text, REGENERATED 2026-12-02 in fresh wording (owner
       instruction, copyright); originally transcribed exactly from the
       reference page the owner supplied. "table" renders a markdown table
@@ -35,6 +39,7 @@ export type BlogPost = {
 export type ArticleBlock =
   | { type: "p"; text: string }
   | { type: "h2"; text: string }
+  | { type: "links"; links: { label: string; href: string }[] }
   | { type: "lines"; lines: string[] }
   | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "faq"; items: { q: string; a: string }[] }
@@ -1820,7 +1825,75 @@ const AI_MOTION_VIDEO_STUDIO_BODY: ArticleBlock[] = [
 
 const BRAND = "Team IT Creator Studio";
 
+/** Team IT Center Bangladesh article (owner-supplied 2026-12-10, English). Verbatim text from his file; only the structure (h2 / lead / links) is added. */
+const TEAM_IT_CENTER_BANGLADESH_BODY: ArticleBlock[] = [
+  { type: "p", text: "The digital world is changing rapidly, creating new opportunities for graphic designers, freelancers, stock contributors and digital entrepreneurs. To succeed in this competitive environment, people need more than basic computer knowledge — they need practical skills, modern technology and access to the right creative tools." },
+  { type: "p", text: "Team IT Center Bangladesh is working toward this vision by combining professional digital skills training with innovative technology and AI-powered creative solutions." },
+  { type: "h2", text: "Professional Digital Skills Training in Bangladesh" },
+  { type: "p", text: "Learning practical digital skills can open doors to new career opportunities. Team IT Center focuses on helping learners develop industry-relevant knowledge through practical training and hands-on experience." },
+  { type: "p", text: "Its learning areas include Graphic Design with AI, Digital Marketing, Video Editing, Computer Basics, Print-on-Demand (POD) Dropshipping and Microstock Contributor Training." },
+  { type: "p", text: "For people interested in learning graphic design in Bangladesh, combining traditional design knowledge with modern AI tools can help build a stronger creative foundation." },
+  { type: "h2", text: "Team IT Creator Studio: AI Tools for Modern Creators" },
+  { type: "p", text: "A key part of the Team IT Center ecosystem is Team IT Creator Studio, a creative platform designed to simplify everyday digital production tasks." },
+  { type: "p", text: "The platform brings together several useful tools for graphic designers, stock contributors and digital content creators." },
+  { type: "lead", lead: "AI Image Upscaler:", text: "Enhance image resolution using dedicated image-upscaling technology." },
+  { type: "lead", lead: "Video Studio:", text: "Explore AI-assisted video creation and processing workflows." },
+  { type: "lead", lead: "Metadata Generator:", text: "Prepare SEO-friendly titles, descriptions and keywords for stock photography platforms such as Adobe Stock, Shutterstock and Freepik." },
+  { type: "lead", lead: "Vector Scripts:", text: "Access automation resources for vector design workflows." },
+  { type: "lead", lead: "Metadata Cleaner:", text: "Remove unwanted image metadata to help protect privacy." },
+  { type: "lead", lead: "Event Calendar:", text: "Organize creative projects around relevant events and occasions." },
+  { type: "lead", lead: "AI Prompt Resources:", text: "Explore creative prompts for AI image-generation workflows." },
+  { type: "lead", lead: "IP Risk Checker:", text: "Review potential intellectual property concerns before submitting creative assets." },
+  { type: "p", text: "These features are designed to help creators organize their workflow and spend more time on creative work." },
+  { type: "h2", text: "Helping Stock Contributors Work Smarter" },
+  { type: "p", text: "Stock photography and digital asset marketplaces offer opportunities for designers and independent creators. However, preparing images for submission involves more than creating attractive visuals." },
+  { type: "p", text: "Contributors also need relevant titles, accurate descriptions, appropriate keywords, suitable image resolution and compliance with marketplace requirements." },
+  { type: "p", text: "Team IT Creator Studio aims to simplify parts of this process through its metadata generator, image enhancement tools and creative workflow resources." },
+  { type: "p", text: "Whether someone is preparing images for Adobe Stock, Shutterstock or Freepik, an organized workflow can make asset management more efficient. Creators should still review metadata accuracy, licensing requirements and marketplace submission policies before publishing." },
+  { type: "h2", text: "Combining AI Technology with Human Creativity" },
+  { type: "p", text: "Artificial intelligence is becoming an important part of modern graphic design and digital content creation." },
+  { type: "p", text: "From AI image generation to image enhancement and video production, these technologies can help creators explore new ideas and improve productivity." },
+  { type: "p", text: "However, technology works best when combined with human creativity, professional judgement and attention to detail." },
+  { type: "p", text: "Team IT Center aims to make modern digital skills and creative technologies more accessible to learners and creators in Bangladesh." },
+  { type: "h2", text: "Building a Stronger Digital Future in Bangladesh" },
+  { type: "p", text: "The future of digital work belongs to people who continuously learn, adapt and improve their skills." },
+  { type: "p", text: "Through professional training and its growing creative technology ecosystem, Team IT Center is working to support graphic designers, freelancers, stock contributors and aspiring digital professionals." },
+  { type: "p", text: "Whether you want to learn graphic design, explore AI-powered creative tools or improve your digital production workflow, Team IT Center offers a place to explore new possibilities." },
+  { type: "h2", text: "Our Mission, Vision and Principles" },
+  { type: "lead", lead: "Our Mission:", text: "Building a skilled workforce based on modern technology and artificial intelligence (AI). Providing quality training and practical, real-world education. Serving with honesty, trust and professionalism. Making technology simple and accessible for everyone." },
+  { type: "lead", lead: "Our Vision:", text: "Creating skilled designers and freelancers who can work in Bangladesh and abroad. Reducing unemployment through digital education. Providing students with real-project and marketplace-based training. Building ethical and responsible professionals. Building a reliable local IT platform for a technology-driven future. Preparing young people for self-employment through graphic design and digital skills." },
+  { type: "lead", lead: "Our Principles:", text: "দক্ষতা (Skill), সততা (Integrity), বিশ্বস্ততা (Trust), মানসম্পন্ন সেবা (Quality Service) and সময়নিষ্ঠতা (Professionalism)." },
+  { type: "p", text: "Our courses run for 6 months, 3 days a week, and students attend regularly as per the course routine. The full terms and the student Code of Conduct are part of the admission form." },
+  { type: "h2", text: "Start Your Digital Journey with Team IT Center" },
+  { type: "p", text: "Explore the available training opportunities and discover creative solutions through Team IT Center." },
+  {
+    type: "links",
+    links: [
+      { label: "Official Website", href: "https://teamitcenter.com/" },
+      { label: "Creator Studio", href: "/features" },
+      { label: "Available Plans", href: "/pricing" },
+      { label: "About Team IT Center", href: "/about" },
+      { label: "Offline Admission", href: "/offline-admission" },
+      { label: "Contact", href: "mailto:teamitcenter26@gmail.com" },
+    ],
+  },
+  { type: "p", text: "Team IT Center — Committed Through Skill and Trust." },
+  { type: "p", text: "Team IT Creator Studio — Tools, Technology and Opportunities for Every Creator." },
+];
+
 export const BLOG_POSTS: BlogPost[] = [
+  {
+    slug: "team-it-center-bangladesh-graphic-design-ai-tools",
+    category: "DIGITAL SKILLS & AI TECHNOLOGY",
+    title: "Team IT Center Bangladesh: Professional Graphic Design Training, AI Tools and Digital Skills for the Future",
+    seoTitle: "Team IT Center Bangladesh – Graphic Design Training & AI Tools",
+    description:
+      "Discover Team IT Center Bangladesh for graphic design training, AI-powered creative tools, digital skills development and solutions for stock contributors.",
+    tags: ["Team IT Center", "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Team IT Creator Studio", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh", "Metadata Generator"],
+    date: "2026-12-10",
+    readTime: "4 min read",
+    body: TEAM_IT_CENTER_BANGLADESH_BODY,
+  },
   {
     slug: "adobe-illustrator-script-library",
     category: "ADOBE ILLUSTRATOR AUTOMATION",
