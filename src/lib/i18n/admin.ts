@@ -265,6 +265,7 @@ export const admin: Dict = {
   "admin.offlineAdmission.payment": { en: "Payment", bn: "পেমেন্ট" },
   "admin.offlineAdmission.paymentMethod": { en: "Payment method", bn: "পেমেন্ট মাধ্যম" },
   "admin.offlineAdmission.paymentAmount": { en: "Amount", bn: "টাকা" },
+  "admin.offlineAdmission.session": { en: "Session", bn: "সেশন" },
   "admin.offlineAdmission.paymentMobile": { en: "bKash number (sender)", bn: "বিকাশ নম্বর (প্রেরক)" },
   "admin.offlineAdmission.paymentTrxid": { en: "Transaction ID", bn: "ট্রানজেকশন আইডি" },
   "admin.offlinePayment.title": { en: "Payment settings", bn: "পেমেন্ট সেটিংস" },
