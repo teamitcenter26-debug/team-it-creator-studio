@@ -209,6 +209,9 @@ export const toolsMisc: Dict = {
   "scripts.downloadZip": { en: "Download ZIP ↓", bn: "ZIP ডাউনলোড করুন ↓" },
   "scripts.preparingZip": { en: "Preparing ZIP…", bn: "ZIP তৈরি হচ্ছে…" },
   "scripts.zipError": { en: "The ZIP could not be created. Please try again.", bn: "ZIP তৈরি করা যায়নি। আবার চেষ্টা করুন।" },
+  "scripts.freeBadge": { en: "Free", bn: "ফ্রি" },
+  "scripts.paidBadge": { en: "Paid", bn: "পেইড" },
+  "scripts.upgradeToDownload": { en: "🔒 Upgrade to download", bn: "🔒 ডাউনলোড করতে আপগ্রেড করুন" },
 
   // ---- Image Upscaler page (upscaler.*) ----
   "upscaler.eyebrow": { en: "Image Upscaler", bn: "ইমেজ আপস্কেলার" },
