@@ -1326,7 +1326,11 @@ export default function AdminDashboardPage() {
         <span aria-hidden="true" className="shrink-0">
           {ADMIN_ICONS[tab.id]}
         </span>
-        <span className="min-w-0 flex-1 text-base font-bold leading-snug lg:flex-none lg:text-xs lg:leading-tight">{t(tab.labelKey)}</span>
+        {/* Sidebar label — big and bold (owner, 2026-12-10 ~15:49):
+            text-lg on phones, text-sm on the 132px desktop icon
+            column (was text-base / lg:text-xs). Labels wrap to two
+            lines at most; the nav scrolls, so nothing overflows. */}
+        <span className="min-w-0 flex-1 text-lg font-bold leading-snug lg:flex-none lg:text-sm lg:leading-tight">{t(tab.labelKey)}</span>
         {badge ? (
           <span className="ml-auto shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white lg:ml-0">{badge}</span>
         ) : null}
@@ -3885,7 +3889,30 @@ export default function AdminDashboardPage() {
                 toggled closed (activeTab null): only the sidebar
                 shows, plus this hint on the right. */}
             {activeTab !== null ? (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
-          <h2 className="text-3xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
+          {/* Section heading — one-click toggle (owner, 2026-12-10
+              ~15:51): clicking the open section's heading closes the
+              panel back to the empty "Choose a section" state, the
+              same rule as the sidebar. The sidebar reopens it. One
+              shared heading serves every section, so this covers all
+              of them (Overview, Contributor, Plan & Payment,
+              Referrals, Codes, Scripts, Prompts & Niches, CSVGen Pro,
+              Recorded Classes, Social Media, Online Admission,
+              Offline Admission, Paid Class, Certificate, and the
+              rest). selectTab(activeTab) toggles the open tab closed. */}
+          <button
+            type="button"
+            data-section-heading-toggle
+            onClick={() => { if (activeTab) selectTab(activeTab); }}
+            aria-expanded={activeTab !== null}
+            aria-label={t("admin.sidebar.closeMenu")}
+            title={t("admin.sidebar.closeMenu")}
+            className="flex cursor-pointer items-center gap-3 text-left text-3xl font-bold text-navy hover:text-cyan-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
+          >
+            <span>{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="h-6 w-6 shrink-0" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
           {activeTab === "overview" && (<>
             {/* Daily visitors graph (owner, voice call 2026-12-09
                 ~21:17): one bar per day for the last 30 days, at
