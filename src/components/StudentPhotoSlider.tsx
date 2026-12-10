@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "@/lib/language";
 
 /** One offline student photo (public.student_photos). The owner
- *  fills in all three from the admin panel: name, photo and batch
- *  (the session, free text, e.g. "January–June") — all required. */
+ *  fills in name + photo from the admin panel (batch removed
+ *  2026-12-10 ~12:47 — photo + name only, nothing else; the batch
+ *  column still exists in the database and stores ""). */
 export type StudentPhoto = {
   id: string;
   image_data: string;
@@ -88,25 +89,50 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
                 smaller on mobile. object-cover crops any larger
                 upload into that box; the photos stay
                 passport-size, never large or full-width. */}
-            <img
-              src={photo.image_data}
-              alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
-              draggable={false}
-              onDragStart={(e) => e.preventDefault()}
-              onContextMenu={(e) => e.preventDefault()}
-              className="aspect-[35/45] w-full rounded-xl border-2 border-navy bg-white object-cover shadow-md"
-              style={{
-                userSelect: "none",
-                WebkitTouchCallout: "none",
-                // WebkitUserDrag is a real WebKit property but is not in
-                // csstype's Properties, hence the cast.
-                WebkitUserDrag: "none",
-                pointerEvents: "none",
-              } as React.CSSProperties}
-            />
+            {/* Watermark (owner, voice call 2026-12-10 ~12:50): OS
+                screenshots cannot be blocked by any website, so each
+                photo carries a light diagonal "Team IT Center" mark —
+                a screenshot still shows our name. Display-only CSS
+                overlay; the stored photo is untouched. */}
+            <div className="relative">
+              <img
+                src={photo.image_data}
+                alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
+                draggable={false}
+                onDragStart={(e) => e.preventDefault()}
+                onContextMenu={(e) => e.preventDefault()}
+                className="aspect-[35/45] w-full rounded-xl border-2 border-navy bg-white object-cover shadow-md"
+                style={{
+                  userSelect: "none",
+                  WebkitTouchCallout: "none",
+                  // WebkitUserDrag is a real WebKit property but is not in
+                  // csstype's Properties, hence the cast.
+                  WebkitUserDrag: "none",
+                  pointerEvents: "none",
+                } as React.CSSProperties}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl"
+                style={{ userSelect: "none" }}
+              >
+                <span
+                  className="whitespace-nowrap text-[13px] font-bold tracking-wide text-white/60"
+                  style={{
+                    transform: "rotate(-24deg)",
+                    textShadow: "0 1px 3px rgba(0,0,0,0.65)",
+                  }}
+                >
+                  Team IT Center
+                </span>
+              </div>
+            </div>
+            {/* Name only (owner, voice call 2026-12-10 ~12:43):
+                the batch/session text beside the name is removed —
+                the batch is still recorded in admin, just not shown
+                here. */}
             <figcaption className="mt-2 text-center">
               <p className="text-sm font-semibold text-navy">{photo.name}</p>
-              <p className="text-xs text-slate-600">{photo.batch}</p>
             </figcaption>
           </figure>
         ))}
