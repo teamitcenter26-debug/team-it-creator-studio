@@ -125,6 +125,13 @@ export default function OfflineAdmissionApplyForm() {
   const [paymentMethod, setPaymentMethod] = useState<"bkash" | "cash" | null>(null);
   const [bkashNumber, setBkashNumber] = useState(OFFLINE_BKASH_NUMBER_DEFAULT);
   const [paymentAmount, setPaymentAmount] = useState(OFFLINE_PAYMENT_AMOUNT_DEFAULT);
+  // Session picker (owner, voice call 2026-12-10 ~14:20): the
+  // student chooses from which month to which month + year they
+  // will take the course — 3 months, 6 months or 1 year, years
+  // 2026–2040. Stored as English month names + year.
+  const [sessionFrom, setSessionFrom] = useState("");
+  const [sessionTo, setSessionTo] = useState("");
+  const [sessionYear, setSessionYear] = useState("");
 
   // Today's date, auto-filled (the paper form's তারিখ field),
   // shown in Bengali like on the paper form.
@@ -486,6 +493,19 @@ export default function OfflineAdmissionApplyForm() {
       setError(t("offlineAdmission.formPaymentBkashIncomplete"));
       return;
     }
+    // Session (owner, voice call 2026-12-10 ~14:20): all three
+    // boxes required; the end month cannot be before the start
+    // month (one year per session).
+    if (!sessionFrom || !sessionTo || !sessionYear) {
+      setError(t("offlineAdmission.sessionRequired"));
+      return;
+    }
+    const sessionFromIdx = SESSION_MONTHS.indexOf(sessionFrom);
+    const sessionToIdx = SESSION_MONTHS.indexOf(sessionTo);
+    if (sessionToIdx < sessionFromIdx) {
+      setError(t("offlineAdmission.sessionOrderError"));
+      return;
+    }
     // Honeypot — a bot that fills the hidden "website" field is ignored.
     if (String(data.get("website") || "").trim() !== "") {
       setSent(true);
@@ -529,6 +549,12 @@ export default function OfflineAdmissionApplyForm() {
         payment_trxid: paymentMethod === "bkash" ? paymentTrxid : null,
         // The amount the student actually paid (editable field above).
         payment_amount: Number(paymentAmountValue),
+        // Session (owner, voice call 2026-12-10 ~14:20): the
+        // student's chosen months + year, shown on the admin card.
+        // Needs supabase-offline-session.sql run live first.
+        session_from_month: sessionFrom,
+        session_to_month: sessionTo,
+        session_year: Number(sessionYear),
       });
     setSending(false);
     if (insertError) {
@@ -561,6 +587,17 @@ export default function OfflineAdmissionApplyForm() {
 
   const inputClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base";
   const labelClass = "block text-base font-semibold text-navy";
+
+  /** Session picker options (owner, voice call 2026-12-10 ~14:20):
+   *  English month names are the stored values; the form shows
+   *  them via the offlineAdmission.month1..12 i18n keys. Years
+   *  run 2026–2040, month by month. */
+  const SESSION_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SESSION_YEARS = Array.from({ length: 15 }, (_, i) => 2026 + i);
+  const sessionFromIdx = SESSION_MONTHS.indexOf(sessionFrom);
+  const sessionToIdx = SESSION_MONTHS.indexOf(sessionTo);
+  const sessionMonthCount =
+    sessionFrom && sessionTo && sessionToIdx >= sessionFromIdx ? sessionToIdx - sessionFromIdx + 1 : 0;
 
   return (
     <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none sm:p-8" onSubmit={handleSubmit}>
@@ -674,6 +711,72 @@ export default function OfflineAdmissionApplyForm() {
           </label>
           <input id="oa-email" name="email" type="email" autoComplete="email" className={inputClass} />
         </div>
+      </div>
+
+      {/* Course contents, right above the payment box (owner, voice call
+          2026-12-10 ~14:07): the same 6 items as the course-contents
+          section above, headed "আমাদের অফলাইন কোর্সে যা যা থাকছে".
+          Hidden when printing, so the 3-page print sheet stays
+          exactly as it is. */}
+      <div className="rounded-2xl border border-slate-200 bg-bg p-5 print:hidden sm:p-6">
+        <h3 className="text-lg font-bold text-navy">{t("offlineAdmission.formCourseContentsTitle")}</h3>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-base text-slate-700">
+          {[
+            "offlineAdmission.contents1",
+            "offlineAdmission.contents2",
+            "offlineAdmission.contents3",
+            "offlineAdmission.contents4",
+            "offlineAdmission.contents5",
+            "offlineAdmission.contents6",
+          ].map((k) => (
+            <li key={k}>{t(k)}</li>
+          ))}
+        </ol>
+      </div>
+
+      {/* Session picker (owner, voice call 2026-12-10 ~14:20): three
+          boxes — start month, end month, year (2026–2040). The
+          student picks e.g. January to June for the 6-month course,
+          or January to December for 1 year; the total months show
+          below once all three are chosen. Hidden when printing, so
+          the 3-page print sheet stays exactly as it is. */}
+      <div className="rounded-2xl border border-slate-200 bg-bg p-5 print:hidden sm:p-6">
+        <h3 className="text-lg font-bold text-navy">{t("offlineAdmission.sessionTitle")}</h3>
+        <p className="mt-1 text-sm text-slate-600">{t("offlineAdmission.sessionDesc")}</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="oa-session-from" className={labelClass}>{t("offlineAdmission.sessionFromMonth")}</label>
+            <select id="oa-session-from" value={sessionFrom} onChange={(e) => setSessionFrom(e.target.value)} className={inputClass}>
+              <option value="">{t("offlineAdmission.sessionChooseMonth")}</option>
+              {SESSION_MONTHS.map((m, i) => (
+                <option key={m} value={m}>{t(`offlineAdmission.month${i + 1}`)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="oa-session-to" className={labelClass}>{t("offlineAdmission.sessionToMonth")}</label>
+            <select id="oa-session-to" value={sessionTo} onChange={(e) => setSessionTo(e.target.value)} className={inputClass}>
+              <option value="">{t("offlineAdmission.sessionChooseMonth")}</option>
+              {SESSION_MONTHS.map((m, i) => (
+                <option key={m} value={m}>{t(`offlineAdmission.month${i + 1}`)}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="oa-session-year" className={labelClass}>{t("offlineAdmission.sessionYear")}</label>
+            <select id="oa-session-year" value={sessionYear} onChange={(e) => setSessionYear(e.target.value)} className={inputClass}>
+              <option value="">{t("offlineAdmission.sessionChooseYear")}</option>
+              {SESSION_YEARS.map((y) => (
+                <option key={y} value={String(y)}>{y}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {sessionFrom && sessionTo && sessionYear && sessionMonthCount > 0 && (
+          <p className="mt-3 text-base font-semibold text-navy">
+            {t(`offlineAdmission.month${sessionFromIdx + 1}`)} – {t(`offlineAdmission.month${sessionToIdx + 1}`)} {sessionYear} • {t("offlineAdmission.sessionTotal")} {sessionMonthCount} {t("offlineAdmission.sessionMonths")}
+          </p>
+        )}
       </div>
 
       {/* Payment box (owner, voice call 2026-12-09 ~19:03): the
