@@ -103,6 +103,7 @@ export const common: Dict = {
   "footer.company": { en: "Company", bn: "কোম্পানি" },
   "footer.legal": { en: "Legal", bn: "আইনি" },
   "footer.rights": { en: "All rights reserved.", bn: "সর্বস্বত্ব সংরক্ষিত।" },
+  "footer.followUs": { en: "Follow us", bn: "ফলো করুন" },
 
   // Generic buttons / words used across the site
   "common.save": { en: "Save", bn: "সংরক্ষণ করুন" },

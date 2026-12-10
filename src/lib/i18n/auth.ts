@@ -540,12 +540,120 @@ export const auth: Dict = {
   },
   "admission.formSentTitle": { en: "Application submitted.", bn: "আবেদন জমা হয়েছে।" },
   "admission.formSentDesc": {
-    en: "Thank you — your admission application has been submitted. Your admission will be confirmed after your payment is verified.",
-    bn: "ধন্যবাদ — আপনার ভর্তির আবেদন জমা হয়েছে। আপনার পেমেন্ট যাচাই করে ভর্তি নিশ্চিত করা হবে।",
+    en: "Thank you — your admission application has been submitted. Your admission will be confirmed after your payment is verified. Once approved, log in with this email and password to watch the recorded classes.",
+    bn: "ধন্যবাদ — আপনার ভর্তির আবেদন জমা হয়েছে। আপনার পেমেন্ট যাচাই করে ভর্তি নিশ্চিত করা হবে। অনুমোদন হলে এই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে রেকর্ড ক্লাস দেখতে পারবেন।",
   },
   "admission.formAnother": { en: "Submit another application", bn: "আরেকটি আবেদন করুন" },
   "admission.formSending": { en: "Submitting…", bn: "জমা দেওয়া হচ্ছে…" },
   "admission.formSubmit": { en: "Submit application", bn: "আবেদন জমা দিন" },
+  // ---- Student login for recorded classes (owner, voice call
+  // 2026-12-10 ~12:53–12:55): below the computer/laptop question the
+  // student MUST set an email + password (email is now required, no
+  // longer optional). After the owner approves the application, the
+  // student logs in with them to watch the recorded classes. The
+  // password field has a show/hide toggle. If the student forgets
+  // the password, the login page's Forgot password sends a reset
+  // link to this email (Supabase Auth — a link, not a numeric code).
+  "admission.formLoginTitle": { en: "Student login — for recorded classes", bn: "স্টুডেন্ট লগইন — রেকর্ড ক্লাসের জন্য" },
+  "admission.formLoginNote": {
+    en: "To watch the recorded classes in future, log in with this email and password — so please remember them.",
+    bn: "ভবিষ্যতে রেকর্ড ক্লাস দেখতে এই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করতে হবে — তাই এগুলো মনে রাখুন।",
+  },
+  "admission.formForgotNote": {
+    en: "If you forget the password, use “Forgot password” on the login page — a reset link will be sent to this email.",
+    bn: "পাসওয়ার্ড ভুলে গেলে লগইন পেজের “Forgot password” ব্যবহার করুন — এই ইমেইলে নতুন পাসওয়ার্ড সেট করার লিঙ্ক পাঠানো হবে।",
+  },
+  "admission.formPassword": { en: "Password", bn: "পাসওয়ার্ড" },
+  "admission.formPasswordHint": { en: "At least 6 characters", bn: "কমপক্ষে ৬ অক্ষর" },
+  "admission.formPasswordShow": { en: "Show", bn: "দেখান" },
+  "admission.formPasswordHide": { en: "Hide", bn: "লুকান" },
+  "admission.formPasswordShort": {
+    en: "Password must be at least 6 characters.",
+    bn: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+  },
+  "admission.formEmailRequired": {
+    en: "Email is required — it is your login for the recorded classes.",
+    bn: "ইমেইল আবশ্যক — এটাই রেকর্ড ক্লাসের জন্য আপনার লগইন।",
+  },
+  "admission.formEmailExists": {
+    en: "An account already exists with this email. Please log in, or use “Forgot password” on the login page if you forgot the password.",
+    bn: "এই ইমেইলে ইতিমধ্যে একটি অ্যাকাউন্ট আছে। অনুগ্রহ করে লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে লগইন পেজের “Forgot password” ব্যবহার করুন।",
+  },
+  "admission.formAccountFailed": {
+    en: "Your login account could not be created. Please try again, or contact us by phone — +8801778742446.",
+    bn: "আপনার লগইন অ্যাকাউন্ট তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন, অথবা ফোনে যোগাযোগ করুন — +8801778742446।",
+  },
+  "admission.formViewClasses": { en: "View recorded classes", bn: "রেকর্ড ক্লাস দেখুন" },
+  // ---- Recorded classes — student page (/recorded-classes).
+  // Only students whose application was APPROVED can enter; the
+  // page checks their linked application. Titles are links to the
+  // owner's YouTube Unlisted videos (owner adds title + link in
+  // admin; students click a title and YouTube opens).
+  "recordedClasses.title": { en: "Recorded classes", bn: "রেকর্ড ক্লাস" },
+  "recordedClasses.subtitle": {
+    en: "Microstock Contributor Training — click a class title to watch it on YouTube.",
+    bn: "Microstock Contributor Training — ক্লাসের টাইটেলে ক্লিক করলে ইউটিউবে ভিডিওটি খুলবে।",
+  },
+  "recordedClasses.loginNeededTitle": { en: "Please log in first", bn: "আগে লগইন করুন" },
+  "recordedClasses.loginNeededDesc": {
+    en: "Recorded classes are only for approved students. Please log in with the email and password you set in your application.",
+    bn: "রেকর্ড ক্লাস শুধুমাত্র অনুমোদিত ছাত্রদের জন্য। আবেদনের সময় যে ইমেইল ও পাসওয়ার্ড সেট করেছিলেন, সেটা দিয়ে লগইন করুন।",
+  },
+  "recordedClasses.loginButton": { en: "Log in", bn: "লগইন করুন" },
+  "recordedClasses.pendingTitle": { en: "Your application is still waiting for approval", bn: "আপনার আবেদন এখনো অনুমোদনের অপেক্ষায় আছে" },
+  "recordedClasses.pendingDesc": {
+    en: "The owner will check your application and payment. Once approved, log in with the same email and password and your recorded classes will appear here.",
+    bn: "আপনার আবেদন ও পেমেন্ট যাচাই করা হবে। অনুমোদন হলে একই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করলে এখানে আপনার রেকর্ড ক্লাস দেখা যাবে।",
+  },
+  "recordedClasses.rejectedTitle": { en: "Your application was not approved", bn: "আপনার আবেদন অনুমোদিত হয়নি" },
+  "recordedClasses.rejectedDesc": {
+    en: "Please contact Team IT Center by phone — +8801778742446.",
+    bn: "অনুগ্রহ করে ফোনে যোগাযোগ করুন — +8801778742446।",
+  },
+  "recordedClasses.noApplicationTitle": { en: "No admission application found", bn: "কোনো ভর্তির আবেদন পাওয়া যায়নি" },
+  "recordedClasses.noApplicationDesc": {
+    en: "Please apply first from the online admission form — set your email and password there, and your recorded classes will appear here after approval.",
+    bn: "অনুগ্রহ করে প্রথমে অনলাইন ভর্তির ফর্ম থেকে আবেদন করুন — সেখানে ইমেইল ও পাসওয়ার্ড সেট করুন, অনুমোদনের পর এখানে আপনার রেকর্ড ক্লাস দেখা যাবে।",
+  },
+  "recordedClasses.applyButton": { en: "Apply now", bn: "এখনই আবেদন করুন" },
+  "recordedClasses.emptyTitle": { en: "No recorded classes yet", bn: "এখনো কোনো রেকর্ড ক্লাস যোগ করা হয়নি" },
+  "recordedClasses.emptyDesc": {
+    en: "Recorded classes will appear here once the owner adds them.",
+    bn: "রেকর্ড ক্লাস যোগ করা হলে এখানে দেখা যাবে।",
+  },
+  "recordedClasses.openYoutube": { en: "Watch on YouTube", bn: "ইউটিউবে দেখুন" },
+  // ---- Offline student login setup (owner, voice call 2026-12-10
+  // ~12:59): in the "Check your admission status" area on
+  // /offline-admission, an approved offline student enters the
+  // email + mobile number from their application and sets a
+  // password, so they can watch the recorded classes from home —
+  // the same facility as online students.
+  "offlineAdmission.loginSetupTitle": { en: "Set up your login — watch recorded classes from home", bn: "লগইন সেট করুন — ঘরে বসে রেকর্ড ক্লাস দেখুন" },
+  "offlineAdmission.loginSetupDesc": {
+    en: "Approved offline students: enter the email and mobile number from your application, set a password, and then log in to watch the recorded classes on YouTube from home.",
+    bn: "অনুমোদিত অফলাইন ছাত্ররা: আবেদনে যে ইমেইল ও মোবাইল নম্বর দিয়েছিলেন সেটা লিখে পাসওয়ার্ড সেট করুন, তারপর লগইন করে ঘরে বসে ইউটিউবে রেকর্ড ক্লাস দেখুন।",
+  },
+  "offlineAdmission.loginSetupEmail": { en: "Email from your application", bn: "আবেদনের ইমেইল" },
+  "offlineAdmission.loginSetupMobile": { en: "Mobile number from your application", bn: "আবেদনের মোবাইল নম্বর" },
+  "offlineAdmission.loginSetupButton": { en: "Set up my login", bn: "আমার লগইন সেট করুন" },
+  "offlineAdmission.loginSetupSetting": { en: "Setting up…", bn: "সেট করা হচ্ছে…" },
+  "offlineAdmission.loginSetupDoneTitle": { en: "Your login is ready.", bn: "আপনার লগইন তৈরি।" },
+  "offlineAdmission.loginSetupDoneDesc": {
+    en: "Log in with this email and password to watch the recorded classes.",
+    bn: "এই ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে রেকর্ড ক্লাস দেখুন।",
+  },
+  "offlineAdmission.loginSetupNotFound": {
+    en: "No approved application was found with this email and mobile number. Please check the details — use the same email and mobile number from your application — or contact Team IT Center by phone: +8801778742446.",
+    bn: "এই ইমেইল ও মোবাইল নম্বরে কোনো অনুমোদিত আবেদন পাওয়া যায়নি। অনুগ্রহ করে যাচাই করুন — আবেদনের একই ইমেইল ও মোবাইল নম্বর ব্যবহার করুন — অথবা ফোনে যোগাযোগ করুন: +8801778742446।",
+  },
+  "offlineAdmission.loginSetupNotApproved": {
+    en: "Your application is not approved yet. Your login can be set up only after approval — please check your admission status above.",
+    bn: "আপনার আবেদন এখনো অনুমোদিত হয়নি। অনুমোদনের পরেই লগইন সেট করা যাবে — উপরে আপনার ভর্তির অবস্থা দেখে নিন।",
+  },
+  "offlineAdmission.loginSetupAlreadyLinked": {
+    en: "A login is already set up for this application. Please log in, or use “Forgot password” on the login page if you forgot the password.",
+    bn: "এই আবেদনের জন্য লগইন আগেই সেট করা আছে। অনুগ্রহ করে লগইন করুন, অথবা পাসওয়ার্ড ভুলে গেলে লগইন পেজের “Forgot password” ব্যবহার করুন।",
+  },
 
   // ---- Offline Admission (Team IT Centre in-person course,
   // owner, voice call 2026-12-08 ~18:19: the page shows the paper
@@ -623,6 +731,7 @@ export const auth: Dict = {
   "offlineAdmission.principle5": { en: "Professionalism", bn: "পেশাদারিত্ব" },
   "offlineAdmission.contentsEyebrow": { en: "Course contents", bn: "কোর্সের বিষয়বস্তু" },
   "offlineAdmission.contentsTitle": { en: "What our course covers", bn: "আমাদের কোর্সে যা যা থাকছে" },
+  "offlineAdmission.formCourseContentsTitle": { en: "What's included in our offline course", bn: "আমাদের অফলাইন কোর্সে যা যা থাকছে" },
   "offlineAdmission.contents1": { en: "Computer Basics (MS Word, MS Excel)", bn: "কম্পিউটার বেসিক (MS Word, MS Excel)" },
   "offlineAdmission.contents2": { en: "Basic Graphic Design (Adobe Photoshop, Adobe Illustrator, T-Shirt)", bn: "বেসিক গ্রাফিক ডিজাইন (Adobe Photoshop, Adobe Illustrator, T-Shirt)" },
   "offlineAdmission.contents3": { en: "Stock Market accounts (Adobe Stock, Shutterstock, Dreamstime)", bn: "স্টক মার্কেট অ্যাকাউন্ট (Adobe Stock, Shutterstock, Dreamstime)" },

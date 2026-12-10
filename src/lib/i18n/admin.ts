@@ -196,6 +196,50 @@ export const admin: Dict = {
   // admin panel from Online Admission — its own tab, box and list. ----
   "admin.tabs.offlineAdmission": { en: "অফলাইন ভর্তি / Offline Admission", bn: "অফলাইন ভর্তি" },
   "admin.tabs.studentPhotos": { en: "অফলাইন ছাত্রদের ছবি / Offline Student Photos", bn: "অফলাইন ছাত্রদের ছবি" },
+  "admin.tabs.recordedClasses": { en: "রেকর্ড ক্লাস / Recorded Classes", bn: "রেকর্ড ক্লাস" },
+  "admin.tabs.socialLinks": { en: "সোশ্যাল মিডিয়া / Social Media", bn: "সোশ্যাল মিডিয়া" },
+  // ---- Social media links (owner, voice call 2026-12-10 ~13:02):
+  // the owner adds every social profile link here; the footer on
+  // the homepage (and every page) shows the ones he set, and a
+  // visitor clicking one goes straight to that profile.
+  "admin.socialLinks.title": { en: "Social media links", bn: "সোশ্যাল মিডিয়া লিঙ্ক" },
+  "admin.socialLinks.desc": {
+    en: "Add your social profile links below. They appear at the bottom of the website (footer) — on the homepage too. A visitor clicking one goes straight to that social profile. Leave a platform empty to hide it.",
+    bn: "নিচে আপনার সোশ্যাল প্রোফাইলের লিঙ্কগুলো যোগ করুন। এগুলো ওয়েবসাইটের নিচে (ফুটারে) দেখাবে — হোম পেজেও। কোনো ভিজিটর ক্লিক করলে সরাসরি সেই সোশ্যাল প্রোফাইলে চলে যাবে। কোনো প্ল্যাটফর্ম খালি রাখলে সেটা দেখাবে না।",
+  },
+  "admin.socialLinks.saveButton": { en: "Save social links", bn: "সোশ্যাল লিঙ্ক সংরক্ষণ করুন" },
+  "admin.socialLinks.saving": { en: "Saving…", bn: "সংরক্ষণ হচ্ছে…" },
+  "admin.socialLinks.saved": { en: "Social links saved.", bn: "সোশ্যাল লিঙ্ক সংরক্ষণ হয়েছে।" },
+  "admin.socialLinks.invalidUrl": {
+    en: "Please give a full link starting with https:// for {label}.",
+    bn: "{label}-এর জন্য https:// দিয়ে শুরু হওয়া সম্পূর্ণ লিঙ্ক দিন।",
+  },
+  "admin.socialLinks.seedMissing": { en: "The social-links table is not set up yet. Run supabase-social-links.sql in the Supabase dashboard (SQL Editor), then reload this page and try again.", bn: "সোশ্যাল লিঙ্ক টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-social-links.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করে আবার চেষ্টা করুন।" },
+  // ---- Recorded Classes (owner, voice call 2026-12-10 ~12:55):
+  // the owner adds a YouTube Unlisted video link + title here;
+  // approved students click the title on /recorded-classes and
+  // YouTube opens. Only approved students can enter that page.
+  "admin.recordedClasses.title": { en: "Recorded classes", bn: "রেকর্ড ক্লাস" },
+  "admin.recordedClasses.desc": {
+    en: "Add a recorded class video — approved students will see the title on their recorded-classes page and clicking it opens your YouTube video.",
+    bn: "একটি রেকর্ড ক্লাস ভিডিও যোগ করুন — অনুমোদিত ছাত্ররা তাদের রেকর্ড ক্লাস পেজে টাইটেলটি দেখবে, ক্লিক করলে আপনার ইউটিউব ভিডিও খুলবে।",
+  },
+  "admin.recordedClasses.titleLabel": { en: "Class title", bn: "ক্লাসের টাইটেল" },
+  "admin.recordedClasses.titlePh": { en: "Example: Class 1 — Adobe Stock Introduction", bn: "উদাহরণ: Class 1 — Adobe Stock Introduction" },
+  "admin.recordedClasses.urlLabel": { en: "YouTube Unlisted video link", bn: "ইউটিউব আনলিস্টেড ভিডিওর লিঙ্ক" },
+  "admin.recordedClasses.urlPh": { en: "https://www.youtube.com/watch?v=…", bn: "https://www.youtube.com/watch?v=…" },
+  "admin.recordedClasses.addButton": { en: "Add class", bn: "ক্লাস যোগ করুন" },
+  "admin.recordedClasses.adding": { en: "Adding…", bn: "যোগ করা হচ্ছে…" },
+  "admin.recordedClasses.noClasses": { en: "No recorded classes yet. Add the first one above.", bn: "এখনো কোনো রেকর্ড ক্লাস নেই। উপরে প্রথমটি যোগ করুন।" },
+  "admin.recordedClasses.tableMissing": { en: "The recorded-classes table is not set up yet. Run supabase-admission-student-login.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "রেকর্ড ক্লাস টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-admission-student-login.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.recordedClasses.saved": { en: "Recorded class added.", bn: "রেকর্ড ক্লাস যোগ করা হয়েছে।" },
+  "admin.recordedClasses.deleted": { en: "Recorded class deleted.", bn: "রেকর্ড ক্লাস মুছে ফেলা হয়েছে।" },
+  "admin.recordedClasses.deleteConfirm": { en: "Delete this recorded class?", bn: "এই রেকর্ড ক্লাসটি মুছে ফেলবেন?" },
+  "admin.recordedClasses.fillBoth": { en: "Please give both a title and a YouTube link.", bn: "অনুগ্রহ করে টাইটেল ও ইউটিউব লিঙ্ক দুটোই দিন।" },
+  "admin.recordedClasses.invalidUrl": { en: "Please give a valid YouTube link.", bn: "অনুগ্রহ করে একটি সঠিক ইউটিউব লিঙ্ক দিন।" },
+  "admin.admission.loginSet": { en: "Student login: set", bn: "স্টুডেন্ট লগইন: সেট আছে" },
+  "admin.admission.loginNotSet": { en: "Student login: not set (applied before the login system)", bn: "স্টুডেন্ট লগইন: সেট নেই (লগইন ব্যবস্থার আগের আবেদন)" },
+  "admin.admission.login": { en: "Student login", bn: "স্টুডেন্ট লগইন" },
   "admin.offlineAdmission.ariaApplications": { en: "Offline admission applications", bn: "অফলাইন ভর্তির আবেদনসমূহ" },
   "admin.offlineAdmission.intro": { en: "Computer Basics with Graphics Design + AI Course — in-person at Team IT Centre. Applications below come from the offline admission form on our website (/offline-admission), filled in by the students themselves. Review each one and approve it — approval means the admission is OK.", bn: "Computer Basics with Graphics Design + AI Course — টিম আইটি সেন্টারে সরাসরি। নিচের আবেদনগুলো আমাদের ওয়েবসাইটের অফলাইন ভর্তি ফরম (/offline-admission) থেকে এসেছে, শিক্ষার্থীরা নিজেরাই পূরণ করেছে। প্রতিটি পর্যালোচনা করে অনুমোদন করুন — অনুমোদন মানেই ভর্তি ঠিক আছে।" },
   "admin.offlineAdmission.tableMissing": { en: "The offline-admission-applications table is not set up yet. Run supabase-offline-admissions.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "offline-admission-applications টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-offline-admissions.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
@@ -512,6 +556,10 @@ export const admin: Dict = {
   "admin.scripts.couldNotBeRead": { en: "could not be read", bn: "পড়া যায়নি" },
   "admin.scripts.vector": { en: "Vector", bn: "Vector" },
   "admin.scripts.photoshop": { en: "Photoshop", bn: "Photoshop" },
+  "admin.scripts.freeBadge": { en: "Free", bn: "ফ্রি" },
+  "admin.scripts.paidBadge": { en: "Paid", bn: "পেইড" },
+  "admin.scripts.makeFree": { en: "Make Free", bn: "ফ্রি করুন" },
+  "admin.scripts.makePaid": { en: "Make Paid", bn: "পেইড করুন" },
 
   // ---- Prompts & Niches ----
   "admin.prompts.tableMissing": { en: "The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompt-pdfs.sql (Master Prompt) and supabase-master-prompts-niches.sql (All Niche) in the Supabase dashboard (SQL Editor), then reload this page.", bn: "Master Prompt / niche PDF টেবিলগুলো এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-master-prompt-pdfs.sql (Master Prompt) এবং supabase-master-prompts-niches.sql (All Niche) চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
