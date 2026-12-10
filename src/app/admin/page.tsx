@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
 import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
-import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -1079,6 +1079,22 @@ export default function AdminDashboardPage() {
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [idCardFileName, setIdCardFileName] = useState("");
   const [deletingIdCardId, setDeletingIdCardId] = useState<string | null>(null);
+  // Student registration cards (public.registration_cards, owner
+  // voice call 2026-12-10 ~18:53: "শুধু ওই বক্সটাই অ্যাড করবে...
+  // আইডি কার্ডের পাশে শুধু অ্যাড করবে") — PDF only, never JPG,
+  // same rules as the ID card box. The owner uploads a
+  // registration card PDF against the SAME registration number;
+  // on /certificate the student downloads the ID card and the
+  // registration card together in one click.
+  const [regCards, setRegCards] = useState<RegistrationCardRecord[]>([]);
+  const [regCardsMissing, setRegCardsMissing] = useState(false);
+  const [regCardBusy, setRegCardBusy] = useState(false);
+  const [regCardSaved, setRegCardSaved] = useState("");
+  const [regCardRegNumber, setRegCardRegNumber] = useState("");
+  const [regCardMobile, setRegCardMobile] = useState("");
+  const [regCardFile, setRegCardFile] = useState<File | null>(null);
+  const [regCardFileName, setRegCardFileName] = useState("");
+  const [deletingRegCardId, setDeletingRegCardId] = useState<string | null>(null);
   // Recorded classes (public.recorded_classes, owner, voice call
   // 2026-12-10 ~12:55): the owner adds a YouTube Unlisted link +
   // title here; approved students watch them on /recorded-classes.
@@ -1823,6 +1839,18 @@ export default function AdminDashboardPage() {
     } else {
       setIdCards((idCardData as IdCardRecord[]) || []);
     }
+    // Student registration cards: a missing table leaves the list
+    // empty instead of breaking the dashboard (run
+    // supabase-registration-cards.sql).
+    const { data: regCardData, error: regCardFetchError } = await supabase
+      .from("registration_cards")
+      .select("id, registration_number, mobile_number, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (regCardFetchError) {
+      if (isMissingTableError(regCardFetchError.message)) setRegCardsMissing(true);
+    } else {
+      setRegCards((regCardData as RegistrationCardRecord[]) || []);
+    }
     // Offline student photos: a missing table leaves the list
     // empty instead of breaking the dashboard (run
     // supabase-student-photos.sql).
@@ -2237,6 +2265,16 @@ export default function AdminDashboardPage() {
       .select("id, registration_number, mobile_number, file_path, file_name, file_size, created_at")
       .order("created_at", { ascending: false });
     if (data) setIdCards(data as IdCardRecord[]);
+  };
+
+  const loadRegCardsOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("registration_cards")
+      .select("id, registration_number, mobile_number, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (data) setRegCards(data as RegistrationCardRecord[]);
   };
 
   /** Insert a paid class from the create form. Returns the new class
@@ -3032,6 +3070,99 @@ export default function AdminDashboardPage() {
     }
     setIdCardSaved(t("admin.idCards.deleted"));
     await loadIdCardsOnly();
+  };
+
+  /** Upload a student registration card (owner, voice call
+   *  2026-12-10 ~18:53: "শুধু ওই বক্সটাই অ্যাড করবে... আইডি
+   *  কার্ডের পাশে শুধু অ্যাড করবে") — a third upload box beside
+   *  the ID card box, mirroring uploadIdCard exactly: the owner
+   *  types the registration number + mobile number and picks a
+   *  PDF file, separately from the certificate and ID card boxes.
+   *  PDF ONLY, never JPG: the picker accepts only application/pdf
+   *  and the file type is checked again here, so a JPG picked any
+   *  other way is refused with a clear message. The file goes to
+   *  the private registration-cards Storage bucket under a random
+   *  name — no student name in the file path. */
+  const uploadRegistrationCard = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const reg = regCardRegNumber.trim().toUpperCase();
+    if (!reg) {
+      setCertificatesError(t("admin.certs.regFirst"));
+      return;
+    }
+    // Mobile number is REQUIRED (owner, 2026-12-08): there are no
+    // old records without one, so every upload must include it.
+    const mobile = regCardMobile.trim();
+    if (!mobile) {
+      setCertificatesError(t("admin.certs.mobileFirst"));
+      return;
+    }
+    if (!regCardFile) {
+      setCertificatesError(t("admin.regCards.fileFirst"));
+      return;
+    }
+    if (regCardFile.type !== "application/pdf" && !regCardFile.name.toLowerCase().endsWith(".pdf")) {
+      setCertificatesError(t("admin.regCards.notPdf"));
+      return;
+    }
+    setCertificatesError("");
+    setRegCardSaved("");
+    setRegCardBusy(true);
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("registration-cards")
+      .upload(path, regCardFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setRegCardBusy(false);
+      setCertificatesError(
+        /not found|bucket/i.test(uploadError.message)
+          ? t("admin.regCards.storageMissing")
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase.from("registration_cards").insert({
+      registration_number: reg,
+      mobile_number: mobile,
+      file_path: path,
+      file_name: regCardFile.name,
+      file_size: regCardFile.size,
+    });
+    setRegCardBusy(false);
+    if (error) {
+      // The file is already in Storage — remove it so a failed row
+      // does not leave an orphaned registration card behind.
+      await supabase.storage.from("registration-cards").remove([path]);
+      if (isMissingTableError(error.message)) setRegCardsMissing(true);
+      else if (/duplicate|unique/i.test(error.message)) setCertificatesError(t("admin.regCards.duplicate", { reg }));
+      else setCertificatesError(error.message);
+      return;
+    }
+    // Keep the registration number + mobile number, as in
+    // uploadCertificate above.
+    setRegCardFile(null);
+    setRegCardFileName("");
+    setRegCardSaved(t("admin.regCards.uploaded", { reg }));
+    await loadRegCardsOnly();
+  };
+
+  /** Delete a student registration card (owner only) — row and file together. */
+  const deleteRegistrationCard = async (card: RegistrationCardRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.regCards.deleteConfirm", { reg: card.registration_number }))) return;
+    setCertificatesError("");
+    setDeletingRegCardId(card.id);
+    await supabase.storage.from("registration-cards").remove([card.file_path]);
+    const { error } = await supabase.from("registration_cards").delete().eq("id", card.id);
+    setDeletingRegCardId(null);
+    if (error) {
+      setCertificatesError(error.message);
+      return;
+    }
+    setRegCardSaved(t("admin.regCards.deleted"));
+    await loadRegCardsOnly();
   };
 
   const loadScriptsOnly = async () => {
@@ -4768,6 +4899,11 @@ export default function AdminDashboardPage() {
                 {t("admin.idCards.tableMissing")}
               </p>
             )}
+            {regCardsMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.regCards.tableMissing")}
+              </p>
+            )}
             {certificatesError && (
               <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{certificatesError}</p>
             )}
@@ -4776,6 +4912,9 @@ export default function AdminDashboardPage() {
             )}
             {idCardSaved && (
               <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{idCardSaved}</p>
+            )}
+            {regCardSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{regCardSaved}</p>
             )}
 
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
@@ -4866,6 +5005,50 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.regCards.uploadTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-regcard-reg">{t("admin.certs.regLabel")}</label>
+              <input
+                id="admin-regcard-reg"
+                type="text"
+                value={regCardRegNumber}
+                onChange={(e) => setRegCardRegNumber(e.target.value)}
+                placeholder={t("admin.certs.regPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-regcard-mobile">{t("admin.certs.mobileLabel")}</label>
+              <input
+                id="admin-regcard-mobile"
+                type="tel"
+                required
+                value={regCardMobile}
+                onChange={(e) => setRegCardMobile(e.target.value)}
+                placeholder={t("admin.certs.mobilePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.regCards.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.regCards.chooseFile")}<input
+                    type="file"
+                    accept="application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        setRegCardFile(f);
+                        setRegCardFileName(f.name);
+                      }
+                    }}
+                  />
+                </label>
+                {regCardFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {regCardFileName}</span>}
+              </div>
+              <button type="button" onClick={uploadRegistrationCard} disabled={regCardBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {regCardBusy ? t("admin.common.uploading") : t("admin.regCards.uploadBtn")}
+              </button>
+            </div>
+
             <h3 className="mt-8 text-base font-bold text-navy">{t("admin.certs.heading")} ({certificates.length})</h3>
             {certificates.length === 0 ? (
               <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.certs.noCerts")}</p>
@@ -4900,6 +5083,26 @@ export default function AdminDashboardPage() {
                     </div>
                     <button type="button" disabled={deletingIdCardId === card.id} onClick={() => deleteIdCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                       {deletingIdCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.regCards.heading")} ({regCards.length})</h3>
+            {regCards.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.regCards.noCards")}</p>
+            ) : (
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {regCards.map((card) => (
+                  <div key={card.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div>
+                      <p className="font-semibold text-navy">{card.registration_number}</p>
+                      {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
+                      <p className="text-sm text-slate-600">{card.file_name || "registration-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                    </div>
+                    <button type="button" disabled={deletingRegCardId === card.id} onClick={() => deleteRegistrationCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deletingRegCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
                     </button>
                   </div>
                 ))}
