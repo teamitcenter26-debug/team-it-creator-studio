@@ -85,6 +85,33 @@ async function getStudentPhotos(): Promise<{ id: string; image_data: string; nam
       error: error ? error.message : null,
       rows: Array.isArray(data) ? data.length : null,
     });
+    // TEMPORARY deep diagnostics (2026-12-10 ~11:53, owner-approved):
+    // the main query STILL returns 0 rows on the fresh live build
+    // (commit d7f1e4c) while URL + key + RLS + code + JS client are
+    // all proven good. Probe (a) which host the server-side client
+    // actually uses, (b) a head-count without fetching image_data,
+    // (c) the same rows without the image_data column — to find
+    // where the server's request diverges. REMOVE after the live
+    // log check. Server log only — no key or secret is ever logged.
+    try {
+      const host = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
+      const head = await supabase.from("student_photos").select("id", { count: "exact", head: true });
+      const noImg = await supabase
+        .from("student_photos")
+        .select("id, name, batch")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      console.error("[diag student_photos deep]", {
+        host,
+        headCount: head.count,
+        headError: head.error ? head.error.message : null,
+        noImgRows: Array.isArray(noImg.data) ? noImg.data.length : null,
+        noImgError: noImg.error ? noImg.error.message : null,
+        noImgNames: Array.isArray(noImg.data) ? noImg.data.map((r) => r.name) : null,
+      });
+    } catch (deepErr) {
+      console.error("[diag student_photos deep] threw", deepErr instanceof Error ? deepErr.message : String(deepErr));
+    }
     if (error || !data) return [];
     return (data as { id: string; image_data: string; name: string; batch: string }[]).filter(
       (p) => typeof p.image_data === "string" && p.image_data.length > 0,
