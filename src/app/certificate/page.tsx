@@ -7,25 +7,25 @@ export const metadata: Metadata = {
   // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
   // title so the global Studio template does not append Studio
   // branding to this Centre page's search result.
-  title: { absolute: "Certificate & ID Card — Download | Team IT Center" },
+  title: { absolute: "Certificate, ID Card & Registration Card — Download | Team IT Center" },
   description:
-    "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
-  keywords: ["certificate download", "সার্টিফিকেট", "ID card download", "আইডি কার্ড", "Team IT Center", "টিম আইটি সেন্টার", "student certificate", "registration number", "রেজিস্ট্রেশন নম্বর"],
+    "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
+  keywords: ["certificate download", "সার্টিফিকেট", "ID card download", "আইডি কার্ড", "registration card download", "স্টুডেন্ট রেজিস্ট্রেশন কার্ড", "Team IT Center", "টিম আইটি সেন্টার", "student certificate", "registration number", "রেজিস্ট্রেশন নম্বর"],
   alternates: { canonical: "/certificate" },
   openGraph: {
     url: "/certificate",
     type: "website",
     siteName: "Team IT Center",
-    title: "Certificate & ID Card — Download | Team IT Center",
+    title: "Certificate, ID Card & Registration Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
+      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
     images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Certificate & ID Card — Download | Team IT Center",
+    title: "Certificate, ID Card & Registration Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate or ID card — enter your registration number and mobile number to download your PDF.",
+      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
     images: ["/og-image-centre.jpg"],
   },
 };
