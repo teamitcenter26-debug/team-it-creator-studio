@@ -21,6 +21,13 @@ import {
   setCsvgenLink,
 } from "@/lib/csvgenLink";
 import {
+  SOCIAL_PLATFORMS,
+  getSocialLinks,
+  setSocialLinks,
+  type SocialPlatformId,
+} from "@/lib/socialLinks";
+import SocialIcon from "@/components/SocialIcon";
+import {
   PAYONEER_LINK_DEFAULT,
   PAYONEER_NAME_DEFAULT,
   getPayoneerLink,
@@ -66,7 +73,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -98,6 +105,10 @@ const ADMIN_TAB_GROUPS: {
     labelKey: "admin.tabs.groupTeamItCenter",
     tabs: [
       { id: "admission", labelKey: "admin.tabs.admission" },
+      // Recorded Classes (owner, voice call 2026-12-10 ~12:55): the
+      // owner adds a YouTube Unlisted link + title here; approved
+      // students watch them on /recorded-classes.
+      { id: "recordedClasses", labelKey: "admin.tabs.recordedClasses" },
       // Offline Admission (owner, voice call 2026-12-08 ~18:18): its
       // own item, fully separate from the online admission item —
       // own box, own list, own applications.
@@ -109,6 +120,10 @@ const ADMIN_TAB_GROUPS: {
       // photos here; they slide on the homepage under the heading
       // "আমাদের অফলাইন ছাত্রসমূহ".
       { id: "studentPhotos", labelKey: "admin.tabs.studentPhotos" },
+      // Social media links (owner, voice call 2026-12-10 ~13:02):
+      // the owner adds every social profile link here; the footer
+      // on the homepage (and every page) shows the ones he set.
+      { id: "socialLinks", labelKey: "admin.tabs.socialLinks" },
     ],
   },
   {
@@ -183,6 +198,20 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <circle cx="9" cy="9" r="2" />
       <path d="M21 15l-4.5-4.5L6 21" />
+    </svg>
+  ),
+  // Recorded Classes (owner, voice call 2026-12-10 ~12:55).
+  recordedClasses: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M10 9.5l5 2.5-5 2.5z" />
+    </svg>
+  ),
+  // Social media links (owner, voice call 2026-12-10 ~13:02).
+  socialLinks: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" />
     </svg>
   ),
   contributors: (
@@ -323,6 +352,21 @@ type AdmissionApplication = {
   submitted_at: string;
   reviewed_at: string | null;
   created_at: string;
+  // Login account set in the form (owner, voice call 2026-12-10
+  // ~12:53–12:55) — null for applications from before the login
+  // system. The recorded-classes page only lets approved linked
+  // students in.
+  student_user_id: string | null;
+};
+
+/** One recorded class (public.recorded_classes) — the owner adds a
+ *  YouTube Unlisted link + title in admin; approved students click
+ *  the title on /recorded-classes and YouTube opens. */
+type RecordedClassRecord = {
+  id: string;
+  title: string;
+  youtube_url: string;
+  created_at: string;
 };
 
 /** One admission application card — the same fields in every list.
@@ -358,6 +402,7 @@ function AdmissionApplicationCard({
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div><dt className="font-semibold text-slate-500">{t("admin.admission.mobile")}</dt><dd className="text-navy">{a.mobile}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.admission.email")}</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.login")}</dt><dd className="text-navy">{a.student_user_id ? t("admin.admission.loginSet") : t("admin.admission.loginNotSet")}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.admission.district")}</dt><dd className="text-navy">{a.district}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.admission.device")}</dt><dd className="text-navy">{a.device}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.admission.paymentMethod")}</dt><dd className="text-navy">{a.payment_method}</dd></div>
@@ -434,6 +479,17 @@ type OfflineAdmissionApplication = {
   payment_mobile: string | null;
   payment_trxid: string | null;
   payment_amount: number | null;
+  /** Session (owner, voice call 2026-12-10 ~14:20): the student's
+   *  chosen months + year (e.g. January – June 2027). Stored as
+   *  English month names + year. Null on rows submitted before
+   *  the session picker existed. */
+  session_from_month: string | null;
+  session_to_month: string | null;
+  session_year: number | null;
+  /** Login account (owner, voice call 2026-12-10 ~12:59): set when
+   *  the approved student sets a password in the status area on
+   *  /offline-admission. Null before that. */
+  student_user_id: string | null;
 };
 
 /** One offline admission application card — the same fields in every
@@ -493,8 +549,10 @@ function OfflineAdmissionApplicationCard({
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.education")}</dt><dd className="text-navy">{a.education || "—"}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.mobile")}</dt><dd className="text-navy">{a.mobile}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.email")}</dt><dd className="text-navy">{a.email || "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.admission.login")}</dt><dd className="text-navy">{a.student_user_id ? t("admin.admission.loginSet") : t("admin.admission.loginNotSet")}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentMethod")}</dt><dd className="text-navy">{a.payment_method === "bkash" ? "বিকাশ" : a.payment_method === "cash" ? "ক্যাশ" : "—"}</dd></div>
         <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentAmount")}</dt><dd className="text-navy">{a.payment_amount != null ? formatTaka(String(a.payment_amount)) : "—"}</dd></div>
+        <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.session")}</dt><dd className="text-navy">{a.session_from_month && a.session_to_month && a.session_year ? `${a.session_from_month} – ${a.session_to_month} ${a.session_year}` : "—"}</dd></div>
         {a.payment_method === "bkash" && (
           <>
             <div><dt className="font-semibold text-slate-500">{t("admin.offlineAdmission.paymentMobile")}</dt><dd className="text-navy">{a.payment_mobile || "—"}</dd></div>
@@ -1021,21 +1079,44 @@ export default function AdminDashboardPage() {
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [idCardFileName, setIdCardFileName] = useState("");
   const [deletingIdCardId, setDeletingIdCardId] = useState<string | null>(null);
+  // Recorded classes (public.recorded_classes, owner, voice call
+  // 2026-12-10 ~12:55): the owner adds a YouTube Unlisted link +
+  // title here; approved students watch them on /recorded-classes.
+  const [recordedClasses, setRecordedClasses] = useState<RecordedClassRecord[]>([]);
+  const [recordedClassesMissing, setRecordedClassesMissing] = useState(false);
+  const [recordedClassesError, setRecordedClassesError] = useState("");
+  const [recordedClassesBusy, setRecordedClassesBusy] = useState(false);
+  const [recordedClassesSaved, setRecordedClassesSaved] = useState("");
+  const [recordedClassTitle, setRecordedClassTitle] = useState("");
+  const [recordedClassUrl, setRecordedClassUrl] = useState("");
+  const [deletingRecordedClassId, setDeletingRecordedClassId] = useState<string | null>(null);
+  // Social media links (owner, voice call 2026-12-10 ~13:02): the
+  // owner adds every social profile link here; the footer shows the
+  // ones he set. Empty value = hidden on the site.
+  const [socialValues, setSocialValues] = useState<Record<SocialPlatformId, string>>({
+    facebook: "",
+    youtube: "",
+    instagram: "",
+    tiktok: "",
+    whatsapp: "",
+    telegram: "",
+    linkedin: "",
+    x: "",
+  });
+  const [socialBusy, setSocialBusy] = useState(false);
+  const [socialMessage, setSocialMessage] = useState("");
+  const [socialSeedMissing, setSocialSeedMissing] = useState(false);
   // Offline student photos (public.student_photos, owner
   // 2026-12-09 ~19:25) — the owner uploads offline students'
-  // passport-size photos (name + batch + photo); they slide on
-  // the homepage under "আমাদের অফলাইন ছাত্রসমূহ".
+  // passport-size photos (name + photo only; batch removed
+  // 2026-12-10 ~12:47, owner order: photo + name, nothing else);
+  // they slide on the homepage under "আমাদের অফলাইন ছাত্রসমূহ".
   const [studentPhotos, setStudentPhotos] = useState<StudentPhotoRecord[]>([]);
   const [studentPhotosMissing, setStudentPhotosMissing] = useState(false);
   const [studentPhotosError, setStudentPhotosError] = useState("");
   const [studentPhotosBusy, setStudentPhotosBusy] = useState(false);
   const [studentPhotosSaved, setStudentPhotosSaved] = useState("");
   const [studentPhotoName, setStudentPhotoName] = useState("");
-  // Batch month range (owner, voice call 2026-12-09 ~21:26): two
-  // month pickers — From and To — instead of a free-text batch.
-  // Stored as e.g. "JANUARY TO MARCH" / "JUNE TO DECEMBER".
-  const [studentPhotoBatchFrom, setStudentPhotoBatchFrom] = useState("");
-  const [studentPhotoBatchTo, setStudentPhotoBatchTo] = useState("");
   const [studentPhotoFile, setStudentPhotoFile] = useState<File | null>(null);
   const [studentPhotoFileName, setStudentPhotoFileName] = useState("");
   const [deletingStudentPhotoId, setDeletingStudentPhotoId] = useState<string | null>(null);
@@ -1080,6 +1161,7 @@ export default function AdminDashboardPage() {
   const [sSaved, setSSaved] = useState("");
   const [sBusy, setSBusy] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingFreeId, setTogglingFreeId] = useState<string | null>(null);
   const vectorScripts = scripts.filter((s) => s.category !== "photoshop");
   const photoshopScripts = scripts.filter((s) => s.category === "photoshop");
   const viewScripts = sView === "photoshop" ? photoshopScripts : vectorScripts;
@@ -1238,13 +1320,13 @@ export default function AdminDashboardPage() {
         className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors lg:flex-col lg:gap-1.5 lg:px-1 lg:py-3 lg:text-center ${
           active
             ? "bg-[#00ADF1] font-bold text-white"
-            : "font-medium text-slate-300 hover:bg-[#00ADF1] hover:text-white"
+            : "font-bold text-slate-300 hover:bg-[#00ADF1] hover:text-white"
         }`}
       >
         <span aria-hidden="true" className="shrink-0">
           {ADMIN_ICONS[tab.id]}
         </span>
-        <span className="min-w-0 flex-1 text-sm leading-snug lg:flex-none lg:text-[11px] lg:leading-tight">{t(tab.labelKey)}</span>
+        <span className="min-w-0 flex-1 text-base font-bold leading-snug lg:flex-none lg:text-xs lg:leading-tight">{t(tab.labelKey)}</span>
         {badge ? (
           <span className="ml-auto shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold text-white lg:ml-0">{badge}</span>
         ) : null}
@@ -1352,17 +1434,43 @@ export default function AdminDashboardPage() {
    *  first and falls back to the base columns with office fields
    *  null, keeping the admin list working either way. */
   const OFFLINE_BASE_COLUMNS =
-    "id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at";
+    "id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, student_user_id, status, submitted_at, reviewed_at, created_at";
   const OFFLINE_OFFICE_COLUMNS = "office_serial_no, office_receiver_signature, office_date";
   const OFFLINE_PAYMENT_COLUMNS = "payment_method, payment_mobile, payment_trxid, payment_amount";
   const OFFLINE_GUARDIAN_COLUMNS = "guardian_signature_data";
+  const OFFLINE_SESSION_COLUMNS = "session_from_month, session_to_month, session_year";
+  /** Fetch online admission applications, newest first. If the
+   *  student-login SQL (supabase-admission-student-login.sql) has
+   *  not run yet, the student_user_id column does not exist — the
+   *  retry without it keeps the list working, with login shown as
+   *  "not set" on every card. */
+  const fetchOnlineApplications = async (client: NonNullable<ReturnType<typeof getSupabase>>) => {
+    const first = await client
+      .from("admission_applications")
+      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, student_user_id, status, submitted_at, reviewed_at, created_at")
+      .order("submitted_at", { ascending: false });
+    if (!first.error && first.data) return { data: first.data as AdmissionApplication[], error: null as { message: string } | null };
+    if (first.error && /student_user_id/i.test(first.error.message)) {
+      const retry = await client
+        .from("admission_applications")
+        .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, status, submitted_at, reviewed_at, created_at")
+        .order("submitted_at", { ascending: false });
+      if (!retry.error && retry.data) {
+        return {
+          data: (retry.data as Omit<AdmissionApplication, "student_user_id">[]).map((r) => ({ ...r, student_user_id: null })),
+          error: null as { message: string } | null,
+        };
+      }
+    }
+    return { data: null as AdmissionApplication[] | null, error: first.error };
+  };
   const fetchOfflineApplications = async (client: NonNullable<ReturnType<typeof getSupabase>>) => {
     // Level 1 — everything (needs supabase-office-fields.sql +
     // supabase-offline-payment.sql + supabase-offline-guardian-
-    // signature.sql all run live).
+    // signature.sql + supabase-offline-session.sql all run live).
     const first = await client
       .from("offline_admission_applications")
-      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}, ${OFFLINE_PAYMENT_COLUMNS}, ${OFFLINE_GUARDIAN_COLUMNS}`)
+      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}, ${OFFLINE_PAYMENT_COLUMNS}, ${OFFLINE_GUARDIAN_COLUMNS}, ${OFFLINE_SESSION_COLUMNS}`)
       .order("submitted_at", { ascending: false });
     if (!first.error && first.data) return { data: first.data as OfflineAdmissionApplication[], error: null as { message: string } | null };
     if (first.error && !isMissingTableError(first.error.message)) {
@@ -1374,13 +1482,16 @@ export default function AdminDashboardPage() {
         .order("submitted_at", { ascending: false });
       if (!retry.error && retry.data) {
         return {
-          data: (retry.data as Omit<OfflineAdmissionApplication, "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data">[]).map((r) => ({
+          data: (retry.data as Omit<OfflineAdmissionApplication, "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
             ...r,
             payment_method: null,
             payment_mobile: null,
             payment_trxid: null,
             payment_amount: null,
             guardian_signature_data: null,
+            session_from_month: null,
+            session_to_month: null,
+            session_year: null,
           })),
           error: null as { message: string } | null,
         };
@@ -1393,7 +1504,7 @@ export default function AdminDashboardPage() {
           .order("submitted_at", { ascending: false });
         if (!retry2.error && retry2.data) {
           return {
-            data: (retry2.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data">[]).map((r) => ({
+            data: (retry2.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
               ...r,
               office_serial_no: null,
               office_receiver_signature: null,
@@ -1403,9 +1514,41 @@ export default function AdminDashboardPage() {
               payment_trxid: null,
               payment_amount: null,
               guardian_signature_data: null,
+              session_from_month: null,
+              session_to_month: null,
+              session_year: null,
             })),
             error: null as { message: string } | null,
           };
+        }
+        if (retry2.error && !isMissingTableError(retry2.error.message)) {
+          // Level 4 — base columns without student_user_id (the
+          // student-login SQL has not run yet): login shows as
+          // "not set" on every card.
+          const retry3 = await client
+            .from("offline_admission_applications")
+            .select("id, application_date, name, father_name, mother_name, dob_words, address, education, mobile, email, photo_data, signature_data, declaration, status, submitted_at, reviewed_at, created_at")
+            .order("submitted_at", { ascending: false });
+          if (!retry3.error && retry3.data) {
+            return {
+              data: (retry3.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "student_user_id" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
+                ...r,
+                office_serial_no: null,
+                office_receiver_signature: null,
+                office_date: null,
+                payment_method: null,
+                payment_mobile: null,
+                payment_trxid: null,
+                payment_amount: null,
+                guardian_signature_data: null,
+                student_user_id: null,
+                session_from_month: null,
+                session_to_month: null,
+                session_year: null,
+              })),
+              error: null as { message: string } | null,
+            };
+          }
         }
       }
     }
@@ -1558,16 +1701,13 @@ export default function AdminDashboardPage() {
     }
     // Admission applications: a missing table leaves the list empty
     // instead of breaking the dashboard (run supabase-admission-applications.sql).
-    const { data: applicationData, error: applicationFetchError } = await supabase
-      .from("admission_applications")
-      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, status, submitted_at, reviewed_at, created_at")
-      .order("submitted_at", { ascending: false });
+    const { data: applicationData, error: applicationFetchError } = await fetchOnlineApplications(supabase);
     if (applicationFetchError) {
       if (isMissingTableError(applicationFetchError.message)) {
         setApplicationsMissing(true);
       }
     } else {
-      setApplications((applicationData as AdmissionApplication[]) || []);
+      setApplications(applicationData || []);
     }
     // Offline admission applications: a missing table leaves the list
     // empty instead of breaking the dashboard (run
@@ -1598,6 +1738,13 @@ export default function AdminDashboardPage() {
     setCsvgenName(csvgen.name);
     setCsvgenLinkField(csvgen.link);
     setCsvgenSeedMissing(!csvgen.seeded);
+    // Social media links (owner, voice call 2026-12-10 ~13:02):
+    // a missing row leaves that platform empty (hidden on the
+    // site) — the editor only saves once supabase-social-links.sql
+    // has run.
+    const social = await getSocialLinks(supabase);
+    setSocialValues(social.values);
+    setSocialSeedMissing(!social.seeded);
     // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): a
     // missing row leaves the current name + link in the fields —
     // the editor only saves once supabase-payoneer-link.sql has run.
@@ -1684,6 +1831,18 @@ export default function AdminDashboardPage() {
     } else {
       setStudentPhotos((studentPhotoData as StudentPhotoRecord[]) || []);
     }
+    // Recorded classes: a missing table leaves the list empty
+    // instead of breaking the dashboard (run
+    // supabase-admission-student-login.sql).
+    const { data: recordedClassData, error: recordedClassFetchError } = await supabase
+      .from("recorded_classes")
+      .select("id, title, youtube_url, created_at")
+      .order("created_at", { ascending: true });
+    if (recordedClassFetchError) {
+      if (isMissingTableError(recordedClassFetchError.message)) setRecordedClassesMissing(true);
+    } else {
+      setRecordedClasses((recordedClassData as RecordedClassRecord[]) || []);
+    }
     // Group-photo banner slideshow: a missing table leaves the
     // list empty instead of breaking the dashboard (run
     // supabase-student-banner-photos.sql). First uploaded shows
@@ -1768,11 +1927,8 @@ export default function AdminDashboardPage() {
   const loadApplicationsOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data, error: fetchError } = await supabase
-      .from("admission_applications")
-      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, status, submitted_at, reviewed_at, created_at")
-      .order("submitted_at", { ascending: false });
-    if (!fetchError && data) setApplications(data as AdmissionApplication[]);
+    const { data, error: fetchError } = await fetchOnlineApplications(supabase);
+    if (!fetchError && data) setApplications(data);
   };
 
   /** Approve or reject one application. Approval = admission OK — no
@@ -1899,6 +2055,36 @@ export default function AdminDashboardPage() {
     setCsvgenName(name);
     setCsvgenLinkField(link);
     setCsvgenMessage(t("admin.csvgen.saved"));
+  };
+
+  /** Save the social media links (owner, voice call 2026-12-10
+   *  ~13:02): the footer links on the homepage and every page. Only
+   *  works once the rows exist (supabase-social-links.sql). A
+   *  non-empty link must be a full http(s) URL — it opens in a new
+   *  tab; an empty value clears that platform (the footer hides it). */
+  const saveSocialLinks = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const values = { ...socialValues };
+    for (const p of SOCIAL_PLATFORMS) {
+      values[p.id] = values[p.id].trim();
+      if (values[p.id] && !/^https?:\/\//i.test(values[p.id])) {
+        setSocialMessage(t("admin.socialLinks.invalidUrl", { label: p.label }));
+        return;
+      }
+    }
+    setSocialMessage("");
+    setSocialSeedMissing(false);
+    setSocialBusy(true);
+    const result = await setSocialLinks(supabase, values);
+    setSocialBusy(false);
+    if (!result.ok) {
+      setSocialSeedMissing(result.seedMissing);
+      setSocialMessage(result.message);
+      return;
+    }
+    setSocialValues(values);
+    setSocialMessage(t("admin.socialLinks.saved"));
   };
 
   /** Save the Payoneer Sign Up name + link (owner, 2026-12-09
@@ -2520,18 +2706,14 @@ export default function AdminDashboardPage() {
     await loadCertificatesOnly();
   };
 
-  /** All 12 months for the batch range pickers (owner, voice call
-   *  2026-12-09 ~21:26): the owner picks a From month and a To month;
-   *  the stored batch is "<FROM> TO <TO>" in uppercase English. */
-  const BATCH_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
   /** Upload an offline student photo (owner, voice call 2026-12-09
-   *  ~19:25): the owner types the student's name + batch (the
-   *  session, e.g. "January–June") and picks a passport-size photo
-   *  (JPG/PNG/WebP, max 2 MB — same limit as the application
+   *  ~19:25; batch removed 2026-12-10 ~12:47 — photo + name only):
+   *  the owner types the student's name and picks a passport-size
+   *  photo (JPG/PNG/WebP, max 2 MB — same limit as the application
    *  photo). The photo is read as a base64 data URL and stored in
    *  public.student_photos, so the homepage slider reads it with a
-   *  plain SELECT — no Storage bucket involved. */
+   *  plain SELECT — no Storage bucket involved. The batch column is
+   *  NOT NULL in the database, so an empty string is stored. */
   const uploadStudentPhoto = () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -2540,20 +2722,6 @@ export default function AdminDashboardPage() {
       setStudentPhotosError(t("admin.studentPhotos.nameFirst"));
       return;
     }
-    // Batch range (owner, voice call 2026-12-09 ~21:26): both months
-    // must be picked, and the To month must not be before the From
-    // month (same-year range). Stored uppercase, e.g. "JUNE TO DECEMBER".
-    const fromIdx = studentPhotoBatchFrom === "" ? -1 : Number(studentPhotoBatchFrom);
-    const toIdx = studentPhotoBatchTo === "" ? -1 : Number(studentPhotoBatchTo);
-    if (fromIdx < 0 || toIdx < 0) {
-      setStudentPhotosError(t("admin.studentPhotos.batchFirst"));
-      return;
-    }
-    if (toIdx < fromIdx) {
-      setStudentPhotosError(t("admin.studentPhotos.batchOrder"));
-      return;
-    }
-    const batch = `${BATCH_MONTHS[fromIdx].toUpperCase()} TO ${BATCH_MONTHS[toIdx].toUpperCase()}`;
     if (!studentPhotoFile) {
       setStudentPhotosError(t("admin.studentPhotos.fileFirst"));
       return;
@@ -2581,7 +2749,9 @@ export default function AdminDashboardPage() {
       const { error } = await supabase.from("student_photos").insert({
         image_data: dataUrl,
         name,
-        batch,
+        // Batch no longer collected (owner, 2026-12-10 ~12:47) —
+        // photo + name only. Column is NOT NULL, so store "".
+        batch: "",
       });
       setStudentPhotosBusy(false);
       if (error) {
@@ -2592,8 +2762,6 @@ export default function AdminDashboardPage() {
       setStudentPhotoFile(null);
       setStudentPhotoFileName("");
       setStudentPhotoName("");
-      setStudentPhotoBatchFrom("");
-      setStudentPhotoBatchTo("");
       setStudentPhotosSaved(t("admin.studentPhotos.saved"));
       await loadStudentPhotosOnly();
     };
@@ -2621,6 +2789,71 @@ export default function AdminDashboardPage() {
     }
     setStudentPhotosSaved(t("admin.studentPhotos.deleted"));
     await loadStudentPhotosOnly();
+  };
+
+  /** Recorded classes (owner, voice call 2026-12-10 ~12:55): the
+   *  owner adds a YouTube Unlisted link + title; approved students
+   *  click the title on /recorded-classes and YouTube opens. */
+  const loadRecordedClassesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error: fetchError } = await supabase
+      .from("recorded_classes")
+      .select("id, title, youtube_url, created_at")
+      .order("created_at", { ascending: true });
+    if (fetchError) {
+      if (isMissingTableError(fetchError.message)) setRecordedClassesMissing(true);
+      else setRecordedClassesError(fetchError.message);
+      return;
+    }
+    setRecordedClasses((data as RecordedClassRecord[]) || []);
+  };
+
+  const addRecordedClass = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = recordedClassTitle.trim();
+    const url = recordedClassUrl.trim();
+    if (!title || !url) {
+      setRecordedClassesError(t("admin.recordedClasses.fillBoth"));
+      return;
+    }
+    // YouTube watch / short / embed links all open YouTube; anything
+    // else is rejected so a mistyped link never reaches students.
+    if (!/^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(url)) {
+      setRecordedClassesError(t("admin.recordedClasses.invalidUrl"));
+      return;
+    }
+    setRecordedClassesError("");
+    setRecordedClassesSaved("");
+    setRecordedClassesBusy(true);
+    const { error } = await supabase.from("recorded_classes").insert({ title, youtube_url: url });
+    setRecordedClassesBusy(false);
+    if (error) {
+      if (isMissingTableError(error.message)) setRecordedClassesMissing(true);
+      else setRecordedClassesError(error.message);
+      return;
+    }
+    setRecordedClassTitle("");
+    setRecordedClassUrl("");
+    setRecordedClassesSaved(t("admin.recordedClasses.saved"));
+    await loadRecordedClassesOnly();
+  };
+
+  const deleteRecordedClass = async (row: RecordedClassRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.recordedClasses.deleteConfirm"))) return;
+    setRecordedClassesError("");
+    setDeletingRecordedClassId(row.id);
+    const { error } = await supabase.from("recorded_classes").delete().eq("id", row.id);
+    setDeletingRecordedClassId(null);
+    if (error) {
+      setRecordedClassesError(error.message);
+      return;
+    }
+    setRecordedClassesSaved(t("admin.recordedClasses.deleted"));
+    await loadRecordedClassesOnly();
   };
 
   /** Add a photo to the group-photo banner slideshow (owner,
@@ -2800,21 +3033,24 @@ export default function AdminDashboardPage() {
   const loadScriptsOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data, error: fetchError } = await supabase
-      .from("scripts")
-      .select("id, title, description, code, category, created_at")
-      .order("created_at", { ascending: false });
-    if (!fetchError && data) {
-      setScripts(data as Script[]);
-      return;
-    }
-    if (fetchError && /category|column/i.test(fetchError.message)) {
-      // Category column not set up yet — retry without it.
-      const fallback = await supabase
+    // Column fallback chain: newest select first; retry without a
+    // column that does not exist yet (is_free / category). Stop on
+    // any non-column error.
+    const selects = [
+      "id, title, description, code, category, is_free, created_at",
+      "id, title, description, code, category, created_at",
+      "id, title, description, code, created_at",
+    ];
+    for (const columns of selects) {
+      const { data, error: fetchError } = await supabase
         .from("scripts")
-        .select("id, title, description, code, created_at")
+        .select(columns)
         .order("created_at", { ascending: false });
-      if (!fallback.error && fallback.data) setScripts(fallback.data as Script[]);
+      if (!fetchError && data) {
+        setScripts(data as unknown as Script[]);
+        return;
+      }
+      if (!fetchError || !/column/i.test(fetchError.message)) return;
     }
   };
 
@@ -2915,8 +3151,15 @@ export default function AdminDashboardPage() {
   };
 
   /** Open one collection's own interface — its upload form fixes the
-   *  category to that collection, so Vector and Photoshop never mix. */
+   *  category to that collection, so Vector and Photoshop never mix.
+   *  Toggles like the sidebar sections (owner, 2026-12-10 ~14:11):
+   *  clicking the open collection again closes it back to the two
+   *  options (same as the Back button below). */
   const openScriptsView = (view: "vector" | "photoshop") => {
+    if (sView === view) {
+      backToScriptsOptions();
+      return;
+    }
     setSCategory(view);
     setSView(view);
     clearScriptForm();
@@ -3102,6 +3345,24 @@ export default function AdminDashboardPage() {
     setScripts(scripts.filter((s) => s.id !== id));
   };
 
+  /** Flip one script between Free and Paid (owner, 2026-12-10). The
+   *  owner-only UPDATE policy already exists; the local list updates
+   *  on success so the badge flips without a reload. New uploads keep
+   *  defaulting to paid (is_free=false in the database). */
+  const toggleScriptFree = async (id: string, next: boolean) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setSError("");
+    setTogglingFreeId(id);
+    const { error: updateError } = await supabase.from("scripts").update({ is_free: next }).eq("id", id);
+    setTogglingFreeId(null);
+    if (updateError) {
+      setSError(updateError.message);
+      return;
+    }
+    setScripts(scripts.map((s) => (s.id === id ? { ...s, is_free: next } : s)));
+  };
+
   /** Clear the Prompts & Niches form (title, file, messages). */
   const clearPnForm = () => {
     setPnTitle("");
@@ -3111,8 +3372,15 @@ export default function AdminDashboardPage() {
     setPnSaved("");
   };
 
-  /** Open one box's own interface — Master Prompt or All Niche. */
+  /** Open one box's own interface — Master Prompt or All Niche.
+   *  Toggles like the sidebar sections (owner, 2026-12-10 ~14:11):
+   *  clicking the open box again closes it back to the two options
+   *  (same as the Back button below). */
   const openPnView = (view: "master" | "niche") => {
+    if (pnView === view) {
+      backToPnOptions();
+      return;
+    }
     setPnView(view);
     clearPnForm();
   };
@@ -3539,7 +3807,7 @@ export default function AdminDashboardPage() {
         <nav className="mt-4 flex-1 overflow-y-auto pb-2" role="tablist" aria-label={t("admin.tabs.ariaSections")}>
           {ADMIN_TAB_GROUPS.map((group) => (
             <div key={group.id} className="mt-2 first:mt-0">
-              <p className="px-4 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center">{t(group.labelKey)}</p>
+              <p className="px-4 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center">{t(group.labelKey)}</p>
               {group.tabs.map((tab) => renderSidebarItem(tab))}
             </div>
           ))}
@@ -3617,7 +3885,7 @@ export default function AdminDashboardPage() {
                 toggled closed (activeTab null): only the sidebar
                 shows, plus this hint on the right. */}
             {activeTab !== null ? (<div className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 shadow-sm sm:px-8 sm:py-8">
-          <h2 className="text-2xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
+          <h2 className="text-3xl font-bold text-navy">{t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.labelKey ?? "admin.tabs.overview")}</h2>
           {activeTab === "overview" && (<>
             {/* Daily visitors graph (owner, voice call 2026-12-09
                 ~21:17): one bar per day for the last 30 days, at
@@ -3848,6 +4116,104 @@ export default function AdminDashboardPage() {
             )}
             </>
           )}
+
+          {activeTab === "recordedClasses" && (<>
+            {/* Recorded Classes (owner, voice call 2026-12-10 ~12:55):
+                the owner adds a YouTube Unlisted link + title here;
+                approved students click the title on
+                /recorded-classes and YouTube opens. Only approved
+                students can enter that page (DB-enforced). */}
+            <div className="rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.recordedClasses.title")}</h3>
+              <p className="mt-1 text-sm text-slate-600">{t("admin.recordedClasses.desc")}</p>
+              {recordedClassesMissing && (
+                <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{t("admin.recordedClasses.tableMissing")}</p>
+              )}
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-recorded-class-title">{t("admin.recordedClasses.titleLabel")}</label>
+              <input
+                id="admin-recorded-class-title"
+                type="text"
+                value={recordedClassTitle}
+                onChange={(e) => setRecordedClassTitle(e.target.value)}
+                placeholder={t("admin.recordedClasses.titlePh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-recorded-class-url">{t("admin.recordedClasses.urlLabel")}</label>
+              <input
+                id="admin-recorded-class-url"
+                type="url"
+                value={recordedClassUrl}
+                onChange={(e) => setRecordedClassUrl(e.target.value)}
+                placeholder={t("admin.recordedClasses.urlPh")}
+                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+              />
+              {recordedClassesError && (
+                <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{recordedClassesError}</p>
+              )}
+              {recordedClassesSaved && (
+                <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{recordedClassesSaved}</p>
+              )}
+              <button type="button" disabled={recordedClassesBusy} onClick={addRecordedClass} className="mt-4 rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {recordedClassesBusy ? t("admin.recordedClasses.adding") : t("admin.recordedClasses.addButton")}
+              </button>
+            </div>
+
+            <h3 className="mt-8 text-base font-bold text-navy">{t("admin.recordedClasses.title")} ({recordedClasses.length})</h3>
+            {recordedClasses.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.recordedClasses.noClasses")}</p>
+            ) : (
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
+                {recordedClasses.map((c) => (
+                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div>
+                      <p className="font-semibold text-navy">{c.title}</p>
+                      <a href={c.youtube_url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-cyan-dark hover:underline">{c.youtube_url}</a>
+                    </div>
+                    <button type="button" disabled={deletingRecordedClassId === c.id} onClick={() => deleteRecordedClass(c)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                      {deletingRecordedClassId === c.id ? t("admin.common.deleting") : t("common.delete")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>)}
+
+          {activeTab === "socialLinks" && (<>
+            {/* Social media links (owner, voice call 2026-12-10
+                ~13:02): the owner adds every social profile link
+                here; the footer on the homepage (and every page)
+                shows the ones he set, and a visitor clicking one
+                goes straight to that profile. Empty = hidden. */}
+            <p className="text-sm text-slate-600">{t("admin.socialLinks.desc")}</p>
+            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.socialLinks.title")}</h3>
+              {SOCIAL_PLATFORMS.map((p) => (
+                <div key={p.id} className="mt-4">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-navy" htmlFor={`admin-social-${p.id}`}>
+                    <SocialIcon platform={p.id} className="h-5 w-5 text-navy" />
+                    {p.label}
+                  </label>
+                  <input
+                    id={`admin-social-${p.id}`}
+                    type="url"
+                    value={socialValues[p.id]}
+                    onChange={(e) => setSocialValues((v) => ({ ...v, [p.id]: e.target.value }))}
+                    placeholder={p.placeholder}
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  />
+                </div>
+              ))}
+              <button type="button" onClick={saveSocialLinks} disabled={socialBusy} className="mt-5 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                {socialBusy ? t("admin.socialLinks.saving") : t("admin.socialLinks.saveButton")}
+              </button>
+              {socialSeedMissing && (
+                <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{t("admin.socialLinks.seedMissing")}</p>
+              )}
+              {socialMessage && !socialSeedMissing && (
+                <p className={`mt-4 rounded-md px-3 py-2 text-sm font-medium ${socialMessage === t("admin.socialLinks.saved") ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{socialMessage}</p>
+              )}
+            </div>
+          </>)}
 
           {activeTab === "offlineAdmission" && (<>
             {/* Offline Admission (owner, voice call 2026-12-08 ~18:18):
@@ -4539,37 +4905,6 @@ export default function AdminDashboardPage() {
                 placeholder={t("admin.studentPhotos.namePh")}
                 className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
               />
-              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.studentPhotos.batchLabel")}</label>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500" htmlFor="admin-student-photo-batch-from">{t("admin.studentPhotos.batchFromLabel")}</label>
-                  <select
-                    id="admin-student-photo-batch-from"
-                    value={studentPhotoBatchFrom}
-                    onChange={(e) => setStudentPhotoBatchFrom(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
-                  >
-                    <option value="">{t("admin.studentPhotos.batchSelectMonth")}</option>
-                    {BATCH_MONTHS.map((m, i) => (
-                      <option key={m} value={String(i)}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-500" htmlFor="admin-student-photo-batch-to">{t("admin.studentPhotos.batchToLabel")}</label>
-                  <select
-                    id="admin-student-photo-batch-to"
-                    value={studentPhotoBatchTo}
-                    onChange={(e) => setStudentPhotoBatchTo(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
-                  >
-                    <option value="">{t("admin.studentPhotos.batchSelectMonth")}</option>
-                    {BATCH_MONTHS.map((m, i) => (
-                      <option key={m} value={String(i)}>{m}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
               <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.studentPhotos.fileLabel")}</label>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
@@ -4666,7 +5001,6 @@ export default function AdminDashboardPage() {
                       <img src={photo.image_data} alt={photo.name} className="aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />
                       <div>
                         <p className="font-semibold text-navy">{photo.name}</p>
-                        <p className="text-sm text-slate-600">{photo.batch} · {t("admin.common.uploaded")} {new Date(photo.created_at).toLocaleDateString("en-GB")}</p>
                       </div>
                     </div>
                     <button type="button" disabled={deletingStudentPhotoId === photo.id} onClick={() => deleteStudentPhoto(photo)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
@@ -5088,12 +5422,24 @@ export default function AdminDashboardPage() {
                   {viewScripts.map((s) => (
                     <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                       <div>
-                        <p className="font-semibold text-navy">{s.title}</p>
+                        <p className="font-semibold text-navy">
+                          {s.title}
+                          {s.is_free === true ? (
+                            <span className="ml-2 inline-block rounded-full bg-green-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-green-800">{t("admin.scripts.freeBadge")}</span>
+                          ) : (
+                            <span className="ml-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-amber-800">{t("admin.scripts.paidBadge")}</span>
+                          )}
+                        </p>
                         <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
                       </div>
-                      <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                        {deletingId === s.id ? t("admin.common.deleting") : t("common.delete")}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" disabled={togglingFreeId === s.id} onClick={() => toggleScriptFree(s.id, s.is_free !== true)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg disabled:opacity-50">
+                          {s.is_free === true ? t("admin.scripts.makePaid") : t("admin.scripts.makeFree")}
+                        </button>
+                        <button type="button" disabled={deletingId === s.id} onClick={() => deleteScript(s.id, s.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingId === s.id ? t("admin.common.deleting") : t("common.delete")}
+                        </button>
+                      </div>
                     </article>
                   ))}
                 </div>
