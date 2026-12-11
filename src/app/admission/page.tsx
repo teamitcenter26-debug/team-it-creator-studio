@@ -11,7 +11,10 @@ export const metadata: Metadata = {
   title: { absolute: "ভর্তি — Microstock Contributor Training | Team IT Center" },
   description:
     "Team IT Center-এর Microstock Contributor Training-এ ভর্তি চলছে — ১৬–৩০ ডিসেম্বর ২০২৬। জানুয়ারি ২০২৭ থেকে ১৬টি অনলাইন ক্লাস। ভর্তি ফি এককালীন ৳৩,০০০।",
-  keywords: ["অনলাইন ভর্তি", "online admission", "Microstock Contributor Training", "মাইক্রোস্টক", "Adobe Stock", "Shutterstock", "Dreamstime", "Team IT Center", "টিম আইটি সেন্টার", "stock contributor course", "freelancing training", "ফ্রিল্যান্সিং প্রশিক্ষণ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ"],
+  keywords: ["অনলাইন ভর্তি", "online admission", "Microstock Contributor Training", "মাইক্রোস্টক", "Adobe Stock", "Shutterstock", "Dreamstime", "Team IT Center", "টিম আইটি সেন্টার", "stock contributor course", "freelancing training", "ফ্রিল্যান্সিং প্রশিক্ষণ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's tags that
+  // match this course (contributor training + digital skills). Meta only.
+  "Team IT Center Bangladesh", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh", "Metadata Generator"],
   alternates: { canonical: "/admission" },
   openGraph: {
     url: "/admission",
