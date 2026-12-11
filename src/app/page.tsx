@@ -178,6 +178,37 @@ async function getHomepageVideoSrc(): Promise<string> {
   }
 }
 
+/** Notice board (owner, voice call 2026-12-11 ~19:38-19:42):
+ *  homepage section only — the owner gives a title + PDF from
+ *  the Admin panel; notices always show here, newest first,
+ *  public for everyone (no login); clicking one opens the PDF
+ *  (public notice-pdfs bucket) in a new tab. Returns [] when
+ *  Supabase is not configured, supabase-notice-board.sql has
+ *  not run yet, or the call fails — the section then shows its
+ *  "no notices yet" line and the page never errors. */
+async function getNotices(): Promise<{ id: string; title: string; url: string; created_at: string }[]> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from("notices")
+      .select("id, title, file_path, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error || !data) return [];
+    return (data as { id: string; title: string; file_path: string; created_at: string }[])
+      .filter((n) => typeof n.title === "string" && n.title.length > 0 && typeof n.file_path === "string" && n.file_path.length > 0)
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        created_at: n.created_at,
+        url: supabase.storage.from("notice-pdfs").getPublicUrl(n.file_path).data.publicUrl,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 export const metadata: Metadata = {
   // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
   // title so the global " | Team IT Creator Studio" template does not
@@ -278,6 +309,10 @@ export default async function HomePage() {
   // the owner uploaded from the Admin panel, or the bundled
   // default when none is set.
   const homepageVideoSrc = await getHomepageVideoSrc();
+  // Notice board (owner, 2026-12-11 ~19:38-19:42): always
+  // visible, newest first; empty until the owner adds the
+  // first notice (or before supabase-notice-board.sql runs).
+  const notices = await getNotices();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
@@ -547,6 +582,44 @@ export default async function HomePage() {
               </div>
             </>
           )}
+        </div>
+      </section>
+
+      {/* Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
+          homepage section only — no header link, no separate
+          page. The owner gives a title + PDF from the Admin
+          panel; notices always show here, newest first, public
+          for everyone; clicking a notice opens its PDF in a new
+          tab. With no notices yet the section stays and shows
+          the plain empty line. */}
+      <section className="home-stage bg-white" aria-labelledby="notice-board-title">
+        <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 id="notice-board-title" className="home-step home-step-1 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="home.noticeTitle" /></h2>
+            <p className="home-step home-step-2 mt-3 text-base text-slate-600"><T k="home.noticeDesc" /></p>
+          </div>
+          <div className="home-step home-step-3 mx-auto mt-10 max-w-3xl">
+            {notices.length === 0 ? (
+              <p className="rounded-2xl border border-slate-200 bg-bg px-6 py-8 text-center text-base text-slate-600"><T k="home.noticeEmpty" /></p>
+            ) : (
+              <ul className="space-y-3">
+                {notices.map((notice) => (
+                  <li key={notice.id}>
+                    <a
+                      href={notice.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-slate-200 bg-bg px-6 py-4 shadow-sm transition-colors hover:border-cyan"
+                    >
+                      <span className="min-w-0 flex-1 text-base font-bold text-navy">{notice.title}</span>
+                      <span className="text-sm text-slate-500">{new Date(notice.created_at).toLocaleDateString("en-GB")}</span>
+                      <span className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white"><T k="home.noticeOpen" /></span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
 
