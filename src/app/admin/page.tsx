@@ -339,7 +339,7 @@ const ADMIN_TABS: { id: AdminSectionId; labelKey: string }[] = ADMIN_TAB_GROUPS.
 /** One admission sub-tab: Pending / Approved / Rejected inside the
  *  Admission tab. Opening the Admission tab always lands on Pending
  *  — the student info — not on all three lists stacked in full. */
-type AdmissionSubTab = "pending" | "approved" | "rejected";
+type AdmissionSubTab = "pending" | "approved" | "rejected" | "sentBack";
 
 /** Pill style for an admission sub-tab button. */
 function subTabClassName(active: boolean) {
@@ -395,7 +395,10 @@ type AdmissionApplication = {
   sender_number: string;
   trx_id: string;
   confirmed: boolean;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "sent_back";
+  /** Send Back note (owner, 2026-12-11): what the mistake is,
+   *  shown to the student. Null unless sent back with a note. */
+  correction_note: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   created_at: string;
@@ -416,6 +419,62 @@ type RecordedClassRecord = {
   created_at: string;
 };
 
+/** Send Back box (owner, voice call 2026-12-11 ~17:53): on a
+ *  pending card, beside Approve/Reject. Clicking Send Back opens
+ *  an optional note field ("what is the mistake?") — the note is
+ *  shown to the student, who edits the same application and
+ *  submits again. */
+function SendBackBox({
+  busy,
+  onSendBack,
+}: {
+  busy: boolean;
+  onSendBack: (note: string) => void;
+}) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  if (!open) {
+    return (
+      <button type="button" disabled={busy} onClick={() => setOpen(true)} className="rounded-lg border border-orange-400 bg-orange-50 px-5 py-2 text-sm font-semibold text-orange-800 hover:bg-orange-100 disabled:opacity-50">
+        {t("admin.common.sendBack")}
+      </button>
+    );
+  }
+  return (
+    <div className="w-full rounded-xl border border-orange-300 bg-orange-50 p-4">
+      <label className="block text-sm font-semibold text-navy">{t("admin.common.sendBackNoteLabel")}</label>
+      <textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder={t("admin.common.sendBackNotePlaceholder")}
+        rows={2}
+        className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy"
+      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} onClick={() => onSendBack(note.trim())} className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50">
+          {busy ? t("admin.common.saving") : t("admin.common.sendBackConfirm")}
+        </button>
+        <button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+          {t("admin.common.cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Correction note line on a sent-back card — what the owner
+ *  wrote to the student. */
+function CorrectionNoteLine({ note }: { note: string | null }) {
+  const { t } = useLanguage();
+  if (!note) return null;
+  return (
+    <p className="mt-3 rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-900">
+      <span className="font-semibold">{t("admin.common.correctionNote")}:</span> {note}
+    </p>
+  );
+}
+
 /** One admission application card — the same fields in every list.
  *  The Approve/Reject buttons render only while the application is
  *  still pending; approved/rejected cards show no buttons. */
@@ -423,6 +482,7 @@ function AdmissionApplicationCard({
   a,
   reviewingId,
   onReview,
+  onSendBack,
   onPrint,
   onDownloadPdf,
   pdfBusyId,
@@ -430,6 +490,7 @@ function AdmissionApplicationCard({
   a: AdmissionApplication;
   reviewingId: string | null;
   onReview: (id: string, status: "approved" | "rejected") => void;
+  onSendBack: (id: string, note: string) => void;
   onPrint: (a: AdmissionApplication) => void;
   onDownloadPdf: (a: AdmissionApplication) => void;
   pdfBusyId: string | null;
@@ -442,8 +503,8 @@ function AdmissionApplicationCard({
           <p className="font-semibold text-navy">{a.name}</p>
           <p className="mt-1 text-sm text-slate-600">{t("admin.common.submitted")} {new Date(a.submitted_at).toLocaleString("en-GB")}</p>
         </div>
-        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800"}`}>
-          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : t("admin.common.pending")}
+        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : a.status === "sent_back" ? "bg-orange-100 text-orange-800" : "bg-yellow-100 text-yellow-800"}`}>
+          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : a.status === "sent_back" ? t("admin.common.sentBack") : t("admin.common.pending")}
         </span>
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -460,6 +521,7 @@ function AdmissionApplicationCard({
       {a.reviewed_at && (
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
+      {a.status === "sent_back" && <CorrectionNoteLine note={a.correction_note} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {t("admin.common.print")}
@@ -475,6 +537,7 @@ function AdmissionApplicationCard({
             <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
               {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
             </button>
+            <SendBackBox busy={reviewingId === a.id} onSendBack={(note) => onSendBack(a.id, note)} />
           </>
         )}
       </div>
@@ -507,7 +570,10 @@ type OfflineAdmissionApplication = {
    *  present. Shown on the card + print sheet page 3. */
   guardian_signature_data: string | null;
   declaration: boolean;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "sent_back";
+  /** Send Back note (owner, 2026-12-11): what the mistake is,
+   *  shown to the student. Null unless sent back with a note. */
+  correction_note: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   created_at: string;
@@ -547,6 +613,7 @@ function OfflineAdmissionApplicationCard({
   a,
   reviewingId,
   onReview,
+  onSendBack,
   onPrint,
   onDownloadPdf,
   pdfBusyId,
@@ -555,6 +622,7 @@ function OfflineAdmissionApplicationCard({
   a: OfflineAdmissionApplication;
   reviewingId: string | null;
   onReview: (id: string, status: "approved" | "rejected") => void;
+  onSendBack: (id: string, note: string) => void;
   onPrint: (a: OfflineAdmissionApplication) => void;
   onDownloadPdf: (a: OfflineAdmissionApplication) => void;
   pdfBusyId: string | null;
@@ -584,8 +652,8 @@ function OfflineAdmissionApplicationCard({
             <p className="mt-1 text-sm text-slate-600">{t("admin.offlineAdmission.applicationDate")}: {a.application_date}</p>
           </div>
         </div>
-        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : "bg-yellow-100 text-yellow-800"}`}>
-          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : t("admin.common.pending")}
+        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${a.status === "approved" ? "bg-green-100 text-green-800" : a.status === "rejected" ? "bg-red-100 text-red-800" : a.status === "sent_back" ? "bg-orange-100 text-orange-800" : "bg-yellow-100 text-yellow-800"}`}>
+          {a.status === "approved" ? t("admin.common.approved") : a.status === "rejected" ? t("admin.common.rejected") : a.status === "sent_back" ? t("admin.common.sentBack") : t("admin.common.pending")}
         </span>
       </div>
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
@@ -703,6 +771,7 @@ function OfflineAdmissionApplicationCard({
       {a.reviewed_at && (
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
+      {a.status === "sent_back" && <CorrectionNoteLine note={a.correction_note} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {t("admin.common.print")}
@@ -718,6 +787,7 @@ function OfflineAdmissionApplicationCard({
             <button type="button" disabled={reviewingId === a.id} onClick={() => onReview(a.id, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
               {reviewingId === a.id ? t("admin.common.saving") : t("admin.common.reject")}
             </button>
+            <SendBackBox busy={reviewingId === a.id} onSendBack={(note) => onSendBack(a.id, note)} />
           </>
         )}
       </div>
@@ -748,7 +818,9 @@ function AdmissionPrintSheet({ target }: { target: PrintTarget }) {
       ? t("admin.common.approved")
       : target.a.status === "rejected"
         ? t("admin.common.rejected")
-        : t("admin.common.pending");
+        : target.a.status === "sent_back"
+          ? t("admin.common.sentBack")
+          : t("admin.common.pending");
   const rows: { label: string; value: string }[] = [];
   if (target.kind === "offline") {
     const a = target.a;
@@ -1014,10 +1086,12 @@ export default function AdminDashboardPage() {
   const pendingApplicationList = applications.filter((a) => a.status === "pending");
   const approvedApplicationList = applications.filter((a) => a.status === "approved");
   const rejectedApplicationList = applications.filter((a) => a.status === "rejected");
+  const sentBackApplicationList = applications.filter((a) => a.status === "sent_back");
   const pendingOfflineApplications = offlineApplications.filter((a) => a.status === "pending").length;
   const pendingOfflineApplicationList = offlineApplications.filter((a) => a.status === "pending");
   const approvedOfflineApplicationList = offlineApplications.filter((a) => a.status === "approved");
   const rejectedOfflineApplicationList = offlineApplications.filter((a) => a.status === "rejected");
+  const sentBackOfflineApplicationList = offlineApplications.filter((a) => a.status === "sent_back");
   // Paid classes (public.paid_classes / paid_class_videos /
   // class_payments, owner 2026-12-06) — the owner creates classes,
   // sets and changes their prices, adds videos (file upload or
@@ -1543,9 +1617,22 @@ export default function AdminDashboardPage() {
   const fetchOnlineApplications = async (client: NonNullable<ReturnType<typeof getSupabase>>) => {
     const first = await client
       .from("admission_applications")
-      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, student_user_id, status, submitted_at, reviewed_at, created_at")
+      .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, student_user_id, status, correction_note, submitted_at, reviewed_at, created_at")
       .order("submitted_at", { ascending: false });
     if (!first.error && first.data) return { data: first.data as AdmissionApplication[], error: null as { message: string } | null };
+    if (first.error && /correction_note/i.test(first.error.message)) {
+      // Send Back SQL not run yet — list works, note shows as null.
+      const retry = await client
+        .from("admission_applications")
+        .select("id, google_response_id, name, mobile, email, district, device, payment_method, sender_number, trx_id, confirmed, student_user_id, status, submitted_at, reviewed_at, created_at")
+        .order("submitted_at", { ascending: false });
+      if (!retry.error && retry.data) {
+        return {
+          data: (retry.data as Omit<AdmissionApplication, "correction_note">[]).map((r) => ({ ...r, correction_note: null })),
+          error: null as { message: string } | null,
+        };
+      }
+    }
     if (first.error && /student_user_id/i.test(first.error.message)) {
       const retry = await client
         .from("admission_applications")
@@ -1553,7 +1640,7 @@ export default function AdminDashboardPage() {
         .order("submitted_at", { ascending: false });
       if (!retry.error && retry.data) {
         return {
-          data: (retry.data as Omit<AdmissionApplication, "student_user_id">[]).map((r) => ({ ...r, student_user_id: null })),
+          data: (retry.data as Omit<AdmissionApplication, "student_user_id" | "correction_note">[]).map((r) => ({ ...r, student_user_id: null, correction_note: null })),
           error: null as { message: string } | null,
         };
       }
@@ -1566,7 +1653,7 @@ export default function AdminDashboardPage() {
     // signature.sql + supabase-offline-session.sql all run live).
     const first = await client
       .from("offline_admission_applications")
-      .select(`${OFFLINE_BASE_COLUMNS}, ${OFFLINE_OFFICE_COLUMNS}, ${OFFLINE_PAYMENT_COLUMNS}, ${OFFLINE_GUARDIAN_COLUMNS}, ${OFFLINE_SESSION_COLUMNS}`)
+      .select(`${OFFLINE_BASE_COLUMNS}, correction_note, ${OFFLINE_OFFICE_COLUMNS}, ${OFFLINE_PAYMENT_COLUMNS}, ${OFFLINE_GUARDIAN_COLUMNS}, ${OFFLINE_SESSION_COLUMNS}`)
       .order("submitted_at", { ascending: false });
     if (!first.error && first.data) return { data: first.data as OfflineAdmissionApplication[], error: null as { message: string } | null };
     if (first.error && !isMissingTableError(first.error.message)) {
@@ -1578,7 +1665,7 @@ export default function AdminDashboardPage() {
         .order("submitted_at", { ascending: false });
       if (!retry.error && retry.data) {
         return {
-          data: (retry.data as Omit<OfflineAdmissionApplication, "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
+          data: (retry.data as Omit<OfflineAdmissionApplication, "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year" | "correction_note">[]).map((r) => ({
             ...r,
             payment_method: null,
             payment_mobile: null,
@@ -1588,6 +1675,7 @@ export default function AdminDashboardPage() {
             session_from_month: null,
             session_to_month: null,
             session_year: null,
+            correction_note: null,
           })),
           error: null as { message: string } | null,
         };
@@ -1600,7 +1688,7 @@ export default function AdminDashboardPage() {
           .order("submitted_at", { ascending: false });
         if (!retry2.error && retry2.data) {
           return {
-            data: (retry2.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
+            data: (retry2.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "session_from_month" | "session_to_month" | "session_year" | "correction_note">[]).map((r) => ({
               ...r,
               office_serial_no: null,
               office_receiver_signature: null,
@@ -1613,6 +1701,7 @@ export default function AdminDashboardPage() {
               session_from_month: null,
               session_to_month: null,
               session_year: null,
+              correction_note: null,
             })),
             error: null as { message: string } | null,
           };
@@ -1627,7 +1716,7 @@ export default function AdminDashboardPage() {
             .order("submitted_at", { ascending: false });
           if (!retry3.error && retry3.data) {
             return {
-              data: (retry3.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "student_user_id" | "session_from_month" | "session_to_month" | "session_year">[]).map((r) => ({
+              data: (retry3.data as Omit<OfflineAdmissionApplication, "office_serial_no" | "office_receiver_signature" | "office_date" | "payment_method" | "payment_mobile" | "payment_trxid" | "payment_amount" | "guardian_signature_data" | "student_user_id" | "session_from_month" | "session_to_month" | "session_year" | "correction_note">[]).map((r) => ({
                 ...r,
                 office_serial_no: null,
                 office_receiver_signature: null,
@@ -1641,6 +1730,7 @@ export default function AdminDashboardPage() {
                 session_from_month: null,
                 session_to_month: null,
                 session_year: null,
+                correction_note: null,
               })),
               error: null as { message: string } | null,
             };
@@ -2085,6 +2175,57 @@ export default function AdminDashboardPage() {
     setOfflineReviewingId(null);
     if (updateError) {
       setOfflineApplicationsError(updateError.message);
+      return;
+    }
+    await loadOfflineApplicationsOnly();
+  };
+
+  /** Send one application back for correction (owner, voice call
+   *  2026-12-11 ~17:53): status sent_back + optional note the
+   *  student sees; the student edits the same application and
+   *  submits again (back to pending). Before
+   *  supabase-admission-send-back.sql runs, the update fails on
+   *  the missing column / old status constraint — show the
+   *  setup-needed message instead of the raw error. */
+  const sendBackApplication = async (id: string, note: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setApplicationsError("");
+    setReviewingId(id);
+    const { error: updateError } = await supabase
+      .from("admission_applications")
+      .update({ status: "sent_back", correction_note: note || null, reviewed_at: new Date().toISOString() })
+      .eq("id", id);
+    setReviewingId(null);
+    if (updateError) {
+      setApplicationsError(
+        /correction_note|sent_back|check constraint/i.test(updateError.message)
+          ? t("admin.common.sendBackSetupNeeded")
+          : updateError.message,
+      );
+      return;
+    }
+    await loadApplicationsOnly();
+  };
+
+  /** Send one offline application back for correction — same rule
+   *  as the online one above. */
+  const sendBackOfflineApplication = async (id: string, note: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setOfflineApplicationsError("");
+    setOfflineReviewingId(id);
+    const { error: updateError } = await supabase
+      .from("offline_admission_applications")
+      .update({ status: "sent_back", correction_note: note || null, reviewed_at: new Date().toISOString() })
+      .eq("id", id);
+    setOfflineReviewingId(null);
+    if (updateError) {
+      setOfflineApplicationsError(
+        /correction_note|sent_back|check constraint/i.test(updateError.message)
+          ? t("admin.common.sendBackSetupNeeded")
+          : updateError.message,
+      );
       return;
     }
     await loadOfflineApplicationsOnly();
@@ -4706,6 +4847,9 @@ export default function AdminDashboardPage() {
                   <button type="button" role="tab" aria-selected={admissionSubTab === "rejected"} onClick={() => setAdmissionSubTab("rejected")} className={subTabClassName(admissionSubTab === "rejected")}>
                     {t("admin.common.rejected")} ({rejectedApplicationList.length})
                   </button>
+                  <button type="button" role="tab" aria-selected={admissionSubTab === "sentBack"} onClick={() => setAdmissionSubTab("sentBack")} className={subTabClassName(admissionSubTab === "sentBack")}>
+                    {t("admin.common.sentBack")} ({sentBackApplicationList.length})
+                  </button>
                 </div>
                 {admissionSubTab === "pending" && (
                   pendingApplicationList.length === 0 ? (
@@ -4713,7 +4857,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4724,7 +4868,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4735,7 +4879,18 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                      ))}
+                    </div>
+                  )
+                )}
+                {admissionSubTab === "sentBack" && (
+                  sentBackApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.admission.noSentBack")}</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {sentBackApplicationList.map((a) => (
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4919,6 +5074,9 @@ export default function AdminDashboardPage() {
                   <button type="button" role="tab" aria-selected={offlineAdmissionSubTab === "rejected"} onClick={() => setOfflineAdmissionSubTab("rejected")} className={subTabClassName(offlineAdmissionSubTab === "rejected")}>
                     {t("admin.common.rejected")} ({rejectedOfflineApplicationList.length})
                   </button>
+                  <button type="button" role="tab" aria-selected={offlineAdmissionSubTab === "sentBack"} onClick={() => setOfflineAdmissionSubTab("sentBack")} className={subTabClassName(offlineAdmissionSubTab === "sentBack")}>
+                    {t("admin.common.sentBack")} ({sentBackOfflineApplicationList.length})
+                  </button>
                 </div>
                 {offlineAdmissionSubTab === "pending" && (
                   pendingOfflineApplicationList.length === 0 ? (
@@ -4926,7 +5084,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4937,7 +5095,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
@@ -4948,7 +5106,18 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                      ))}
+                    </div>
+                  )
+                )}
+                {offlineAdmissionSubTab === "sentBack" && (
+                  sentBackOfflineApplicationList.length === 0 ? (
+                    <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.offlineAdmission.noSentBack")}</p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {sentBackOfflineApplicationList.map((a) => (
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
                       ))}
                     </div>
                   )
