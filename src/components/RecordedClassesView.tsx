@@ -156,7 +156,10 @@ export default function RecordedClassesView() {
               {classes.map((c) => (
                 <li key={c.id} className="rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-cyan">
                   <a
-                    href={c.youtube_url}
+                    href={
+                      // Only https links are clickable (audit 2026-12-11).
+                      /^https:\/\//i.test(c.youtube_url) ? c.youtube_url : "#"
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between gap-3 px-5 py-4"

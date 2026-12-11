@@ -102,6 +102,22 @@ export default function OfflineStudentLoginSetup() {
         return;
       }
       userId = signUpData.user.id;
+      // Security fix 2026-12-11: the link RPC now requires the
+      // caller to be signed in as this email (knowing email+mobile
+      // alone no longer claims the account). Email confirmation is
+      // off, so signUp normally returns a session; if it did not,
+      // sign in with the password just chosen.
+      if (!signUpData.session) {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (signInError) {
+          setBusy(false);
+          setError(t("admission.formAccountFailed"));
+          return;
+        }
+      }
     }
     // 3. Link the approved application to the account (the RPC
     //    re-checks everything before writing).

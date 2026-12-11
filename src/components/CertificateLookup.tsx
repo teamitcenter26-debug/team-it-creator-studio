@@ -84,6 +84,42 @@ type SignResult =
 
 type LookupRow = { file_path?: string; file_name?: string | null } | null | undefined;
 
+/** Security fix 2026-12-11 (audit H1): the private card buckets
+ *  used to be listable by anyone signed out, because signing a
+ *  download link needed a SELECT policy on the whole bucket. The
+ *  certificate-download Edge Function now verifies registration +
+ *  mobile server-side (service role) and returns the signed URL,
+ *  so the bucket policies can be dropped
+ *  (supabase-security-fixes-2026-12-11.sql section 12).
+ *  Returns the found file, "not_found" when the function answered
+ *  definitively, or null when the function is not deployed yet /
+ *  unreachable — the caller then falls back to the old lookup RPC
+ *  + sign path, so downloads keep working before go-live. */
+async function viaEdgeFunction(
+  supabase: NonNullable<ReturnType<typeof getSupabase>>,
+  kind: "certificate" | "id_card" | "registration_card",
+  reg: string,
+  mobile: string,
+): Promise<FoundFile | "not_found" | null> {
+  try {
+    const { data, error } = await supabase.functions.invoke("certificate-download", {
+      body: { kind, reg, mobile },
+    });
+    if (error) return null;
+    const res = data as
+      | { ok?: boolean; found?: boolean; fileName?: string; downloadUrl?: string }
+      | null;
+    if (!res?.ok) return null;
+    if (!res.found) return "not_found";
+    if (res.downloadUrl) {
+      return { fileName: res.fileName || "download.pdf", downloadUrl: res.downloadUrl };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function LookupBox({
   kind,
 }: {
@@ -163,6 +199,23 @@ function LookupBox({
     supabase: NonNullable<ReturnType<typeof getSupabase>>,
   ) => {
     setBusy(true);
+    // Edge Function first (security fix 2026-12-11): if it answers
+    // for both cards, no lookup RPC / direct signing is needed.
+    const [edgeId, edgeReg] = await Promise.all([
+      viaEdgeFunction(supabase, "id_card", reg, mobile),
+      viaEdgeFunction(supabase, "registration_card", reg, mobile),
+    ]);
+    if (edgeId !== null && edgeReg !== null) {
+      setBusy(false);
+      const idFile = edgeId === "not_found" ? null : edgeId;
+      const regFile = edgeReg === "not_found" ? null : edgeReg;
+      if (!idFile && !regFile) {
+        setError(t("cert.idCardRegCardNotFound"));
+        return;
+      }
+      setFoundPair({ idCard: idFile, regCard: regFile });
+      return;
+    }
     const { data: idData, error: idError } = await supabase.rpc(
       "lookup_id_card",
       { p_reg: reg, p_mobile: mobile },
@@ -259,6 +312,19 @@ function LookupBox({
       return;
     }
     setBusy(true);
+    // Edge Function first (security fix 2026-12-11); fall back to
+    // the lookup RPC + sign path until it is deployed.
+    const edge = await viaEdgeFunction(supabase, "certificate", reg, mobile);
+    if (edge === "not_found") {
+      setBusy(false);
+      setError(t("cert.notFound"));
+      return;
+    }
+    if (edge) {
+      setBusy(false);
+      setFound(edge);
+      return;
+    }
     const { data, error: rpcError } = await supabase.rpc(
       "lookup_certificate",
       { p_reg: reg, p_mobile: mobile },
