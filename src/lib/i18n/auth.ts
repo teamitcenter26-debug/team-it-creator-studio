@@ -370,8 +370,8 @@ export const auth: Dict = {
   "cert.eyebrow": { en: "Certificate", bn: "সার্টিফিকেট" },
   "cert.title": { en: "Download your certificate", bn: "আপনার সার্টিফিকেট ডাউনলোড করুন" },
   "cert.desc": {
-    en: "Enter the registration number and mobile number the owner gave you — in the certificate box for your certificate, or in the ID card box for your ID card and student registration card together in one click — and your files will download.",
-    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো সার্টিফিকেটের ঘরে দিন সার্টিফিকেটের জন্য, অথবা আইডি কার্ডের ঘরে দিন আইডি কার্ড ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড এক ক্লিকেই একসাথে পেতে — আপনার ফাইল ডাউনলোড হবে।",
+    en: "Enter the registration number and mobile number the owner gave you — in the certificate box for your certificate, or in the ID card box to find your ID card and student registration card — and download your files with their buttons.",
+    bn: "মালিক আপনাকে যে রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর দিয়েছেন সেগুলো সার্টিফিকেটের ঘরে দিন সার্টিফিকেটের জন্য, অথবা আইডি কার্ডের ঘরে দিন আইডি কার্ড ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড খুঁজে পেতে — তারপর নিজ নিজ বোতাম দিয়ে ফাইল ডাউনলোড করুন।",
   },
   "cert.note": {
     en: "Your registration number is on the certificate notice from Team IT Center. If the number does not work, contact the centre.",
@@ -411,10 +411,11 @@ export const auth: Dict = {
   // ---- Certificate + ID card split (owner, 2026-12-08): two fully
   // separate lookup boxes on /certificate, one per file ----
   "cert.boxTitle": { en: "Certificate", bn: "সার্টিফিকেট" },
-  // ---- ID card box is a COMBINED download (owner, voice call
-  // 2026-12-10 ~18:54): one registration number + mobile number,
-  // one click, and the ID card AND the student registration card
-  // download together. The certificate box stays separate. ----
+  // ---- ID card box finds BOTH cards in one search (owner,
+  // 2026-12-10 ~18:54); SEPARATE download buttons, one per card
+  // (owner permission 2026-12-11 ~15:28 — the old single
+  // combined button lost one download on his machine). The
+  // certificate box stays separate. ----
   "cert.idCardBoxTitle": { en: "ID Card & Registration Card", bn: "আইডি কার্ড ও রেজিস্ট্রেশন কার্ড" },
   "cert.idCardFindButton": { en: "Find my ID card & registration card", bn: "আমার আইডি কার্ড ও রেজিস্ট্রেশন কার্ড খুঁজুন" },
   "cert.idCardSetupError": {
@@ -434,20 +435,20 @@ export const auth: Dict = {
     en: "Your ID card is ready to download. The link expires in 5 minutes.",
     bn: "আপনার আইডি কার্ড ডাউনলোডের জন্য প্রস্তুত। লিংকটি 5 মিনিট পর মেয়াদ শেষ হবে।",
   },
-  // ---- Combined ID card + registration card download (owner,
-  // 2026-12-10 ~18:54): both files in one click; if only one
-  // exists, only that one downloads and the page says which one
-  // is missing. ----
+  // ---- Paired ID card + registration card lookup (owner,
+  // 2026-12-10 ~18:54): one search finds both files, each
+  // downloads from its own button (separate buttons, owner
+  // permission 2026-12-11 ~15:28); if only one exists, only
+  // that one downloads and the page says which one is missing. ----
   "cert.idCardRegCardNotFound": {
     en: "No ID card or registration card found for this registration number. Check the number and try again.",
     bn: "এই রেজিস্ট্রেশন নম্বরে কোনো আইডি কার্ড বা রেজিস্ট্রেশন কার্ড পাওয়া যায়নি। নম্বরটি যাচাই করে আবার চেষ্টা করুন।",
   },
   "cert.idCardRegCardFoundTitle": { en: "ID card & registration card found ✓", bn: "আইডি কার্ড ও রেজিস্ট্রেশন কার্ড পাওয়া গেছে ✓" },
   "cert.idCardRegCardFoundDesc": {
-    en: "Both files are ready to download together in one click. The links expire in 5 minutes.",
-    bn: "দুটো ফাইলই এক ক্লিকে একসাথে ডাউনলোডের জন্য প্রস্তুত। লিংক 5 মিনিট পর মেয়াদ শেষ হবে।",
+    en: "Both files are ready. Download each one with its own button below. The links expire in 5 minutes.",
+    bn: "দুটো ফাইলই প্রস্তুত। নিচের নিজ নিজ বোতাম দিয়ে প্রতিটা ডাউনলোড করুন। লিংক 5 মিনিট পর মেয়াদ শেষ হবে।",
   },
-  "cert.idCardRegCardDownloadButton": { en: "Download ID card + registration card ↓", bn: "আইডি কার্ড + রেজিস্ট্রেশন কার্ড ডাউনলোড করুন ↓" },
   "cert.regCardFoundTitle": { en: "Registration card found ✓", bn: "রেজিস্ট্রেশন কার্ড পাওয়া গেছে ✓" },
   "cert.regCardFoundDesc": {
     en: "Your registration card is ready to download. The link expires in 5 minutes.",
@@ -456,6 +457,35 @@ export const auth: Dict = {
   "cert.regCardDownloadButton": { en: "Download registration card (PDF) ↓", bn: "রেজিস্ট্রেশন কার্ড (PDF) ডাউনলোড করুন ↓" },
   "cert.regCardMissingNote": { en: "Registration card not uploaded yet.", bn: "রেজিস্ট্রেশন কার্ড এখনো আপলোড হয়নি।" },
   "cert.idCardMissingNote": { en: "ID card not uploaded yet.", bn: "আইডি কার্ড এখনো আপলোড হয়নি।" },
+  // ---- Download-link hardening (owner report 2026-12-10 ~21:10):
+  // signing a link can fail even when the file was found — the
+  // message must now say WHICH card failed and WHY ({reason} is
+  // the real storage error), never just "please try again". One
+  // card's link failure must never hide the other card's link. ----
+  "cert.linkFailedDetail": {
+    en: "Your certificate was found, but its download link could not be created ({reason}). Please tell the centre.",
+    bn: "আপনার সার্টিফিকেট পাওয়া গেছে, কিন্তু ডাউনলোড লিংক তৈরি করা যায়নি ({reason})। অনুগ্রহ করে সেন্টারে জানান।",
+  },
+  "cert.idCardLinkFailedDetail": {
+    en: "Your ID card was found, but its download link could not be created ({reason}). Please tell the centre.",
+    bn: "আপনার আইডি কার্ড পাওয়া গেছে, কিন্তু ডাউনলোড লিংক তৈরি করা যায়নি ({reason})। অনুগ্রহ করে সেন্টারে জানান।",
+  },
+  "cert.regCardLinkFailedDetail": {
+    en: "Your registration card was found, but its download link could not be created ({reason}). Please tell the centre.",
+    bn: "আপনার রেজিস্ট্রেশন কার্ড পাওয়া গেছে, কিন্তু ডাউনলোড লিংক তৈরি করা যায়নি ({reason})। অনুগ্রহ করে সেন্টারে জানান।",
+  },
+  "cert.bothLinksFailed": {
+    en: "Both files were found, but neither download link could be created ({reason}). Please tell the centre and try again.",
+    bn: "দুটো ফাইলই পাওয়া গেছে, কিন্তু কোনো ডাউনলোড লিংকই তৈরি করা যায়নি ({reason})। অনুগ্রহ করে সেন্টারে জানিয়ে আবার চেষ্টা করুন।",
+  },
+  "cert.partialIdCardLinkWarning": {
+    en: "The ID card link could not be created ({reason}) — the registration card below still downloads.",
+    bn: "আইডি কার্ডের লিংক তৈরি করা যায়নি ({reason}) — নিচের রেজিস্ট্রেশন কার্ডটি তবু ডাউনলোড হবে।",
+  },
+  "cert.partialRegCardLinkWarning": {
+    en: "The registration card link could not be created ({reason}) — the ID card below still downloads.",
+    bn: "রেজিস্ট্রেশন কার্ডের লিংক তৈরি করা যায়নি ({reason}) — নিচের আইডি কার্ডটি তবু ডাউনলোড হবে।",
+  },
 
   // ---- Admission (pages were already in Bengali; en is the English
   // version so the toggle shows English in English mode) ----

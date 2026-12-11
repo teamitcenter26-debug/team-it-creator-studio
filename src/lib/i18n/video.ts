@@ -421,6 +421,14 @@ export const video: Dict = {
     bn: "FPS মাপা যায়নি (নির্বাচিত {selected} FPS)",
   },
   "video.measuredFrames": { en: "frames {got} / {expected}{diff}", bn: "ফ্রেম {got} / {expected}{diff}" },
+  "video.schedulerStats": {
+    en: "Draw: median {median} ms, max {max} ms, wall {wall} s, slow {slow}/{total} frames",
+    bn: "আঁকা: মাঝামাঝি {median} মি.সে., সর্বোচ্চ {max} মি.সে., মোট সময় {wall} সেকেন্ড, ধীর {slow}/{total} ফ্রেম",
+  },
+  "video.errEncoderFailed": {
+    en: "Video encoder error: {detail} — no file was saved. Try 1080p / 30 FPS.",
+    bn: "ভিডিও এনকোডার ত্রুটি: {detail} — কোনো ফাইল সংরক্ষিত হয়নি। 1080p / 30 FPS চেষ্টা করুন।",
+  },
   "video.retryUsed": { en: "Retry used", bn: "পুনরায় চেষ্টা ব্যবহৃত হয়েছে" },
   "video.retry": { en: "Retry", bn: "আবার চেষ্টা করুন" },
   "video.retryAt": { en: "Retry at {tier} ↓", bn: "{tier}-তে আবার চেষ্টা করুন ↓" },
