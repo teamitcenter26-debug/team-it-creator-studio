@@ -86,7 +86,18 @@ export async function getSocialLinks(supabase: SupabaseClient): Promise<SocialLi
         SOCIAL_PLATFORMS.map((p) => p.key),
       );
     if (error || !data) return { values: empty, set: [], seeded: false };
-    const byKey = new Map(data.map((row) => [row.key as string, String(row.value ?? "").trim()]));
+    // Only https links are ever shown — a javascript:/data: value
+    // in app_config must never become a clickable href.
+    const httpsOnly = (v: string) => {
+      try {
+        return new URL(v).protocol === "https:" ? v : "";
+      } catch {
+        return "";
+      }
+    };
+    const byKey = new Map(
+      data.map((row) => [row.key as string, httpsOnly(String(row.value ?? "").trim())]),
+    );
     const values = { ...empty };
     let present = 0;
     for (const p of SOCIAL_PLATFORMS) {
