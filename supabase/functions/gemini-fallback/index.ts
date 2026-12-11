@@ -100,6 +100,8 @@ const UPSTREAM_TIMEOUT_MS = 120_000;
 // Origins allowed to call this function from a browser. The site
 // (Vercel) and the future custom domain, plus local development.
 const ALLOWED_ORIGINS = new Set([
+  "https://teamitcenter.com",
+  "https://www.teamitcenter.com",
   "https://team-it-creator-studio.vercel.app",
   "https://creator.teamitcenter.org",
   "http://localhost:3000",
@@ -193,10 +195,10 @@ async function callGemini(
     let res: Response;
     try {
       res = await fetch(
-        `${GEMINI_API_URL}/${m}:generateContent?key=${encodeURIComponent(key)}`,
+        `${GEMINI_API_URL}/${m}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
           body: JSON.stringify({
             contents: [{ parts }],
             generationConfig: { temperature: 0.7, maxOutputTokens: 1200 },
@@ -357,24 +359,49 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .maybeSingle();
   const parsedCap = parseInt(String((capRow as { value?: unknown } | null)?.value ?? "").trim(), 10);
   const cap = Number.isFinite(parsedCap) && parsedCap >= 0 ? parsedCap : FALLBACK_CAP_DEFAULT;
-  const { count, error: countError } = await serviceClient
-    .from("gemini_fallback_usage")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", monthStartIso());
-  if (countError || typeof count !== "number") {
-    console.error("gemini-fallback: usage count failed", countError?.message ?? "no count");
-    return fail(origin, 503, "upstream_error", "The fallback usage log is not set up yet — run supabase-gemini-fallback.sql.");
+  // Atomic reservation (security fix 2026-12-11): one RPC locks,
+  // checks the monthly cap AND a per-user sub-cap, and inserts the
+  // usage row BEFORE Google is called — parallel bursts can no
+  // longer slip past the cap, and one user cannot burn the whole
+  // budget. Until supabase-security-fixes-2026-12-11.sql runs, the
+  // RPC is missing and we fall back to the old counting.
+  const PER_USER_MONTHLY_CAP = 100;
+  let reservationId: string | null = null;
+  const reserve = await serviceClient.rpc("reserve_gemini_fallback", {
+    p_user_id: user.id,
+    p_model: model,
+    p_cap: cap,
+    p_user_cap: PER_USER_MONTHLY_CAP,
+  });
+  if (!reserve.error) {
+    if (!reserve.data) {
+      return fail(
+        origin,
+        429,
+        "cap_exceeded",
+        `The monthly fallback budget (${cap} calls, max ${PER_USER_MONTHLY_CAP} per user) is used up. Ask the owner to raise it in the Admin panel.`,
+      );
+    }
+    reservationId = String(reserve.data);
+  } else {
+    const { count, error: countError } = await serviceClient
+      .from("gemini_fallback_usage")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", monthStartIso());
+    if (countError || typeof count !== "number") {
+      console.error("gemini-fallback: usage count failed", countError?.message ?? "no count");
+      return fail(origin, 503, "upstream_error", "The fallback usage log is not set up yet — run supabase-gemini-fallback.sql.");
+    }
+    if (count >= cap) {
+      return fail(
+        origin,
+        429,
+        "cap_exceeded",
+        `The monthly fallback budget (${cap} calls) is used up. Ask the owner to raise it in the Admin panel.`,
+      );
+    }
+    console.log(`gemini-fallback user=${user.id} model=${model} used_this_month=${count}/${cap} (pre-reservation counting)`);
   }
-  if (count >= cap) {
-    return fail(
-      origin,
-      429,
-      "cap_exceeded",
-      `The monthly fallback budget (${cap} calls) is used up. Ask the owner to raise it in the Admin panel.`,
-    );
-  }
-
-  console.log(`gemini-fallback user=${user.id} model=${model} used_this_month=${count}/${cap}`);
 
   // 6. Call Google with the admin key, then log the attempt
   //    (success or failure) so the owner can see the spend. A
@@ -382,14 +409,30 @@ Deno.serve(async (req: Request): Promise<Response> => {
   //    spend already happened, and failing the response would only
   //    punish the contributor twice.
   const result = await callGemini(adminKey, model, instruction, image);
-  const { error: logError } = await serviceClient.from("gemini_fallback_usage").insert({
-    user_id: user.id,
-    model: result.ok ? result.model : model,
-    success: result.ok,
-    error_code: result.ok ? null : result.error,
-  });
-  if (logError) {
-    console.error("gemini-fallback: usage log insert failed", logError.message);
+  if (reservationId) {
+    // The reservation row already counts against the budget; just
+    // stamp the outcome on it.
+    const { error: logError } = await serviceClient
+      .from("gemini_fallback_usage")
+      .update({
+        model: result.ok ? result.model : model,
+        success: result.ok,
+        error_code: result.ok ? null : result.error,
+      })
+      .eq("id", reservationId);
+    if (logError) {
+      console.error("gemini-fallback: usage log update failed", logError.message);
+    }
+  } else {
+    const { error: logError } = await serviceClient.from("gemini_fallback_usage").insert({
+      user_id: user.id,
+      model: result.ok ? result.model : model,
+      success: result.ok,
+      error_code: result.ok ? null : result.error,
+    });
+    if (logError) {
+      console.error("gemini-fallback: usage log insert failed", logError.message);
+    }
   }
 
   if (!result.ok) {
