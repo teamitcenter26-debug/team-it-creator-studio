@@ -28,15 +28,18 @@ export const metadata: Metadata = {
   // title. Absolute so the global template does not append anything.
   title: { absolute: "Team IT Creator Studio — Video, Image, Metadata & Vector Tools for Creators" },
   description: "Team IT Creator Studio — a product of Team IT Center. Video Studio, Image Upscaler, Metadata Generator, IP Risk Checker, Script Collection and Metadata Remover.",
-  keywords: ["Team IT Creator Studio", "টিম আইটি ক্রিয়েটর স্টুডিও", "Team IT Center", "টিম আইটি সেন্টার", "video studio", "image upscaler", "metadata generator", "IP risk checker", "script collection", "metadata remover", "prompt engineering", "event calendar", "creator blog", "Adobe Stock", "Shutterstock", "Dreamstime", "creator tools Bangladesh"],
+  keywords: ["Team IT Creator Studio", "টিম আইটি ক্রিয়েটর স্টুডিও", "Team IT Center", "টিম আইটি সেন্টার", "video studio", "image upscaler", "metadata generator", "IP risk checker", "script collection", "metadata remover", "prompt engineering", "event calendar", "creator blog", "Adobe Stock", "Shutterstock", "Dreamstime", "creator tools Bangladesh",
+  // Hidden-keyword SEO (owner, voice call 2026-12-10 ~20:47 — "গুপন SEO"):
+  // his article's SEO tags relevant to the Studio tools hub. Meta only.
+  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh"],
   alternates: { canonical: "/creator-studio" },
   openGraph: { url: "/creator-studio", type: "website", siteName: "Team IT Creator Studio", title: "Team IT Creator Studio — A product of Team IT Center", description: "Video Studio, Image Upscaler, Metadata Generator with CSV export, IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — creator tools for stock contributors and designers.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] },
   twitter: { card: "summary_large_image", title: "Team IT Creator Studio — A product of Team IT Center", description: "Video Studio, Image Upscaler, Metadata Generator with CSV export, IP Risk Checker, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — creator tools for stock contributors and designers.", images: ["/og-image.jpg"] },
 };
 
 // Brand-name SEO (owner 2026-12-08 ~20:46): Organization structured
-// data naming the Studio as a product of Team IT Center. No invented
-// sameAs links — no social profiles have been supplied.
+// data naming the Studio as a product of Team IT Center. sameAs
+// social profiles supplied + confirmed by the owner 2026-12-11.
 const studioJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
@@ -44,10 +47,19 @@ const studioJsonLd = {
   url: `${SITE_URL}/creator-studio`,
   logo: `${SITE_URL}/team-it-centre-logo.jpg`,
   description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, IP Risk Checker, Prompt Engineering, Event Calendar and Creator Blog.",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's SEO tags
+  // relevant to the Studio, as the schema.org keywords field. Meta only.
+  keywords: "Team IT Center Bangladesh, AI Tools, AI Image Upscaler, Metadata Generator, Stock Contributor, Freelancing Bangladesh, Digital Skills Bangladesh, Graphic Design Training, Team IT Creator Studio",
   parentOrganization: {
     "@type": "EducationalOrganization",
     name: "Team IT Center",
     url: SITE_URL,
+    // Social-profile SEO (owner, 2026-12-11 ~15:16): his confirmed
+    // Facebook page + YouTube channel.
+    sameAs: [
+      "https://www.facebook.com/TeamITCenter",
+      "https://www.youtube.com/@TeamITCenter",
+    ],
   },
 };
 
