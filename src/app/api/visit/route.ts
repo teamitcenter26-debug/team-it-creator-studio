@@ -25,7 +25,21 @@ function todayDhaka(): string {
  * failure (no Supabase, no table yet, bad input) is swallowed
  * here and the visitor never sees it.
  */
+// Best-effort per-IP throttle (audit 2026-12-11): the endpoint is
+// unauthenticated by design; cap floods so the visitor graph and
+// table cannot be inflated for free. In-memory per instance.
+const visitHits = new Map<string, number[]>();
+function visitRateLimited(req: Request): boolean {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const recent = (visitHits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  recent.push(now);
+  visitHits.set(ip, recent);
+  return recent.length > 60;
+}
+
 export async function POST(req: Request) {
+  if (visitRateLimited(req)) return NextResponse.json({ ok: false });
   try {
     const body: unknown = await req.json().catch(() => null);
     const visitorId =
