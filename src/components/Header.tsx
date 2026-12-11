@@ -37,9 +37,10 @@ export default function Header() {
   // Owner (2026-12-02, voice call): the Video Studio, Image Upscaler,
   // Script Collection and Metadata Generator top-bar links are visible
   // ONLY to logged-in customers/contributors — a signed-out visitor
-  // never sees them. Signed-out visitors see only Home, About,
-  // Creator Blog (inside the Team IT Creator Studio dropdown),
-  // plus the Login button and logo.
+  // never sees them. Signed-out visitors see only Home, Creator
+  // Blog and About (top-level, beside each other — Creator Blog
+  // moved out of the Studio dropdown, owner voice call 2026-12-11
+  // ~16:11), plus the Login button and logo.
   // Default false (signed-out) until a session is confirmed, so the
   // links are never flashed to a visitor while the session is loading.
   // Supabase not configured (getSupabase() null) also means signed-out.
@@ -153,9 +154,11 @@ export default function Header() {
       .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
       .map((l): GroupLink => ({ ...l, locked: !loggedIn && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
   }));
-  // Top-level links: visible links in no group (About only —
-  // Creator Blog moved into the Team IT Creator Studio dropdown,
-  // owner voice call 2026-12-08 ~20:29).
+  // Top-level links: visible links in no group (Creator Blog and
+  // About, in NAV_LINKS order — Creator Blog immediately before
+  // About; owner voice call 2026-12-11 ~16:11 moved Creator Blog
+  // out of the Team IT Creator Studio dropdown to here, beside
+  // About, removed from the dropdown completely).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
   const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
   // Top-level Home button (owner, voice call 2026-12-08 ~19:06):
