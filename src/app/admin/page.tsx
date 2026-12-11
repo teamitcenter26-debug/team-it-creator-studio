@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
 import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
-import { getSupabase, type CertificateRecord, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassAccess, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -60,7 +60,8 @@ import {
 } from "@/lib/stockMarketLinks";
 import { OWNER_EMAIL } from "@/lib/site";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
-import { formatPaidUntil, isPaidPlanName, isPlanExpired } from "@/lib/plan";
+import { formatPaidUntil, isMissingFunctionError, isPaidPlanName, isPlanExpired } from "@/lib/plan";
+import { logAdminAction } from "@/lib/adminAudit";
 import {
   getAdminGeminiKey,
   getFallbackMonthlyCap,
@@ -74,6 +75,27 @@ import { useLanguage } from "@/lib/language";
 
 function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
+}
+
+/** Admin edit/delete (owner, 2026-12-11): true when a delete or
+ *  plan edit failed only because supabase-admin-edit-delete.sql
+ *  has not run yet — the owner DELETE policy/grant or the
+ *  admin_set_plan function is still missing. The panel then
+ *  shows the plain-words setup message instead of the raw
+ *  database error, and nothing was changed. */
+function isEditDeleteSetupError(message: string): boolean {
+  return /permission denied|42501|row-level security/i.test(message);
+}
+
+/** Accounts that must NEVER be deleted (owner rule, 2026-12-11):
+ *  the owner account and Shiuly Begum's account. Contributor
+ *  deletion is not offered in this panel at all; these two are
+ *  also marked Protected, and the owner account can never be
+ *  switched off (the admin_set_plan database function refuses
+ *  that too). */
+const PROTECTED_ACCOUNT_EMAILS = ["teamitcenter26@gmail.com", "shiulybegum907@gmail.com"];
+function isProtectedAccountEmail(email: string | null | undefined): boolean {
+  return !!email && PROTECTED_ACCOUNT_EMAILS.includes(email.trim().toLowerCase());
 }
 
 /** Fetch offline student photos incl. the show_name/show_photo
@@ -351,6 +373,10 @@ function subTabClassName(active: boolean) {
 type DashboardProfile = {
   id: string;
   full_name: string | null;
+  /** Login email (profiles.email). Null on rows from before the
+   *  column existed — the Contributors list then falls back to
+   *  the email on the contributor's payments. */
+  email: string | null;
   plan: string | null;
   plan_active: boolean;
   /** Paid-plan expiry (profiles.plan_expires_at, supabase-plan-expiry.sql). Null until the DB update is run. */
@@ -478,6 +504,21 @@ function CorrectionNoteLine({ note }: { note: string | null }) {
 /** One admission application card — the same fields in every list.
  *  The Approve/Reject buttons render only while the application is
  *  still pending; approved/rejected cards show no buttons. */
+/** Editable fields of one online admission application (admin
+ *  edit, owner 2026-12-11). Email is deliberately NOT editable:
+ *  it is the student's login email, and changing only this copy
+ *  would break their login. */
+type AdmissionEditFields = {
+  name: string;
+  mobile: string;
+  district: string;
+  device: string;
+  payment_method: string;
+  sender_number: string;
+  trx_id: string;
+  confirmed: boolean;
+};
+
 function AdmissionApplicationCard({
   a,
   reviewingId,
@@ -486,6 +527,10 @@ function AdmissionApplicationCard({
   onPrint,
   onDownloadPdf,
   pdfBusyId,
+  onSaveEdit,
+  onReverseApproval,
+  onDelete,
+  actionBusyId,
 }: {
   a: AdmissionApplication;
   reviewingId: string | null;
@@ -494,8 +539,41 @@ function AdmissionApplicationCard({
   onPrint: (a: AdmissionApplication) => void;
   onDownloadPdf: (a: AdmissionApplication) => void;
   pdfBusyId: string | null;
+  onSaveEdit: (id: string, fields: AdmissionEditFields) => Promise<{ ok: boolean; message?: string }>;
+  onReverseApproval: (a: AdmissionApplication) => void;
+  onDelete: (a: AdmissionApplication) => void;
+  actionBusyId: string | null;
 }) {
   const { t } = useLanguage();
+  const [editing, setEditing] = useState(false);
+  const [edit, setEdit] = useState<AdmissionEditFields>({
+    name: a.name, mobile: a.mobile, district: a.district, device: a.device,
+    payment_method: a.payment_method, sender_number: a.sender_number,
+    trx_id: a.trx_id, confirmed: a.confirmed,
+  });
+  const [editBusy, setEditBusy] = useState(false);
+  const [editMessage, setEditMessage] = useState("");
+  const openEdit = () => {
+    setEdit({
+      name: a.name, mobile: a.mobile, district: a.district, device: a.device,
+      payment_method: a.payment_method, sender_number: a.sender_number,
+      trx_id: a.trx_id, confirmed: a.confirmed,
+    });
+    setEditMessage("");
+    setEditing((v) => !v);
+  };
+  const editField = (label: string, key: keyof AdmissionEditFields) => (
+    <label className="block">
+      <span className="text-sm font-semibold text-navy">{label}</span>
+      <input
+        type="text"
+        value={String(edit[key])}
+        onChange={(e) => setEdit({ ...edit, [key]: e.target.value })}
+        aria-label={label}
+        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+      />
+    </label>
+  );
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -522,12 +600,68 @@ function AdmissionApplicationCard({
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
       {a.status === "sent_back" && <CorrectionNoteLine note={a.correction_note} />}
+      {editing && (
+        <div className="mt-4 rounded-xl border-2 border-navy bg-bg p-4">
+          <h4 className="text-base font-bold text-navy">{t("admin.admission.editTitle")}</h4>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {editField(t("admin.edit.nameLabel"), "name")}
+            {editField(t("admin.admission.mobile"), "mobile")}
+            {editField(t("admin.admission.district"), "district")}
+            {editField(t("admin.admission.device"), "device")}
+            {editField(t("admin.admission.paymentMethod"), "payment_method")}
+            {editField(t("admin.admission.senderNumber"), "sender_number")}
+            {editField("TrxID", "trx_id")}
+            <label className="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-navy">
+              <input
+                type="checkbox"
+                checked={edit.confirmed}
+                onChange={(e) => setEdit({ ...edit, confirmed: e.target.checked })}
+                className="h-5 w-5"
+              />
+              {t("admin.admission.confirmation")}
+            </label>
+          </div>
+          <p className="mt-3 text-xs text-slate-500">{t("admin.admission.emailNote")}</p>
+          {editMessage && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{editMessage}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={editBusy}
+              onClick={async () => {
+                if (!edit.name.trim() || !edit.mobile.trim()) {
+                  setEditMessage(t("admin.edit.nameRequired"));
+                  return;
+                }
+                setEditBusy(true);
+                setEditMessage("");
+                const result = await onSaveEdit(a.id, {
+                  name: edit.name.trim(), mobile: edit.mobile.trim(),
+                  district: edit.district.trim(), device: edit.device.trim(),
+                  payment_method: edit.payment_method.trim(),
+                  sender_number: edit.sender_number.trim(),
+                  trx_id: edit.trx_id.trim(), confirmed: edit.confirmed,
+                });
+                setEditBusy(false);
+                if (result.ok) setEditing(false);
+                else setEditMessage(result.message || "");
+              }}
+              className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+            >
+              {editBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+            </button>
+            <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+          </div>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {t("admin.common.print")}
         </button>
         <button type="button" onClick={() => onDownloadPdf(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {pdfBusyId === a.id ? t("admin.common.generatingPdf") : t("admin.common.pdf")}
+        </button>
+        <button type="button" onClick={openEdit} aria-expanded={editing} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50">
+          {t("admin.edit.edit")}
         </button>
         {a.status === "pending" && (
           <>
@@ -540,6 +674,14 @@ function AdmissionApplicationCard({
             <SendBackBox busy={reviewingId === a.id} onSendBack={(note) => onSendBack(a.id, note)} />
           </>
         )}
+        {a.status === "approved" && (
+          <button type="button" disabled={actionBusyId === a.id} onClick={() => onReverseApproval(a)} className="rounded-lg border border-amber-400 bg-amber-50 px-5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50">
+            {actionBusyId === a.id ? t("admin.common.saving") : t("admin.admission.reverseApproval")}
+          </button>
+        )}
+        <button type="button" disabled={actionBusyId === a.id} onClick={() => onDelete(a)} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+          {actionBusyId === a.id ? t("admin.common.deleting") : t("common.delete")}
+        </button>
       </div>
     </article>
   );
@@ -609,6 +751,28 @@ type OfflineAdmissionApplication = {
  *  list. The photo and signature show as thumbnails. The
  *  Approve/Reject buttons render only while the application is still
  *  pending; approved/rejected cards show no buttons. */
+/** Editable fields of one offline admission application (admin
+ *  edit, owner 2026-12-11). Email is deliberately NOT editable:
+ *  it is the student's login email. Photo/signatures and the
+ *  admin-only office fields keep their own controls. */
+type OfflineAdmissionEditFields = {
+  application_date: string;
+  name: string;
+  father_name: string;
+  mother_name: string;
+  dob_words: string;
+  address: string;
+  education: string;
+  mobile: string;
+  payment_method: string;
+  payment_mobile: string;
+  payment_trxid: string;
+  payment_amount: string;
+  session_from_month: string;
+  session_to_month: string;
+  session_year: string;
+};
+
 function OfflineAdmissionApplicationCard({
   a,
   reviewingId,
@@ -618,6 +782,10 @@ function OfflineAdmissionApplicationCard({
   onDownloadPdf,
   pdfBusyId,
   onSaveOffice,
+  onSaveEdit,
+  onReverseApproval,
+  onDelete,
+  actionBusyId,
 }: {
   a: OfflineAdmissionApplication;
   reviewingId: string | null;
@@ -630,6 +798,10 @@ function OfflineAdmissionApplicationCard({
     id: string,
     fields: { office_serial_no: string; office_receiver_signature: string; office_date: string },
   ) => Promise<{ ok: boolean; message?: string }>;
+  onSaveEdit: (id: string, fields: OfflineAdmissionEditFields) => Promise<{ ok: boolean; message?: string }>;
+  onReverseApproval: (a: OfflineAdmissionApplication) => void;
+  onDelete: (a: OfflineAdmissionApplication) => void;
+  actionBusyId: string | null;
 }) {
   const { t } = useLanguage();
   // Office fields are editable here (owner, voice call 2026-12-09
@@ -640,6 +812,54 @@ function OfflineAdmissionApplicationCard({
   const [officeDate, setOfficeDate] = useState(a.office_date ?? "");
   const [officeSaving, setOfficeSaving] = useState(false);
   const [officeMessage, setOfficeMessage] = useState("");
+  // Student-record edit (owner, 2026-12-11): same one-click
+  // open/close as every other box; fields start from the saved
+  // record each time the box opens.
+  const [editing, setEditing] = useState(false);
+  const [edit, setEdit] = useState<OfflineAdmissionEditFields>({
+    application_date: a.application_date, name: a.name,
+    father_name: a.father_name, mother_name: a.mother_name,
+    dob_words: a.dob_words, address: a.address,
+    education: a.education ?? "", mobile: a.mobile,
+    payment_method: a.payment_method ?? "",
+    payment_mobile: a.payment_mobile ?? "",
+    payment_trxid: a.payment_trxid ?? "",
+    payment_amount: a.payment_amount != null ? String(a.payment_amount) : "",
+    session_from_month: a.session_from_month ?? "",
+    session_to_month: a.session_to_month ?? "",
+    session_year: a.session_year != null ? String(a.session_year) : "",
+  });
+  const [editBusy, setEditBusy] = useState(false);
+  const [editMessage, setEditMessage] = useState("");
+  const openEdit = () => {
+    setEdit({
+      application_date: a.application_date, name: a.name,
+      father_name: a.father_name, mother_name: a.mother_name,
+      dob_words: a.dob_words, address: a.address,
+      education: a.education ?? "", mobile: a.mobile,
+      payment_method: a.payment_method ?? "",
+      payment_mobile: a.payment_mobile ?? "",
+      payment_trxid: a.payment_trxid ?? "",
+      payment_amount: a.payment_amount != null ? String(a.payment_amount) : "",
+      session_from_month: a.session_from_month ?? "",
+      session_to_month: a.session_to_month ?? "",
+      session_year: a.session_year != null ? String(a.session_year) : "",
+    });
+    setEditMessage("");
+    setEditing((v) => !v);
+  };
+  const editField = (label: string, key: keyof OfflineAdmissionEditFields) => (
+    <label className="block">
+      <span className="text-sm font-semibold text-navy">{label}</span>
+      <input
+        type="text"
+        value={edit[key]}
+        onChange={(e) => setEdit({ ...edit, [key]: e.target.value })}
+        aria-label={label}
+        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+      />
+    </label>
+  );
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -772,12 +992,73 @@ function OfflineAdmissionApplicationCard({
         <p className="mt-3 text-xs text-slate-500">{t("admin.common.reviewed")} {new Date(a.reviewed_at).toLocaleString("en-GB")}</p>
       )}
       {a.status === "sent_back" && <CorrectionNoteLine note={a.correction_note} />}
+      {editing && (
+        <div className="mt-4 rounded-xl border-2 border-navy bg-bg p-4">
+          <h4 className="text-base font-bold text-navy">{t("admin.admission.editTitle")}</h4>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {editField(t("admin.edit.nameLabel"), "name")}
+            {editField(t("admin.offlineAdmission.mobile"), "mobile")}
+            {editField(t("admin.offlineAdmission.father"), "father_name")}
+            {editField(t("admin.offlineAdmission.mother"), "mother_name")}
+            {editField(t("admin.offlineAdmission.dob"), "dob_words")}
+            {editField(t("admin.offlineAdmission.education"), "education")}
+            {editField(t("admin.offlineAdmission.address"), "address")}
+            {editField(t("admin.offlineAdmission.applicationDate"), "application_date")}
+            <label className="block">
+              <span className="text-sm font-semibold text-navy">{t("admin.offlineAdmission.paymentMethod")}</span>
+              <select
+                value={edit.payment_method}
+                onChange={(e) => setEdit({ ...edit, payment_method: e.target.value })}
+                aria-label={t("admin.offlineAdmission.paymentMethod")}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+              >
+                <option value="">—</option>
+                <option value="bkash">বিকাশ</option>
+                <option value="cash">ক্যাশ</option>
+              </select>
+            </label>
+            {editField(t("admin.offlineAdmission.paymentAmount"), "payment_amount")}
+            {editField(t("admin.offlineAdmission.paymentMobile"), "payment_mobile")}
+            {editField(t("admin.offlineAdmission.paymentTrxid"), "payment_trxid")}
+            {editField(t("admin.offlineAdmission.sessionFrom"), "session_from_month")}
+            {editField(t("admin.offlineAdmission.sessionTo"), "session_to_month")}
+            {editField(t("admin.offlineAdmission.sessionYear"), "session_year")}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">{t("admin.admission.emailNote")}</p>
+          {editMessage && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{editMessage}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={editBusy}
+              onClick={async () => {
+                if (!edit.name.trim() || !edit.mobile.trim()) {
+                  setEditMessage(t("admin.edit.nameRequired"));
+                  return;
+                }
+                setEditBusy(true);
+                setEditMessage("");
+                const result = await onSaveEdit(a.id, edit);
+                setEditBusy(false);
+                if (result.ok) setEditing(false);
+                else setEditMessage(result.message || "");
+              }}
+              className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+            >
+              {editBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+            </button>
+            <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+          </div>
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => onPrint(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {t("admin.common.print")}
         </button>
         <button type="button" onClick={() => onDownloadPdf(a)} disabled={pdfBusyId !== null} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           {pdfBusyId === a.id ? t("admin.common.generatingPdf") : t("admin.common.pdf")}
+        </button>
+        <button type="button" onClick={openEdit} aria-expanded={editing} className="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-navy hover:bg-slate-50">
+          {t("admin.edit.edit")}
         </button>
         {a.status === "pending" && (
           <>
@@ -790,6 +1071,14 @@ function OfflineAdmissionApplicationCard({
             <SendBackBox busy={reviewingId === a.id} onSendBack={(note) => onSendBack(a.id, note)} />
           </>
         )}
+        {a.status === "approved" && (
+          <button type="button" disabled={actionBusyId === a.id} onClick={() => onReverseApproval(a)} className="rounded-lg border border-amber-400 bg-amber-50 px-5 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50">
+            {actionBusyId === a.id ? t("admin.common.saving") : t("admin.admission.reverseApproval")}
+          </button>
+        )}
+        <button type="button" disabled={actionBusyId === a.id} onClick={() => onDelete(a)} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+          {actionBusyId === a.id ? t("admin.common.deleting") : t("common.delete")}
+        </button>
       </div>
     </article>
   );
@@ -1358,6 +1647,60 @@ export default function AdminDashboardPage() {
   const [codeSaved, setCodeSaved] = useState("");
   const [codeBusy, setCodeBusy] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  // Admin edit/delete (owner, 2026-12-11): one record edits at a
+  // time per panel; every destructive action confirms first and
+  // writes an audit-log row. Deletes that need
+  // supabase-admin-edit-delete.sql show the setup message until
+  // that SQL runs — nothing breaks before then.
+  const [applicationsSaved, setApplicationsSaved] = useState("");
+  const [offlineApplicationsSaved, setOfflineApplicationsSaved] = useState("");
+  const [applicationActionBusyId, setApplicationActionBusyId] = useState<string | null>(null);
+  const [offlineApplicationActionBusyId, setOfflineApplicationActionBusyId] = useState<string | null>(null);
+  const [editingRecordedClassId, setEditingRecordedClassId] = useState<string | null>(null);
+  const [recordedEditTitle, setRecordedEditTitle] = useState("");
+  const [recordedEditUrl, setRecordedEditUrl] = useState("");
+  const [recordedEditBusy, setRecordedEditBusy] = useState(false);
+  const [classAccess, setClassAccess] = useState<ClassAccess[]>([]);
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [classEditTitle, setClassEditTitle] = useState("");
+  const [classEditDescription, setClassEditDescription] = useState("");
+  const [classEditBusy, setClassEditBusy] = useState(false);
+  const [replacingVideoId, setReplacingVideoId] = useState<string | null>(null);
+  const [replaceVideoFile, setReplaceVideoFile] = useState<File | null>(null);
+  const [replaceVideoFileName, setReplaceVideoFileName] = useState("");
+  const [replaceVideoYouTubeUrl, setReplaceVideoYouTubeUrl] = useState("");
+  const [replaceVideoBusy, setReplaceVideoBusy] = useState(false);
+  const [purchasersClassId, setPurchasersClassId] = useState<string | null>(null);
+  const [removingAccessId, setRemovingAccessId] = useState<string | null>(null);
+  const [classPaymentActionBusyId, setClassPaymentActionBusyId] = useState<string | null>(null);
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [profileEditName, setProfileEditName] = useState("");
+  const [profileEditPlan, setProfileEditPlan] = useState("Free");
+  const [profileEditActive, setProfileEditActive] = useState(true);
+  const [profileEditExpiry, setProfileEditExpiry] = useState("");
+  const [profileEditBusy, setProfileEditBusy] = useState(false);
+  const [contributorsError, setContributorsError] = useState("");
+  const [contributorsSaved, setContributorsSaved] = useState("");
+  const [editingScriptId, setEditingScriptId] = useState<string | null>(null);
+  const [scriptEditTitle, setScriptEditTitle] = useState("");
+  const [scriptEditDescription, setScriptEditDescription] = useState("");
+  const [scriptEditBusy, setScriptEditBusy] = useState(false);
+  const [editingPnId, setEditingPnId] = useState<string | null>(null);
+  const [pnEditTitle, setPnEditTitle] = useState("");
+  const [pnEditBusy, setPnEditBusy] = useState(false);
+  const [replacingPnId, setReplacingPnId] = useState<string | null>(null);
+  const [pnReplaceFile, setPnReplaceFile] = useState<File | null>(null);
+  const [pnReplaceFileName, setPnReplaceFileName] = useState("");
+  const [pnReplaceBusy, setPnReplaceBusy] = useState(false);
+  const [deletingContactId, setDeletingContactId] = useState<string | null>(null);
+  const [contactError, setContactError] = useState("");
+  const [contactSaved, setContactSaved] = useState("");
+  const [editingCodeId, setEditingCodeId] = useState<string | null>(null);
+  const [codeEditValue, setCodeEditValue] = useState("");
+  const [codeEditPercent, setCodeEditPercent] = useState("");
+  const [codeEditBusy, setCodeEditBusy] = useState(false);
+  const [deletingCodeId, setDeletingCodeId] = useState<string | null>(null);
+  const [reactivatingCodeId, setReactivatingCodeId] = useState<string | null>(null);
   // Referral summary (Phase 6) — null when the referral tables are
   // not set up yet; the dashboard never crashes on missing tables.
   // Admin key panels loaded (gates the Gemini key badge; true once loadData finishes).
@@ -1746,19 +2089,21 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
-      .select("id, full_name, plan, plan_active, plan_expires_at, created_at")
+      .select("id, full_name, email, plan, plan_active, plan_expires_at, created_at")
       .order("created_at", { ascending: false });
-    if (profileError && /plan_expires_at|column/i.test(profileError.message)) {
-      // plan_expires_at column not set up yet (supabase-plan-expiry.sql
-      // not run) — fall back to the base columns; expiry shows as "—".
+    if (profileError && /email|plan_expires_at|column/i.test(profileError.message)) {
+      // email / plan_expires_at column not set up yet — fall back
+      // to the base columns; email then comes from payments and
+      // expiry shows as "—".
       const fallback = await supabase
         .from("profiles")
         .select("id, full_name, plan, plan_active, created_at")
         .order("created_at", { ascending: false });
       if (!fallback.error && fallback.data) {
         setProfiles(
-          ((fallback.data as Omit<DashboardProfile, "plan_expires_at">[]) || []).map((p) => ({
+          ((fallback.data as Omit<DashboardProfile, "email" | "plan_expires_at">[]) || []).map((p) => ({
             ...p,
+            email: null,
             plan_expires_at: null,
           })),
         );
@@ -1991,6 +2336,12 @@ export default function AdminDashboardPage() {
     } else {
       setClassPayments((classPaymentData as ClassPayment[]) || []);
     }
+    // Purchasers (owner, 2026-12-11): who unlocked each class.
+    const { data: classAccessData } = await supabase
+      .from("class_access")
+      .select("id, user_id, class_id, payment_id, granted_at")
+      .order("granted_at", { ascending: false });
+    if (classAccessData) setClassAccess(classAccessData as ClassAccess[]);
     // Certificates: a missing table leaves the list empty instead of
     // breaking the dashboard (run supabase-certificates.sql).
     const { data: certificateData, error: certificateFetchError } = await supabase
@@ -2254,6 +2605,208 @@ export default function AdminDashboardPage() {
     if (updateError) return { ok: false, message: updateError.message };
     await loadOfflineApplicationsOnly();
     return { ok: true };
+  };
+
+  /** Audit-log one admin edit/delete action (owner, 2026-12-11).
+   *  Best effort like every other audit write: a missing
+   *  audit_logs table never blocks the action itself. */
+  const auditAdmin = async (
+    action: string,
+    entityType: string,
+    entityId: string,
+    details: Record<string, unknown>,
+  ) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      await logAdminAction(
+        supabase,
+        { id: data.user.id, email: data.user.email || OWNER_EMAIL },
+        action,
+        entityType,
+        entityId,
+        details,
+      );
+    }
+  };
+
+  /** Save an edited online admission record (owner, 2026-12-11).
+   *  Email is never touched — it is the student's login email. */
+  const saveApplicationEdit = async (
+    id: string,
+    fields: AdmissionEditFields,
+  ): Promise<{ ok: boolean; message?: string }> => {
+    const supabase = getSupabase();
+    if (!supabase) return { ok: false, message: t("admin.edit.setupNeeded") };
+    const { error: updateError } = await supabase
+      .from("admission_applications")
+      .update(fields)
+      .eq("id", id);
+    if (updateError) return { ok: false, message: updateError.message };
+    await auditAdmin("admission_edit", "admission_application", id, { name: fields.name, mobile: fields.mobile });
+    setApplicationsSaved(t("admin.edit.updated", { name: fields.name }));
+    await loadApplicationsOnly();
+    return { ok: true };
+  };
+
+  /** Reverse an online admission approval (owner, 2026-12-11):
+   *  back to Pending. The confirmation warns that student login
+   *  + recorded-class access stop until re-approved — the
+   *  database gates both on status = approved. */
+  const reverseApplicationApproval = async (a: AdmissionApplication) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.admission.reverseConfirm", { name: a.name }))) return;
+    setApplicationsError("");
+    setApplicationsSaved("");
+    setApplicationActionBusyId(a.id);
+    const { error: updateError } = await supabase
+      .from("admission_applications")
+      .update({ status: "pending", reviewed_at: null, correction_note: null })
+      .eq("id", a.id);
+    setApplicationActionBusyId(null);
+    if (updateError) {
+      setApplicationsError(updateError.message);
+      return;
+    }
+    await auditAdmin("admission_reverse_approval", "admission_application", a.id, { name: a.name, mobile: a.mobile });
+    setApplicationsSaved(t("admin.admission.reversed", { name: a.name }));
+    await loadApplicationsOnly();
+  };
+
+  /** Delete one online admission application forever (owner,
+   *  2026-12-11). Needs the owner DELETE policy + grant in
+   *  supabase-admin-edit-delete.sql; before that runs, the
+   *  delete is refused and the setup message shows instead. */
+  const deleteApplication = async (a: AdmissionApplication) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const confirmKey = a.status === "approved"
+      ? "admin.admission.deleteApprovedConfirm"
+      : "admin.admission.deleteConfirm";
+    if (!window.confirm(t(confirmKey, { name: a.name, mobile: a.mobile }))) return;
+    setApplicationsError("");
+    setApplicationsSaved("");
+    setApplicationActionBusyId(a.id);
+    const { data: deleted, error: deleteError } = await supabase
+      .from("admission_applications")
+      .delete()
+      .eq("id", a.id)
+      .select("id");
+    setApplicationActionBusyId(null);
+    if (deleteError || !deleted || deleted.length === 0) {
+      setApplicationsError(
+        deleteError && !isEditDeleteSetupError(deleteError.message)
+          ? deleteError.message
+          : t("admin.edit.setupNeeded"),
+      );
+      return;
+    }
+    await auditAdmin("admission_delete", "admission_application", a.id, { name: a.name, mobile: a.mobile, status: a.status });
+    setApplicationsSaved(t("admin.admission.deleted", { name: a.name }));
+    await loadApplicationsOnly();
+  };
+
+  /** Save an edited offline admission record (owner, 2026-12-11).
+   *  Email is never touched — it is the student's login email.
+   *  Empty optional fields save as null; amount/year must be
+   *  numbers when typed. */
+  const saveOfflineApplicationEdit = async (
+    id: string,
+    fields: OfflineAdmissionEditFields,
+  ): Promise<{ ok: boolean; message?: string }> => {
+    const supabase = getSupabase();
+    if (!supabase) return { ok: false, message: t("admin.edit.setupNeeded") };
+    const amountText = fields.payment_amount.trim();
+    const amount = amountText === "" ? null : Number(amountText);
+    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
+      return { ok: false, message: t("admin.offlineAdmission.paymentAmount") + ": " + amountText };
+    }
+    const yearText = fields.session_year.trim();
+    const year = yearText === "" ? null : parseInt(yearText, 10);
+    if (year !== null && (!Number.isFinite(year) || year < 2000 || year > 2100)) {
+      return { ok: false, message: t("admin.offlineAdmission.sessionYear") + ": " + yearText };
+    }
+    const { error: updateError } = await supabase
+      .from("offline_admission_applications")
+      .update({
+        application_date: fields.application_date.trim(),
+        name: fields.name.trim(),
+        father_name: fields.father_name.trim(),
+        mother_name: fields.mother_name.trim(),
+        dob_words: fields.dob_words.trim(),
+        address: fields.address.trim(),
+        education: fields.education.trim() || null,
+        mobile: fields.mobile.trim(),
+        payment_method: fields.payment_method || null,
+        payment_mobile: fields.payment_mobile.trim() || null,
+        payment_trxid: fields.payment_trxid.trim() || null,
+        payment_amount: amount,
+        session_from_month: fields.session_from_month.trim() || null,
+        session_to_month: fields.session_to_month.trim() || null,
+        session_year: year,
+      })
+      .eq("id", id);
+    if (updateError) return { ok: false, message: updateError.message };
+    await auditAdmin("offline_admission_edit", "offline_admission_application", id, { name: fields.name.trim(), mobile: fields.mobile.trim() });
+    setOfflineApplicationsSaved(t("admin.edit.updated", { name: fields.name.trim() }));
+    await loadOfflineApplicationsOnly();
+    return { ok: true };
+  };
+
+  /** Reverse an offline admission approval — same rule and same
+   *  login/recorded-class warning as the online one. */
+  const reverseOfflineApplicationApproval = async (a: OfflineAdmissionApplication) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.admission.reverseConfirm", { name: a.name }))) return;
+    setOfflineApplicationsError("");
+    setOfflineApplicationsSaved("");
+    setOfflineApplicationActionBusyId(a.id);
+    const { error: updateError } = await supabase
+      .from("offline_admission_applications")
+      .update({ status: "pending", reviewed_at: null, correction_note: null })
+      .eq("id", a.id);
+    setOfflineApplicationActionBusyId(null);
+    if (updateError) {
+      setOfflineApplicationsError(updateError.message);
+      return;
+    }
+    await auditAdmin("offline_admission_reverse_approval", "offline_admission_application", a.id, { name: a.name, mobile: a.mobile });
+    setOfflineApplicationsSaved(t("admin.admission.reversed", { name: a.name }));
+    await loadOfflineApplicationsOnly();
+  };
+
+  /** Delete one offline admission application forever. Needs
+   *  supabase-admin-edit-delete.sql, like the online delete. */
+  const deleteOfflineApplication = async (a: OfflineAdmissionApplication) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const confirmKey = a.status === "approved"
+      ? "admin.admission.deleteApprovedConfirm"
+      : "admin.admission.deleteConfirm";
+    if (!window.confirm(t(confirmKey, { name: a.name, mobile: a.mobile }))) return;
+    setOfflineApplicationsError("");
+    setOfflineApplicationsSaved("");
+    setOfflineApplicationActionBusyId(a.id);
+    const { data: deleted, error: deleteError } = await supabase
+      .from("offline_admission_applications")
+      .delete()
+      .eq("id", a.id)
+      .select("id");
+    setOfflineApplicationActionBusyId(null);
+    if (deleteError || !deleted || deleted.length === 0) {
+      setOfflineApplicationsError(
+        deleteError && !isEditDeleteSetupError(deleteError.message)
+          ? deleteError.message
+          : t("admin.edit.setupNeeded"),
+      );
+      return;
+    }
+    await auditAdmin("offline_admission_delete", "offline_admission_application", a.id, { name: a.name, mobile: a.mobile, status: a.status });
+    setOfflineApplicationsSaved(t("admin.admission.deleted", { name: a.name }));
+    await loadOfflineApplicationsOnly();
   };
 
   /** Save the admission page text (owner, 2026-12-06 ~15:03): the two
@@ -2531,6 +3084,12 @@ export default function AdminDashboardPage() {
       .select("id, user_id, class_id, email, amount_bdt, sender_bkash_number, trx_id, status, created_at, reviewed_at")
       .order("created_at", { ascending: false });
     if (classPaymentData) setClassPayments(classPaymentData as ClassPayment[]);
+    // Purchasers (owner, 2026-12-11): who unlocked each class.
+    const { data: classAccessData } = await supabase
+      .from("class_access")
+      .select("id, user_id, class_id, payment_id, granted_at")
+      .order("granted_at", { ascending: false });
+    if (classAccessData) setClassAccess(classAccessData as ClassAccess[]);
   };
 
   const loadCertificatesOnly = async () => {
@@ -2940,6 +3499,17 @@ export default function AdminDashboardPage() {
   const reviewClassPayment = async (payment: ClassPayment, status: "approved" | "rejected") => {
     const supabase = getSupabase();
     if (!supabase) return;
+    // Confirmation before approve (owner, 2026-12-11): approving
+    // unlocks the class for the student, so it never happens on
+    // one stray click.
+    if (status === "approved") {
+      const classTitle = paidClasses.find((c) => c.id === payment.class_id)?.title || t("admin.classes.deletedClass");
+      if (!window.confirm(t("admin.classes.approveConfirm", {
+        email: payment.email || t("admin.common.noEmail"),
+        classTitle,
+        amount: payment.amount_bdt.toLocaleString("en-US"),
+      }))) return;
+    }
     setPaidClassesError("");
     setReviewingClassPaymentId(payment.id);
     const { error: updateError } = await supabase
@@ -2966,6 +3536,218 @@ export default function AdminDashboardPage() {
     }
     setReviewingClassPaymentId(null);
     setClassSaved(t(status === "approved" ? "admin.classes.paymentApproved" : "admin.classes.paymentRejected"));
+    await loadPaidClassesOnly();
+  };
+
+  /** Edit a paid class's name + description (owner, 2026-12-11).
+   *  Price keeps its own Change price control. */
+  const saveClassEdit = async (classId: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = classEditTitle.trim();
+    if (!title) {
+      setPaidClassesError(t("admin.edit.titleRequired"));
+      return;
+    }
+    setPaidClassesError("");
+    setClassEditBusy(true);
+    const { error } = await supabase
+      .from("paid_classes")
+      .update({ title, description: classEditDescription.trim() })
+      .eq("id", classId);
+    setClassEditBusy(false);
+    if (error) {
+      setPaidClassesError(error.message);
+      return;
+    }
+    await auditAdmin("paid_class_edit", "paid_class", classId, { title });
+    setEditingClassId(null);
+    setClassSaved(t("admin.edit.updated", { name: title }));
+    await loadPaidClassesOnly();
+  };
+
+  /** Replace one paid-class video (owner, 2026-12-11): a new
+   *  uploaded file OR a new YouTube link takes the old video's
+   *  place in the same row, so students who bought the class
+   *  see the new video and nothing else changes. The old
+   *  uploaded file is removed from Storage after the row
+   *  points at the new video. */
+  const replaceClassVideo = async (video: PaidClassVideo, classTitle: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const youTubeId = replaceVideoYouTubeUrl.trim() ? extractYouTubeId(replaceVideoYouTubeUrl) : null;
+    if (!replaceVideoFile && !youTubeId) {
+      setPaidClassesError(replaceVideoYouTubeUrl.trim() ? t("admin.classes.notYoutubeLink") : t("admin.classes.chooseReplaceFirst"));
+      return;
+    }
+    if (replaceVideoFile && replaceVideoFile.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setPaidClassesError(t("admin.classes.videoTooBig", { mb: (replaceVideoFile.size / 1024 / 1024).toFixed(1) }));
+      return;
+    }
+    if (!window.confirm(t("admin.classes.replaceConfirm", { title: video.title, classTitle }))) return;
+    setPaidClassesError("");
+    setReplaceVideoBusy(true);
+    let newPath: string | null = null;
+    if (replaceVideoFile) {
+      newPath = `${video.class_id}/${crypto.randomUUID()}-${sanitizeFileName(replaceVideoFile.name)}`;
+      const { error: uploadError } = await supabase.storage
+        .from("paid-class-videos")
+        .upload(newPath, replaceVideoFile, { contentType: replaceVideoFile.type || "video/mp4", upsert: false });
+      if (uploadError) {
+        setReplaceVideoBusy(false);
+        setPaidClassesError(
+          /not found|bucket/i.test(uploadError.message)
+            ? t("admin.classes.videoStorageMissing")
+            : uploadError.message,
+        );
+        return;
+      }
+    }
+    const { error } = await supabase
+      .from("paid_class_videos")
+      .update(replaceVideoFile
+        ? { kind: "upload", storage_path: newPath, youtube_video_id: null }
+        : { kind: "youtube", youtube_video_id: youTubeId, storage_path: null })
+      .eq("id", video.id);
+    if (error) {
+      // The row still points at the old video — remove the new
+      // upload so no orphaned file is left behind.
+      if (newPath) await supabase.storage.from("paid-class-videos").remove([newPath]);
+      setReplaceVideoBusy(false);
+      setPaidClassesError(error.message);
+      return;
+    }
+    if (video.kind === "upload" && video.storage_path && video.storage_path !== newPath) {
+      await supabase.storage.from("paid-class-videos").remove([video.storage_path]);
+    }
+    setReplaceVideoBusy(false);
+    await auditAdmin("paid_class_video_replace", "paid_class_video", video.id, { title: video.title, classTitle });
+    setReplacingVideoId(null);
+    setReplaceVideoFile(null);
+    setReplaceVideoFileName("");
+    setReplaceVideoYouTubeUrl("");
+    setClassSaved(t("admin.classes.videoReplaced", { title: video.title }));
+    await loadPaidClassesOnly();
+  };
+
+  /** Remove one purchaser's access to a class (owner,
+   *  2026-12-11): deletes only the class_access unlock row.
+   *  The payment record stays exactly as it is. */
+  const removePurchaserAccess = async (access: ClassAccess, classTitle: string, email: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.classes.removeAccessConfirm", { email, classTitle }))) return;
+    setPaidClassesError("");
+    setRemovingAccessId(access.id);
+    const { data: deleted, error } = await supabase
+      .from("class_access")
+      .delete()
+      .eq("id", access.id)
+      .select("id");
+    setRemovingAccessId(null);
+    if (error || !deleted || deleted.length === 0) {
+      setPaidClassesError(error ? error.message : t("admin.edit.setupNeeded"));
+      return;
+    }
+    await auditAdmin("class_access_remove", "class_access", access.id, { email, classTitle });
+    setClassSaved(t("admin.classes.accessRemoved", { email, classTitle }));
+    await loadPaidClassesOnly();
+  };
+
+  /** Reverse a class-payment approval (owner, 2026-12-11): the
+   *  student's unlock row for this payment is removed and the
+   *  payment goes back to Pending, ready to approve again. */
+  const reverseClassPayment = async (payment: ClassPayment) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const classTitle = paidClasses.find((c) => c.id === payment.class_id)?.title || t("admin.classes.deletedClass");
+    const email = payment.email || t("admin.common.noEmail");
+    if (!window.confirm(t("admin.classes.reversePaymentConfirm", {
+      email, classTitle, amount: payment.amount_bdt.toLocaleString("en-US"),
+    }))) return;
+    setPaidClassesError("");
+    setClassPaymentActionBusyId(payment.id);
+    const { error: accessError } = await supabase
+      .from("class_access")
+      .delete()
+      .eq("payment_id", payment.id);
+    if (accessError) {
+      setClassPaymentActionBusyId(null);
+      setPaidClassesError(accessError.message);
+      return;
+    }
+    const { error: updateError } = await supabase
+      .from("class_payments")
+      .update({ status: "pending", reviewed_at: null })
+      .eq("id", payment.id);
+    setClassPaymentActionBusyId(null);
+    if (updateError) {
+      setPaidClassesError(updateError.message);
+      await loadPaidClassesOnly();
+      return;
+    }
+    await auditAdmin("class_payment_reverse_approval", "class_payment", payment.id, { email, classTitle, amount_bdt: payment.amount_bdt });
+    setClassSaved(t("admin.classes.paymentReversed", { email, classTitle }));
+    await loadPaidClassesOnly();
+  };
+
+  /** Delete one class-payment record forever (owner,
+   *  2026-12-11). An approved payment's unlock row goes with
+   *  it. Needs the owner DELETE policy + grant in
+   *  supabase-admin-edit-delete.sql; before that runs, the
+   *  setup message shows and nothing is changed — the access
+   *  row is only removed after the payment delete succeeds,
+   *  so a refused delete never cuts a student's access. */
+  const deleteClassPayment = async (payment: ClassPayment) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const classTitle = paidClasses.find((c) => c.id === payment.class_id)?.title || t("admin.classes.deletedClass");
+    const email = payment.email || t("admin.common.noEmail");
+    const confirmKey = payment.status === "approved"
+      ? "admin.classes.deleteApprovedPaymentConfirm"
+      : "admin.classes.deletePaymentConfirm";
+    if (!window.confirm(t(confirmKey, {
+      email, classTitle,
+      amount: payment.amount_bdt.toLocaleString("en-US"),
+      trx: payment.trx_id,
+    }))) return;
+    setPaidClassesError("");
+    setClassPaymentActionBusyId(payment.id);
+    const { data: deleted, error: deleteError } = await supabase
+      .from("class_payments")
+      .delete()
+      .eq("id", payment.id)
+      .select("id");
+    if (deleteError || !deleted || deleted.length === 0) {
+      setClassPaymentActionBusyId(null);
+      setPaidClassesError(
+        deleteError && !isEditDeleteSetupError(deleteError.message)
+          ? deleteError.message
+          : t("admin.edit.setupNeeded"),
+      );
+      return;
+    }
+    // Payment row is gone; now remove its unlock row so the
+    // student cannot keep watching a class with no payment
+    // record. class_access.payment_id may already be null if
+    // the database set it null — then remove by student+class.
+    await supabase.from("class_access").delete().eq("payment_id", payment.id);
+    // If the unlock row's payment link was already cleared by
+    // the database, remove by student+class — but only when no
+    // other approved payment for the same student+class keeps
+    // their access legitimately.
+    const otherApproved = classPayments.some(
+      (p) => p.id !== payment.id && p.user_id === payment.user_id
+        && p.class_id === payment.class_id && p.status === "approved",
+    );
+    if (!otherApproved) {
+      await supabase.from("class_access").delete()
+        .eq("user_id", payment.user_id)
+        .eq("class_id", payment.class_id);
+    }
+    setClassPaymentActionBusyId(null);
+    await auditAdmin("class_payment_delete", "class_payment", payment.id, { email, classTitle, amount_bdt: payment.amount_bdt, status: payment.status });
+    setClassSaved(t("admin.classes.paymentDeleted", { email, classTitle }));
     await loadPaidClassesOnly();
   };
 
@@ -3359,6 +4141,39 @@ export default function AdminDashboardPage() {
       return;
     }
     setRecordedClassesSaved(t("admin.recordedClasses.deleted"));
+    await loadRecordedClassesOnly();
+  };
+
+  /** Edit a recorded class's title + YouTube link (owner,
+   *  2026-12-11) — same YouTube-only link rule as adding. */
+  const saveRecordedClassEdit = async (row: RecordedClassRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = recordedEditTitle.trim();
+    const url = recordedEditUrl.trim();
+    if (!title || !url) {
+      setRecordedClassesError(t("admin.recordedClasses.fillBoth"));
+      return;
+    }
+    if (!/^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\//i.test(url)) {
+      setRecordedClassesError(t("admin.recordedClasses.invalidUrl"));
+      return;
+    }
+    setRecordedClassesError("");
+    setRecordedClassesSaved("");
+    setRecordedEditBusy(true);
+    const { error } = await supabase
+      .from("recorded_classes")
+      .update({ title, youtube_url: url })
+      .eq("id", row.id);
+    setRecordedEditBusy(false);
+    if (error) {
+      setRecordedClassesError(error.message);
+      return;
+    }
+    await auditAdmin("recorded_class_edit", "recorded_class", row.id, { title });
+    setEditingRecordedClassId(null);
+    setRecordedClassesSaved(t("admin.edit.updated", { name: title }));
     await loadRecordedClassesOnly();
   };
 
@@ -4109,6 +4924,35 @@ export default function AdminDashboardPage() {
     setScripts(scripts.map((s) => (s.id === id ? { ...s, is_free: next } : s)));
   };
 
+  /** Edit a script's title + description (owner, 2026-12-11).
+   *  The script code itself is not edited here — re-upload to
+   *  change the code. */
+  const saveScriptEdit = async (script: Script) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = scriptEditTitle.trim();
+    if (!title) {
+      setSError(t("admin.edit.titleRequired"));
+      return;
+    }
+    setSError("");
+    setSSaved("");
+    setScriptEditBusy(true);
+    const { error: updateError } = await supabase
+      .from("scripts")
+      .update({ title, description: scriptEditDescription.trim() })
+      .eq("id", script.id);
+    setScriptEditBusy(false);
+    if (updateError) {
+      setSError(updateError.message);
+      return;
+    }
+    await auditAdmin("script_edit", "script", script.id, { title });
+    setEditingScriptId(null);
+    setSSaved(t("admin.edit.updated", { name: title }));
+    await loadScriptsOnly();
+  };
+
   /** Clear the Prompts & Niches form (title, file, messages). */
   const clearPnForm = () => {
     setPnTitle("");
@@ -4288,6 +5132,114 @@ export default function AdminDashboardPage() {
     await loadNichesOnly();
   };
 
+  /** Rename a Master Prompt / All Niche PDF (owner, 2026-12-11)
+   *  — only the title students see; the file is untouched. */
+  const renamePdf = async (kind: "master" | "niche", pdf: MasterPromptPdf | NichePdf) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = pnEditTitle.trim();
+    if (!title) {
+      setPnError(t("admin.edit.titleRequired"));
+      return;
+    }
+    setPnError("");
+    setPnSaved("");
+    setPnEditBusy(true);
+    const table = kind === "master" ? "master_prompt_pdfs" : "niche_pdfs";
+    const { error } = await supabase.from(table).update({ title }).eq("id", pdf.id);
+    setPnEditBusy(false);
+    if (error) {
+      setPnError(error.message);
+      return;
+    }
+    await auditAdmin("pdf_rename", table, pdf.id, { title });
+    setEditingPnId(null);
+    setPnSaved(t("admin.edit.updated", { name: title }));
+    if (kind === "master") await loadPromptsOnly();
+    else await loadNichesOnly();
+  };
+
+  /** Replace a Master Prompt / All Niche PDF file (owner,
+   *  2026-12-11): the new file uploads first, the row points
+   *  at it, then the old file is removed — students always
+   *  download a complete file. */
+  const replacePdfFile = async (kind: "master" | "niche", pdf: MasterPromptPdf | NichePdf) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!pnReplaceFile) {
+      setPnError(t("admin.prompts.chooseReplaceFirst"));
+      return;
+    }
+    if (!window.confirm(t("admin.prompts.replaceConfirm", { title: pdf.title }))) return;
+    const bucket = kind === "master" ? "master-prompt-pdfs" : "niche-pdfs";
+    const table = kind === "master" ? "master_prompt_pdfs" : "niche_pdfs";
+    setPnError("");
+    setPnSaved("");
+    setPnReplaceBusy(true);
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from(bucket)
+      .upload(path, pnReplaceFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setPnReplaceBusy(false);
+      setPnError(
+        /not found|bucket/i.test(uploadError.message)
+          ? t(kind === "master" ? "admin.prompts.masterStorageMissing" : "admin.prompts.nicheStorageMissing")
+          : uploadError.message,
+      );
+      return;
+    }
+    const { error } = await supabase
+      .from(table)
+      .update({ file_path: path, file_size: pnReplaceFile.size })
+      .eq("id", pdf.id);
+    if (error) {
+      await supabase.storage.from(bucket).remove([path]);
+      setPnReplaceBusy(false);
+      setPnError(error.message);
+      return;
+    }
+    await supabase.storage.from(bucket).remove([pdf.file_path]);
+    setPnReplaceBusy(false);
+    await auditAdmin("pdf_replace_file", table, pdf.id, { title: pdf.title });
+    setReplacingPnId(null);
+    setPnReplaceFile(null);
+    setPnReplaceFileName("");
+    setPnSaved(t("admin.prompts.pdfReplaced", { title: pdf.title }));
+    if (kind === "master") await loadPromptsOnly();
+    else await loadNichesOnly();
+  };
+
+  /** Delete one contact message forever (owner, 2026-12-11).
+   *  Needs the owner DELETE policy + grant in
+   *  supabase-admin-edit-delete.sql; before that runs, the
+   *  setup message shows instead. */
+  const deleteContactMessage = async (m: ContactMessage) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.contact.deleteConfirm", { name: m.name, email: m.email }))) return;
+    setContactError("");
+    setContactSaved("");
+    setDeletingContactId(m.id);
+    const { data: deleted, error: deleteError } = await supabase
+      .from("contact_messages")
+      .delete()
+      .eq("id", m.id)
+      .select("id");
+    setDeletingContactId(null);
+    if (deleteError || !deleted || deleted.length === 0) {
+      setContactError(
+        deleteError && !isEditDeleteSetupError(deleteError.message)
+          ? deleteError.message
+          : t("admin.edit.setupNeeded"),
+      );
+      return;
+    }
+    await auditAdmin("contact_message_delete", "contact_message", m.id, { name: m.name, email: m.email });
+    setContactMessages(contactMessages.filter((x) => x.id !== m.id));
+    setContactSaved(t("admin.contact.deleted", { name: m.name }));
+  };
+
   /** Random code in the shape STU-XXXXXX (letters + digits, no look-alikes). */
   const generateCode = () => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -4348,6 +5300,182 @@ export default function AdminDashboardPage() {
     }
     setCodeSaved(t("admin.codes.deactivated", { code }));
     await loadCodesOnly();
+  };
+
+  /** Edit an unused discount code + its percent (owner,
+   *  2026-12-11). A used code can never be edited — the
+   *  payment that used it references the code text, so
+   *  changing it would rewrite history. The code refuses
+   *  here even if the button were somehow shown. */
+  const saveCodeEdit = async (c: DiscountCode) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (c.used_by) {
+      setCodeError(t("admin.codes.usedCannotEdit"));
+      return;
+    }
+    const code = codeEditValue.trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) {
+      setCodeError(t("admin.codes.format"));
+      return;
+    }
+    const percent = parseInt(codeEditPercent.trim(), 10);
+    if (!Number.isFinite(percent) || percent < 1 || percent > 100) {
+      setCodeError(t("admin.codes.percentInvalid"));
+      return;
+    }
+    setCodeError("");
+    setCodeSaved("");
+    setCodeEditBusy(true);
+    const { error: updateError } = await supabase
+      .from("discount_codes")
+      .update({ code, discount_percent: percent })
+      .eq("id", c.id)
+      .is("used_by", null);
+    setCodeEditBusy(false);
+    if (updateError) {
+      setCodeError(
+        /duplicate key|already exists/i.test(updateError.message)
+          ? t("admin.codes.exists", { code })
+          : updateError.message,
+      );
+      return;
+    }
+    await auditAdmin("discount_code_edit", "discount_code", c.id, { code, discount_percent: percent });
+    setEditingCodeId(null);
+    setCodeSaved(t("admin.codes.updated", { code }));
+    await loadCodesOnly();
+  };
+
+  /** Reactivate a deactivated, still-unused code (owner,
+   *  2026-12-11) — the undo for Deactivate. */
+  const reactivateCode = async (c: DiscountCode) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.codes.reactivateConfirm", { code: c.code }))) return;
+    setCodeError("");
+    setCodeSaved("");
+    setReactivatingCodeId(c.id);
+    const { error: updateError } = await supabase
+      .from("discount_codes")
+      .update({ active: true })
+      .eq("id", c.id);
+    setReactivatingCodeId(null);
+    if (updateError) {
+      setCodeError(updateError.message);
+      return;
+    }
+    await auditAdmin("discount_code_reactivate", "discount_code", c.id, { code: c.code });
+    setCodeSaved(t("admin.codes.reactivated", { code: c.code }));
+    await loadCodesOnly();
+  };
+
+  /** Delete a discount code forever (owner, 2026-12-11). The
+   *  owner DELETE policy already exists; the grant comes from
+   *  supabase-admin-edit-delete.sql — before that runs, the
+   *  setup message shows instead. Deleting a used code does
+   *  not change the payment that used it. */
+  const deleteCode = async (c: DiscountCode) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const confirmKey = c.used_by ? "admin.codes.deleteUsedConfirm" : "admin.codes.deleteConfirm";
+    if (!window.confirm(t(confirmKey, { code: c.code }))) return;
+    setCodeError("");
+    setCodeSaved("");
+    setDeletingCodeId(c.id);
+    const { data: deleted, error: deleteError } = await supabase
+      .from("discount_codes")
+      .delete()
+      .eq("id", c.id)
+      .select("id");
+    setDeletingCodeId(null);
+    if (deleteError || !deleted || deleted.length === 0) {
+      setCodeError(
+        deleteError && !isEditDeleteSetupError(deleteError.message)
+          ? deleteError.message
+          : t("admin.edit.setupNeeded"),
+      );
+      return;
+    }
+    await auditAdmin("discount_code_delete", "discount_code", c.id, { code: c.code, used: !!c.used_by });
+    setCodeSaved(t("admin.codes.deleted", { code: c.code }));
+    await loadCodesOnly();
+  };
+
+  /** Edit a contributor's name / plan / expiry (owner,
+   *  2026-12-11). Name saves directly (an allowed profile
+   *  column). Plan, active flag and expiry go through the
+   *  owner-only admin_set_plan database function
+   *  (supabase-admin-edit-delete.sql) because contributors
+   *  must never change their own plan — before that SQL
+   *  runs, a plan change shows the setup message and
+   *  nothing is saved. The owner account can never be
+   *  switched off (refused here and in the database).
+   *  Contributor deletion is deliberately not offered:
+   *  the owner account and Shiuly Begum's account must
+   *  never be deleted, and a true account delete needs a
+   *  service-role function that does not exist yet. */
+  const saveProfileEdit = async (p: DashboardProfile) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const name = profileEditName.trim();
+    if (!name) {
+      setContributorsError(t("admin.edit.nameRequired"));
+      return;
+    }
+    const email = p.email || paymentEmailByUser[p.id] || "";
+    if (email.trim().toLowerCase() === OWNER_EMAIL.toLowerCase() && !profileEditActive) {
+      setContributorsError(t("admin.contributors.ownerCannotDeactivate"));
+      return;
+    }
+    const plan = profileEditPlan;
+    const expiresAt = plan === "Free" || !profileEditExpiry
+      ? null
+      : `${profileEditExpiry}T23:59:59+06:00`;
+    const currentExpiryDate = p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : "";
+    const planChanged = plan !== (p.plan || "Free")
+      || profileEditActive !== p.plan_active
+      || (plan === "Free" ? currentExpiryDate !== "" && p.plan !== "Free" : profileEditExpiry !== currentExpiryDate);
+    setContributorsError("");
+    setContributorsSaved("");
+    setProfileEditBusy(true);
+    if (planChanged) {
+      const { data: updated, error: rpcError } = await supabase.rpc("admin_set_plan", {
+        p_user_id: p.id,
+        p_plan: plan,
+        p_plan_active: profileEditActive,
+        p_plan_expires_at: expiresAt,
+      });
+      if (rpcError || updated !== true) {
+        setProfileEditBusy(false);
+        setContributorsError(
+          rpcError && !isMissingFunctionError(rpcError) && !isEditDeleteSetupError(rpcError.message)
+            ? rpcError.message
+            : t("admin.edit.setupNeeded"),
+        );
+        return;
+      }
+    }
+    if (name !== (p.full_name || "")) {
+      const { error: nameError } = await supabase
+        .from("profiles")
+        .update({ full_name: name })
+        .eq("id", p.id);
+      if (nameError) {
+        setProfileEditBusy(false);
+        setContributorsError(nameError.message);
+        return;
+      }
+    }
+    setProfileEditBusy(false);
+    await auditAdmin("contributor_edit", "profile", p.id, {
+      email, name, plan, plan_active: profileEditActive, plan_expires_at: expiresAt,
+    });
+    setProfiles(profiles.map((x) => (x.id === p.id
+      ? { ...x, full_name: name, plan, plan_active: profileEditActive, plan_expires_at: expiresAt }
+      : x)));
+    setEditingProfileId(null);
+    setContributorsSaved(t("admin.edit.updated", { name }));
   };
 
   useEffect(() => {
@@ -4829,6 +5957,9 @@ export default function AdminDashboardPage() {
             {applicationsError && (
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{applicationsError}</p>
             )}
+            {applicationsSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{applicationsSaved}</p>
+            )}
             {!applicationsMissing && (
               <>
                 {/* Student lists as sub-tabs (owner, 2026-12-06): the
@@ -4857,7 +5988,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveApplicationEdit} onReverseApproval={reverseApplicationApproval} onDelete={deleteApplication} actionBusyId={applicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -4868,7 +5999,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveApplicationEdit} onReverseApproval={reverseApplicationApproval} onDelete={deleteApplication} actionBusyId={applicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -4879,7 +6010,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveApplicationEdit} onReverseApproval={reverseApplicationApproval} onDelete={deleteApplication} actionBusyId={applicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -4890,7 +6021,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {sentBackApplicationList.map((a) => (
-                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <AdmissionApplicationCard key={a.id} a={a} reviewingId={reviewingId} onReview={reviewApplication} onSendBack={sendBackApplication} onPrint={(app) => setPrintTarget({ kind: "online", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "online", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveApplicationEdit} onReverseApproval={reverseApplicationApproval} onDelete={deleteApplication} actionBusyId={applicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -4947,14 +6078,60 @@ export default function AdminDashboardPage() {
             ) : (
               <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {recordedClasses.map((c) => (
-                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                    <div>
-                      <p className="font-semibold text-navy">{c.title}</p>
-                      <a href={c.youtube_url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-cyan-dark hover:underline">{c.youtube_url}</a>
+                  <div key={c.id} className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-navy">{c.title}</p>
+                        <a href={c.youtube_url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-cyan-dark hover:underline">{c.youtube_url}</a>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={editingRecordedClassId === c.id}
+                          onClick={() => {
+                            if (editingRecordedClassId === c.id) {
+                              setEditingRecordedClassId(null);
+                            } else {
+                              setEditingRecordedClassId(c.id);
+                              setRecordedEditTitle(c.title);
+                              setRecordedEditUrl(c.youtube_url);
+                            }
+                          }}
+                          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                        >
+                          {t("admin.edit.edit")}
+                        </button>
+                        <button type="button" disabled={deletingRecordedClassId === c.id} onClick={() => deleteRecordedClass(c)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingRecordedClassId === c.id ? t("admin.common.deleting") : t("common.delete")}
+                        </button>
+                      </div>
                     </div>
-                    <button type="button" disabled={deletingRecordedClassId === c.id} onClick={() => deleteRecordedClass(c)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingRecordedClassId === c.id ? t("admin.common.deleting") : t("common.delete")}
-                    </button>
+                    {editingRecordedClassId === c.id && (
+                      <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                        <label className="block text-sm font-semibold text-navy" htmlFor={`recorded-edit-title-${c.id}`}>{t("admin.recordedClasses.titleLabel")}</label>
+                        <input
+                          id={`recorded-edit-title-${c.id}`}
+                          type="text"
+                          value={recordedEditTitle}
+                          onChange={(e) => setRecordedEditTitle(e.target.value)}
+                          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                        />
+                        <label className="mt-3 block text-sm font-semibold text-navy" htmlFor={`recorded-edit-url-${c.id}`}>{t("admin.recordedClasses.urlLabel")}</label>
+                        <input
+                          id={`recorded-edit-url-${c.id}`}
+                          type="url"
+                          value={recordedEditUrl}
+                          onChange={(e) => setRecordedEditUrl(e.target.value)}
+                          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                        />
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" disabled={recordedEditBusy} onClick={() => saveRecordedClassEdit(c)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                            {recordedEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                          </button>
+                          <button type="button" onClick={() => setEditingRecordedClassId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -5062,6 +6239,9 @@ export default function AdminDashboardPage() {
             {offlineApplicationsError && (
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{offlineApplicationsError}</p>
             )}
+            {offlineApplicationsSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{offlineApplicationsSaved}</p>
+            )}
             {!offlineApplicationsMissing && (
               <>
                 <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label={t("admin.offlineAdmission.ariaApplications")}>
@@ -5084,7 +6264,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {pendingOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveOfflineApplicationEdit} onReverseApproval={reverseOfflineApplicationApproval} onDelete={deleteOfflineApplication} actionBusyId={offlineApplicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -5095,7 +6275,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {approvedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveOfflineApplicationEdit} onReverseApproval={reverseOfflineApplicationApproval} onDelete={deleteOfflineApplication} actionBusyId={offlineApplicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -5106,7 +6286,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {rejectedOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveOfflineApplicationEdit} onReverseApproval={reverseOfflineApplicationApproval} onDelete={deleteOfflineApplication} actionBusyId={offlineApplicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -5117,7 +6297,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <div className="mt-4 space-y-3">
                       {sentBackOfflineApplicationList.map((a) => (
-                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} />
+                        <OfflineAdmissionApplicationCard key={a.id} a={a} reviewingId={offlineReviewingId} onReview={reviewOfflineApplication} onSendBack={sendBackOfflineApplication} onSaveOffice={saveOfflineOfficeFields} onPrint={(app) => setPrintTarget({ kind: "offline", a: app })} onDownloadPdf={(app) => { if (!printTarget) setPdfTarget({ kind: "offline", a: app }); }} pdfBusyId={pdfBusyId} onSaveEdit={saveOfflineApplicationEdit} onReverseApproval={reverseOfflineApplicationApproval} onDelete={deleteOfflineApplication} actionBusyId={offlineApplicationActionBusyId} />
                       ))}
                     </div>
                   )
@@ -5332,9 +6512,99 @@ export default function AdminDashboardPage() {
                             {classVideos.length} {classVideos.length === 1 ? t("admin.common.video") : t("admin.common.videos")} · {t("admin.common.created")} {new Date(c.created_at).toLocaleDateString("en-GB")}
                           </p>
                         </div>
-                        <button type="button" disabled={deletingClassId === c.id} onClick={() => deletePaidClass(c.id, c.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingClassId === c.id ? t("admin.common.deleting") : t("admin.classes.deleteClass")}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            aria-expanded={editingClassId === c.id}
+                            onClick={() => {
+                              if (editingClassId === c.id) {
+                                setEditingClassId(null);
+                              } else {
+                                setEditingClassId(c.id);
+                                setClassEditTitle(c.title);
+                                setClassEditDescription(c.description || "");
+                              }
+                            }}
+                            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                          >
+                            {t("admin.classes.editClass")}
+                          </button>
+                          <button type="button" disabled={deletingClassId === c.id} onClick={() => deletePaidClass(c.id, c.title)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                            {deletingClassId === c.id ? t("admin.common.deleting") : t("admin.classes.deleteClass")}
+                          </button>
+                        </div>
+                      </div>
+
+                      {editingClassId === c.id && (
+                        <div className="mt-4 rounded-xl border-2 border-navy bg-bg p-4">
+                          <label className="block text-sm font-semibold text-navy" htmlFor={`class-edit-title-${c.id}`}>{t("admin.classes.classTitleLabel")}</label>
+                          <input
+                            id={`class-edit-title-${c.id}`}
+                            type="text"
+                            value={classEditTitle}
+                            onChange={(e) => setClassEditTitle(e.target.value)}
+                            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                          />
+                          <label className="mt-3 block text-sm font-semibold text-navy" htmlFor={`class-edit-desc-${c.id}`}>{t("admin.classes.descLabel")}</label>
+                          <textarea
+                            id={`class-edit-desc-${c.id}`}
+                            value={classEditDescription}
+                            onChange={(e) => setClassEditDescription(e.target.value)}
+                            rows={3}
+                            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                          />
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" disabled={classEditBusy} onClick={() => saveClassEdit(c.id)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                              {classEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                            </button>
+                            <button type="button" onClick={() => setEditingClassId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Purchasers (owner, 2026-12-11): who bought
+                          this class, with remove-access per student.
+                          One click opens, one click closes. */}
+                      <div className="mt-4">
+                        <button
+                          type="button"
+                          aria-expanded={purchasersClassId === c.id}
+                          onClick={() => setPurchasersClassId(purchasersClassId === c.id ? null : c.id)}
+                          className="flex w-full items-center justify-between rounded-lg border-2 border-navy bg-white px-4 py-3 text-left text-base font-bold text-navy hover:bg-bg"
+                        >
+                          <span>{t("admin.classes.purchasers")} ({classAccess.filter((x) => x.class_id === c.id).length})</span>
+                          <span aria-hidden="true" className={`text-xl leading-none transition-transform ${purchasersClassId === c.id ? "rotate-90" : ""}`}>›</span>
                         </button>
+                        {purchasersClassId === c.id && (
+                          classAccess.filter((x) => x.class_id === c.id).length === 0 ? (
+                            <p className="mt-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">{t("admin.classes.noPurchasers")}</p>
+                          ) : (
+                            <div className="mt-3 space-y-2">
+                              {classAccess.filter((x) => x.class_id === c.id).map((access) => {
+                                const buyerEmail = profiles.find((pr) => pr.id === access.user_id)?.email
+                                  || paymentEmailByUser[access.user_id]
+                                  || classPayments.find((cp) => cp.id === access.payment_id)?.email
+                                  || access.user_id;
+                                return (
+                                  <div key={access.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+                                    <p className="text-slate-700">
+                                      <strong className="text-navy">{buyerEmail}</strong>
+                                      {" · "}{t("admin.classes.grantedOn", { date: new Date(access.granted_at).toLocaleDateString("en-GB") })}
+                                    </p>
+                                    <button
+                                      type="button"
+                                      disabled={removingAccessId === access.id}
+                                      onClick={() => removePurchaserAccess(access, c.title, buyerEmail)}
+                                      className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                                    >
+                                      {removingAccessId === access.id ? t("admin.common.deleting") : t("admin.classes.removeAccess")}
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )
+                        )}
                       </div>
 
                       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-bg px-4 py-3">
@@ -5383,10 +6653,73 @@ export default function AdminDashboardPage() {
                                     <p className="mt-1 text-sm italic text-slate-500">{t("admin.classes.noDescription")}</p>
                                   )}
                                 </div>
-                                <button type="button" disabled={deletingVideoId === v.id} onClick={() => deleteVideo(v)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                                  {deletingVideoId === v.id ? t("admin.common.deleting") : t("admin.classes.deleteVideo")}
-                                </button>
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    aria-expanded={replacingVideoId === v.id}
+                                    onClick={() => {
+                                      if (replacingVideoId === v.id) {
+                                        setReplacingVideoId(null);
+                                      } else {
+                                        setReplacingVideoId(v.id);
+                                        setReplaceVideoFile(null);
+                                        setReplaceVideoFileName("");
+                                        setReplaceVideoYouTubeUrl("");
+                                      }
+                                    }}
+                                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-navy hover:bg-bg"
+                                  >
+                                    {t("admin.classes.replaceVideo")}
+                                  </button>
+                                  <button type="button" disabled={deletingVideoId === v.id} onClick={() => deleteVideo(v)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                                    {deletingVideoId === v.id ? t("admin.common.deleting") : t("admin.classes.deleteVideo")}
+                                  </button>
+                                </div>
                               </div>
+                              {replacingVideoId === v.id && (
+                                <div className="mt-3 rounded-xl border-2 border-navy bg-white p-4">
+                                  <h5 className="text-sm font-bold text-navy">{t("admin.classes.replaceVideo")} — {v.title}</h5>
+                                  <p className="mt-1 text-sm text-slate-600">{t("admin.classes.replaceVideoDesc")}</p>
+                                  <p className="mt-3 text-sm font-semibold text-navy">{t("admin.classes.option1")}</p>
+                                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                                      {t("admin.classes.chooseVideoFile")}<input
+                                        type="file"
+                                        accept="video/*"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0];
+                                          if (!f) return;
+                                          if (f.size > MAX_VIDEO_UPLOAD_BYTES) {
+                                            setPaidClassesError(t("admin.classes.videoTooBig", { mb: (f.size / 1024 / 1024).toFixed(1) }));
+                                            return;
+                                          }
+                                          setPaidClassesError("");
+                                          setReplaceVideoFile(f);
+                                          setReplaceVideoFileName(f.name);
+                                        }}
+                                      />
+                                    </label>
+                                    {replaceVideoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {replaceVideoFileName}</span>}
+                                  </div>
+                                  <p className="mt-2 text-xs text-slate-500">{t("admin.classes.maxSize")}</p>
+                                  <p className="mt-3 text-sm font-semibold text-navy">{t("admin.classes.option2")}</p>
+                                  <input
+                                    type="url"
+                                    value={replaceVideoYouTubeUrl}
+                                    onChange={(e) => setReplaceVideoYouTubeUrl(e.target.value)}
+                                    placeholder={t("admin.classes.youtubePh")}
+                                    aria-label={t("admin.classes.option2")}
+                                    className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                                  />
+                                  <div className="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" disabled={replaceVideoBusy} onClick={() => replaceClassVideo(v, c.title)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                      {replaceVideoBusy ? t("admin.common.uploading") : t("admin.classes.replaceVideo")}
+                                    </button>
+                                    <button type="button" onClick={() => setReplacingVideoId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                                  </div>
+                                </div>
+                              )}
                               {videoDescEditId === v.id ? (
                                 <div className="mt-3">
                                   <label className="block text-sm font-semibold text-navy" htmlFor={`video-desc-${v.id}`}>{t("admin.classes.descriptionLabel")}</label>
@@ -5500,6 +6833,9 @@ export default function AdminDashboardPage() {
                       <button type="button" disabled={reviewingClassPaymentId === p.id} onClick={() => reviewClassPayment(p, "rejected")} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                         {reviewingClassPaymentId === p.id ? t("admin.common.saving") : t("admin.classes.rejectX")}
                       </button>
+                      <button type="button" disabled={classPaymentActionBusyId === p.id} onClick={() => deleteClassPayment(p)} className="rounded-lg border border-red-300 px-5 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {classPaymentActionBusyId === p.id ? t("admin.common.deleting") : t("common.delete")}
+                      </button>
                     </div>
                   </article>
                 ))}
@@ -5516,9 +6852,19 @@ export default function AdminDashboardPage() {
                         <strong className="text-navy">{paidClasses.find((c) => c.id === p.class_id)?.title || t("admin.classes.deletedClass")}</strong>
                         {" · "}{p.email || t("admin.common.noEmail")}{" · ৳"}{p.amount_bdt.toLocaleString("en-US")}{" · TrxID "}{p.trx_id}
                       </p>
-                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.status === "approved" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
-                        {p.status === "approved" ? t("admin.common.approved") : t("admin.common.rejected")}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.status === "approved" ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                          {p.status === "approved" ? t("admin.common.approved") : t("admin.common.rejected")}
+                        </span>
+                        {p.status === "approved" && (
+                          <button type="button" disabled={classPaymentActionBusyId === p.id} onClick={() => reverseClassPayment(p)} className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-1.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50">
+                            {classPaymentActionBusyId === p.id ? t("admin.common.saving") : t("admin.admission.reverseApproval")}
+                          </button>
+                        )}
+                        <button type="button" disabled={classPaymentActionBusyId === p.id} onClick={() => deleteClassPayment(p)} className="rounded-lg border border-red-300 px-4 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {classPaymentActionBusyId === p.id ? t("admin.common.deleting") : t("common.delete")}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -6117,13 +7463,20 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "contributors" && (<>
+            <p className="text-sm text-slate-600">{t("admin.contributors.noDeleteNote")}</p>
+            {contributorsError && (
+              <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{contributorsError}</p>
+            )}
+            {contributorsSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{contributorsSaved}</p>
+            )}
             {state === "loading" ? (
-              <p className="text-sm text-slate-600">{t("admin.contributors.loading")}</p>
+              <p className="mt-4 text-sm text-slate-600">{t("admin.contributors.loading")}</p>
             ) : profiles.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contributors.none")}</p>
+              <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contributors.none")}</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full min-w-[720px] text-left text-sm">
+              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                <table className="w-full min-w-[820px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600">
                       <th className="px-4 py-3 font-semibold">{t("admin.contributors.colName")}</th>
@@ -6132,13 +7485,24 @@ export default function AdminDashboardPage() {
                       <th className="px-4 py-3 font-semibold">{t("admin.contributors.colPaidUntil")}</th>
                       <th className="px-4 py-3 font-semibold">{t("admin.contributors.colStatus")}</th>
                       <th className="px-4 py-3 font-semibold">{t("admin.contributors.colJoined")}</th>
+                      <th className="px-4 py-3 font-semibold">{t("admin.contributors.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {profiles.map((p) => (
-                      <tr key={p.id} className="border-b border-slate-100 last:border-0">
-                        <td className="px-4 py-3 font-medium text-navy">{p.full_name || "—"}</td>
-                        <td className="px-4 py-3 text-slate-600">{paymentEmailByUser[p.id] || "—"}</td>
+                    {profiles.map((p) => {
+                      const profileEmail = p.email || paymentEmailByUser[p.id] || "";
+                      const isOwnerProfile = profileEmail.trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+                      const isProtectedProfile = isProtectedAccountEmail(profileEmail);
+                      return (
+                      <Fragment key={p.id}>
+                      <tr className="border-b border-slate-100 last:border-0">
+                        <td className="px-4 py-3 font-medium text-navy">
+                          {p.full_name || "—"}
+                          {isProtectedProfile && (
+                            <span className="ml-2 inline-block rounded-full bg-navy px-2.5 py-0.5 align-middle text-xs font-semibold text-white">{t("admin.contributors.protected")}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{profileEmail || "—"}</td>
                         <td className="px-4 py-3 text-slate-600">{p.plan || t("admin.contributors.noPlan")}</td>
                         <td className="px-4 py-3 text-slate-600">
                           {isPaidPlanName(p.plan)
@@ -6153,8 +7517,95 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-slate-600">{new Date(p.created_at).toLocaleDateString("en-GB")}</td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            aria-expanded={editingProfileId === p.id}
+                            onClick={() => {
+                              if (editingProfileId === p.id) {
+                                setEditingProfileId(null);
+                              } else {
+                                setEditingProfileId(p.id);
+                                setProfileEditName(p.full_name || "");
+                                setProfileEditPlan(p.plan || "Free");
+                                setProfileEditActive(p.plan_active);
+                                setProfileEditExpiry(p.plan_expires_at ? p.plan_expires_at.slice(0, 10) : "");
+                                setContributorsError("");
+                                setContributorsSaved("");
+                              }
+                            }}
+                            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                          >
+                            {t("admin.edit.edit")}
+                          </button>
+                        </td>
                       </tr>
-                    ))}
+                      {editingProfileId === p.id && (
+                        <tr key={`${p.id}-edit`} className="border-b border-slate-100 bg-bg">
+                          <td colSpan={7} className="px-4 py-4">
+                            <h4 className="text-base font-bold text-navy">{t("admin.contributors.editTitle")} — {profileEmail || p.full_name || ""}</h4>
+                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                              <label className="block">
+                                <span className="text-sm font-semibold text-navy">{t("admin.edit.nameLabel")}</span>
+                                <input
+                                  type="text"
+                                  value={profileEditName}
+                                  onChange={(e) => setProfileEditName(e.target.value)}
+                                  aria-label={t("admin.edit.nameLabel")}
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                                />
+                              </label>
+                              <label className="block">
+                                <span className="text-sm font-semibold text-navy">{t("admin.contributors.planLabel")}</span>
+                                <select
+                                  value={profileEditPlan}
+                                  onChange={(e) => setProfileEditPlan(e.target.value)}
+                                  aria-label={t("admin.contributors.planLabel")}
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                                >
+                                  {["Free", "1 Month", "3 Months", "6 Months", "12 Months"].map((planName) => (
+                                    <option key={planName} value={planName}>{planName}</option>
+                                  ))}
+                                  {p.plan && !["Free", "1 Month", "3 Months", "6 Months", "12 Months"].includes(p.plan) && (
+                                    <option value={p.plan}>{p.plan}</option>
+                                  )}
+                                </select>
+                              </label>
+                              <label className="block">
+                                <span className="text-sm font-semibold text-navy">{t("admin.contributors.expiryLabel")}</span>
+                                <input
+                                  type="date"
+                                  value={profileEditExpiry}
+                                  onChange={(e) => setProfileEditExpiry(e.target.value)}
+                                  aria-label={t("admin.contributors.expiryLabel")}
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                                />
+                                <span className="mt-1 block text-xs text-slate-500">{t("admin.contributors.expiryNote")}</span>
+                              </label>
+                              <label className="flex items-center gap-2 self-center text-sm font-semibold text-navy">
+                                <input
+                                  type="checkbox"
+                                  checked={profileEditActive}
+                                  disabled={isOwnerProfile}
+                                  onChange={(e) => setProfileEditActive(e.target.checked)}
+                                  className="h-5 w-5"
+                                />
+                                {t("admin.contributors.activeLabel")}
+                                {isOwnerProfile && <span className="text-xs font-normal text-slate-500">({t("admin.contributors.ownerCannotDeactivate")})</span>}
+                              </label>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button type="button" disabled={profileEditBusy} onClick={() => saveProfileEdit(p)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                {profileEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                              </button>
+                              <button type="button" onClick={() => setEditingProfileId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -6247,7 +7698,8 @@ export default function AdminDashboardPage() {
             ) : (
               <div className="mt-3 space-y-3">
                 {codes.map((c) => (
-                  <article key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <article key={c.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-navy">{c.code} <span className="text-sm font-normal text-slate-500">· {c.discount_percent}% {t("admin.codes.off")}</span></p>
                       <p className="mt-1 text-sm text-slate-600">
@@ -6260,17 +7712,79 @@ export default function AdminDashboardPage() {
                         )}
                       </p>
                       <p className="mt-1 text-xs text-slate-500">{t("admin.common.created")} {new Date(c.created_at).toLocaleDateString("en-GB")}</p>
+                      {c.used_by && <p className="mt-1 text-xs text-slate-500">{t("admin.codes.usedCannotEdit")}</p>}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2 py-1 text-xs font-semibold ${c.used_by ? "bg-slate-100 text-slate-600" : c.active ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
                         {c.used_by ? t("admin.common.used") : c.active ? t("admin.common.unused") : t("admin.common.inactive")}
                       </span>
+                      {!c.used_by && (
+                        <button
+                          type="button"
+                          aria-expanded={editingCodeId === c.id}
+                          onClick={() => {
+                            if (editingCodeId === c.id) {
+                              setEditingCodeId(null);
+                            } else {
+                              setEditingCodeId(c.id);
+                              setCodeEditValue(c.code);
+                              setCodeEditPercent(String(c.discount_percent));
+                            }
+                          }}
+                          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                        >
+                          {t("admin.edit.edit")}
+                        </button>
+                      )}
                       {c.active && !c.used_by && (
                         <button type="button" disabled={deactivatingId === c.id} onClick={() => deactivateCode(c.id, c.code)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                           {deactivatingId === c.id ? t("admin.common.deactivating") : t("admin.codes.deactivate")}
                         </button>
                       )}
+                      {!c.active && !c.used_by && (
+                        <button type="button" disabled={reactivatingCodeId === c.id} onClick={() => reactivateCode(c)} className="rounded-lg border border-green-300 px-4 py-2 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50">
+                          {reactivatingCodeId === c.id ? t("admin.common.saving") : t("admin.codes.reactivate")}
+                        </button>
+                      )}
+                      <button type="button" disabled={deletingCodeId === c.id} onClick={() => deleteCode(c)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {deletingCodeId === c.id ? t("admin.common.deleting") : t("common.delete")}
+                      </button>
                     </div>
+                    </div>
+                    {editingCodeId === c.id && !c.used_by && (
+                      <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <label className="block">
+                            <span className="text-sm font-semibold text-navy">{t("admin.codes.newCodeLabel")}</span>
+                            <input
+                              type="text"
+                              value={codeEditValue}
+                              onChange={(e) => setCodeEditValue(e.target.value.toUpperCase())}
+                              aria-label={t("admin.codes.newCodeLabel")}
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold uppercase tracking-wide text-slate-700"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="text-sm font-semibold text-navy">{t("admin.codes.percentLabel")}</span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={codeEditPercent}
+                              onChange={(e) => setCodeEditPercent(e.target.value)}
+                              aria-label={t("admin.codes.percentLabel")}
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                            />
+                          </label>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" disabled={codeEditBusy} onClick={() => saveCodeEdit(c)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                            {codeEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                          </button>
+                          <button type="button" onClick={() => setEditingCodeId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                        </div>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -6524,7 +8038,8 @@ export default function AdminDashboardPage() {
               ) : (
                 <div className="mt-8 space-y-3">
                   {viewScripts.map((s) => (
-                    <article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <article key={s.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-semibold text-navy">
                           {s.title}
@@ -6534,9 +8049,26 @@ export default function AdminDashboardPage() {
                             <span className="ml-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-amber-800">{t("admin.scripts.paidBadge")}</span>
                           )}
                         </p>
+                        {s.description && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{s.description}</p>}
                         <p className="mt-1 text-sm text-slate-600">{new Date(s.created_at).toLocaleDateString("en-GB")}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={editingScriptId === s.id}
+                          onClick={() => {
+                            if (editingScriptId === s.id) {
+                              setEditingScriptId(null);
+                            } else {
+                              setEditingScriptId(s.id);
+                              setScriptEditTitle(s.title);
+                              setScriptEditDescription(s.description || "");
+                            }
+                          }}
+                          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                        >
+                          {t("admin.edit.edit")}
+                        </button>
                         <button type="button" disabled={togglingFreeId === s.id} onClick={() => toggleScriptFree(s.id, s.is_free !== true)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg disabled:opacity-50">
                           {s.is_free === true ? t("admin.scripts.makePaid") : t("admin.scripts.makeFree")}
                         </button>
@@ -6544,6 +8076,33 @@ export default function AdminDashboardPage() {
                           {deletingId === s.id ? t("admin.common.deleting") : t("common.delete")}
                         </button>
                       </div>
+                      </div>
+                      {editingScriptId === s.id && (
+                        <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                          <label className="block text-sm font-semibold text-navy" htmlFor={`script-edit-title-${s.id}`}>{t("admin.scripts.titleLabel")}</label>
+                          <input
+                            id={`script-edit-title-${s.id}`}
+                            type="text"
+                            value={scriptEditTitle}
+                            onChange={(e) => setScriptEditTitle(e.target.value)}
+                            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                          />
+                          <label className="mt-3 block text-sm font-semibold text-navy" htmlFor={`script-edit-desc-${s.id}`}>{t("admin.scripts.descLabel")}</label>
+                          <textarea
+                            id={`script-edit-desc-${s.id}`}
+                            value={scriptEditDescription}
+                            onChange={(e) => setScriptEditDescription(e.target.value)}
+                            rows={3}
+                            className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                          />
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" disabled={scriptEditBusy} onClick={() => saveScriptEdit(s)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                              {scriptEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                            </button>
+                            <button type="button" onClick={() => setEditingScriptId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                          </div>
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -6623,14 +8182,101 @@ export default function AdminDashboardPage() {
                 ) : (
                   <div className="mt-8 space-y-3">
                     {masterPromptPdfs.map((pdf) => (
-                      <article key={pdf.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div>
-                          <p className="font-semibold text-navy">{pdf.title}</p>
-                          <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
+                      <article key={pdf.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-navy">{pdf.title}</p>
+                            <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              aria-expanded={editingPnId === pdf.id}
+                              onClick={() => {
+                                if (editingPnId === pdf.id) {
+                                  setEditingPnId(null);
+                                } else {
+                                  setEditingPnId(pdf.id);
+                                  setPnEditTitle(pdf.title);
+                                  setReplacingPnId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                            >
+                              {t("admin.prompts.rename")}
+                            </button>
+                            <button
+                              type="button"
+                              aria-expanded={replacingPnId === pdf.id}
+                              onClick={() => {
+                                if (replacingPnId === pdf.id) {
+                                  setReplacingPnId(null);
+                                } else {
+                                  setReplacingPnId(pdf.id);
+                                  setPnReplaceFile(null);
+                                  setPnReplaceFileName("");
+                                  setEditingPnId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                            >
+                              {t("admin.prompts.replacePdf")}
+                            </button>
+                            <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteMasterPromptPdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                              {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
+                            </button>
+                          </div>
                         </div>
-                        <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteMasterPromptPdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
-                        </button>
+                        {editingPnId === pdf.id && (
+                          <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                            <label className="block text-sm font-semibold text-navy" htmlFor={`pn-edit-title-${pdf.id}`}>{t("admin.prompts.pdfTitleLabel")}</label>
+                            <input
+                              id={`pn-edit-title-${pdf.id}`}
+                              type="text"
+                              value={pnEditTitle}
+                              onChange={(e) => setPnEditTitle(e.target.value)}
+                              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                            />
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button type="button" disabled={pnEditBusy} onClick={() => renamePdf("master", pdf)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                {pnEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                              </button>
+                              <button type="button" onClick={() => setEditingPnId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                            </div>
+                          </div>
+                        )}
+                        {replacingPnId === pdf.id && (
+                          <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                            <h5 className="text-sm font-bold text-navy">{t("admin.prompts.replacePdf")} — {pdf.title}</h5>
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                                {t("admin.prompts.choosePdfFile")}<input
+                                  type="file"
+                                  accept="application/pdf,.pdf"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (!f) return;
+                                    if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) {
+                                      setPnError(t("admin.prompts.choosePdf"));
+                                      return;
+                                    }
+                                    setPnError("");
+                                    setPnReplaceFile(f);
+                                    setPnReplaceFileName(f.name);
+                                  }}
+                                />
+                              </label>
+                              {pnReplaceFileName && <span className="text-xs text-slate-500">{t("admin.common.loaded")}: {pnReplaceFileName}</span>}
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button type="button" disabled={pnReplaceBusy} onClick={() => replacePdfFile("master", pdf)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                {pnReplaceBusy ? t("admin.common.uploading") : t("admin.prompts.replacePdf")}
+                              </button>
+                              <button type="button" onClick={() => setReplacingPnId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                            </div>
+                          </div>
+                        )}
                       </article>
                     ))}
                   </div>
@@ -6675,14 +8321,101 @@ export default function AdminDashboardPage() {
                 ) : (
                   <div className="mt-8 space-y-3">
                     {nichePdfs.map((pdf) => (
-                      <article key={pdf.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                        <div>
-                          <p className="font-semibold text-navy">{pdf.title}</p>
-                          <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
+                      <article key={pdf.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="font-semibold text-navy">{pdf.title}</p>
+                            <p className="mt-1 text-sm text-slate-600">{pdf.file_size !== null ? `${(pdf.file_size / 1024).toFixed(0)} KB · ` : ""}{new Date(pdf.created_at).toLocaleDateString("en-GB")}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              aria-expanded={editingPnId === pdf.id}
+                              onClick={() => {
+                                if (editingPnId === pdf.id) {
+                                  setEditingPnId(null);
+                                } else {
+                                  setEditingPnId(pdf.id);
+                                  setPnEditTitle(pdf.title);
+                                  setReplacingPnId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                            >
+                              {t("admin.prompts.rename")}
+                            </button>
+                            <button
+                              type="button"
+                              aria-expanded={replacingPnId === pdf.id}
+                              onClick={() => {
+                                if (replacingPnId === pdf.id) {
+                                  setReplacingPnId(null);
+                                } else {
+                                  setReplacingPnId(pdf.id);
+                                  setPnReplaceFile(null);
+                                  setPnReplaceFileName("");
+                                  setEditingPnId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                            >
+                              {t("admin.prompts.replacePdf")}
+                            </button>
+                            <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteNichePdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                              {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
+                            </button>
+                          </div>
                         </div>
-                        <button type="button" disabled={deletingPnId === pdf.id} onClick={() => deleteNichePdf(pdf)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                          {deletingPnId === pdf.id ? t("admin.common.deleting") : t("common.delete")}
-                        </button>
+                        {editingPnId === pdf.id && (
+                          <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                            <label className="block text-sm font-semibold text-navy" htmlFor={`pn-edit-title-${pdf.id}`}>{t("admin.prompts.pdfTitleLabel")}</label>
+                            <input
+                              id={`pn-edit-title-${pdf.id}`}
+                              type="text"
+                              value={pnEditTitle}
+                              onChange={(e) => setPnEditTitle(e.target.value)}
+                              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                            />
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button type="button" disabled={pnEditBusy} onClick={() => renamePdf("niche", pdf)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                {pnEditBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                              </button>
+                              <button type="button" onClick={() => setEditingPnId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                            </div>
+                          </div>
+                        )}
+                        {replacingPnId === pdf.id && (
+                          <div className="mt-3 rounded-xl border-2 border-navy bg-bg p-4">
+                            <h5 className="text-sm font-bold text-navy">{t("admin.prompts.replacePdf")} — {pdf.title}</h5>
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                                {t("admin.prompts.choosePdfFile")}<input
+                                  type="file"
+                                  accept="application/pdf,.pdf"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (!f) return;
+                                    if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) {
+                                      setPnError(t("admin.prompts.choosePdf"));
+                                      return;
+                                    }
+                                    setPnError("");
+                                    setPnReplaceFile(f);
+                                    setPnReplaceFileName(f.name);
+                                  }}
+                                />
+                              </label>
+                              {pnReplaceFileName && <span className="text-xs text-slate-500">{t("admin.common.loaded")}: {pnReplaceFileName}</span>}
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <button type="button" disabled={pnReplaceBusy} onClick={() => replacePdfFile("niche", pdf)} className="rounded-lg bg-navy px-5 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
+                                {pnReplaceBusy ? t("admin.common.uploading") : t("admin.prompts.replacePdf")}
+                              </button>
+                              <button type="button" onClick={() => setReplacingPnId(null)} className="rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">{t("common.cancel")}</button>
+                            </div>
+                          </div>
+                        )}
                       </article>
                     ))}
                   </div>
@@ -6698,16 +8431,27 @@ export default function AdminDashboardPage() {
                 {t("admin.contact.tableMissing")}
               </p>
             )}
+            {contactError && (
+              <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{contactError}</p>
+            )}
+            {contactSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{contactSaved}</p>
+            )}
             {contactMessages.length === 0 && !contactMessagesMissing ? (
               <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contact.noMessages")}</p>
             ) : (
               <div className="mt-4 space-y-3">
                 {contactMessages.map((m) => (
                   <article key={m.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
-                      {m.name}
-                      <a href={`mailto:${m.email}`} className="text-sm font-semibold text-cyan-dark hover:underline">{m.email}</a>
-                    </p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
+                        {m.name}
+                        <a href={`mailto:${m.email}`} className="text-sm font-semibold text-cyan-dark hover:underline">{m.email}</a>
+                      </p>
+                      <button type="button" disabled={deletingContactId === m.id} onClick={() => deleteContactMessage(m)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {deletingContactId === m.id ? t("admin.common.deleting") : t("common.delete")}
+                      </button>
+                    </div>
                     <p className="mt-1 text-xs text-slate-500">{new Date(m.created_at).toLocaleString("en-GB")}</p>
                     <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{m.message}</p>
                   </article>
