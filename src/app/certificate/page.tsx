@@ -9,8 +9,11 @@ export const metadata: Metadata = {
   // branding to this Centre page's search result.
   title: { absolute: "Certificate, ID Card & Registration Card — Download | Team IT Center" },
   description:
-    "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
-  keywords: ["certificate download", "সার্টিফিকেট", "ID card download", "আইডি কার্ড", "registration card download", "স্টুডেন্ট রেজিস্ট্রেশন কার্ড", "Team IT Center", "টিম আইটি সেন্টার", "student certificate", "registration number", "রেজিস্ট্রেশন নম্বর"],
+    "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; find your ID card and registration card with one search and download each with its own button.",
+  keywords: ["certificate download", "সার্টিফিকেট", "ID card download", "আইডি কার্ড", "registration card download", "স্টুডেন্ট রেজিস্ট্রেশন কার্ড", "Team IT Center", "টিম আইটি সেন্টার", "student certificate", "registration number", "রেজিস্ট্রেশন নম্বর",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): focus keyword only — this
+  // is a document-download utility page, the other article tags would be stuffing here.
+  "Team IT Center Bangladesh"],
   alternates: { canonical: "/certificate" },
   openGraph: {
     url: "/certificate",
@@ -18,14 +21,14 @@ export const metadata: Metadata = {
     siteName: "Team IT Center",
     title: "Certificate, ID Card & Registration Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
+      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; find your ID card and registration card with one search and download each with its own button.",
     images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Certificate, ID Card & Registration Card — Download | Team IT Center",
     description:
-      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; the ID card and registration card download together in one click.",
+      "Download your Team IT Center certificate, ID card and student registration card — enter your registration number and mobile number; find your ID card and registration card with one search and download each with its own button.",
     images: ["/og-image-centre.jpg"],
   },
 };
