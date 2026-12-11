@@ -7,6 +7,9 @@ import { sanitizeFileName } from "@/lib/paidClasses";
 import OfflineAdmissionPrintSheet, {
   type OfflineAdmissionPrintData,
 } from "@/components/OfflineAdmissionPrintSheet";
+import OfflineAdmissionApplyForm, {
+  type OfflineEditApplication,
+} from "@/components/OfflineAdmissionApplyForm";
 
 /**
  * Student download of the approved 3-page offline admission form
@@ -29,8 +32,9 @@ type LookupResult =
   | { found: false }
   | {
       found: true;
-      status: "pending" | "approved" | "rejected";
+      status: "pending" | "approved" | "rejected" | "sent_back";
       application?: OfflineAdmissionPrintData;
+      correctionNote?: string | null;
     };
 
 export default function OfflineAdmissionStatusCheck() {
@@ -41,6 +45,11 @@ export default function OfflineAdmissionStatusCheck() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<LookupResult | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  // Send Back edit (owner, 2026-12-11): the sent-back application
+  // fetched for editing + the identity that verified it.
+  const [editApp, setEditApp] = useState<OfflineEditApplication | null>(null);
+  const [editNote, setEditNote] = useState<string | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
   const inputClass =
@@ -51,6 +60,7 @@ export default function OfflineAdmissionStatusCheck() {
     e.preventDefault();
     setError("");
     setResult(null);
+    setEditApp(null);
     const supabase = getSupabase();
     if (!supabase || !mobile.trim() || !dobWords.trim()) return;
     setBusy(true);
@@ -67,6 +77,7 @@ export default function OfflineAdmissionStatusCheck() {
       found?: boolean;
       status?: string;
       application?: OfflineAdmissionPrintData;
+      correction_note?: string | null;
     } | null;
     if (!data || data.found === false) {
       setResult({ found: false });
@@ -80,7 +91,41 @@ export default function OfflineAdmissionStatusCheck() {
       setResult({ found: true, status: data.status });
       return;
     }
+    if (data.status === "sent_back") {
+      setResult({ found: true, status: "sent_back", correctionNote: data.correction_note ?? null });
+      return;
+    }
     setError(t("offlineAdmission.statusError"));
+  };
+
+  // Send Back: fetch the sent-back application (student-editable
+  // fields only, verified by the same mobile + DOB) and open the
+  // form prefilled. Resubmitting updates the same row.
+  const startEdit = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setError("");
+    setEditBusy(true);
+    const res = await supabase.rpc("get_offline_application_for_edit", {
+      p_mobile: mobile.trim(),
+      p_dob_words: dobWords.trim(),
+    });
+    setEditBusy(false);
+    const data = res.data as {
+      found?: boolean;
+      correction_note?: string | null;
+      application?: OfflineEditApplication;
+    } | null;
+    if (res.error || !data?.found || !data.application) {
+      setError(
+        res.error && /get_offline_application_for_edit|function|PGRST/i.test(res.error.message)
+          ? t("offlineAdmission.sendBackSetupNeeded")
+          : t("offlineAdmission.statusError"),
+      );
+      return;
+    }
+    setEditNote(data.correction_note ?? null);
+    setEditApp(data.application);
   };
 
   // Download the approved form as a PDF — same capture as the
@@ -190,6 +235,33 @@ export default function OfflineAdmissionStatusCheck() {
         <p role="status" className="mt-4 rounded-md bg-red-50 px-4 py-3 text-base font-medium text-red-700">
           {t("offlineAdmission.statusRejected")}
         </p>
+      )}
+      {result && result.found && result.status === "sent_back" && !editApp && (
+        <div className="mt-4 rounded-md border border-orange-300 bg-orange-50 px-4 py-3">
+          <p role="status" className="text-base font-medium text-orange-900">
+            {t("offlineAdmission.statusSentBack")}
+          </p>
+          {result.correctionNote && (
+            <p className="mt-2 text-base font-semibold text-orange-900">{result.correctionNote}</p>
+          )}
+          <button
+            type="button"
+            onClick={() => void startEdit()}
+            disabled={editBusy}
+            className="mt-3 rounded-lg bg-orange-600 px-6 py-3 text-base font-semibold text-white transition hover:bg-orange-700 disabled:opacity-50"
+          >
+            {editBusy ? t("offlineAdmission.statusCheck") : t("offlineAdmission.editButton")}
+          </button>
+        </div>
+      )}
+      {editApp && (
+        <div className="mt-6">
+          <OfflineAdmissionApplyForm
+            editApplication={editApp}
+            editIdentity={{ mobile: mobile.trim(), dobWords: dobWords.trim() }}
+            correctionNote={editNote}
+          />
+        </div>
       )}
       {result && result.found && result.status === "approved" && (
         <div className="mt-4 rounded-md bg-green-50 px-4 py-3">

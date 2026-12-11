@@ -43,7 +43,34 @@ const DEVICE_OPTIONS = [
   { key: "admission.deviceNone", value: "নেই" },
 ];
 
-export default function AdmissionApplyForm() {
+/** Student-editable fields of a sent-back online application,
+ *  returned by get_online_application_for_edit (Send Back,
+ *  owner 2026-12-11). */
+export type OnlineEditApplication = {
+  name: string;
+  mobile: string;
+  email: string | null;
+  district: string;
+  device: string;
+  sender_number: string;
+  trx_id: string;
+  confirmed: boolean;
+};
+
+export default function AdmissionApplyForm({
+  editApplication,
+  editIdentity,
+  correctionNote,
+}: {
+  /** Send Back edit mode: the sent-back application, prefilled. */
+  editApplication?: OnlineEditApplication;
+  /** Original mobile + email from the status check — the identity
+   *  the resubmit RPC verifies (the student may correct the
+   *  mobile; the email is the login and stays unchanged). */
+  editIdentity?: { mobile: string; email: string };
+  correctionNote?: string | null;
+} = {}) {
+  const isEdit = Boolean(editApplication && editIdentity);
   const { t } = useLanguage();
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -77,7 +104,7 @@ export default function AdmissionApplyForm() {
       setError(t("admission.formEmailRequired"));
       return;
     }
-    if (password.length < 6) {
+    if (!isEdit && password.length < 6) {
       setError(t("admission.formPasswordShort"));
       return;
     }
@@ -87,6 +114,36 @@ export default function AdmissionApplyForm() {
       return;
     }
     setSending(true);
+    if (isEdit && editIdentity) {
+      // Send Back resubmit: update the SAME row via the SECURITY
+      // DEFINER RPC (verified by the original mobile + email, only
+      // while status is sent_back) — back to pending, no duplicate,
+      // no new login account. The email/login is not changed.
+      const res = await supabase.rpc("resubmit_online_application", {
+        p_mobile: editIdentity.mobile,
+        p_email: editIdentity.email,
+        p_fields: {
+          name,
+          mobile,
+          district,
+          device,
+          sender_number: senderNumber,
+          trx_id: trxId,
+        },
+      });
+      setSending(false);
+      const ok = !res.error && (res.data as { ok?: boolean } | null)?.ok === true;
+      if (!ok) {
+        setError(
+          res.error && /resubmit_online_application|function|PGRST/i.test(res.error.message)
+            ? t("admission.sendBackSetupNeeded")
+            : t("admission.formFailed"),
+        );
+        return;
+      }
+      setSent(true);
+      return;
+    }
     // Create the student's login account FIRST (Supabase Auth —
     // the password lives only in Auth, never in our tables). The
     // account exists from now, but the recorded-classes page only
@@ -139,9 +196,9 @@ export default function AdmissionApplyForm() {
   if (sent) {
     return (
       <div role="status" className="rounded-xl border border-green-600 bg-green-50 p-6 text-green-900">
-        <p className="text-lg font-bold">{t("admission.formSentTitle")}</p>
+        <p className="text-lg font-bold">{t(isEdit ? "admission.formResentTitle" : "admission.formSentTitle")}</p>
         <p className="mt-1">
-          {t("admission.formSentDesc")}
+          {t(isEdit ? "admission.formResentDesc" : "admission.formSentDesc")}
         </p>
         <Link
           href="/recorded-classes"
@@ -149,6 +206,7 @@ export default function AdmissionApplyForm() {
         >
           {t("admission.formViewClasses")}
         </Link>
+        {!isEdit && (
         <button
           type="button"
           onClick={() => setSent(false)}
@@ -156,31 +214,40 @@ export default function AdmissionApplyForm() {
         >
           {t("admission.formAnother")}
         </button>
+        )}
       </div>
     );
   }
 
   return (
     <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8" onSubmit={handleSubmit}>
+      {isEdit && (
+        <div className="rounded-xl border border-orange-300 bg-orange-50 p-4">
+          <p className="text-lg font-bold text-navy">{t("admission.editTitle")}</p>
+          {correctionNote && (
+            <p className="mt-1 text-base font-medium text-orange-900">{correctionNote}</p>
+          )}
+        </div>
+      )}
       <div>
         <label htmlFor="af-name" className="block text-base font-semibold text-navy">{t("admission.formName")}</label>
-        <input id="af-name" name="name" required autoComplete="name" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-name" name="name" defaultValue={editApplication?.name ?? ""} required autoComplete="name" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label htmlFor="af-mobile" className="block text-base font-semibold text-navy">{t("admission.formMobile")}</label>
-        <input id="af-mobile" name="mobile" required autoComplete="tel" inputMode="tel" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-mobile" name="mobile" defaultValue={editApplication?.mobile ?? ""} required autoComplete="tel" inputMode="tel" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label htmlFor="af-email" className="block text-base font-semibold text-navy">{t("admission.formEmail")}</label>
-        <input id="af-email" name="email" type="email" required autoComplete="email" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-email" name="email" defaultValue={editApplication?.email ?? ""} type="email" required readOnly={isEdit} autoComplete="email" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label htmlFor="af-district" className="block text-base font-semibold text-navy">{t("admission.formDistrict")}</label>
-        <input id="af-district" name="district" required autoComplete="address-level2" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-district" name="district" defaultValue={editApplication?.district ?? ""} required autoComplete="address-level2" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label htmlFor="af-device" className="block text-base font-semibold text-navy">{t("admission.formDevice")}</label>
-        <select id="af-device" name="device" required defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base">
+        <select id="af-device" name="device" required defaultValue={editApplication?.device ?? ""} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base">
           <option value="" disabled>{t("admission.formDeviceChoose")}</option>
           {DEVICE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>{t(o.key)}</option>
@@ -191,6 +258,9 @@ export default function AdmissionApplyForm() {
           voice call 2026-12-10 ~12:53–12:55): email + password are
           mandatory; after approval the student logs in with them to
           watch the recorded classes. */}
+      {isEdit ? (
+        <p className="rounded-xl border border-cyan/40 bg-cyan/5 p-4 text-sm text-slate-600">{t("admission.editEmailNote")}</p>
+      ) : (
       <div className="rounded-xl border border-cyan/40 bg-cyan/5 p-4">
         <p className="text-base font-semibold text-navy">{t("admission.formLoginTitle")}</p>
         <p className="mt-1 text-sm text-slate-600">{t("admission.formLoginNote")}</p>
@@ -216,6 +286,7 @@ export default function AdmissionApplyForm() {
         </div>
         <p className="mt-2 text-sm text-slate-600">{t("admission.formForgotNote")}</p>
       </div>
+      )}
       <div className="rounded-xl bg-bg p-4">
         <p className="text-base font-semibold text-navy">{t("admission.formPaymentTitle")}</p>
         <p className="mt-1 text-slate-600">
@@ -224,15 +295,15 @@ export default function AdmissionApplyForm() {
       </div>
       <div>
         <label htmlFor="af-sender" className="block text-base font-semibold text-navy">{t("admission.formSender")}</label>
-        <input id="af-sender" name="sender_number" required inputMode="tel" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-sender" name="sender_number" defaultValue={editApplication?.sender_number ?? ""} required inputMode="tel" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label htmlFor="af-trx" className="block text-base font-semibold text-navy">{t("admission.formTrx")}</label>
-        <input id="af-trx" name="trx_id" required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
+        <input id="af-trx" name="trx_id" defaultValue={editApplication?.trx_id ?? ""} required className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" />
       </div>
       <div>
         <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <input id="af-confirmed" name="confirmed" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
+          <input id="af-confirmed" name="confirmed" type="checkbox" required defaultChecked={isEdit} className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
           <span className="text-base text-slate-700">
             {t("admission.formConfirm")}
           </span>
@@ -245,7 +316,7 @@ export default function AdmissionApplyForm() {
       </div>
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-base font-medium text-red-700">{error}</p>}
       <button type="submit" disabled={sending} className="w-full rounded-lg bg-cyan px-6 py-3 text-lg font-semibold text-white shadow-lg shadow-cyan/30 transition hover:bg-cyan-dark disabled:opacity-50">
-        {sending ? t("admission.formSending") : t("admission.formSubmit")}
+        {sending ? t("admission.formSending") : t(isEdit ? "admission.formResubmit" : "admission.formSubmit")}
       </button>
     </form>
   );

@@ -84,7 +84,9 @@ export default function RecordedClassesView() {
         setState("ready");
         return;
       }
-      if (allApps.some((a) => a.status === "pending")) {
+      // sent_back = waiting for the student to correct + resubmit;
+      // it is NOT approved and NOT rejected.
+      if (allApps.some((a) => a.status === "pending" || a.status === "sent_back")) {
         setState("pending");
         return;
       }

@@ -76,14 +76,69 @@ function FieldLabel({ bn, en }: { bn: string; en: string }) {
   );
 }
 
-export default function OfflineAdmissionApplyForm() {
+/** Student-editable fields of a sent-back offline application,
+ *  returned by get_offline_application_for_edit (Send Back,
+ *  owner 2026-12-11). Office/admin-only fields never come here. */
+export type OfflineEditApplication = {
+  application_date: string;
+  name: string;
+  father_name: string;
+  mother_name: string;
+  dob_words: string;
+  address: string;
+  education: string | null;
+  mobile: string;
+  email: string | null;
+  photo_data: string;
+  signature_data: string;
+  guardian_signature_data: string | null;
+  declaration: boolean;
+  payment_method: "bkash" | "cash" | null;
+  payment_mobile: string | null;
+  payment_trxid: string | null;
+  payment_amount: number | null;
+  session_from_month: string | null;
+  session_to_month: string | null;
+  session_year: number | null;
+};
+
+/** Split the stored joined address back into the 4 form boxes
+ *  (গ্রাম, পোস্ট অফিস, উপজেলা, জেলা) — last three parts are post
+ *  office / upazila / district, everything before is the village. */
+function splitAddress(address: string) {
+  const parts = address.split(",").map((x) => x.trim()).filter(Boolean);
+  if (parts.length >= 4) {
+    return {
+      village: parts.slice(0, -3).join(", "),
+      postOffice: parts[parts.length - 3],
+      upazila: parts[parts.length - 2],
+      district: parts[parts.length - 1],
+    };
+  }
+  return { village: address, postOffice: "", upazila: "", district: "" };
+}
+
+export default function OfflineAdmissionApplyForm({
+  editApplication,
+  editIdentity,
+  correctionNote,
+}: {
+  /** Send Back edit mode: the sent-back application, prefilled. */
+  editApplication?: OfflineEditApplication;
+  /** Original mobile + DOB from the status check — the identity
+   *  the resubmit RPC verifies (the student may correct either). */
+  editIdentity?: { mobile: string; dobWords: string };
+  correctionNote?: string | null;
+} = {}) {
+  const isEdit = Boolean(editApplication && editIdentity);
+  const initialAddress = editApplication ? splitAddress(editApplication.address) : null;
   const { t } = useLanguage();
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
   // Passport-size photo (data URL, max 2 MB).
-  const [photoData, setPhotoData] = useState<string | null>(null);
+  const [photoData, setPhotoData] = useState<string | null>(editApplication?.photo_data ?? null);
   const [photoName, setPhotoName] = useState("");
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -95,9 +150,11 @@ export default function OfflineAdmissionApplyForm() {
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const strokeRef = useRef(false);
-  const [hasSignature, setHasSignature] = useState(false);
-  const [signatureData, setSignatureData] = useState<string | null>(null);
-  const [signatureFromUpload, setSignatureFromUpload] = useState(false);
+  const [hasSignature, setHasSignature] = useState(Boolean(editApplication?.signature_data));
+  const [signatureData, setSignatureData] = useState<string | null>(editApplication?.signature_data ?? null);
+  // In edit mode the kept signature shows as a preview (same as an
+  // uploaded one) until the student draws/uploads a new one.
+  const [signatureFromUpload, setSignatureFromUpload] = useState(Boolean(editApplication?.signature_data));
   const signatureInputRef = useRef<HTMLInputElement | null>(null);
 
   // Guardian signature — SAME as the student's (owner, voice call
@@ -110,9 +167,9 @@ export default function OfflineAdmissionApplyForm() {
   const guardianDrawingRef = useRef(false);
   const guardianLastPointRef = useRef<{ x: number; y: number } | null>(null);
   const guardianStrokeRef = useRef(false);
-  const [guardianHasSignature, setGuardianHasSignature] = useState(false);
-  const [guardianSignatureData, setGuardianSignatureData] = useState<string | null>(null);
-  const [guardianFromUpload, setGuardianFromUpload] = useState(false);
+  const [guardianHasSignature, setGuardianHasSignature] = useState(Boolean(editApplication?.guardian_signature_data));
+  const [guardianSignatureData, setGuardianSignatureData] = useState<string | null>(editApplication?.guardian_signature_data ?? null);
+  const [guardianFromUpload, setGuardianFromUpload] = useState(Boolean(editApplication?.guardian_signature_data));
   const guardianInputRef = useRef<HTMLInputElement | null>(null);
 
   // Payment box (owner, voice call 2026-12-09 ~19:03): the student
@@ -121,17 +178,17 @@ export default function OfflineAdmissionApplyForm() {
   // shows only the amount. The number + amount come from app_config
   // (owner-controlled in the admin panel) with the current values
   // as fallback.
-  const [paymentOpen, setPaymentOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"bkash" | "cash" | null>(null);
+  const [paymentOpen, setPaymentOpen] = useState(isEdit);
+  const [paymentMethod, setPaymentMethod] = useState<"bkash" | "cash" | null>(editApplication?.payment_method ?? null);
   const [bkashNumber, setBkashNumber] = useState(OFFLINE_BKASH_NUMBER_DEFAULT);
-  const [paymentAmount, setPaymentAmount] = useState(OFFLINE_PAYMENT_AMOUNT_DEFAULT);
+  const [paymentAmount, setPaymentAmount] = useState(editApplication?.payment_amount ?? OFFLINE_PAYMENT_AMOUNT_DEFAULT);
   // Session picker (owner, voice call 2026-12-10 ~14:20): the
   // student chooses from which month to which month + year they
   // will take the course — 3 months, 6 months or 1 year, years
   // 2026–2040. Stored as English month names + year.
-  const [sessionFrom, setSessionFrom] = useState("");
-  const [sessionTo, setSessionTo] = useState("");
-  const [sessionYear, setSessionYear] = useState("");
+  const [sessionFrom, setSessionFrom] = useState(editApplication?.session_from_month ?? "");
+  const [sessionTo, setSessionTo] = useState(editApplication?.session_to_month ?? "");
+  const [sessionYear, setSessionYear] = useState(editApplication?.session_year ? String(editApplication.session_year) : "");
 
   // Today's date, auto-filled (the paper form's তারিখ field),
   // shown in Bengali like on the paper form.
@@ -181,7 +238,8 @@ export default function OfflineAdmissionApplyForm() {
     if (!supabase) return;
     void getOfflinePaymentSettings(supabase).then((v) => {
       setBkashNumber(v.bkashNumber);
-      setPaymentAmount(v.amount);
+      // Edit mode keeps the amount the student already paid.
+      if (!isEdit) setPaymentAmount(v.amount);
     });
   }, []);
 
@@ -521,6 +579,49 @@ export default function OfflineAdmissionApplyForm() {
       return;
     }
     setSending(true);
+    if (isEdit && editIdentity) {
+      // Send Back resubmit: update the SAME row via the SECURITY
+      // DEFINER RPC (verified by the original mobile + DOB, only
+      // while status is sent_back) — back to pending, no duplicate.
+      const res = await supabase.rpc("resubmit_offline_application", {
+        p_mobile: editIdentity.mobile,
+        p_dob_words: editIdentity.dobWords,
+        p_fields: {
+          name,
+          father_name: fatherName,
+          mother_name: motherName,
+          dob_words: dobWords,
+          address,
+          education: education || null,
+          mobile,
+          email: email || null,
+          declaration: true,
+          application_date: todayIso,
+          photo_data: photoData,
+          signature_data: signatureData,
+          guardian_signature_data: guardianSignatureData,
+          payment_method: paymentMethod,
+          payment_mobile: paymentMethod === "bkash" ? paymentMobile : null,
+          payment_trxid: paymentMethod === "bkash" ? paymentTrxid : null,
+          payment_amount: Number(paymentAmountValue),
+          session_from_month: sessionFrom,
+          session_to_month: sessionTo,
+          session_year: Number(sessionYear),
+        },
+      });
+      setSending(false);
+      const ok = !res.error && (res.data as { ok?: boolean } | null)?.ok === true;
+      if (!ok) {
+        setError(
+          res.error && /resubmit_offline_application|function|PGRST/i.test(res.error.message)
+            ? t("offlineAdmission.sendBackSetupNeeded")
+            : t("offlineAdmission.formFailed"),
+        );
+        return;
+      }
+      setSent(true);
+      return;
+    }
     const { error: insertError } = await supabase
       .from("offline_admission_applications")
       .insert({
@@ -567,8 +668,9 @@ export default function OfflineAdmissionApplyForm() {
   if (sent) {
     return (
       <div role="status" className="rounded-xl border border-green-600 bg-green-50 p-6 text-green-900">
-        <p className="text-lg font-bold">{t("offlineAdmission.formSentTitle")}</p>
-        <p className="mt-1">{t("offlineAdmission.formSentDesc")}</p>
+        <p className="text-lg font-bold">{t(isEdit ? "offlineAdmission.formResentTitle" : "offlineAdmission.formSentTitle")}</p>
+        <p className="mt-1">{t(isEdit ? "offlineAdmission.formResentDesc" : "offlineAdmission.formSentDesc")}</p>
+        {!isEdit && (
         <button
           type="button"
           onClick={() => {
@@ -581,6 +683,7 @@ export default function OfflineAdmissionApplyForm() {
         >
           {t("offlineAdmission.formAnother")}
         </button>
+        )}
       </div>
     );
   }
@@ -601,6 +704,15 @@ export default function OfflineAdmissionApplyForm() {
 
   return (
     <form className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none sm:p-8" onSubmit={handleSubmit}>
+      {isEdit && (
+        <div className="rounded-xl border border-orange-300 bg-orange-50 p-4 print:hidden">
+          <p className="text-lg font-bold text-navy">{t("offlineAdmission.editTitle")}</p>
+          <p className="mt-1 text-base text-slate-700">{t("offlineAdmission.editDesc")}</p>
+          {correctionNote && (
+            <p className="mt-2 text-base font-medium text-orange-900">{correctionNote}</p>
+          )}
+        </div>
+      )}
       {/* Form header — centred exactly like the paper form
           (3-page-2.pdf p1): form title, our logo, Team IT Center,
           address, mobile, email, motto, course. Passport-size
@@ -652,16 +764,16 @@ export default function OfflineAdmissionApplyForm() {
       </div>
       <div>
         <label htmlFor="oa-name" className={labelClass}><FieldLabel bn="নামঃ" en="Name" /></label>
-        <input id="oa-name" name="name" required autoComplete="name" className={inputClass} />
+        <input id="oa-name" name="name" defaultValue={editApplication?.name ?? ""} required autoComplete="name" className={inputClass} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="oa-father" className={labelClass}><FieldLabel bn="পিতার নামঃ" en="Father" /></label>
-          <input id="oa-father" name="father_name" required className={inputClass} />
+          <input id="oa-father" name="father_name" defaultValue={editApplication?.father_name ?? ""} required className={inputClass} />
         </div>
         <div>
           <label htmlFor="oa-mother" className={labelClass}><FieldLabel bn="মাতার নামঃ" en="Mother" /></label>
-          <input id="oa-mother" name="mother_name" required className={inputClass} />
+          <input id="oa-mother" name="mother_name" defaultValue={editApplication?.mother_name ?? ""} required className={inputClass} />
         </div>
       </div>
       <div>
@@ -669,26 +781,26 @@ export default function OfflineAdmissionApplyForm() {
           <FieldLabel bn="জন্ম তারিখঃ" en="In Word" />{" "}
           <span className="font-normal text-slate-500">(কথায় লিখুন / In words)</span>
         </label>
-        <input id="oa-dob" name="dob_words" required className={inputClass} />
+        <input id="oa-dob" name="dob_words" defaultValue={editApplication?.dob_words ?? ""} required className={inputClass} />
       </div>
       <div>
         <p className={labelClass}><FieldLabel bn="ঠিকানা" en="Address" /></p>
         <div className="mt-1 grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="oa-village" className={labelClass}><FieldLabel bn="গ্রামঃ" en="Village" /></label>
-            <input id="oa-village" name="village" required placeholder="গ্রাম / Village" className={inputClass} />
+            <input id="oa-village" name="village" defaultValue={initialAddress?.village ?? ""} required placeholder="গ্রাম / Village" className={inputClass} />
           </div>
           <div>
             <label htmlFor="oa-post-office" className={labelClass}><FieldLabel bn="পোস্ট অফিসঃ" en="Post Office" /></label>
-            <input id="oa-post-office" name="post_office" required placeholder="পোস্ট অফিস / Post Office" className={inputClass} />
+            <input id="oa-post-office" name="post_office" defaultValue={initialAddress?.postOffice ?? ""} required placeholder="পোস্ট অফিস / Post Office" className={inputClass} />
           </div>
           <div>
             <label htmlFor="oa-upazila" className={labelClass}><FieldLabel bn="উপজেলাঃ" en="Upazila" /></label>
-            <input id="oa-upazila" name="upazila" required placeholder="উপজেলা / Upazila" className={inputClass} />
+            <input id="oa-upazila" name="upazila" defaultValue={initialAddress?.upazila ?? ""} required placeholder="উপজেলা / Upazila" className={inputClass} />
           </div>
           <div>
             <label htmlFor="oa-district" className={labelClass}><FieldLabel bn="জেলাঃ" en="District" /></label>
-            <input id="oa-district" name="district" required placeholder="জেলা / District" className={inputClass} />
+            <input id="oa-district" name="district" defaultValue={initialAddress?.district ?? ""} required placeholder="জেলা / District" className={inputClass} />
           </div>
         </div>
       </div>
@@ -697,19 +809,19 @@ export default function OfflineAdmissionApplyForm() {
           <FieldLabel bn="শিক্ষাগত যোগ্যতাঃ" en="Educational qualification" />{" "}
           <span className="font-normal text-slate-500">(ঐচ্ছিক / Optional)</span>
         </label>
-        <input id="oa-education" name="education" className={inputClass} />
+        <input id="oa-education" name="education" defaultValue={editApplication?.education ?? ""} className={inputClass} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="oa-mobile" className={labelClass}><FieldLabel bn="মোবাইলঃ" en="Mobile" /></label>
-          <input id="oa-mobile" name="mobile" required autoComplete="tel" inputMode="tel" className={inputClass} />
+          <input id="oa-mobile" name="mobile" defaultValue={editApplication?.mobile ?? ""} required autoComplete="tel" inputMode="tel" className={inputClass} />
         </div>
         <div>
           <label htmlFor="oa-email" className={labelClass}>
             <FieldLabel bn="ইমেইল" en="Email" />{" "}
             <span className="font-normal text-slate-500">(ঐচ্ছিক / Optional)</span>
           </label>
-          <input id="oa-email" name="email" type="email" autoComplete="email" className={inputClass} />
+          <input id="oa-email" name="email" defaultValue={editApplication?.email ?? ""} type="email" autoComplete="email" className={inputClass} />
         </div>
       </div>
 
@@ -831,11 +943,11 @@ export default function OfflineAdmissionApplyForm() {
                 </div>
                 <div>
                   <label htmlFor="oa-payment-mobile" className={labelClass}><FieldLabel bn="যে বিকাশ নম্বর থেকে টাকা পাঠিয়েছেন" en="bKash number you sent from" /></label>
-                  <input id="oa-payment-mobile" name="payment_mobile" required={paymentMethod === "bkash"} inputMode="tel" className={inputClass} />
+                  <input id="oa-payment-mobile" name="payment_mobile" defaultValue={editApplication?.payment_mobile ?? ""} required={paymentMethod === "bkash"} inputMode="tel" className={inputClass} />
                 </div>
                 <div>
                   <label htmlFor="oa-payment-trxid" className={labelClass}><FieldLabel bn="ট্রানজেকশন আইডি (TrxID)" en="Transaction ID (TrxID)" /></label>
-                  <input id="oa-payment-trxid" name="payment_trxid" required={paymentMethod === "bkash"} className={inputClass} />
+                  <input id="oa-payment-trxid" name="payment_trxid" defaultValue={editApplication?.payment_trxid ?? ""} required={paymentMethod === "bkash"} className={inputClass} />
                 </div>
               </div>
             )}
@@ -854,7 +966,7 @@ export default function OfflineAdmissionApplyForm() {
           the student signature block below it, paper form order. */}
       <div>
         <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <input id="oa-declaration" name="declaration" type="checkbox" required className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
+          <input id="oa-declaration" name="declaration" type="checkbox" required defaultChecked={isEdit} className="mt-1 h-5 w-5 shrink-0 accent-cyan" />
           <span className="text-base text-slate-700">
             আমি এই মর্মে অঙ্গীকার করছি যে, উপরোক্ত সকল তথ্য সঠিক এবং TEAM IT Center-এর সকল নিয়মাবলী ও শর্তাবলী মেনে চলতে বাধ্য থাকব।
             <span className="mt-1 block text-sm text-slate-500">
@@ -941,7 +1053,7 @@ export default function OfflineAdmissionApplyForm() {
       </div>
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-base font-medium text-red-700">{error}</p>}
       <button type="submit" disabled={sending} className="w-full rounded-lg bg-cyan px-6 py-3 text-lg font-semibold text-white shadow-lg shadow-cyan/30 transition hover:bg-cyan-dark disabled:opacity-50 print:hidden">
-        {sending ? t("offlineAdmission.formSending") : t("offlineAdmission.formSubmit")}
+        {sending ? t("offlineAdmission.formSending") : t(isEdit ? "offlineAdmission.formResubmit" : "offlineAdmission.formSubmit")}
       </button>
     </form>
   );
