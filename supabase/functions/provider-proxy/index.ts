@@ -96,6 +96,8 @@ const VAULT_MASTER_KEY_NAME = "provider_proxy_master_key";
 // Origins allowed to call this function from a browser. The site
 // (Vercel) and the future custom domain, plus local development.
 const ALLOWED_ORIGINS = new Set([
+  "https://teamitcenter.com",
+  "https://www.teamitcenter.com",
   "https://team-it-creator-studio.vercel.app",
   "https://creator.teamitcenter.org",
   "http://localhost:3000",
@@ -436,17 +438,34 @@ Deno.serve(async (req: Request): Promise<Response> => {
   //    Counted from the audit table; if the table is missing (SQL not
   //    run) the cap cannot be checked — refuse instead of serving
   //    uncounted (fail closed).
-  const { count, error: countError } = await serviceClient
-    .from("provider_proxy_usage")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .gte("created_at", minuteAgoIso());
-  if (countError || typeof count !== "number") {
-    console.error("provider-proxy: usage count failed", countError?.message ?? "no count");
-    return fail(origin, 503, "upstream_error", "The provider-proxy usage log is not set up yet — run supabase/contributor-api-keys.sql.");
-  }
-  if (count >= RATE_LIMIT_PER_MINUTE) {
-    return fail(origin, 429, "cap_exceeded", `Rate limit: ${RATE_LIMIT_PER_MINUTE} provider calls per minute. Wait a little and try again.`);
+  // Atomic reservation (security fix 2026-12-11): lock + count +
+  // insert before the provider call, so parallel bursts cannot
+  // slip past the per-minute cap. Falls back to the old counting
+  // until supabase-security-fixes-2026-12-11.sql runs.
+  let reservationId: string | null = null;
+  const reserve = await serviceClient.rpc("reserve_provider_proxy_call", {
+    p_user_id: user.id,
+    p_provider: provider,
+    p_limit: RATE_LIMIT_PER_MINUTE,
+  });
+  if (!reserve.error) {
+    if (!reserve.data) {
+      return fail(origin, 429, "cap_exceeded", `Rate limit: ${RATE_LIMIT_PER_MINUTE} provider calls per minute. Wait a little and try again.`);
+    }
+    reservationId = String(reserve.data);
+  } else {
+    const { count, error: countError } = await serviceClient
+      .from("provider_proxy_usage")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .gte("created_at", minuteAgoIso());
+    if (countError || typeof count !== "number") {
+      console.error("provider-proxy: usage count failed", countError?.message ?? "no count");
+      return fail(origin, 503, "upstream_error", "The provider-proxy usage log is not set up yet — run supabase/contributor-api-keys.sql.");
+    }
+    if (count >= RATE_LIMIT_PER_MINUTE) {
+      return fail(origin, 429, "cap_exceeded", `Rate limit: ${RATE_LIMIT_PER_MINUTE} provider calls per minute. Wait a little and try again.`);
+    }
   }
 
   // 5. Load ONLY the caller's key for the requested provider, by JWT
@@ -462,6 +481,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   if (keyError || !row || typeof row.key_encrypted !== "string" || !row.key_encrypted) {
     return fail(origin, 401, "key_not_set", "No key is saved for this provider yet. Add one in Dashboard → API Key Settings.");
   }
+  // A key whose last test failed is not used (audit 2026-12-11).
+  if (row.status === "failed") {
+    return fail(origin, 401, "key_invalid", "The saved key failed its last test. Check it in Dashboard → API Key Settings.");
+  }
   const decrypted = await decryptStoredKey(row.key_encrypted, serviceClient);
   if (!decrypted.ok) {
     return fail(origin, 503, decrypted.error, "Encrypted key storage is not ready yet — the owner is setting it up.");
@@ -472,14 +495,24 @@ Deno.serve(async (req: Request): Promise<Response> => {
   //    ONLY { provider, userId, timestamp, status, errorCode }.
   //    Never the request body, the decrypted key, or the full reply.
   const result = await callProvider(provider, callerKey, model, instruction, image);
-  const { error: logError } = await serviceClient.from("provider_proxy_usage").insert({
-    user_id: user.id,
-    provider,
-    status: result.ok ? "ok" : "error",
-    error_code: result.ok ? null : result.error,
-  });
-  if (logError) {
-    console.error("provider-proxy: usage log insert failed", logError.message);
+  if (reservationId) {
+    const { error: logError } = await serviceClient
+      .from("provider_proxy_usage")
+      .update({ status: result.ok ? "ok" : "error", error_code: result.ok ? null : result.error })
+      .eq("id", reservationId);
+    if (logError) {
+      console.error("provider-proxy: usage log update failed", logError.message);
+    }
+  } else {
+    const { error: logError } = await serviceClient.from("provider_proxy_usage").insert({
+      user_id: user.id,
+      provider,
+      status: result.ok ? "ok" : "error",
+      error_code: result.ok ? null : result.error,
+    });
+    if (logError) {
+      console.error("provider-proxy: usage log insert failed", logError.message);
+    }
   }
 
   if (!result.ok) {
