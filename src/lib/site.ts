@@ -85,9 +85,12 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * ID Card. "Team IT Creator Studio" holds Home (first, owner voice
  * call 2026-12-08 ~20:51-20:52) and the tools — Video Studio,
  * Script Collection, Image Upscaler, Metadata Generator, Metadata
- * Remover, IP Risk Checker, Prompt Engineering, Event Calendar —
- * plus Creator Blog, last in the dropdown below Event Calendar
- * (owner, voice call 2026-12-08 ~20:29: the blog is Studio-related).
+ * Remover, IP Risk Checker, Prompt Engineering, Event Calendar.
+ * Creator Blog sat last in that dropdown (owner, voice call
+ * 2026-12-08 ~20:29) until the owner moved it out to the top-level
+ * header beside About (voice call 2026-12-11 ~16:11: "একবারে ওই
+ * জায়গা থেকে তুলে" — lifted out of the dropdown entirely, not in
+ * both places).
  * Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
  * "Team IT Creator Studio" heading is a LINK to /creator-studio —
  * the old Studio homepage, public for students and visitors alike.
@@ -96,7 +99,8 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
  * heading stays a click-to-open dropdown button with no href. The
  * logo (owner, voice call 2026-12-08 ~19:08) reads only
  * "Team IT Center" — one line, no tagline under it. Links NOT in
- * any group (About only) stay as plain top-level items.
+ * any group (Creator Blog, About) stay as plain top-level items,
+ * in NAV_LINKS order — Creator Blog immediately before About.
  */
 export type NavGroup = {
   id: string;
@@ -131,9 +135,13 @@ export const NAV_GROUPS: NavGroup[] = [
     // so never locked to /login for signed-out visitors).
     // Creator Blog (owner, voice call 2026-12-08 ~20:29 — he first
     // floated Team IT Center, then decided Studio because the blog
-    // is Studio-related): moved from the top-level header into this
-    // dropdown, directly BELOW Event Calendar (last item).
-    hrefs: ["/creator-studio", "/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar", "/blog"],
+    // is Studio-related): sat in this dropdown below Event Calendar
+    // (last item) until the owner moved it OUT to the top-level
+    // header beside About (voice call 2026-12-11 ~16:11: "একবারে
+    // ওই জায়গা থেকে তুলে" — removed from here completely, not in
+    // both places). It is now a plain top-level link (see
+    // TOP_LEVEL_LINKS in Header.tsx), visible to everyone.
+    hrefs: ["/creator-studio", "/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"],
   },
 ];
 
