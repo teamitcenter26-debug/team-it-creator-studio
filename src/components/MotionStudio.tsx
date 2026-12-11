@@ -26,7 +26,7 @@ import { useMonthlyVideoQuota } from "@/lib/monthlyVideoLimit";
 import { useLanguage } from "@/lib/language";
 // CH-01/CH-02/CH-46 (Gate 1 / P1): frame-index scheduler, read-back
 // verification, and the measured recorder flush.
-import { runFrameScheduler } from "@/lib/renderScheduler";
+import { runFrameScheduler, type SchedulerStats } from "@/lib/renderScheduler";
 import { verifyExportedVideo, type VerificationResult } from "@/lib/exportVerify";
 import { createRecorderFlushTracker } from "@/lib/motionExport";
 // CH-03/CH-04/CH-16…CH-20/CH-50/CH-53 (Gate 1 / P2): export
@@ -49,7 +49,7 @@ import {
   type ProbeDecision,
   type RenderProbeResult,
 } from "@/lib/renderProbe";
-import { MOV_NOT_AVAILABLE_REASON, getMovAvailability } from "@/lib/webcodecsExport";
+import { MOV_NOT_AVAILABLE_REASON, WEBCODECS_EXPORT_ENABLED, exportMp4WebCodecs, getMovAvailability } from "@/lib/webcodecsExport";
 // CH-05/CH-06/CH-21/CH-22/CH-23/CH-24 (Gate 1 / P3): template
 // scorer, auto canvas, 3-phase timeline, constrained Random.
 import {
@@ -184,6 +184,11 @@ type RenderJob = {
   verifying: boolean;
   /** Measured numbers from the verifier; null until verified. */
   measured: VerificationResult | null;
+  /** Scheduler stats for the finished render (CH-56) — median/max
+      draw ms, wall-clock and slow frames, so a slow-machine failure
+      is measurable on the job card instead of guessed. Null until
+      the scheduler finishes. */
+  scheduler: SchedulerStats | null;
   /** Retries used (max 1, CH-52). */
   retryCount: number;
   /** ExportSettings snapshot, frozen at queue time (CH-26). `w`/`h`
@@ -780,15 +785,54 @@ function rrTop(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
  * image is NOT drawn over it, because the image's flat pixels cannot be
  * split into moving elements; the look is recreated procedurally.
  */
-function drawFinChartFrame(
-  ctx: CanvasRenderingContext2D,
-  W: number,
-  H: number,
-  t: number,
-  palette?: string[]
-) {
+/** Geometry of the Financial Growth Chart — one source of truth for
+    the static layer and the per-frame dynamic draws (CH-56). */
+type FinChartGeometry = {
+  u: number;
+  cardX0: number;
+  cardX1: number;
+  cardY0: number;
+  cardY1: number;
+  cardW: number;
+  cardH: number;
+  cardR: number;
+  headerH: number;
+  chartTop: number;
+  baseline: number;
+  chartH: number;
+  spacing: number;
+  centers: number[];
+  barW: number;
+};
+function finChartGeometry(W: number, H: number): FinChartGeometry {
   const u = Math.min(W, H) / 1080;
+  const cardX0 = W * 0.06;
+  const cardX1 = W * 0.94;
+  const cardY0 = H * 0.1;
+  const cardY1 = H * 0.9;
+  const cardW = cardX1 - cardX0;
+  const cardH = cardY1 - cardY0;
+  const cardR = Math.min(W, H) * 0.02;
+  const headerH = cardH * 0.085;
+  const chartTop = cardY0 + headerH + cardH * 0.02;
+  const baseline = cardY0 + cardH * 0.83;
+  const chartH = baseline - chartTop;
+  const spacing = cardW * 0.18;
+  const centers = FINCHART_LABELS.map((_, i) => cardX0 + cardW * 0.18 + i * spacing);
+  const barW = cardW * 0.062;
+  return { u, cardX0, cardX1, cardY0, cardY1, cardW, cardH, cardR, headerH, chartTop, baseline, chartH, spacing, centers, barW };
+}
 
+/** The chart's `t`-independent layers (CH-56): backdrop gradient +
+    grid, card + inner grid, header strip + dots + header text. These
+    never change across a clip, so a 30 s export was re-painting them
+    900 times — most of the per-frame cost at 1440p. Drawn once per
+    render into a layer canvas by `buildFinChartStaticLayer` and
+    blitted per frame. The baseline / Q-labels stay in the dynamic
+    draw (paint order: they sit OVER the bar bottoms). */
+function drawFinChartStatic(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  const g = finChartGeometry(W, H);
+  const { cardX0, cardX1, cardY0, cardY1, cardW, cardH, cardR, headerH } = g;
   // Dark navy backdrop + faint grid (brand navy / dark slate).
   const bg = ctx.createRadialGradient(W * 0.5, H * 0.32, 0, W * 0.5, H * 0.32, Math.max(W, H) * 0.85);
   bg.addColorStop(0, "#0c1e42");
@@ -812,13 +856,6 @@ function drawFinChartFrame(
   ctx.stroke();
 
   // Card.
-  const cardX0 = W * 0.06;
-  const cardX1 = W * 0.94;
-  const cardY0 = H * 0.1;
-  const cardY1 = H * 0.9;
-  const cardW = cardX1 - cardX0;
-  const cardH = cardY1 - cardY0;
-  const cardR = Math.min(W, H) * 0.02;
   const cardGrad = ctx.createLinearGradient(0, cardY0, 0, cardY1);
   cardGrad.addColorStop(0, "#0e1828");
   cardGrad.addColorStop(1, "#0a1120");
@@ -844,14 +881,13 @@ function drawFinChartFrame(
   ctx.restore();
 
   // Header strip.
-  const headerH = cardH * 0.085;
   rrTop(ctx, cardX0, cardY0, cardW, headerH, cardR);
   ctx.fillStyle = "#1b2536";
   ctx.fill();
   // Card outline (drawn after the header so the border stays on top).
   rr(ctx, cardX0, cardY0, cardW, cardH, cardR);
   ctx.strokeStyle = "rgba(148,163,184,0.30)";
-  ctx.lineWidth = Math.max(1, 1.5 * u);
+  ctx.lineWidth = Math.max(1, 1.5 * g.u);
   ctx.stroke();
   // Three dots + header text.
   const dotR = headerH * 0.16;
@@ -869,7 +905,7 @@ function drawFinChartFrame(
   const maxTextW = cardX1 - cardW * 0.02 - textX;
   let fontPx = headerH * 0.36;
   ctx.font = `600 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
-  while (fontPx > 6 * u && ctx.measureText(headerLabel).width > maxTextW) {
+  while (fontPx > 6 * g.u && ctx.measureText(headerLabel).width > maxTextW) {
     fontPx *= 0.94;
     ctx.font = `600 ${fontPx.toFixed(1)}px ${FINCHART_FONT}`;
   }
@@ -877,14 +913,68 @@ function drawFinChartFrame(
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(headerLabel, textX, dotY);
+}
 
-  // Chart geometry.
-  const chartTop = cardY0 + headerH + cardH * 0.02;
-  const baseline = cardY0 + cardH * 0.83;
-  const chartH = baseline - chartTop;
-  const spacing = cardW * 0.18;
-  const centers = FINCHART_LABELS.map((_, i) => cardX0 + cardW * 0.18 + i * spacing);
-  const barW = cardW * 0.062;
+/** Pre-render the chart's static layers once per render (CH-56).
+    Exported for the test-video-export harness page, which checks
+    the layer blit against a fresh paint pixel-for-pixel. Returns
+    null when no 2D context is available — the caller then draws
+    the static layers fresh per frame, as before. */
+export function buildFinChartStaticLayer(W: number, H: number): HTMLCanvasElement | null {
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  drawFinChartStatic(g, W, H);
+  return c;
+}
+
+/** Pre-rendered per-colour glow sprites (CH-56) — the bars used to
+    get their halo from `ctx.shadowBlur`, the most expensive canvas
+    op in software rendering. A radial-gradient sprite blitted behind
+    the bar costs one drawImage and looks the same at video size. */
+const barGlowSprites = new Map<string, HTMLCanvasElement>();
+function getBarGlowSprite(color: string): HTMLCanvasElement {
+  const hit = barGlowSprites.get(color);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, hexWithAlpha(color, 0.55));
+    grad.addColorStop(0.5, hexWithAlpha(color, 0.18));
+    grad.addColorStop(1, hexWithAlpha(color, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  barGlowSprites.set(color, c);
+  return c;
+}
+
+function drawFinChartFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  palette?: string[],
+  /** Pre-rendered static layer (CH-56) — when supplied, the backdrop /
+      card / header are blitted instead of re-painted per frame. */
+  staticLayer?: HTMLCanvasElement | null
+) {
+  const { u, cardX0, cardX1, cardY0, cardW, headerH, baseline, chartH, spacing, centers, barW } =
+    finChartGeometry(W, H);
+  // CH-56: the static layers (backdrop, grids, card, header) are
+  // pre-rendered once per render and blitted here — re-painting them
+  // 900 times was most of the per-frame cost at 1440p. Without a
+  // layer (live preview) they are drawn fresh, as before.
+  if (staticLayer) {
+    ctx.drawImage(staticLayer, 0, 0);
+  } else {
+    drawFinChartStatic(ctx, W, H);
+  }
 
   // Bars, rising one by one — stretched across the whole clip
   // (owner, voice call 2026-12-07: the chart animation must span the
@@ -913,13 +1003,18 @@ function drawFinChartFrame(
     grad.addColorStop(0, topColor);
     grad.addColorStop(0.55, midColor);
     grad.addColorStop(1, "#0a1322");
-    ctx.save();
-    ctx.shadowColor = topColor;
-    ctx.shadowBlur = 14 * u;
+    // Soft glow behind the bar — a pre-rendered sprite (CH-56), not
+    // shadowBlur: the blur was the most expensive canvas op in
+    // software rendering at 1440p/4K.
+    const glow = getBarGlowSprite(topColor);
+    const gw = barW * 2.6;
+    const gh = Math.max(h * 1.25, barW * 2.6);
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(glow, cx - gw / 2, top + h / 2 - gh / 2, gw, gh);
+    ctx.globalAlpha = 1;
     rrTop(ctx, bx, top, barW, h, barW * 0.14);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.restore();
     // Thin light edge on the left side, like the reference.
     ctx.strokeStyle = "rgba(255,255,255,0.45)";
     ctx.lineWidth = Math.max(1, 1.5 * u);
@@ -2033,6 +2128,9 @@ export function drawMotionFrame(
   plan?: MotionPlan | null,
   opts?: MotionDrawOpts,
   score?: FrameScore | null,
+  /** Pre-rendered finchart static layer (CH-56) — export-size only;
+      the preview and other templates ignore it. */
+  staticLayer?: HTMLCanvasElement | null,
 ) {
   const drawOpts = opts ?? DEFAULT_DRAW_OPTS;
   // CH-21: ambient loop phase — one cycle per 10 s of clip, so the
@@ -2070,7 +2168,7 @@ export function drawMotionFrame(
     // reference image is not overlaid: its flat pixels cannot be split
     // into moving elements, so the look is recreated by the template
     // (with the reference's bar colours when Gemini matched them).
-    drawFinChartFrame(ctx, W, H, t, palette);
+    drawFinChartFrame(ctx, W, H, t, palette, staticLayer);
     return;
   }
   if (style === "infographic") {
@@ -2452,8 +2550,11 @@ export default function MotionStudio() {
   // file now, so a 9:16 preview exports as 1080×1920, not 1920×1080.
   const exportDims = getExportDimensions(resolution, ratio);
   const probeKey = `${resolution}|${ratio}|${fps}|${style}|${duration}`;
-  const probeApplies =
-    probe !== null && probe.key === probeKey && (fps === 60 || resolution === "4k");
+  // CH-56 (Fix 3): the probe applies to EVERY tier/fps now, not only
+  // 60 FPS / 4K — the owner's failing renders were 1440p/30 FPS,
+  // which previously got no warning at all. A non-sustainable result
+  // blocks the queue until the user chooses (CH-50), as before.
+  const probeApplies = probe !== null && probe.key === probeKey;
   const probeWarns = probeApplies && probe.rating !== "sustainable";
   const decidedAnyway =
     probeDecision?.key === probeKey && probeDecision.choice === "render-anyway";
@@ -2465,6 +2566,12 @@ export default function MotionStudio() {
     probeBusyRef.current = true;
     setProbeBusy(true);
     try {
+      // CH-56: the probe must measure the render as it will actually
+      // run — the finchart render blits a pre-rendered static layer,
+      // so the probe draws with that layer too. Without it the probe
+      // measures the 34–64 ms no-layer draw at 1440p and warns on
+      // renders that would in fact run at 7.6 ms/frame.
+      const probeLayer = style === "finchart" ? buildFinChartStaticLayer(dims.w, dims.h) : null;
       const result = await runRenderProbe({
         key,
         tier: resolution,
@@ -2475,13 +2582,13 @@ export default function MotionStudio() {
         durationSec: duration,
         bitrateMbps: qualityMbps,
         drawFrame: (ctx, t01) =>
-          drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t01, paletteRef.current, sceneRef.current, duration, undefined, undefined, frameScoreFor(style)),
+          drawMotionFrame(ctx, imgRef.current, dims.w, dims.h, style, t01, paletteRef.current, sceneRef.current, duration, undefined, undefined, frameScoreFor(style), probeLayer),
       });
       setProbe(result);
       setProbeDecision(probeDecisionFor(result.key) ?? null);
     } catch {
-      // The probe is advisory: a failed probe hides itself rather
-      // than blocking the render or showing a false number.
+      // A failed probe hides itself rather than blocking the render
+      // or showing a false number — no probe result means no gate.
       setProbe(null);
     } finally {
       probeBusyRef.current = false;
@@ -2489,10 +2596,11 @@ export default function MotionStudio() {
     }
   }, [resolution, ratio, fps, style, duration, format, qualityMbps]);
 
-  // Re-probe whenever a 60 FPS / 4K render is configured: the result
-  // next to those controls must describe the current settings.
+  // CH-56: re-probe whenever the render settings change, for every
+  // tier/fps — the result next to the controls must describe the
+  // current settings, so the gate can warn before a slow render
+  // starts instead of after it fails.
   useEffect(() => {
-    if (fps !== 60 && resolution !== "4k") return;
     if (!hasImage && !isProceduralStyle(style)) return;
     void runProbe();
   }, [fps, resolution, ratio, style, duration, hasImage, runProbe]);
@@ -2574,9 +2682,19 @@ export default function MotionStudio() {
     startRef.current = performance.now() - progress * loopSecondsRef.current * 1000;
     setPlaying(true);
     const tick = (now: number) => {
-      const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
-      drawPreviewRef.current(t);
-      setProgress(t);
+      // CH-56 (owner-PC render fix, 2026-12-10): while a render is
+      // running the export loop draws the preview canvas once per
+      // rendered frame, so this live loop must not compete with it
+      // for the main thread. On the owner's PC the two loops together
+      // stretched a 30 s render to 39–174 s and the verifier failed
+      // it. Skip the draw (and its React re-render) while a job is
+      // active; the rAF chain stays alive and resumes on its own
+      // when the render finishes.
+      if (!activeJobRef.current) {
+        const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
+        drawPreviewRef.current(t);
+        setProgress(t);
+      }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
@@ -3198,6 +3316,7 @@ export default function MotionStudio() {
       error: "",
       verifying: false,
       measured: null,
+      scheduler: null,
       retryCount: 0,
       settings,
       palette: [...paletteRef.current],
@@ -3248,7 +3367,7 @@ export default function MotionStudio() {
     setJobs((prev) =>
       prev.map((j) =>
         j.id === job.id
-          ? { ...j, status: "queued", progress: 0, error: "", measured: null, verifying: false, retryCount: j.retryCount + 1 }
+          ? { ...j, status: "queued", progress: 0, error: "", measured: null, scheduler: null, verifying: false, retryCount: j.retryCount + 1 }
           : j,
       ),
     );
@@ -3285,6 +3404,7 @@ export default function MotionStudio() {
       error: "",
       verifying: false,
       measured: null,
+      scheduler: null,
       retryCount: 0,
       settings: { ...job.settings, tier: d.tier, w: d.w, h: d.h },
       blob: null,
@@ -3368,6 +3488,13 @@ export default function MotionStudio() {
       let recorder: MediaRecorder | null = null;
       let stream: MediaStream | null = null;
       let off: HTMLCanvasElement | null = null;
+      /** Encoder error captured by recorder.onerror (CH-56) — held
+          in an object so the catch can read it: a plain `let`
+          narrows to `never` there because its only direct assignment
+          is `null` (the real assignment happens inside the onerror
+          closure). The catch below surfaces it instead of the
+          generic cancel message. */
+      const recorderErrorBox: { current: Error | null } = { current: null };
       try {
         // Free-plan gate, re-checked before each render, so a queue
         // stops the moment the quota is exhausted mid-queue. A Free
@@ -3435,108 +3562,179 @@ export default function MotionStudio() {
         const octx = off.getContext("2d");
         const previewCanvas = canvasRef.current;
         const pctx = previewCanvas?.getContext("2d") ?? null;
-        if (!octx) throw new Error(t("video.errCannotRender"));
-        if (typeof MediaRecorder === "undefined" || !off.captureStream) {
-          throw new Error(t("video.errCannotRecord"));
-        }
-        const mime =
-          s.format === "mp4"
-            ? mp4Mime
-            : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
-                try {
-                  return MediaRecorder.isTypeSupported(m);
-                } catch {
-                  return false;
-                }
-              }) || "";
-        // Deterministic frame capture: captureStream(0) + requestFrame()
-        // after every drawn frame, so the recorder gets exactly one
-        // frame per drawn frame with real-time timestamps. With the old
-        // captureStream(fps) the export measured short (a 15s render
-        // came back ~12.5s, a 10s render ~7.3s): frames the encoder
-        // could not keep up with never reached the file. Where
-        // requestFrame is unavailable the old fps capture is kept.
-        stream = off.captureStream(0);
-        const captureTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
-        const canRequestFrame = !!captureTrack && typeof captureTrack.requestFrame === "function";
-        const chunks: Blob[] = [];
-        try {
-          recorder = mime
-            ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.bitrate * 1_000_000 })
-            : new MediaRecorder(stream);
-        } catch {
-          throw new Error(t("video.errCannotRecord"));
-        }
-        recorderRef.current = recorder;
-        // CH-46: the flush is measured, not assumed — onstop AND the
-        // final dataavailable chunk, or the export fails loudly.
-        const flush = createRecorderFlushTracker(recorder);
-        recorder.ondataavailable = (e) => {
-          if (e.data.size) {
-            chunks.push(e.data);
-            flush.noteChunk();
-          }
-        };
         // CH-26: palette, scene and scorer result come from the
         // job's queue-time snapshot, never the live refs.
         const palette = job.palette;
         const scene = job.scene;
         const jobScore = job.score;
-        recorder.start(250);
-        // CH-01: the frame-index scheduler draws exactly
-        // duration × fps frames — one per slot, never skipped — paced
-        // to the selected fps. The old wall-clock rAF loop dropped
-        // frames on slow machines and the file came back short.
-        // CH-51: 4K renders run in time-chunks (chunkFrames 60 =
-        // 2 s at 30 fps) with a progress yield between chunks; one
-        // frame at a time, no frame-buffer accumulation.
-        try {
-          // Progress is UI only — update it at most ~4x/second so
-          // React re-renders don't steal main-thread time from the
-          // recorder while it is encoding.
-          let lastProgress = -1;
-          await runFrameScheduler(
-            {
-              durationSec: s.duration,
-              fps: s.fps,
-              mode: "classic",
-              signal: controller.signal,
-              chunkFrames: s.w >= 3840 || s.h >= 3840 ? 60 : 150,
-              onProgress: (drawn, total) => {
-                const p = drawn / total;
-                if (p - lastProgress >= 0.25 || p >= 1) {
-                  lastProgress = p;
-                  setJob({ progress: p });
-                }
-              },
-            },
-            (_index, t) => {
-              drawMotionFrame(octx, source, s.w, s.h, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore);
-              if (canRequestFrame) captureTrack!.requestFrame();
+        // CH-56: the finchart static layer is pre-rendered ONCE per
+        // render (export size) and blitted per frame — see
+        // buildFinChartStaticLayer. Other templates ignore it.
+        const finStatic = s.template === "finchart" ? buildFinChartStaticLayer(s.w, s.h) : null;
+        // CH-56 (staged, flag OFF): the WebCodecs explicit-timestamp
+        // MP4 path. Duration is exact by construction — frame i is
+        // timestamped at i / fps — so a slow PC means a slow render,
+        // never a wrong file. While WEBCODECS_EXPORT_ENABLED is false
+        // this branch never runs and the MediaRecorder path below is
+        // used. Do NOT flip the flag without Gate 2/3 approval.
+        let blob: Blob | null = null;
+        let schedulerStats: SchedulerStats | null = null;
+        if (WEBCODECS_EXPORT_ENABLED && s.format === "mp4") {
+          const wc = await exportMp4WebCodecs({
+            width: s.w,
+            height: s.h,
+            durationSec: s.duration,
+            format: "mp4",
+            fps: s.fps,
+            bitrateMbps: s.bitrate,
+            settings: s,
+            drawFrame: (wctx, t01) =>
+              drawMotionFrame(wctx, source, s.w, s.h, s.template, t01, palette, scene, s.duration, undefined, undefined, jobScore, finStatic),
+            onProgress: (p) => {
+              setJob({ progress: p });
+              // The WebCodecs encoder draws only the export canvas,
+              // so the preview is repainted here at the progress
+              // ticks (~4x/s), mirroring the MediaRecorder path.
               if (pctx && previewCanvas) {
-                drawMotionFrame(pctx, source, previewCanvas.width, previewCanvas.height, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore);
+                drawMotionFrame(pctx, source, previewCanvas.width, previewCanvas.height, s.template, p, palette, scene, s.duration, undefined, undefined, jobScore);
               }
             },
-          );
-        } catch (e) {
-          if (recorder.state !== "inactive") recorder.stop();
-          try {
-            await flush.waitForFlush();
-          } catch {
-            // The render already failed — the flush error must not mask it.
-          }
-          throw e;
+            signal: controller.signal,
+          });
+          blob = wc.blob;
+          schedulerStats = wc.scheduler;
         }
-        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
-        // Let the encoder drain its backlog before stopping: on a slow
-        // machine the encoder lags behind the canvas, and stopping too
-        // early drops the last second of the export. The drain waits
-        // until no chunk has arrived for 1 s (cap 15 s).
-        await flush.waitForDrain();
-        flush.requestStop();
-        await flush.waitForFlush();
-        if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
-        const blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
+        if (!blob) {
+          if (!octx) throw new Error(t("video.errCannotRender"));
+          if (typeof MediaRecorder === "undefined" || !off.captureStream) {
+            throw new Error(t("video.errCannotRecord"));
+          }
+          const mime =
+            s.format === "mp4"
+              ? mp4Mime
+              : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => {
+                  try {
+                    return MediaRecorder.isTypeSupported(m);
+                  } catch {
+                    return false;
+                  }
+                }) || "";
+          // Deterministic frame capture: captureStream(0) + requestFrame()
+          // after every drawn frame, so the recorder gets exactly one
+          // frame per drawn frame with real-time timestamps. With the old
+          // captureStream(fps) the export measured short (a 15s render
+          // came back ~12.5s, a 10s render ~7.3s): frames the encoder
+          // could not keep up with never reached the file. Where
+          // requestFrame is unavailable the old fps capture is kept.
+          stream = off.captureStream(0);
+          const captureTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
+          const canRequestFrame = !!captureTrack && typeof captureTrack.requestFrame === "function";
+          const chunks: Blob[] = [];
+          try {
+            recorder = mime
+              ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: s.bitrate * 1_000_000 })
+              : new MediaRecorder(stream);
+          } catch {
+            throw new Error(t("video.errCannotRecord"));
+          }
+          recorderRef.current = recorder;
+          // CH-56: fail fast on encoder errors — without this, a dead
+          // recorder is silent: the scheduler keeps drawing into it and
+          // the job surfaces as a truncated "Incomplete" file instead
+          // of the encoder's real error. The handler records the error
+          // and aborts the scheduler; the catch below shows it.
+          recorder.onerror = (ev) => {
+            const detail =
+              (ev as { error?: { message?: string; name?: string } }).error?.message ??
+              (ev as { error?: { name?: string } }).error?.name ??
+              "unknown error";
+            recorderErrorBox.current = new Error(t("video.errEncoderFailed", { detail }));
+            controller?.abort();
+          };
+          // CH-46: the flush is measured, not assumed — onstop AND the
+          // final dataavailable chunk, or the export fails loudly.
+          const flush = createRecorderFlushTracker(recorder);
+          recorder.ondataavailable = (e) => {
+            if (e.data.size) {
+              chunks.push(e.data);
+              flush.noteChunk();
+            }
+          };
+          recorder.start(250);
+          // CH-01: the frame-index scheduler draws exactly
+          // duration × fps frames — one per slot, never skipped — paced
+          // to the selected fps. The old wall-clock rAF loop dropped
+          // frames on slow machines and the file came back short.
+          // CH-51: 4K renders run in time-chunks (chunkFrames 60 =
+          // 2 s at 30 fps) with a progress yield between chunks; one
+          // frame at a time, no frame-buffer accumulation.
+          // CH-56: keep the scheduler stats (CH-01) so the job card can
+          // show them — on a slow machine they are the difference
+          // between a draw problem and an encoder problem.
+          try {
+            // Progress is UI only — update it at most ~4x/second so
+            // React re-renders don't steal main-thread time from the
+            // recorder while it is encoding.
+            let lastProgress = -1;
+            // CH-56: the preview canvas is redrawn only on a progress
+            // tick (~4×/s), not every frame — the user watches a
+            // progress bar during a render, not the preview, and the
+            // per-frame preview draw was ~25% of the frame cost.
+            let previewDue = true;
+            schedulerStats = await runFrameScheduler(
+              {
+                durationSec: s.duration,
+                fps: s.fps,
+                mode: "classic",
+                signal: controller.signal,
+                chunkFrames: s.w >= 3840 || s.h >= 3840 ? 60 : 150,
+                onProgress: (drawn, total) => {
+                  const p = drawn / total;
+                  if (p - lastProgress >= 0.25 || p >= 1) {
+                    lastProgress = p;
+                    previewDue = true;
+                    setJob({ progress: p });
+                  }
+                },
+              },
+              (_index, t) => {
+                // CH-56: fail fast if the encoder already errored —
+                // drawing more frames into a dead recorder only wastes
+                // the render's remaining minutes.
+                if (recorderErrorBox.current) throw recorderErrorBox.current;
+                drawMotionFrame(octx, source, s.w, s.h, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore, finStatic);
+                if (canRequestFrame) captureTrack!.requestFrame();
+                if (previewDue && pctx && previewCanvas) {
+                  previewDue = false;
+                  drawMotionFrame(pctx, source, previewCanvas.width, previewCanvas.height, s.template, t, palette, scene, s.duration, undefined, undefined, jobScore);
+                }
+              },
+            );
+          } catch (e) {
+            try {
+              if (recorder.state !== "inactive") recorder.stop();
+            } catch {
+              // The recorder already errored — the original error stands.
+            }
+            try {
+              await flush.waitForFlush();
+            } catch {
+              // The render already failed — the flush error must not mask it.
+            }
+            throw e;
+          }
+          if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          // Let the encoder drain its backlog before stopping: on a slow
+          // machine the encoder lags behind the canvas, and stopping too
+          // early drops the last second of the export. The drain waits
+          // until no chunk has arrived for 1 s (cap 15 s).
+          await flush.waitForDrain();
+          flush.requestStop();
+          await flush.waitForFlush();
+          if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+          blob = new Blob(chunks, { type: s.format === "mp4" ? "video/mp4" : "video/webm" });
+        }
+        if (!blob) throw new Error(t("video.errRenderFailed"));
         // CH-52 verification gate: measure the finished file BEFORE
         // the job may be marked Done and before any auto-download.
         // A failed file is "Incomplete" — never Done, never counted
@@ -3549,7 +3747,7 @@ export default function MotionStudio() {
           height: s.h,
           format: s.format,
         });
-        setJob({ measured: verification, verifying: false });
+        setJob({ measured: verification, verifying: false, scheduler: schedulerStats });
         if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
         if (!verification.passed) {
           setJob({
@@ -3588,11 +3786,16 @@ export default function MotionStudio() {
           controller?.signal.aborted || (e instanceof DOMException && e.name === "AbortError");
         setJob({
           status: "failed",
-          error: aborted
-            ? t("video.errRenderCancelled")
-            : e instanceof Error
-              ? e.message
-              : t("video.errRenderFailed"),
+          // CH-56: an encoder error surfaces as itself, never as the
+          // generic "cancelled" message — the abort above was the
+          // mechanism that stopped the scheduler, not a user cancel.
+          error: recorderErrorBox.current
+            ? recorderErrorBox.current.message
+            : aborted
+              ? t("video.errRenderCancelled")
+              : e instanceof Error
+                ? e.message
+                : t("video.errRenderFailed"),
         });
       } finally {
         // CH-30: cancel releases everything — stop the recorder, stop
@@ -4472,6 +4675,20 @@ export default function MotionStudio() {
                           })}{" "}
                           • {job.measured.width ?? "—"}×{job.measured.height ?? "—"}
                           {job.measured.container !== "unknown" ? ` • ${job.measured.container.toUpperCase()} / ${job.measured.codec}` : ""}
+                        </p>
+                      )}
+                      {/* CH-56: scheduler stats — draw cost and wall-clock
+                          for the finished render, so a slow-machine
+                          failure can be read off the card. */}
+                      {job.scheduler && (
+                        <p className="mt-1 text-xs text-slate-400">
+                          {t("video.schedulerStats", {
+                            median: job.scheduler.medianDrawMs.toFixed(1),
+                            max: job.scheduler.maxDrawMs.toFixed(1),
+                            wall: (job.scheduler.wallClockMs / 1000).toFixed(1),
+                            slow: job.scheduler.slowFrames,
+                            total: job.scheduler.totalFrames,
+                          })}
                         </p>
                       )}
                       {job.status === "incomplete" && (

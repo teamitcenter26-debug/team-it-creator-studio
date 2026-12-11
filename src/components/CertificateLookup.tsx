@@ -21,19 +21,28 @@ import { useLanguage } from "@/lib/language";
  * unknown number — or a mobile number that does not match —
  * shows a plain "not found" message.
  *
- * Box 2 — ID card + student registration card, COMBINED (owner,
+ * Box 2 — ID card + student registration card (owner,
  * voice call 2026-12-10 ~18:54: "একই রেজিস্ট্রেশন নাম্বারে একই
  * সাথে PDF আইডি কার্ড ও ওপেন হবে এবং তার রেজিস্ট্রেশন কার্ডটাও
  * একই ক্লিক এ ডাউনলোড হবে"): the student types the SAME
- * registration number + mobile number ONCE and clicks ONCE, and
- * BOTH files download together — the ID card PDF (lookup_id_card
- * RPC, private id-cards bucket) and the student registration
- * card PDF (lookup_registration_card RPC, private
- * registration-cards bucket). Mobile must match on both. If only
- * one of the two files exists for that number, only that one
- * downloads and the page says clearly which one is not uploaded
- * yet. Both downloads auto-download ({ download: fileName } on
- * the signed URL, owner order 2026-12-10 ~18:35) — no viewer.
+ * registration number + mobile number ONCE and one search finds
+ * BOTH files — the ID card PDF (lookup_id_card RPC, private
+ * id-cards bucket) and the student registration card PDF
+ * (lookup_registration_card RPC, private registration-cards
+ * bucket). Mobile must match on both. If only one of the two
+ * files exists for that number, only that one downloads and the
+ * page says clearly which one is not uploaded yet. Both
+ * downloads auto-download ({ download: fileName } on the signed
+ * URL, owner order 2026-12-10 ~18:35) — no viewer.
+ *
+ * SEPARATE download buttons (owner, voice call 2026-12-11
+ * ~15:28: "একসাথে করতে অসুবিধা হলে আলাদা বটন রাখতে পারো"): the
+ * original single combined button triggered both downloads from
+ * one click, but on the owner's machine only the registration
+ * card actually downloaded (live check the same day confirmed
+ * the page found both files). So when both files are found the
+ * page now shows TWO buttons — one per card, each a plain
+ * anchor to its own signed URL. One search, two buttons.
  *
  * The registration-card lookup must never break the ID card
  * download: if its RPC is not set up yet (the SQL has not run),
@@ -48,11 +57,30 @@ import { useLanguage } from "@/lib/language";
  * registration cards, or registration numbers anywhere, and the
  * saved mobile number is NEVER returned to this page — the check
  * happens server-side inside the functions.
+ *
+ * Link hardening (owner report 2026-12-10 ~21:10, confirmed by
+ * him ~21:26 — the error appears right at the Find step, twice on
+ * his device, while a signed-in test browser succeeded once):
+ * signing a link (createSignedUrl) can fail even when the lookup
+ * found the file — it is session-dependent (a signed-out visitor
+ * signs as the anon role; a signed-in test signs as the owner)
+ * and intermittent. So every signing call is now retried once,
+ * the real error is logged (bucket + path + message) and shown
+ * naming the card and the reason, and one file's failure never
+ * blocks the other file. The full audit the same night was clean
+ * (all stored files exist at their stored paths) — no file was
+ * missing; the failure was in making the link, not in finding
+ * the file.
  */
 
 type FoundFile = { fileName: string; downloadUrl: string };
 /** ID card box result: one or both files, same number + mobile. */
 type FoundPair = { idCard: FoundFile | null; regCard: FoundFile | null };
+/** Result of signing one file. A failure carries the REAL reason —
+ *  it is logged and shown, never swallowed into a generic message. */
+type SignResult =
+  | { ok: true; file: FoundFile }
+  | { ok: false; reason: string };
 
 type LookupRow = { file_path?: string; file_name?: string | null } | null | undefined;
 
@@ -68,33 +96,67 @@ function LookupBox({
   const [error, setError] = useState("");
   const [found, setFound] = useState<FoundFile | null>(null);
   const [foundPair, setFoundPair] = useState<FoundPair | null>(null);
+  /** One file signed but the other did not — shown as a warning
+   *  under the success panel, naming the failed card + reason. */
+  const [pairWarning, setPairWarning] = useState("");
 
   const isCertificate = kind === "certificate";
   const regId = isCertificate ? "certificate-reg" : "id-card-reg";
   const mobileId = isCertificate ? "certificate-mobile" : "id-card-mobile";
 
   /** Sign one found file into an auto-downloading URL (5 minutes).
-   *  Returns null when signing fails — the other file still
-   *  downloads. */
+   *  Hardened 2026-12-10 (owner report ~21:10 — the link failed at
+   *  the Find step even though the card was found, twice on his
+   *  device, while a signed-in test browser succeeded once):
+   *  the signing call is retried ONCE after a short pause, because
+   *  the failure is intermittent / session-dependent. A failure is
+   *  NEVER swallowed: it is logged with the bucket + path + real
+   *  error, and the caller is told the reason so the message can
+   *  name the card and the cause. One file's failure never blocks
+   *  the other file. */
   const signOne = async (
     supabase: NonNullable<ReturnType<typeof getSupabase>>,
     bucket: string,
     row: NonNullable<LookupRow>,
     fallbackName: string,
-  ): Promise<FoundFile | null> => {
+  ): Promise<SignResult> => {
     const fileName = (row.file_name as string) || fallbackName;
-    const { data: signed, error: signError } = await supabase.storage
-      .from(bucket)
-      .createSignedUrl(row.file_path as string, 300, { download: fileName });
-    if (signError || !signed?.signedUrl) return null;
-    return { fileName, downloadUrl: signed.signedUrl };
+    const path = row.file_path as string;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const { data: signed, error: signError } = await supabase.storage
+        .from(bucket)
+        .createSignedUrl(path, 300, { download: fileName });
+      if (!signError && signed?.signedUrl) {
+        return { ok: true, file: { fileName, downloadUrl: signed.signedUrl } };
+      }
+      const reason = signError?.message || "no signed URL was returned";
+      // Log the REAL error every time — the old code returned null
+      // silently, which is why the 2026-12-10 failure could only be
+      // reported as "please try again" with no cause attached.
+      console.error("[cert-download] createSignedUrl failed", {
+        bucket,
+        path,
+        attempt,
+        reason,
+      });
+      if (attempt === 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+      } else {
+        return { ok: false, reason };
+      }
+    }
+    return { ok: false, reason: "signing failed" };
   };
 
-  /** ID card box — COMBINED lookup (owner, 2026-12-10 ~18:54):
-   *  one number + mobile, one click, both files. The registration
-   *  card lookup must never break the ID card download: if its RPC
-   *  is not set up yet (SQL not run) or no row exists, it simply
-   *  finds nothing and only the ID card downloads. */
+  /** ID card box — paired lookup (owner, 2026-12-10 ~18:54):
+   *  one number + mobile, one search, both files found; each
+   *  file then downloads from its OWN button (separate buttons,
+   *  owner permission 2026-12-11 ~15:28 — the old single
+   *  combined button lost one download on his machine). The
+   *  registration card lookup must never break the ID card
+   *  download: if its RPC is not set up yet (SQL not run) or no
+   *  row exists, it simply finds nothing and only the ID card
+   *  downloads. */
   const lookupPair = async (
     reg: string,
     mobile: string,
@@ -131,37 +193,40 @@ function LookupBox({
       setError(t("cert.idCardRegCardNotFound"));
       return;
     }
-    const idFile = idRow?.file_path
+    // Each file signs on its own (sequential, never parallel — no
+    // race between the two sign calls): one file's failure must
+    // never block the other file's download.
+    const idResult = idRow?.file_path
       ? await signOne(supabase, "id-cards", idRow, "id-card.pdf")
       : null;
-    const regFile = regRow?.file_path
+    const regResult = regRow?.file_path
       ? await signOne(supabase, "registration-cards", regRow, "registration-card.pdf")
       : null;
     setBusy(false);
+    const idFile = idResult?.ok ? idResult.file : null;
+    const regFile = regResult?.ok ? regResult.file : null;
     if (!idFile && !regFile) {
-      setError(t("cert.idCardLinkFailed"));
+      // Both links failed — say so, with the real reason(s), never
+      // the old generic "please try again" alone.
+      const reasons = [
+        idResult && !idResult.ok ? `ID card: ${idResult.reason}` : null,
+        regResult && !regResult.ok ? `registration card: ${regResult.reason}` : null,
+      ]
+        .filter(Boolean)
+        .join("; ");
+      setError(t("cert.bothLinksFailed", { reason: reasons || "unknown error" }));
       return;
     }
+    // One file signed, the other did not: the good file still
+    // downloads, and a warning names the failed card + the reason
+    // (it is NOT "not uploaded" — the file was found, its link
+    // could not be made).
+    if (idResult && !idResult.ok) {
+      setPairWarning(t("cert.partialIdCardLinkWarning", { reason: idResult.reason }));
+    } else if (regResult && !regResult.ok) {
+      setPairWarning(t("cert.partialRegCardLinkWarning", { reason: regResult.reason }));
+    }
     setFoundPair({ idCard: idFile, regCard: regFile });
-  };
-
-  /** Trigger both pair downloads from the one click. The signed
-   *  URLs already carry Content-Disposition: attachment, so each
-   *  programmatic click downloads instead of navigating. The
-   *  small stagger keeps the browser from dropping the second
-   *  download. */
-  const downloadBoth = () => {
-    if (!foundPair) return;
-    const trigger = (f: FoundFile) => {
-      const a = document.createElement("a");
-      a.href = f.downloadUrl;
-      a.download = f.fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    };
-    if (foundPair.idCard) trigger(foundPair.idCard);
-    if (foundPair.regCard) window.setTimeout(() => trigger(foundPair.regCard as FoundFile), 300);
   };
 
   const lookup = async (e: React.FormEvent) => {
@@ -169,6 +234,7 @@ function LookupBox({
     setError("");
     setFound(null);
     setFoundPair(null);
+    setPairWarning("");
     const reg = regNumber.trim();
     if (!reg) {
       setError(t("cert.emptyError"));
@@ -186,7 +252,8 @@ function LookupBox({
       setError(t(isCertificate ? "cert.setupError" : "cert.idCardSetupError"));
       return;
     }
-    // ID card box: combined download, one click for both files.
+    // ID card box: one search finds both files; each downloads
+    // from its own separate button.
     if (!isCertificate) {
       await lookupPair(reg, mobile, supabase);
       return;
@@ -217,18 +284,18 @@ function LookupBox({
     // 2026-12-10 ~18:35): the signed URL is cross-origin
     // (*.supabase.co), so the anchor's `download` attribute alone
     // is ignored. Same pattern as MasterPromptBox / NichePdfBox.
+    // Hardened 2026-12-10 like the ID card box: retried once,
+    // logged, and the failure names the real reason.
     const fileName = (row.file_name as string) || "certificate";
-    const { data: signed, error: signError } = await supabase.storage
-      .from("certificates")
-      .createSignedUrl(row.file_path as string, 300, { download: fileName });
+    const certResult = await signOne(supabase, "certificates", row as NonNullable<LookupRow>, "certificate");
     setBusy(false);
-    if (signError || !signed?.signedUrl) {
-      setError(t("cert.linkFailed"));
+    if (!certResult.ok) {
+      setError(t("cert.linkFailedDetail", { reason: certResult.reason }));
       return;
     }
     setFound({
-      fileName,
-      downloadUrl: signed.signedUrl,
+      fileName: certResult.file.fileName,
+      downloadUrl: certResult.file.downloadUrl,
     });
   };
 
@@ -315,15 +382,34 @@ function LookupBox({
           {foundPair.regCard && !foundPair.idCard && (
             <p className="mt-2 text-sm text-slate-600">{t("cert.idCardMissingNote")}</p>
           )}
-          <div className="mt-4">
+          {pairWarning && (
+            <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">{pairWarning}</p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
             {foundPair.idCard && foundPair.regCard ? (
-              <button
-                type="button"
-                onClick={downloadBoth}
-                className="inline-block rounded-lg border-2 border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg"
-              >
-                {t("cert.idCardRegCardDownloadButton")}
-              </button>
+              <>
+                {/* Separate buttons, one per card (owner permission
+                    2026-12-11 ~15:28) — the old single combined
+                    button triggered both downloads from one click
+                    and one of them was lost on his machine. Each
+                    anchor goes straight to its own signed URL,
+                    which already carries Content-Disposition:
+                    attachment, so it auto-downloads, no viewer. */}
+                <a
+                  href={foundPair.idCard.downloadUrl}
+                  download={foundPair.idCard.fileName}
+                  className="inline-block rounded-lg border-2 border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg"
+                >
+                  {t("cert.idCardDownloadButton")}
+                </a>
+                <a
+                  href={foundPair.regCard.downloadUrl}
+                  download={foundPair.regCard.fileName}
+                  className="inline-block rounded-lg border-2 border-navy bg-white px-5 py-3 text-sm font-semibold text-navy hover:bg-bg"
+                >
+                  {t("cert.regCardDownloadButton")}
+                </a>
+              </>
             ) : (
               <a
                 href={(foundPair.idCard ?? foundPair.regCard)!.downloadUrl}

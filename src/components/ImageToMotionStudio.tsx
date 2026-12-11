@@ -161,6 +161,10 @@ export default function ImageToMotionStudio() {
 
   // Render.
   const [renderState, setRenderState] = useState<"idle" | "rendering" | "done" | "failed">("idle");
+  /** Live mirror of renderState for the preview tick (CH-56) — the
+      tick closure would otherwise read a stale state value. */
+  const renderStateRef = useRef(renderState);
+  renderStateRef.current = renderState;
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderError, setRenderError] = useState("");
   const [downloadUrl, setDownloadUrl] = useState("");
@@ -335,19 +339,29 @@ export default function ImageToMotionStudio() {
     startRef.current = performance.now() - progress * loopSecondsRef.current * 1000;
     setPlaying(true);
     const tick = (now: number) => {
-      const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
-      try {
-        drawPreview(t);
-      } catch (err) {
-        // A draw error used to kill the preview loop silently, leaving a
-        // frozen preview with no message. Stop the loop and say so.
-        stopLoop();
-        setStageError(
-          `Preview stopped — the motion could not be drawn (${err instanceof Error ? err.message : "unknown error"}). Press Play preview to try again, or Start Render to make the video.`
-        );
-        return;
+      // CH-56 (owner-PC render fix, 2026-12-10): same contention as
+      // Classic — the live preview loop must not draw while the
+      // export is running (motionExport draws the export frames on
+      // the same main thread). Skip the draw (and its React
+      // re-render) while rendering; the loop resumes on its own when
+      // the render finishes. The preview freezes during the render
+      // (the progress bar still moves); motionExport has no per-frame
+      // preview draw to keep it alive.
+      if (renderStateRef.current !== "rendering") {
+        const t = ((now - startRef.current) / (loopSecondsRef.current * 1000)) % 1;
+        try {
+          drawPreview(t);
+        } catch (err) {
+          // A draw error used to kill the preview loop silently, leaving a
+          // frozen preview with no message. Stop the loop and say so.
+          stopLoop();
+          setStageError(
+            `Preview stopped — the motion could not be drawn (${err instanceof Error ? err.message : "unknown error"}). Press Play preview to try again, or Start Render to make the video.`
+          );
+          return;
+        }
+        setProgress(t);
       }
-      setProgress(t);
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
