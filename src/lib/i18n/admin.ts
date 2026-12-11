@@ -25,6 +25,17 @@ export const admin: Dict = {
   "admin.common.approved": { en: "Approved", bn: "অনুমোদিত" },
   "admin.common.rejected": { en: "Rejected", bn: "প্রত্যাখ্যাত" },
   "admin.common.pending": { en: "Pending", bn: "মুলতুবি" },
+  // Send Back (owner, voice call 2026-12-11 ~17:53): the owner
+  // sends a mistaken application back; the student edits the same
+  // application and submits again (status 'sent_back').
+  "admin.common.sentBack": { en: "Sent back for correction", bn: "সংশোধনের জন্য ফেরত" },
+  "admin.common.sendBack": { en: "Send Back", bn: "ফেরত পাঠান" },
+  "admin.common.sendBackNoteLabel": { en: "What is the mistake? (optional — the student will see this)", bn: "ভুলটা কী? (ঐচ্ছিক — ছাত্র ছাত্রী এটা দেখতে পাবে)" },
+  "admin.common.sendBackNotePlaceholder": { en: "e.g. Mobile number is wrong, please correct it", bn: "যেমন: মোবাইল নম্বর ভুল আছে, ঠিক করে আবার দিন" },
+  "admin.common.sendBackConfirm": { en: "Send back to student", bn: "ছাত্র ছাত্রীকে ফেরত পাঠান" },
+  "admin.common.cancel": { en: "Cancel", bn: "বাতিল" },
+  "admin.common.correctionNote": { en: "Correction note sent to the student", bn: "ছাত্র ছাত্রীকে পাঠানো সংশোধনের নোট" },
+  "admin.common.sendBackSetupNeeded": { en: "Send Back is not set up yet — run supabase-admission-send-back.sql in Supabase first, then try again.", bn: "ফেরত পাঠানোর ব্যবস্থা এখনো চালু হয়নি — আগে Supabase-এ supabase-admission-send-back.sql চালান, তারপর আবার চেষ্টা করুন।" },
   "admin.common.noEmail": { en: "No email", bn: "ইমেইল নেই" },
   "admin.common.noEmailOnFile": { en: "No email on file", bn: "ফাইলে কোনো ইমেইল নেই" },
   "admin.common.selected": { en: "Selected", bn: "নির্বাচিত" },
@@ -129,6 +140,7 @@ export const admin: Dict = {
   "admin.admission.noPending": { en: "No pending applications.", bn: "কোনো মুলতুবি আবেদন নেই।" },
   "admin.admission.noApproved": { en: "No approved students yet.", bn: "এখনো কোনো অনুমোদিত শিক্ষার্থী নেই।" },
   "admin.admission.noRejected": { en: "No rejected applications.", bn: "কোনো প্রত্যাখ্যাত আবেদন নেই।" },
+  "admin.admission.noSentBack": { en: "No applications sent back for correction.", bn: "সংশোধনের জন্য ফেরত পাঠানো কোনো আবেদন নেই।" },
   "admin.admission.mobile": { en: "Mobile", bn: "মোবাইল" },
   "admin.admission.email": { en: "Email", bn: "ইমেইল" },
   "admin.admission.district": { en: "District", bn: "জেলা" },
@@ -248,6 +260,7 @@ export const admin: Dict = {
   "admin.offlineAdmission.noPending": { en: "No pending applications.", bn: "কোনো মুলতুবি আবেদন নেই।" },
   "admin.offlineAdmission.noApproved": { en: "No approved students yet.", bn: "এখনো কোনো অনুমোদিত শিক্ষার্থী নেই।" },
   "admin.offlineAdmission.noRejected": { en: "No rejected applications.", bn: "কোনো প্রত্যাখ্যাত আবেদন নেই।" },
+  "admin.offlineAdmission.noSentBack": { en: "No applications sent back for correction.", bn: "সংশোধনের জন্য ফেরত পাঠানো কোনো আবেদন নেই।" },
   "admin.offlineAdmission.applicationDate": { en: "Date", bn: "তারিখ" },
   "admin.offlineAdmission.father": { en: "Father", bn: "পিতা" },
   "admin.offlineAdmission.mother": { en: "Mother", bn: "মাতা" },

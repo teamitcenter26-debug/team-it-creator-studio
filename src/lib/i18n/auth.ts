@@ -640,6 +640,28 @@ export const auth: Dict = {
     bn: "আপনার লগইন অ্যাকাউন্ট তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন, অথবা ফোনে যোগাযোগ করুন — +8801778742446।",
   },
   "admission.formViewClasses": { en: "View recorded classes", bn: "রেকর্ড ক্লাস দেখুন" },
+  // ---- Send Back (owner, voice call 2026-12-11 ~17:53): if the
+  // application has a mistake, the centre sends it back and the
+  // student edits the SAME application and submits again. The
+  // status check below works without login (mobile + email).
+  "admission.statusTitle": { en: "Check your admission status", bn: "আপনার ভর্তির অবস্থা দেখুন" },
+  "admission.statusDesc": { en: "Already applied? Enter the mobile number and email from your application to check its status. If we sent it back for correction, you can edit it here and submit again.", bn: "আগে আবেদন করেছেন? আপনার আবেদনের মোবাইল নম্বর ও ইমেইল লিখে অবস্থা দেখুন। সংশোধনের জন্য ফেরত পাঠানো হলে এখান থেকে এডিট করে আবার জমা দিতে পারবেন।" },
+  "admission.statusMobile": { en: "Mobile number from your application", bn: "আবেদনের মোবাইল নম্বর" },
+  "admission.statusEmail": { en: "Email from your application", bn: "আবেদনের ইমেইল" },
+  "admission.statusCheck": { en: "Check status", bn: "অবস্থা দেখুন" },
+  "admission.statusNotFound": { en: "No application was found with this mobile number and email. Check the details and try again.", bn: "এই মোবাইল নম্বর ও ইমেইল দিয়ে কোনো আবেদন পাওয়া যায়নি। তথ্যগুলো মিলিয়ে আবার চেষ্টা করুন।" },
+  "admission.statusPending": { en: "Your application is still waiting for approval. Please check again later.", bn: "আপনার আবেদনটি এখনো অনুমোদনের অপেক্ষায় আছে। পরে আবার দেখুন।" },
+  "admission.statusApproved": { en: "Congratulations — your application is approved! Log in with your email and password to watch the recorded classes.", bn: "অভিনন্দন — আপনার আবেদন অনুমোদিত হয়েছে! ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে রেকর্ড ক্লাস দেখুন।" },
+  "admission.statusRejected": { en: "Your application was not approved. Please contact the centre for details.", bn: "আপনার আবেদনটি অনুমোদিত হয়নি। বিস্তারিত জানতে সেন্টারে যোগাযোগ করুন।" },
+  "admission.statusSentBack": { en: "Your application was sent back for correction. Please fix the mistake below, edit your application and submit it again.", bn: "আপনার আবেদনটি সংশোধনের জন্য ফেরত পাঠানো হয়েছে। নিচের ভুলটা ঠিক করে আবেদনটি এডিট করে আবার জমা দিন।" },
+  "admission.statusError": { en: "Something went wrong. Please try again.", bn: "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।" },
+  "admission.editButton": { en: "Edit my application", bn: "আমার আবেদন এডিট করুন" },
+  "admission.editTitle": { en: "Edit your application", bn: "আপনার আবেদন এডিট করুন" },
+  "admission.editEmailNote": { en: "Your email is your login, so it cannot be changed here. If the email itself is wrong, please contact the centre.", bn: "আপনার ইমেইলটাই আপনার লগইন, তাই এখানে বদলানো যাবে না। ইমেইলটাই ভুল হলে সেন্টারে যোগাযোগ করুন।" },
+  "admission.formResubmit": { en: "Submit again", bn: "আবার জমা দিন" },
+  "admission.formResentTitle": { en: "Application submitted again.", bn: "আবেদন আবার জমা হয়েছে।" },
+  "admission.formResentDesc": { en: "Thank you — your corrected application has been submitted again and is waiting for review. Once approved, log in with your email and password to watch the recorded classes.", bn: "ধন্যবাদ — আপনার সংশোধিত আবেদন আবার জমা হয়েছে এবং পর্যালোচনার অপেক্ষায় আছে। অনুমোদন হলে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করে রেকর্ড ক্লাস দেখতে পারবেন।" },
+  "admission.sendBackSetupNeeded": { en: "This service is not ready yet. Please contact the centre — +8801778742446.", bn: "এই সেবাটি এখনো চালু হয়নি। সেন্টারে যোগাযোগ করুন — +8801778742446।" },
   // ---- Recorded classes — student page (/recorded-classes).
   // Only students whose application was APPROVED can enter; the
   // page checks their linked application. Titles are links to the
@@ -1003,6 +1025,17 @@ export const auth: Dict = {
   "offlineAdmission.statusDownload": { en: "Download করুন", bn: "Download করুন" },
   "offlineAdmission.statusDownloading": { en: "Making your PDF…", bn: "আপনার PDF তৈরি হচ্ছে…" },
   "offlineAdmission.statusError": { en: "Something went wrong. Please try again.", bn: "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।" },
+  // Send Back (owner, voice call 2026-12-11 ~17:53): a mistaken
+  // application is sent back; the student edits the SAME
+  // application (photo/signatures kept) and submits again.
+  "offlineAdmission.statusSentBack": { en: "Your application was sent back for correction. Please fix the mistake below, edit your application and submit it again.", bn: "আপনার আবেদনটি সংশোধনের জন্য ফেরত পাঠানো হয়েছে। নিচের ভুলটা ঠিক করে আবেদনটি এডিট করে আবার জমা দিন।" },
+  "offlineAdmission.editButton": { en: "Edit my application", bn: "আমার আবেদন এডিট করুন" },
+  "offlineAdmission.editTitle": { en: "Edit your application", bn: "আপনার আবেদন এডিট করুন" },
+  "offlineAdmission.editDesc": { en: "Your previous information is already filled in — correct what is wrong and submit again. Your photo and signatures stay as they are unless you change them.", bn: "আপনার আগের তথ্য বসানো আছে — ভুলটা ঠিক করে আবার জমা দিন। ছবি ও স্বাক্ষর আগের মতোই থাকবে, চাইলে বদলাতে পারবেন।" },
+  "offlineAdmission.formResubmit": { en: "Submit again", bn: "আবার জমা দিন" },
+  "offlineAdmission.formResentTitle": { en: "Application submitted again.", bn: "আবেদন আবার জমা হয়েছে।" },
+  "offlineAdmission.formResentDesc": { en: "Thank you — your corrected application has been submitted again and is waiting for review. The centre will contact you.", bn: "ধন্যবাদ — আপনার সংশোধিত আবেদন আবার জমা হয়েছে এবং পর্যালোচনার অপেক্ষায় আছে। সেন্টার থেকে আপনার সঙ্গে যোগাযোগ করা হবে।" },
+  "offlineAdmission.sendBackSetupNeeded": { en: "This service is not ready yet. Please contact the centre — 01618-422240.", bn: "এই সেবাটি এখনো চালু হয়নি। সেন্টারে যোগাযোগ করুন — 01618-422240।" },
   "offlineAdmission.closingTitle": { en: "Admissions are open — apply today", bn: "ভর্তি চলছে — আজই আবেদন করুন" },
   "offlineAdmission.closingDesc": {
     en: "Visit the centre or fill in the form above to apply for the Computer Basics with Graphics Design + AI Course.",
