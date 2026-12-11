@@ -95,6 +95,10 @@ async function getStudentPhotos(): Promise<{ id: string; image_data: string; nam
     const first = await supabase
       .from("student_photos")
       .select("id, image_data, name, batch, show_name, show_photo")
+      // Security fix 2026-12-11: hidden photos are filtered in the
+      // query (and by RLS after the security SQL), and a hidden
+      // name/batch is stripped below so it never reaches the page.
+      .eq("show_photo", true)
       .order("created_at", { ascending: false })
       .limit(20);
     let data = first.data as
@@ -113,7 +117,14 @@ async function getStudentPhotos(): Promise<{ id: string; image_data: string; nam
     if (error || !data) return [];
     return data
       .filter((p) => typeof p.image_data === "string" && p.image_data.length > 0 && p.show_photo !== false)
-      .map((p) => ({ ...p, show_name: p.show_name !== false }));
+      .map((p) => ({
+        id: p.id,
+        image_data: p.image_data,
+        // Hidden name/batch never leave the server.
+        name: p.show_name === false ? "" : p.name,
+        batch: p.show_name === false ? "" : p.batch,
+        show_name: p.show_name !== false,
+      }));
   } catch {
     return [];
   }
