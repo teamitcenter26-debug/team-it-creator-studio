@@ -255,6 +255,19 @@ export type CertificateRecord = {
   created_at: string;
 };
 
+/** One homepage notice (public.notices, owner 2026-12-11): the
+ *  owner gives a title and uploads a PDF from the Admin panel;
+ *  the homepage notice board shows it to everyone and clicking
+ *  opens the PDF (public notice-pdfs bucket) in a new tab. */
+export type NoticeRecord = {
+  id: string;
+  title: string;
+  file_path: string;
+  file_name: string | null;
+  file_size: number | null;
+  created_at: string;
+};
+
 /** One offline student photo for the homepage slider
  *  (public.student_photos). The photo is stored as a base64 data
  *  URL in image_data; name and batch (the session, e.g.
