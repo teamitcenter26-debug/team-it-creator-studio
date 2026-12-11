@@ -12,6 +12,10 @@ export type StudentPhoto = {
   image_data: string;
   name: string;
   batch: string;
+  /** Owner's per-student choice (2026-12-11 ~15:40): false hides
+   *  the name under the photo — photo only. Absent (before the
+   *  show_name SQL runs) counts as showing. */
+  show_name?: boolean;
 };
 
 /** Homepage offline-student photo carousel (owner, voice call
@@ -130,10 +134,14 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
             {/* Name only (owner, voice call 2026-12-10 ~12:43):
                 the batch/session text beside the name is removed —
                 the batch is still recorded in admin, just not shown
-                here. */}
-            <figcaption className="mt-2 text-center">
-              <p className="text-sm font-semibold text-navy">{photo.name}</p>
-            </figcaption>
+                here. Per-student show/hide (owner, 2026-12-11
+                ~15:40): when he hides a name in admin, the photo
+                shows alone with no name under it. */}
+            {photo.show_name !== false && (
+              <figcaption className="mt-2 text-center">
+                <p className="text-sm font-semibold text-navy">{photo.name}</p>
+              </figcaption>
+            )}
           </figure>
         ))}
       </div>

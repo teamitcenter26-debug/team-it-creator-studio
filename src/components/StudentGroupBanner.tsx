@@ -27,8 +27,22 @@ import { useLanguage } from "@/lib/language";
  *  and it cannot be selected or dragged. This is a DETERRENT
  *  only: a browser must download a video to display it, so
  *  view-source / devtools can still copy it — downloads cannot
- *  be made impossible. */
-export default function StudentGroupBanner({ photos }: { photos: string[] }) {
+ *  be made impossible.
+ *
+ *  Admin control (owner, voice call 2026-12-11 ~15:46): the
+ *  owner can remove this video and upload a new one from the
+ *  Admin panel ("Homepage Video" section). page.tsx reads the
+ *  custom video from app_config (src/lib/homepageVideo.ts) and
+ *  passes its URL as `videoSrc`; with no custom video set the
+ *  bundled default below plays exactly as before. Presentation
+ *  is identical either way. */
+export default function StudentGroupBanner({
+  photos,
+  videoSrc = "/team-it-center-logo-animation.mp4",
+}: {
+  photos: string[];
+  videoSrc?: string;
+}) {
   const { t } = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -82,8 +96,9 @@ export default function StudentGroupBanner({ photos }: { photos: string[] }) {
       style={{ userSelect: "none", WebkitTouchCallout: "none" }}
     >
       <video
+        key={videoSrc}
         ref={videoRef}
-        src="/team-it-center-logo-animation.mp4"
+        src={videoSrc}
         autoPlay={!reducedMotion}
         loop
         muted
