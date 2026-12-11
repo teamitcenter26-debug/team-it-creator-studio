@@ -36,10 +36,10 @@ export const home: Dict = {
   // is its own section under the "আমাদের শিক্ষার্থী" count band,
   // headed "আমাদের অফলাইন ছাত্রসমূহ". The owner uploads the
   // passport-size photos from the admin panel; they auto-slide.
-  "home.studentsOfflineTitle": { en: "Our Offline Students", bn: "আমাদের অফলাইন ছাত্রসমূহ" },
+  "home.studentsOfflineTitle": { en: "Photos of Our Offline Students", bn: "অফলাইন ছাত্র ছাত্রীদের ছবি" },
   "home.studentsGroupPhoto": { en: "Offline students of Team IT Center holding their certificates", bn: "সার্টিফিকেট হাতে টিম আইটি সেন্টারের অফলাইন শিক্ষার্থীরা" },
-  "home.studentsBannerPhoto": { en: "Group photo {n} of the offline students", bn: "অফলাইন ছাত্রদের দলগত ছবি {n}" },
-  "home.studentsSliderPhoto": { en: "Offline student photo {n}", bn: "অফলাইন ছাত্রের ছবি {n}" },
+  "home.studentsBannerPhoto": { en: "Group photo {n} of the offline students", bn: "অফলাইন ছাত্র ছাত্রীদের দলগত ছবি {n}" },
+  "home.studentsSliderPhoto": { en: "Offline student photo {n}", bn: "অফলাইন ছাত্র ছাত্রীর ছবি {n}" },
 
   // ---- Team IT Center homepage (owner, 2026-12-08 ~19:29) ----
   // The homepage (/) is now the Centre page: admissions + paid

@@ -653,7 +653,7 @@ export const auth: Dict = {
   "recordedClasses.loginNeededTitle": { en: "Please log in first", bn: "আগে লগইন করুন" },
   "recordedClasses.loginNeededDesc": {
     en: "Recorded classes are only for approved students. Please log in with the email and password you set in your application.",
-    bn: "রেকর্ড ক্লাস শুধুমাত্র অনুমোদিত ছাত্রদের জন্য। আবেদনের সময় যে ইমেইল ও পাসওয়ার্ড সেট করেছিলেন, সেটা দিয়ে লগইন করুন।",
+    bn: "রেকর্ড ক্লাস শুধুমাত্র অনুমোদিত ছাত্র ছাত্রীদের জন্য। আবেদনের সময় যে ইমেইল ও পাসওয়ার্ড সেট করেছিলেন, সেটা দিয়ে লগইন করুন।",
   },
   "recordedClasses.loginButton": { en: "Log in", bn: "লগইন করুন" },
   "recordedClasses.pendingTitle": { en: "Your application is still waiting for approval", bn: "আপনার আবেদন এখনো অনুমোদনের অপেক্ষায় আছে" },
@@ -687,7 +687,7 @@ export const auth: Dict = {
   "offlineAdmission.loginSetupTitle": { en: "Set up your login — watch recorded classes from home", bn: "লগইন সেট করুন — ঘরে বসে রেকর্ড ক্লাস দেখুন" },
   "offlineAdmission.loginSetupDesc": {
     en: "Approved offline students: enter the email and mobile number from your application, set a password, and then log in to watch the recorded classes on YouTube from home.",
-    bn: "অনুমোদিত অফলাইন ছাত্ররা: আবেদনে যে ইমেইল ও মোবাইল নম্বর দিয়েছিলেন সেটা লিখে পাসওয়ার্ড সেট করুন, তারপর লগইন করে ঘরে বসে ইউটিউবে রেকর্ড ক্লাস দেখুন।",
+    bn: "অনুমোদিত অফলাইন ছাত্র ছাত্রীরা: আবেদনে যে ইমেইল ও মোবাইল নম্বর দিয়েছিলেন সেটা লিখে পাসওয়ার্ড সেট করুন, তারপর লগইন করে ঘরে বসে ইউটিউবে রেকর্ড ক্লাস দেখুন।",
   },
   "offlineAdmission.loginSetupEmail": { en: "Email from your application", bn: "আবেদনের ইমেইল" },
   "offlineAdmission.loginSetupMobile": { en: "Mobile number from your application", bn: "আবেদনের মোবাইল নম্বর" },

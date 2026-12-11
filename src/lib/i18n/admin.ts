@@ -195,7 +195,8 @@ export const admin: Dict = {
   // ---- Offline Admission (owner, 2026-12-08 ~18:18): a SEPARATE
   // admin panel from Online Admission — its own tab, box and list. ----
   "admin.tabs.offlineAdmission": { en: "অফলাইন ভর্তি / Offline Admission", bn: "অফলাইন ভর্তি" },
-  "admin.tabs.studentPhotos": { en: "অফলাইন ছাত্রদের ছবি / Offline Student Photos", bn: "অফলাইন ছাত্রদের ছবি" },
+  "admin.tabs.studentPhotos": { en: "অফলাইন ছাত্র ছাত্রীদের ছবি / Photos of Our Offline Students", bn: "অফলাইন ছাত্র ছাত্রীদের ছবি" },
+  "admin.tabs.homepageVideo": { en: "হোমপেজ ভিডিও / Homepage Video", bn: "হোমপেজ ভিডিও" },
   "admin.tabs.recordedClasses": { en: "রেকর্ড ক্লাস / Recorded Classes", bn: "রেকর্ড ক্লাস" },
   "admin.tabs.socialLinks": { en: "সোশ্যাল মিডিয়া / Social Media", bn: "সোশ্যাল মিডিয়া" },
   // ---- Social media links (owner, voice call 2026-12-10 ~13:02):
@@ -222,7 +223,7 @@ export const admin: Dict = {
   "admin.recordedClasses.title": { en: "Recorded classes", bn: "রেকর্ড ক্লাস" },
   "admin.recordedClasses.desc": {
     en: "Add a recorded class video — approved students will see the title on their recorded-classes page and clicking it opens your YouTube video.",
-    bn: "একটি রেকর্ড ক্লাস ভিডিও যোগ করুন — অনুমোদিত ছাত্ররা তাদের রেকর্ড ক্লাস পেজে টাইটেলটি দেখবে, ক্লিক করলে আপনার ইউটিউব ভিডিও খুলবে।",
+    bn: "একটি রেকর্ড ক্লাস ভিডিও যোগ করুন — অনুমোদিত ছাত্র ছাত্রীরা তাদের রেকর্ড ক্লাস পেজে টাইটেলটি দেখবে, ক্লিক করলে আপনার ইউটিউব ভিডিও খুলবে।",
   },
   "admin.recordedClasses.titleLabel": { en: "Class title", bn: "ক্লাসের টাইটেল" },
   "admin.recordedClasses.titlePh": { en: "Example: Class 1 — Adobe Stock Introduction", bn: "উদাহরণ: Class 1 — Adobe Stock Introduction" },
@@ -269,7 +270,7 @@ export const admin: Dict = {
   "admin.offlineAdmission.paymentMobile": { en: "bKash number (sender)", bn: "বিকাশ নম্বর (প্রেরক)" },
   "admin.offlineAdmission.paymentTrxid": { en: "Transaction ID", bn: "ট্রানজেকশন আইডি" },
   "admin.offlinePayment.title": { en: "Payment settings", bn: "পেমেন্ট সেটিংস" },
-  "admin.offlinePayment.desc": { en: "What the payment box on the offline admission form shows — the bKash number and the amount. Change them here — the form shows the new number and amount right after you save. Students who choose bKash enter their sender number and TrxID; students who choose Cash see only the amount.", bn: "অফলাইন ভর্তি ফরমের পেমেন্ট বাক্সে যা দেখাবে — বিকাশ নম্বর ও টাকার অংক। এখানে বদলান — সংরক্ষণের সাথে সাথেই ফরমে নতুন নম্বর ও অংক দেখাবে। বিকাশ বেছে নেওয়া ছাত্ররা তাদের প্রেরক নম্বর ও TrxID লিখবে; ক্যাশ বেছে নেওয়া ছাত্ররা শুধু টাকার অংক দেখবে।" },
+  "admin.offlinePayment.desc": { en: "What the payment box on the offline admission form shows — the bKash number and the amount. Change them here — the form shows the new number and amount right after you save. Students who choose bKash enter their sender number and TrxID; students who choose Cash see only the amount.", bn: "অফলাইন ভর্তি ফরমের পেমেন্ট বাক্সে যা দেখাবে — বিকাশ নম্বর ও টাকার অংক। এখানে বদলান — সংরক্ষণের সাথে সাথেই ফরমে নতুন নম্বর ও অংক দেখাবে। বিকাশ বেছে নেওয়া ছাত্র ছাত্রীরা তাদের প্রেরক নম্বর ও TrxID লিখবে; ক্যাশ বেছে নেওয়া ছাত্র ছাত্রীরা শুধু টাকার অংক দেখবে।" },
   "admin.offlinePayment.bkashLabel": { en: "bKash number", bn: "বিকাশ নম্বর" },
   "admin.offlinePayment.amountLabel": { en: "Amount (৳)", bn: "টাকার পরিমাণ (৳)" },
   "admin.offlinePayment.save": { en: "Save payment settings", bn: "পেমেন্ট সেটিংস সংরক্ষণ করুন" },
@@ -361,7 +362,7 @@ export const admin: Dict = {
   "admin.classes.paymentRejected": { en: "Payment rejected.", bn: "পেমেন্ট প্রত্যাখ্যাত হয়েছে।" },
 
   // ---- Certificates ----
-  "admin.certs.intro": { en: "Upload a student's certificate (PDF or image), their ID card (PDF only), and their student registration card (PDF only), each against their registration number and mobile number. The student then types those numbers on the /certificate page and downloads the files — the ID card and the registration card download together in one click. Only the exact numbers find them — there is no public list anywhere.", bn: "শিক্ষার্থীর সার্টিফিকেট (PDF বা ছবি), আইডি কার্ড (শুধু PDF) ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড (শুধু PDF) তার রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বরের বিপরীতে আপলোড করুন। শিক্ষার্থী এরপর /certificate পৃষ্ঠায় সেই নম্বরগুলো লিখে ফাইলগুলো ডাউনলোড করবে — আইডি কার্ড ও রেজিস্ট্রেশন কার্ড এক ক্লিকেই একসাথে ডাউনলোড হবে। শুধু হুবহু নম্বর দিলেই এগুলো পাওয়া যাবে — কোথাও কোনো পাবলিক তালিকা নেই।" },
+  "admin.certs.intro": { en: "Upload a student's certificate (PDF or image), their ID card (PDF only), and their student registration card (PDF only), each against their registration number and mobile number. The student then types those numbers on the /certificate page and downloads the files — one search finds the ID card and the registration card, and each downloads from its own button. Only the exact numbers find them — there is no public list anywhere.", bn: "শিক্ষার্থীর সার্টিফিকেট (PDF বা ছবি), আইডি কার্ড (শুধু PDF) ও স্টুডেন্ট রেজিস্ট্রেশন কার্ড (শুধু PDF) তার রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বরের বিপরীতে আপলোড করুন। শিক্ষার্থী এরপর /certificate পৃষ্ঠায় সেই নম্বরগুলো লিখে ফাইলগুলো ডাউনলোড করবে — একবার খুঁজলেই আইডি কার্ড ও রেজিস্ট্রেশন কার্ড পাওয়া যাবে, আর প্রতিটা নিজ নিজ বোতাম দিয়ে ডাউনলোড হবে। শুধু হুবহু নম্বর দিলেই এগুলো পাওয়া যাবে — কোথাও কোনো পাবলিক তালিকা নেই।" },
   "admin.certs.tableMissing": { en: "The certificates table is not set up yet. Run supabase-certificates.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "certificates টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-certificates.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
   "admin.certs.uploadTitle": { en: "Upload a certificate", bn: "সার্টিফিকেট আপলোড করুন" },
   "admin.certs.fileLabel": { en: "Certificate file (PDF or image)", bn: "সার্টিফিকেট ফাইল (PDF বা ছবি)" },
@@ -381,17 +382,29 @@ export const admin: Dict = {
   "admin.certs.duplicate": { en: "A certificate for registration number {reg} already exists — delete it first to replace it.", bn: "{reg} রেজিস্ট্রেশন নম্বরের একটি সার্টিফিকেট ইতিমধ্যে আছে — বদলাতে হলে আগে সেটি মুছে ফেলুন।" },
   "admin.certs.uploaded": { en: "Certificate uploaded for {reg}.", bn: "{reg}-এর জন্য সার্টিফিকেট আপলোড হয়েছে।" },
   "admin.certs.deleteConfirm": { en: "Delete the certificate for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর সার্টিফিকেটটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
+  // ---- Upload verification (2026-12-10 download-link bug): after
+  // saving, the upload is verified the way a student would use it.
+  // verifyMissing = the stored file itself could not be signed
+  // (genuinely missing) — the record is removed, upload again.
+  // studentCheckFailed = the file is fine, but a signed-out
+  // student cannot create its link (storage access) — the record
+  // stays, but the owner is warned at once instead of the student
+  // finding out later. deleteFileLeft = record deleted, stored
+  // file left behind (harmless orphan, no record points to it). ----
+  "admin.certs.verifyMissing": { en: "Certificate saved, but the stored file could not be verified ({reason}) — the record was removed, please upload it again.", bn: "সার্টিফিকেট সংরক্ষণ হয়েছে, কিন্তু সংরক্ষিত ফাইলটি যাচাই করা যায়নি ({reason}) — রেকর্ডটি মুছে ফেলা হয়েছে, অনুগ্রহ করে আবার আপলোড করুন।" },
+  "admin.certs.studentCheckFailed": { en: "Certificate uploaded for {reg}, but the student download check failed ({reason}) — students may not be able to download it until storage access is fixed.", bn: "{reg}-এর জন্য সার্টিফিকেট আপলোড হয়েছে, কিন্তু শিক্ষার্থীর ডাউনলোড যাচাই ব্যর্থ হয়েছে ({reason}) — স্টোরেজের অ্যাক্সেস ঠিক না হওয়া পর্যন্ত শিক্ষার্থীরা এটি ডাউনলোড করতে পারবে না।" },
+  "admin.certs.deleteFileLeft": { en: "Certificate record deleted, but its stored file could not be removed (orphaned file — harmless, no record points to it).", bn: "সার্টিফিকেটের রেকর্ড মোছা হয়েছে, কিন্তু সংরক্ষিত ফাইলটি মোছা যায়নি (অনাথ ফাইল — ক্ষতিকর নয়, কোনো রেকর্ড এটিকে দেখায় না)।" },
 
   // ---- Offline student photos (owner, voice call 2026-12-09
   // ~19:25) ---- The owner uploads offline students' passport-size
   // photos here; they slide on the homepage under the heading
   // "আমাদের অফলাইন ছাত্রসমূহ". The name is optional.
-  "admin.studentPhotos.intro": { en: "Upload offline students' passport-size photos. They slide one after another on the homepage, under the heading \"Our Offline Students\". Only upload photos you have the students' permission to show.", bn: "অফলাইন ছাত্রদের পাসপোর্ট সাইজের ছবি আপলোড করুন। হোমপেজে \"আমাদের অফলাইন ছাত্রসমূহ\" লেখার নিচে ছবিগুলো একটার পর একটা স্লাইড হবে। শুধু সেই ছবিগুলোই দিন যেগুলো দেখানোর অনুমতি ছাত্রদের কাছ থেকে নিয়েছেন।" },
-  "admin.studentPhotos.tableMissing": { en: "The student photos table is not set up yet. Run supabase-student-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ছাত্রদের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
-  "admin.studentPhotos.uploadTitle": { en: "Upload a student photo", bn: "ছাত্রের ছবি আপলোড করুন" },
-  "admin.studentPhotos.nameLabel": { en: "Student name", bn: "ছাত্রের নাম" },
+  "admin.studentPhotos.intro": { en: "Upload offline students' passport-size photos. They slide one after another on the homepage, under the heading \"Photos of Our Offline Students\". Only upload photos you have the students' permission to show.", bn: "অফলাইন ছাত্র ছাত্রীদের পাসপোর্ট সাইজের ছবি আপলোড করুন। হোমপেজে \"অফলাইন ছাত্র ছাত্রীদের ছবি\" লেখার নিচে ছবিগুলো একটার পর একটা স্লাইড হবে। শুধু সেই ছবিগুলোই দিন যেগুলো দেখানোর অনুমতি ছাত্র ছাত্রীদের কাছ থেকে নিয়েছেন।" },
+  "admin.studentPhotos.tableMissing": { en: "The student photos table is not set up yet. Run supabase-student-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ছাত্র ছাত্রীদের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  "admin.studentPhotos.uploadTitle": { en: "Upload a student photo", bn: "ছাত্র ছাত্রীর ছবি আপলোড করুন" },
+  "admin.studentPhotos.nameLabel": { en: "Student name", bn: "ছাত্র ছাত্রীর নাম" },
   "admin.studentPhotos.namePh": { en: "Example: Md Abdullah", bn: "উদাহরণ: মোঃ আব্দুল্লাহ" },
-  "admin.studentPhotos.nameFirst": { en: "Type the student's name first.", bn: "আগে ছাত্রের নামটি লিখুন।" },
+  "admin.studentPhotos.nameFirst": { en: "Type the student's name first.", bn: "আগে ছাত্র ছাত্রীর নামটি লিখুন।" },
   "admin.studentPhotos.batchLabel": { en: "Batch", bn: "ব্যাচ" },
   "admin.studentPhotos.batchFromLabel": { en: "From month", bn: "শুরুর মাস" },
   "admin.studentPhotos.batchToLabel": { en: "To month", bn: "শেষের মাস" },
@@ -404,13 +417,13 @@ export const admin: Dict = {
   "admin.studentPhotos.invalidFile": { en: "That file is not a JPG, PNG or WebP image.", bn: "এই ফাইলটি JPG, PNG বা WebP ছবি নয়।" },
   "admin.studentPhotos.tooBig": { en: "That photo is over 2 MB — pick a smaller one.", bn: "এই ছবিটি 2 MB-এর বেশি — ছোট একটি ছবি বেছে নিন।" },
   "admin.studentPhotos.uploadBtn": { en: "Save photo", bn: "ছবি সংরক্ষণ করুন" },
-  "admin.studentPhotos.saved": { en: "Student photo saved — it now slides on the homepage.", bn: "ছাত্রের ছবি সংরক্ষণ হয়েছে — এখন এটি হোমপেজে স্লাইড হবে।" },
-  "admin.studentPhotos.heading": { en: "Offline student photos", bn: "অফলাইন ছাত্রদের ছবি" },
-  "admin.studentPhotos.noPhotos": { en: "No student photos uploaded yet.", bn: "এখনো কোনো ছাত্রের ছবি আপলোড হয়নি।" },
-  "admin.studentPhotos.deleteConfirm": { en: "Delete this student photo? It will stop showing on the homepage.", bn: "এই ছাত্রের ছবিটি মুছে ফেলবেন? এটি আর হোমপেজে দেখাবে না।" },
-  "admin.studentPhotos.deleted": { en: "Student photo deleted.", bn: "ছাত্রের ছবি মুছে ফেলা হয়েছে।" },
+  "admin.studentPhotos.saved": { en: "Student photo saved — it now slides on the homepage.", bn: "ছাত্র ছাত্রীর ছবি সংরক্ষণ হয়েছে — এখন এটি হোমপেজে স্লাইড হবে।" },
+  "admin.studentPhotos.heading": { en: "Photos of Our Offline Students", bn: "অফলাইন ছাত্র ছাত্রীদের ছবি" },
+  "admin.studentPhotos.noPhotos": { en: "No student photos uploaded yet.", bn: "এখনো কোনো ছাত্র ছাত্রীর ছবি আপলোড হয়নি।" },
+  "admin.studentPhotos.deleteConfirm": { en: "Delete this student photo? It will stop showing on the homepage.", bn: "এই ছাত্র ছাত্রীর ছবিটি মুছে ফেলবেন? এটি আর হোমপেজে দেখাবে না।" },
+  "admin.studentPhotos.deleted": { en: "Student photo deleted.", bn: "ছাত্র ছাত্রীর ছবি মুছে ফেলা হয়েছে।" },
   "admin.studentPhotos.bannerTitle": { en: "Group photo banner", bn: "দলগত ছবির ব্যানার" },
-  "admin.studentPhotos.bannerDesc": { en: "The wide photos above the \"Our Offline Students\" heading. Upload several group photos — the homepage shows them one after another, each for about 5 seconds. The first photo you upload shows first. While no banner photo is uploaded here, the homepage shows the default group photo.", bn: "\"আমাদের অফলাইন ছাত্রসমূহ\" লেখার উপরের চওড়া ছবিগুলো। কয়েকটি দলগত ছবি আপলোড করুন — হোমপেজে ছবিগুলো একটার পর একটা দেখাবে, প্রতিটি প্রায় ৫ সেকেন্ড। প্রথমে যে ছবিটি আপলোড করবেন সেটি প্রথমে দেখাবে। এখানে কোনো ব্যানার ছবি না থাকলে হোমপেজে ডিফল্ট দলগত ছবিটি দেখাবে।" },
+  "admin.studentPhotos.bannerDesc": { en: "The wide photos above the \"Photos of Our Offline Students\" heading. Upload several group photos — the homepage shows them one after another, each for about 5 seconds. The first photo you upload shows first. While no banner photo is uploaded here, the homepage shows the default group photo.", bn: "\"অফলাইন ছাত্র ছাত্রীদের ছবি\" লেখার উপরের চওড়া ছবিগুলো। কয়েকটি দলগত ছবি আপলোড করুন — হোমপেজে ছবিগুলো একটার পর একটা দেখাবে, প্রতিটি প্রায় ৫ সেকেন্ড। প্রথমে যে ছবিটি আপলোড করবেন সেটি প্রথমে দেখাবে। এখানে কোনো ব্যানার ছবি না থাকলে হোমপেজে ডিফল্ট দলগত ছবিটি দেখাবে।" },
   "admin.studentPhotos.bannerCurrent": { en: "Current banner", bn: "বর্তমান ব্যানার" },
   "admin.studentPhotos.bannerChooseFile": { en: "Choose a banner photo", bn: "একটি ব্যানার ছবি বেছে নিন" },
   "admin.studentPhotos.bannerFileFirst": { en: "Choose a banner photo first (JPG, PNG or WebP).", bn: "আগে একটি ব্যানার ছবি বেছে নিন (JPG, PNG বা WebP)।" },
@@ -421,7 +434,42 @@ export const admin: Dict = {
   "admin.studentPhotos.bannerNoPhotos": { en: "No banner photos uploaded yet — the homepage shows the default group photo.", bn: "এখনো কোনো ব্যানারের ছবি আপলোড হয়নি — হোমপেজে ডিফল্ট দলগত ছবিটি দেখাচ্ছে।" },
   "admin.studentPhotos.bannerTableMissing": { en: "The banner photos table is not set up yet. Run supabase-student-banner-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ব্যানারের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-banner-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
   "admin.studentPhotos.bannerPhotoLabel": { en: "Banner photo {n}", bn: "ব্যানারের ছবি {n}" },
+  // Name edit + show/hide per student (owner, voice call 2026-12-11
+  // ~15:40): he can correct each uploaded name and choose per
+  // student whether the name shows on the homepage slider.
+  "admin.studentPhotos.nameShowing": { en: "✓ Name showing", bn: "✓ নাম দেখাচ্ছে" },
+  "admin.studentPhotos.nameHidden": { en: "Name hidden", bn: "নাম লুকানো" },
+  "admin.studentPhotos.nameUpdated": { en: "✓ Saved — the name is now \"{name}\".", bn: "✓ সেভ হয়েছে — নাম এখন \"{name}\"।" },
+  "admin.studentPhotos.nameNowShowing": { en: "✓ Saved — {name}'s name now shows on the homepage.", bn: "✓ সেভ হয়েছে — {name}-এর নাম এখন হোমপেজে দেখাবে।" },
+  "admin.studentPhotos.nameNowHidden": { en: "✓ Saved — {name}'s name is now hidden on the homepage; only the photo shows.", bn: "✓ সেভ হয়েছে — {name}-এর নাম এখন হোমপেজে লুকানো থাকবে; শুধু ছবিটা দেখাবে।" },
+  "admin.studentPhotos.photoShowing": { en: "✓ Photo showing", bn: "✓ ছবি দেখাচ্ছে" },
+  "admin.studentPhotos.photoHidden": { en: "Photo hidden", bn: "ছবি লুকানো" },
+  "admin.studentPhotos.photoNowShowing": { en: "✓ Saved — {name}'s photo now shows on the homepage.", bn: "✓ সেভ হয়েছে — {name}-এর ছবি এখন হোমপেজে দেখাবে।" },
+  "admin.studentPhotos.photoNowHidden": { en: "✓ Saved — {name}'s photo is now hidden from the homepage. Nothing is deleted; one click brings it back.", bn: "✓ সেভ হয়েছে — {name}-এর ছবি এখন হোমপেজে লুকানো থাকবে। কিছুই মোছা হয়নি; এক ক্লিকেই আবার ফিরে আসবে।" },
+  "admin.studentPhotos.setupNeeded": { en: "This could not be saved yet — the one-time setup is not done. Run supabase-student-photo-show-hide.sql in the Supabase dashboard (SQL Editor), then try again.", bn: "এটি এখনো সেভ করা যাচ্ছে না — একবারের সেটআপটা এখনো করা হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-photo-show-hide.sql চালিয়ে আবার চেষ্টা করুন।" },
+  // ---- Homepage video banner control (owner, voice call
+  // 2026-12-11 ~15:46): remove the homepage video and upload a
+  // new one from the Admin panel whenever he wishes. ----
+  "admin.homepageVideo.intro": { en: "The video that plays on the homepage. Upload a new video to replace it, or remove your video to bring back the default logo-animation video. The new video plays on the homepage exactly like the current one — automatically, in a loop, with no buttons.", bn: "হোমপেজে যে ভিডিওটা চলে। নতুন ভিডিও আপলোড করলে সেটাই চলবে, আর আপনার ভিডিও সরিয়ে দিলে ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা ফিরে আসবে। নতুন ভিডিওটাও এখনকার মতোই চলবে — নিজে নিজে, লুপে, কোনো বোতাম ছাড়া।" },
+  "admin.homepageVideo.title": { en: "Homepage video", bn: "হোমপেজ ভিডিও" },
+  "admin.homepageVideo.currentCustom": { en: "Your uploaded video is showing on the homepage now.", bn: "আপনার আপলোড করা ভিডিওটা এখন হোমপেজে দেখাচ্ছে।" },
+  "admin.homepageVideo.currentDefault": { en: "The default logo-animation video is showing on the homepage now.", bn: "ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা এখন হোমপেজে দেখাচ্ছে।" },
+  "admin.homepageVideo.fileLabel": { en: "New video (MP4 or WebM, max 50 MB)", bn: "নতুন ভিডিও (MP4 বা WebM, সর্বোচ্চ 50 MB)" },
+  "admin.homepageVideo.chooseFile": { en: "Choose a video", bn: "একটি ভিডিও বেছে নিন" },
+  "admin.homepageVideo.fileFirst": { en: "Choose a video file first (MP4 or WebM).", bn: "আগে একটি ভিডিও ফাইল বেছে নিন (MP4 বা WebM)।" },
+  "admin.homepageVideo.invalidFile": { en: "That file is not an MP4 or WebM video.", bn: "এই ফাইলটি MP4 বা WebM ভিডিও নয়।" },
+  "admin.homepageVideo.tooBig": { en: "This video is {mb} MB — larger than the 50 MB upload limit. Please upload a smaller video.", bn: "এই ভিডিওটি {mb} MB — 50 MB আপলোড সীমার চেয়ে বড়। ছোট একটি ভিডিও আপলোড করুন।" },
+  "admin.homepageVideo.uploadBtn": { en: "Upload new video", bn: "নতুন ভিডিও আপলোড করুন" },
+  "admin.homepageVideo.replaceBtn": { en: "Replace with this video", bn: "এই ভিডিও দিয়ে বদলে দিন" },
+  "admin.homepageVideo.uploaded": { en: "✓ Saved — your new video now plays on the homepage.", bn: "✓ সেভ হয়েছে — আপনার নতুন ভিডিওটা এখন হোমপেজে চলবে।" },
+  "admin.homepageVideo.removeBtn": { en: "Remove my video", bn: "আমার ভিডিও সরিয়ে দিন" },
+  "admin.homepageVideo.removeConfirm": { en: "Remove your uploaded video? The default logo-animation video will play on the homepage again.", bn: "আপনার আপলোড করা ভিডিওটা সরিয়ে দেবেন? হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
+  "admin.homepageVideo.removed": { en: "✓ Removed — the default logo-animation video now plays on the homepage again.", bn: "✓ সরিয়ে দেওয়া হয়েছে — হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
+  "admin.homepageVideo.setupNeeded": { en: "The homepage video storage is not set up yet. Run supabase-homepage-video.sql in the Supabase dashboard (SQL Editor), then try again. Until then the default video keeps playing.", bn: "হোমপেজ ভিডিওর স্টোরেজ এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-homepage-video.sql চালিয়ে আবার চেষ্টা করুন। ততক্ষণ ডিফল্ট ভিডিওটাই চলতে থাকবে।" },
   "admin.certs.deleted": { en: "Certificate deleted.", bn: "সার্টিফিকেট মোছা হয়েছে।" },
+  "admin.certs.editBtn": { en: "Edit", bn: "এডিট" },
+  "admin.certs.recordUpdated": { en: "✓ Saved — the registration number and mobile number for {reg} are corrected.", bn: "✓ সেভ হয়েছে — {reg}-এর রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর ঠিক করা হয়েছে।" },
+  "admin.certs.editDuplicate": { en: "Another record already uses registration number {reg} — the correction was not saved. Check the number and try again.", bn: "অন্য একটি রেকর্ডে ইতিমধ্যে {reg} রেজিস্ট্রেশন নম্বরটি আছে — সংশোধনটি সেভ হয়নি। নম্বরটি দেখে আবার চেষ্টা করুন।" },
 
   // ---- ID cards (PDF only) ----
   "admin.idCards.tableMissing": { en: "The ID cards table is not set up yet. Run supabase-id-cards.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "আইডি কার্ড টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-id-cards.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
@@ -438,6 +486,9 @@ export const admin: Dict = {
   "admin.idCards.uploaded": { en: "ID card uploaded for {reg}.", bn: "{reg}-এর জন্য আইডি কার্ড আপলোড হয়েছে।" },
   "admin.idCards.deleteConfirm": { en: "Delete the ID card for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর আইডি কার্ডটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
   "admin.idCards.deleted": { en: "ID card deleted.", bn: "আইডি কার্ড মোছা হয়েছে।" },
+  "admin.idCards.verifyMissing": { en: "ID card saved, but the stored file could not be verified ({reason}) — the record was removed, please upload it again.", bn: "আইডি কার্ড সংরক্ষণ হয়েছে, কিন্তু সংরক্ষিত ফাইলটি যাচাই করা যায়নি ({reason}) — রেকর্ডটি মুছে ফেলা হয়েছে, অনুগ্রহ করে আবার আপলোড করুন।" },
+  "admin.idCards.studentCheckFailed": { en: "ID card uploaded for {reg}, but the student download check failed ({reason}) — students may not be able to download it until storage access is fixed.", bn: "{reg}-এর জন্য আইডি কার্ড আপলোড হয়েছে, কিন্তু শিক্ষার্থীর ডাউনলোড যাচাই ব্যর্থ হয়েছে ({reason}) — স্টোরেজের অ্যাক্সেস ঠিক না হওয়া পর্যন্ত শিক্ষার্থীরা এটি ডাউনলোড করতে পারবে না।" },
+  "admin.idCards.deleteFileLeft": { en: "ID card record deleted, but its stored file could not be removed (orphaned file — harmless, no record points to it).", bn: "আইডি কার্ডের রেকর্ড মোছা হয়েছে, কিন্তু সংরক্ষিত ফাইলটি মোছা যায়নি (অনাথ ফাইল — ক্ষতিকর নয়, কোনো রেকর্ড এটিকে দেখায় না)।" },
 
   // ---- Student registration cards (owner, voice call 2026-12-10
   // ~18:53): a third upload box beside the ID card box, same rules
@@ -456,6 +507,9 @@ export const admin: Dict = {
   "admin.regCards.uploaded": { en: "Registration card uploaded for {reg}.", bn: "{reg}-এর জন্য রেজিস্ট্রেশন কার্ড আপলোড হয়েছে।" },
   "admin.regCards.deleteConfirm": { en: "Delete the registration card for {reg}? Students with that number will no longer find it.", bn: "{reg}-এর রেজিস্ট্রেশন কার্ডটি মুছে ফেলবেন? সেই নম্বরের শিক্ষার্থীরা আর এটি খুঁজে পাবে না।" },
   "admin.regCards.deleted": { en: "Registration card deleted.", bn: "রেজিস্ট্রেশন কার্ড মোছা হয়েছে।" },
+  "admin.regCards.verifyMissing": { en: "Registration card saved, but the stored file could not be verified ({reason}) — the record was removed, please upload it again.", bn: "রেজিস্ট্রেশন কার্ড সংরক্ষণ হয়েছে, কিন্তু সংরক্ষিত ফাইলটি যাচাই করা যায়নি ({reason}) — রেকর্ডটি মুছে ফেলা হয়েছে, অনুগ্রহ করে আবার আপলোড করুন।" },
+  "admin.regCards.studentCheckFailed": { en: "Registration card uploaded for {reg}, but the student download check failed ({reason}) — students may not be able to download it until storage access is fixed.", bn: "{reg}-এর জন্য রেজিস্ট্রেশন কার্ড আপলোড হয়েছে, কিন্তু শিক্ষার্থীর ডাউনলোড যাচাই ব্যর্থ হয়েছে ({reason}) — স্টোরেজের অ্যাক্সেস ঠিক না হওয়া পর্যন্ত শিক্ষার্থীরা এটি ডাউনলোড করতে পারবে না।" },
+  "admin.regCards.deleteFileLeft": { en: "Registration card record deleted, but its stored file could not be removed (orphaned file — harmless, no record points to it).", bn: "রেজিস্ট্রেশন কার্ডের রেকর্ড মোছা হয়েছে, কিন্তু সংরক্ষিত ফাইলটি মোছা যায়নি (অনাথ ফাইল — ক্ষতিকর নয়, কোনো রেকর্ড এটিকে দেখায় না)।" },
 
   // ---- Contributors tab ----
   "admin.contributors.loading": { en: "Loading contributors…", bn: "কন্ট্রিবিউটর লোড হচ্ছে…" },
