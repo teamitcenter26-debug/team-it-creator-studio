@@ -266,6 +266,16 @@ export type StudentPhotoRecord = {
   name: string;
   batch: string;
   created_at: string;
+  /** Whether the name shows under the photo on the homepage
+   *  slider (owner, voice call 2026-12-11 ~15:40). Optional:
+   *  absent until supabase-student-photo-show-hide.sql runs —
+   *  absent counts as showing. */
+  show_name?: boolean;
+  /** Whether the photo itself shows in the homepage slider
+   *  (owner, voice call 2026-12-11 ~15:41): false keeps the
+   *  record in admin but the student is absent from the
+   *  homepage — hide without deleting. Absent counts as showing. */
+  show_photo?: boolean;
 };
 
 /** One wide group photo for the homepage banner slideshow
