@@ -13,7 +13,10 @@ export const metadata: Metadata = {
   title: { absolute: "অফলাইন ভর্তি — Computer Basics with Graphics Design + AI Course | Team IT Center" },
   description:
     "Team IT Center-এ সরাসরি ভর্তি — Computer Basics with Graphics Design + AI Course। আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ। কোর্স ৬ মাস, সপ্তাহে ৩ দিন।",
-  keywords: ["অফলাইন ভর্তি", "offline admission", "Team IT Center", "টিম আইটি সেন্টার", "Computer Basics with Graphics Design", "AI course", "গ্রাফিক ডিজাইন কোর্স", "computer basics course Habiganj", "কম্পিউটার বেসিক কোর্স", "Photoshop", "Illustrator", "T-shirt design", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার"],
+  keywords: ["অফলাইন ভর্তি", "offline admission", "Team IT Center", "টিম আইটি সেন্টার", "Computer Basics with Graphics Design", "AI course", "গ্রাফিক ডিজাইন কোর্স", "computer basics course Habiganj", "কম্পিউটার বেসিক কোর্স", "Photoshop", "Illustrator", "T-shirt design", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's tags that
+  // match this course (design + AI + stock-market training). Meta only.
+  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh"],
   alternates: { canonical: "/offline-admission" },
   openGraph: {
     url: "/offline-admission",
