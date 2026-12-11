@@ -11,7 +11,9 @@ import { writeSessionCookie } from "@/lib/sessionCookie";
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
   if (!raw) return "";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "";
+  // Backslashes too: "/\evil.com" normalises to "//evil.com" in
+  // some URL parsers (open-redirect edge, audit 2026-12-11).
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return "";
   if (raw === "/login" || raw === "/signup" || raw.startsWith("/login?") || raw.startsWith("/signup?")) return "";
   return raw;
 }
