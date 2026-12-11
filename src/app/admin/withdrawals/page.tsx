@@ -12,6 +12,15 @@ function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
 }
 
+/** A DELETE blocked by row-level security (delete policy not set up
+    yet — supabase-admin-edit-delete.sql not run) surfaces either as a
+    permission error or as a silent 0-row delete. Both are reported
+    as "setup needed", never as success. */
+function isDeletePermissionError(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "42501" || /permission|row-level security|policy/i.test(error.message ?? "");
+}
+
 type Filter = "pending" | "approved" | "rejected" | "paid" | "all";
 
 /** Available balance per user, computed exactly like the contributor
@@ -61,6 +70,17 @@ function computeAvailable(
  *   longer lock the balance, so without flipping the commissions the
  *   paid amount would pop back into the available balance and could
  *   be withdrawn a second time.
+ * - Edit / reverse / delete (owner order 2026-12-11): pending rows
+ *   can be edited (amount capped at available balance + this
+ *   request's locked amount, so an edit can never promise money the
+ *   user has not earned); approved rows can move back to pending
+ *   (money stays locked either way); pending/approved/rejected rows
+ *   can be deleted (deleting pending/approved returns the locked
+ *   money automatically). PAID rows can never be deleted or rolled
+ *   back — which commissions were flipped to 'paid' is not recorded
+ *   per withdrawal, so deleting would destroy the payout proof and
+ *   could let the same money be withdrawn twice; only the TrxID and
+ *   admin note can be corrected. All updates are status-guarded.
  * - Every action writes an audit_logs row (actor = owner session).
  *   If the audit table does not exist yet, the action still happens
  *   and the message says so honestly.
@@ -83,6 +103,9 @@ export default function AdminWithdrawalsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   /** Per-row TrxID draft for the Mark Paid action. */
   const [trxDrafts, setTrxDrafts] = useState<Record<string, string>>({});
+  /** Inline edit form (pending edit, or paid TrxID/note correction). */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ amount: "", bkash: "", note: "", trx: "" });
 
   const load = async () => {
     const supabase = getSupabase();
@@ -181,6 +204,12 @@ export default function AdminWithdrawalsPage() {
   };
 
   const approve = async (w: WithdrawalRequest) => {
+    if (
+      !window.confirm(
+        t("admin.withdrawals.approveConfirm", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number }),
+      )
+    )
+      return;
     setError("");
     setMessage("");
     const supabase = getSupabase();
@@ -262,6 +291,12 @@ export default function AdminWithdrawalsPage() {
       setError(t("admin.withdrawals.trxRequired"));
       return;
     }
+    if (
+      !window.confirm(
+        t("admin.withdrawals.markPaidConfirm", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number, trx: trxId }),
+      )
+    )
+      return;
     setError("");
     setMessage("");
     const supabase = getSupabase();
@@ -322,6 +357,241 @@ export default function AdminWithdrawalsPage() {
     await load();
   };
 
+  const startEdit = (w: WithdrawalRequest) => {
+    setError("");
+    setMessage("");
+    setEditingId(w.id);
+    setEditDraft({
+      amount: String(w.amount_bdt),
+      bkash: w.bkash_number,
+      note: w.admin_note || "",
+      trx: w.admin_trx_id || "",
+    });
+  };
+
+  /** Edit a PENDING request (amount / bKash / admin note), guarded by
+      status = 'pending'. The amount may never exceed the user's
+      available balance plus this request's own locked amount — an
+      edit must not promise money the user has not earned. */
+  const saveEdit = async (w: WithdrawalRequest) => {
+    const amountText = editDraft.amount.trim();
+    const amount = /^\d+$/.test(amountText) ? Number(amountText) : NaN;
+    if (!Number.isInteger(amount) || amount <= 0) {
+      setError(t("admin.withdrawals.editInvalidAmount"));
+      return;
+    }
+    const bkash = editDraft.bkash.trim();
+    if (!bkash) {
+      setError(t("admin.withdrawals.editMissingBkash"));
+      return;
+    }
+    const maxAmount = (availableByUser[w.user_id] || 0) + (w.amount_bdt || 0);
+    if (amount > maxAmount) {
+      setError(t("admin.withdrawals.editAmountTooHigh", { max: maxAmount.toLocaleString("en-US") }));
+      return;
+    }
+    const note = editDraft.note.trim() || null;
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase || !ownerId) return;
+    setBusyId(w.id);
+    const { data, error: updError } = await supabase
+      .from("withdrawal_requests")
+      .update({ amount_bdt: amount, bkash_number: bkash, admin_note: note })
+      .eq("id", w.id)
+      .eq("status", "pending")
+      .select("id");
+    setBusyId(null);
+    if (updError) {
+      setError(t("admin.withdrawals.editFailed", { error: updError.message }));
+      return;
+    }
+    if (!data || data.length === 0) {
+      setEditingId(null);
+      setError(t("admin.withdrawals.changedMeanwhile"));
+      await load();
+      return;
+    }
+    setEditingId(null);
+    const logged = await logAdminAction(
+      supabase,
+      { id: ownerId, email: ownerEmail },
+      "withdrawal_edited",
+      "withdrawal_request",
+      w.id,
+      {
+        user_id: w.user_id,
+        old: { amount_bdt: w.amount_bdt, bkash_number: w.bkash_number, admin_note: w.admin_note },
+        new: { amount_bdt: amount, bkash_number: bkash, admin_note: note },
+      },
+    );
+    setMessage(
+      t("admin.withdrawals.editedMsg", { amount: amount.toLocaleString("en-US"), bkash }) +
+        (logged ? "" : t("admin.withdrawals.auditNote")),
+    );
+    await load();
+  };
+
+  /** Correct ONLY the TrxID / admin note on a PAID row, guarded by
+      status = 'paid'. Amount and status can never change here. */
+  const savePaidEdit = async (w: WithdrawalRequest) => {
+    const trx = editDraft.trx.trim();
+    if (!trx) {
+      setError(t("admin.withdrawals.paidEditMissingTrx"));
+      return;
+    }
+    if (
+      !window.confirm(
+        t("admin.withdrawals.paidEditConfirm", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number, trx }),
+      )
+    )
+      return;
+    const note = editDraft.note.trim() || null;
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase || !ownerId) return;
+    setBusyId(w.id);
+    const { data, error: updError } = await supabase
+      .from("withdrawal_requests")
+      .update({ admin_trx_id: trx, admin_note: note })
+      .eq("id", w.id)
+      .eq("status", "paid")
+      .select("id");
+    setBusyId(null);
+    if (updError) {
+      setError(t("admin.withdrawals.editFailed", { error: updError.message }));
+      return;
+    }
+    if (!data || data.length === 0) {
+      setEditingId(null);
+      setError(t("admin.withdrawals.changedMeanwhile"));
+      await load();
+      return;
+    }
+    setEditingId(null);
+    const logged = await logAdminAction(
+      supabase,
+      { id: ownerId, email: ownerEmail },
+      "withdrawal_paid_corrected",
+      "withdrawal_request",
+      w.id,
+      {
+        user_id: w.user_id,
+        amount_bdt: w.amount_bdt,
+        bkash_number: w.bkash_number,
+        old: { admin_trx_id: w.admin_trx_id, admin_note: w.admin_note },
+        new: { admin_trx_id: trx, admin_note: note },
+      },
+    );
+    setMessage(
+      t("admin.withdrawals.paidEditedMsg", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number, trx }) +
+        (logged ? "" : t("admin.withdrawals.auditNote")),
+    );
+    await load();
+  };
+
+  /** Approved → pending. The money stays locked either way (both
+      statuses lock the balance), so no balance maths changes. */
+  const reverseToPending = async (w: WithdrawalRequest) => {
+    if (
+      !window.confirm(
+        t("admin.withdrawals.reverseConfirm", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number }),
+      )
+    )
+      return;
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase || !ownerId) return;
+    setBusyId(w.id);
+    const { data, error: updError } = await supabase
+      .from("withdrawal_requests")
+      .update({ status: "pending", decided_at: null })
+      .eq("id", w.id)
+      .eq("status", "approved")
+      .select("id");
+    setBusyId(null);
+    if (updError) {
+      setError(t("admin.withdrawals.reverseFailed", { error: updError.message }));
+      return;
+    }
+    if (!data || data.length === 0) {
+      setError(t("admin.withdrawals.changedMeanwhile"));
+      await load();
+      return;
+    }
+    const logged = await logAdminAction(
+      supabase,
+      { id: ownerId, email: ownerEmail },
+      "withdrawal_approval_reversed",
+      "withdrawal_request",
+      w.id,
+      { user_id: w.user_id, amount_bdt: w.amount_bdt, bkash_number: w.bkash_number },
+    );
+    setMessage(
+      t("admin.withdrawals.reversedMsg", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number }) +
+        (logged ? "" : t("admin.withdrawals.auditNote")),
+    );
+    await load();
+  };
+
+  /** Delete a pending/approved/rejected request. Deleting a
+      pending/approved row returns its locked money to the user's
+      available balance automatically (computed balance). Paid rows
+      never reach here — no delete button is rendered for them. */
+  const deleteWithdrawal = async (w: WithdrawalRequest) => {
+    if (w.status === "paid") return;
+    const returnsMoney = w.status === "pending" || w.status === "approved";
+    if (
+      !window.confirm(
+        t(returnsMoney ? "admin.withdrawals.deleteConfirmReturns" : "admin.withdrawals.deleteConfirm", {
+          amount: w.amount_bdt.toLocaleString("en-US"),
+          bkash: w.bkash_number,
+        }),
+      )
+    )
+      return;
+    setError("");
+    setMessage("");
+    const supabase = getSupabase();
+    if (!supabase || !ownerId) return;
+    setBusyId(w.id);
+    const { data, error: delError } = await supabase
+      .from("withdrawal_requests")
+      .delete()
+      .eq("id", w.id)
+      .eq("status", w.status)
+      .select("id");
+    setBusyId(null);
+    if (delError || !data || data.length === 0) {
+      setError(
+        isDeletePermissionError(delError) || !delError
+          ? t("admin.withdrawals.deleteSetupNeeded")
+          : t("admin.withdrawals.deleteFailed", { error: delError.message }),
+      );
+      await load();
+      return;
+    }
+    if (editingId === w.id) setEditingId(null);
+    const logged = await logAdminAction(
+      supabase,
+      { id: ownerId, email: ownerEmail },
+      "withdrawal_deleted",
+      "withdrawal_request",
+      w.id,
+      { user_id: w.user_id, amount_bdt: w.amount_bdt, bkash_number: w.bkash_number, was_status: w.status },
+    );
+    setMessage(
+      (returnsMoney
+        ? t("admin.withdrawals.deletedReturnsMsg", { amount: w.amount_bdt.toLocaleString("en-US") })
+        : t("admin.withdrawals.deletedMsg", { amount: w.amount_bdt.toLocaleString("en-US"), bkash: w.bkash_number })) +
+        (logged ? "" : t("admin.withdrawals.auditNote")),
+    );
+    await load();
+  };
+
   if (state === "loading") {
     return (
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -353,6 +623,11 @@ export default function AdminWithdrawalsPage() {
   const pendingTotal = withdrawals
     .filter((w) => w.status === "pending")
     .reduce((sum, w) => sum + (w.amount_bdt || 0), 0);
+
+  const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700";
+  const navyBtn = "rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50";
+  const outlineBtn = "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg disabled:opacity-50";
+  const redBtn = "rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50";
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -433,6 +708,11 @@ export default function AdminWithdrawalsPage() {
                       {w.paid_at ? ` · ${t("admin.withdrawals.paidOn", { date: new Date(w.paid_at).toLocaleString("en-GB") })}` : ""}
                       {w.admin_trx_id ? ` · TrxID: ${w.admin_trx_id}` : ""}
                     </p>
+                    {w.admin_note && (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {t("admin.withdrawals.adminNoteLabel")}: <strong className="text-navy">{w.admin_note}</strong>
+                      </p>
+                    )}
                   </div>
                   <span
                     className={`rounded-full px-2 py-1 text-xs font-semibold ${w.status === "paid" || w.status === "approved" ? "bg-green-100 text-green-800" : w.status === "pending" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-800"}`}
@@ -441,7 +721,7 @@ export default function AdminWithdrawalsPage() {
                   </span>
                 </div>
                 {w.status === "pending" && (
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={busyId === w.id}
@@ -450,12 +730,14 @@ export default function AdminWithdrawalsPage() {
                     >
                       {busyId === w.id ? t("admin.common.working") : t("admin.common.approve")}
                     </button>
+                    <button type="button" disabled={busyId === w.id} onClick={() => startEdit(w)} className={outlineBtn}>{t("admin.withdrawals.edit")}</button>
                     <button
                       type="button"
                       disabled={busyId === w.id}
                       onClick={() => void reject(w)}
                       className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >{t("admin.common.reject")}</button>
+                    <button type="button" disabled={busyId === w.id} onClick={() => void deleteWithdrawal(w)} className={redBtn}>{t("admin.withdrawals.deleteBtn")}</button>
                   </div>
                 )}
                 {w.status === "approved" && (
@@ -468,7 +750,7 @@ export default function AdminWithdrawalsPage() {
                       aria-label="bKash TrxID"
                       className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 sm:max-w-xs"
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         disabled={busyId === w.id}
@@ -483,13 +765,98 @@ export default function AdminWithdrawalsPage() {
                         onClick={() => void reject(w)}
                         className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                       >{t("admin.common.reject")}</button>
+                      <button type="button" disabled={busyId === w.id} onClick={() => void reverseToPending(w)} className={outlineBtn}>{t("admin.withdrawals.moveBackToPending")}</button>
+                      <button type="button" disabled={busyId === w.id} onClick={() => void deleteWithdrawal(w)} className={redBtn}>{t("admin.withdrawals.deleteBtn")}</button>
                     </div>
                   </div>
                 )}
+                {w.status === "rejected" && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" disabled={busyId === w.id} onClick={() => void deleteWithdrawal(w)} className={redBtn}>{t("admin.withdrawals.deleteBtn")}</button>
+                  </div>
+                )}
                 {w.status === "paid" && (
-                  <p className="mt-4 text-sm text-slate-600">
-                    {t("admin.withdrawals.paidNoteA")} <strong className="text-navy">{w.admin_trx_id || "—"}</strong>{t("admin.withdrawals.paidNoteB")}
-                  </p>
+                  <>
+                    <p className="mt-4 text-sm text-slate-600">
+                      {t("admin.withdrawals.paidNoteA")} <strong className="text-navy">{w.admin_trx_id || "—"}</strong>{t("admin.withdrawals.paidNoteB")}
+                    </p>
+                    <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm font-medium text-yellow-800">
+                      {t("admin.withdrawals.paidNoDeleteNote")}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" disabled={busyId === w.id} onClick={() => startEdit(w)} className={outlineBtn}>{t("admin.withdrawals.paidEdit")}</button>
+                    </div>
+                  </>
+                )}
+                {editingId === w.id && w.status === "pending" && (
+                  <div className="mt-4 rounded-lg border border-slate-200 bg-bg p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-navy">
+                        {t("admin.withdrawals.amountLabel")}
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={editDraft.amount}
+                          onChange={(e) => setEditDraft((prev) => ({ ...prev, amount: e.target.value }))}
+                          className={`${inputClass} mt-1`}
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-navy">
+                        {t("admin.withdrawals.bkashLabel")}
+                        <input
+                          type="text"
+                          value={editDraft.bkash}
+                          onChange={(e) => setEditDraft((prev) => ({ ...prev, bkash: e.target.value }))}
+                          className={`${inputClass} mt-1`}
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-navy sm:col-span-2">
+                        {t("admin.withdrawals.adminNoteLabel")}
+                        <input
+                          type="text"
+                          value={editDraft.note}
+                          onChange={(e) => setEditDraft((prev) => ({ ...prev, note: e.target.value }))}
+                          className={`${inputClass} mt-1`}
+                        />
+                      </label>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" disabled={busyId === w.id} onClick={() => void saveEdit(w)} className={navyBtn}>
+                        {busyId === w.id ? t("admin.common.saving") : t("admin.withdrawals.saveChanges")}
+                      </button>
+                      <button type="button" disabled={busyId === w.id} onClick={() => setEditingId(null)} className={outlineBtn}>{t("admin.common.cancel")}</button>
+                    </div>
+                  </div>
+                )}
+                {editingId === w.id && w.status === "paid" && (
+                  <div className="mt-4 rounded-lg border border-slate-200 bg-bg p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-navy">
+                        {t("admin.withdrawals.adminTrxLabel")}
+                        <input
+                          type="text"
+                          value={editDraft.trx}
+                          onChange={(e) => setEditDraft((prev) => ({ ...prev, trx: e.target.value }))}
+                          className={`${inputClass} mt-1`}
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-navy">
+                        {t("admin.withdrawals.adminNoteLabel")}
+                        <input
+                          type="text"
+                          value={editDraft.note}
+                          onChange={(e) => setEditDraft((prev) => ({ ...prev, note: e.target.value }))}
+                          className={`${inputClass} mt-1`}
+                        />
+                      </label>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button type="button" disabled={busyId === w.id} onClick={() => void savePaidEdit(w)} className={navyBtn}>
+                        {busyId === w.id ? t("admin.common.saving") : t("admin.withdrawals.saveChanges")}
+                      </button>
+                      <button type="button" disabled={busyId === w.id} onClick={() => setEditingId(null)} className={outlineBtn}>{t("admin.common.cancel")}</button>
+                    </div>
+                  </div>
                 )}
               </article>
             ))}
