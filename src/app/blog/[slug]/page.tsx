@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { BLOG_POSTS, getBlogPost, type ArticleBlock } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
+import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 
 // Blog articles render per request (same as the homepage): the featured
 // image is controlled from the admin panel (/admin/blog-images) and must
@@ -230,6 +231,9 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
           )}
         </p>
 
+        {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
+        <AdsterraBanner728 className="mt-8" />
+
         {featured ? (
           // Featured image (admin-uploaded, or the post's own image).
           // eslint-disable-next-line @next/next/no-img-element
@@ -248,6 +252,9 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             </div>
           </>
         )}
+
+        {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
+        <AdsterraNativeBanner className="mt-10" />
 
         <div className="mt-10 flex flex-wrap gap-2">
           {post.tags.map((tag) => (
