@@ -3,6 +3,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, BLOG_POSTS } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
+import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 
 export const metadata: Metadata = {
   title: "Creator Blog",
@@ -44,6 +45,9 @@ export default function BlogPage() {
           </p>
         </div>
 
+        {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
+        <AdsterraBanner728 className="mt-8" />
+
         <div className="mt-10 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: BLOG_POSTS.length }} /></h2>
           <p className="text-xs text-slate-500"><T k="blog.updated" /></p>
@@ -74,6 +78,9 @@ export default function BlogPage() {
             </article>
           ))}
         </div>
+
+        {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
+        <AdsterraNativeBanner className="mt-10" />
       </div>
     </div>
   );
