@@ -219,6 +219,19 @@ export async function exportCanvasVideo(opts: {
       flush.noteChunk();
     }
   };
+  // CH-56: fail fast on encoder errors — without this, a dead
+  // recorder is silent: the scheduler keeps drawing into it and the
+  // export surfaces as a truncated file instead of the encoder's
+  // real error. The draw callback below throws the recorded error
+  // on the next frame.
+  let recorderError: Error | null = null;
+  recorder.onerror = (ev) => {
+    const detail =
+      (ev as { error?: { message?: string; name?: string } }).error?.message ??
+      (ev as { error?: { name?: string } }).error?.name ??
+      "unknown error";
+    recorderError = new Error(`Video encoder error: ${detail} — no file was saved. Try 1080p / 30 FPS.`);
+  };
   opts.onStage?.("rendering");
   // 250 ms timeslice: chunks arrive while the encoder works, so the
   // drain wait below can see the encoder go quiet. Without a
@@ -245,6 +258,8 @@ export async function exportCanvasVideo(opts: {
       },
       (index, t01) => {
         void index;
+        // CH-56: fail fast if the encoder already errored.
+        if (recorderError) throw recorderError;
         drawFrame(octx, t01);
         if (canRequestFrame) captureTrack!.requestFrame();
       },

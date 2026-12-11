@@ -1,8 +1,8 @@
 /**
  * Video Studio — capability probe (CH-03, Gate 1 / P2).
  *
- * Before a 60 FPS or 4K render the studio measures what the machine
- * can actually draw, so the warning is a measured number, not a
+ * Before a render the studio measures what the machine can
+ * actually draw, so the warning is a measured number, not a
  * guess. The probe draws 5 frames at the real export size (one
  * warm-up frame first, excluded from the measurement), takes the
  * MEDIAN draw time, and rates sustainability from the estimated
@@ -15,11 +15,14 @@
  *                      just slowly)
  *   not sustainable  — est. wall > 3× real time
  *
- * The probe is ADVISORY ONLY: a bad rating never blocks a render by
- * itself. The user reads the measured numbers and chooses
- * render-anyway or a lower tier/fps; the choice is recorded
- * (CH-50). The probe also checks the 500 MB in-tab blob budget
- * (CH-30's budget, estimated from bitrate × duration).
+ * The probe runs for every tier/fps (CH-56 — it used to warn only
+ * at 60 FPS / 4K, so the owner's failing 1440p/30 FPS renders got
+ * no warning at all). A non-sustainable rating BLOCKS the queue
+ * (CH-50): the render waits until the user chooses render-anyway
+ * or a lower tier/fps; the choice is recorded. A failed probe
+ * hides itself rather than blocking — no result means no gate.
+ * The probe also checks the 500 MB in-tab blob budget (CH-30's
+ * budget, estimated from bitrate × duration).
  *
  * Nothing here touches pricing, plans, quotas, or any other page.
  */
@@ -163,8 +166,15 @@ export async function runRenderProbe(
   const slotMs = 1000 / opts.fps;
 
   // Warm-up: compile shaders / lay out the frame once, excluded.
+  // The 1×1 readback forces the canvas to rasterize — without it the
+  // timed draws only record ops (deferred rasterization) and the
+  // probe measures ~0.5 ms even for a 64 ms frame (CH-56: headless
+  // probe read 0.6 ms at 720p / 0.3 ms at 4K/60 while the same
+  // finchart draw costs 10.7 ms / 64 ms with a readback). A probe
+  // that cannot see draw cost can never warn, so the gate is blind.
   const warmStart = performance.now();
   opts.drawFrame(ctx, 0, -1);
+  ctx.getImageData(0, 0, 1, 1);
   const warmupMs = performance.now() - warmStart;
   // Let the browser breathe between draws so the probe measures
   // drawing, not main-thread queueing.
@@ -174,6 +184,7 @@ export async function runRenderProbe(
   for (let i = 0; i < PROBE_FRAMES; i++) {
     const start = performance.now();
     opts.drawFrame(ctx, (i + 0.5) / PROBE_FRAMES, i);
+    ctx.getImageData(0, 0, 1, 1);
     times.push(performance.now() - start);
     await new Promise((r) => setTimeout(r, 0));
   }

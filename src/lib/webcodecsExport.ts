@@ -69,6 +69,7 @@ import type {
   EncodedPacket as MediabunnyEncodedPacket,
   EncodedVideoPacketSource as MediabunnyPacketSource,
   MovOutputFormat as MediabunnyMovFormat,
+  Mp4OutputFormat as MediabunnyMp4Format,
   Output as MediabunnyOutput,
 } from "mediabunny";
 
@@ -219,13 +220,16 @@ export function getMovAvailability(): MovAvailability {
     type error AND would be wrong at runtime. */
 type MediabunnyModule = {
   Output: new (options: {
-    format: MediabunnyMovFormat;
+    format: MediabunnyMovFormat | MediabunnyMp4Format;
     target: MediabunnyBufferTarget;
   }) => MediabunnyOutput;
   BufferTarget: new () => MediabunnyBufferTarget;
   MovOutputFormat: new (options?: {
     fastStart?: "in-memory" | "fragmented" | false;
   }) => MediabunnyMovFormat;
+  Mp4OutputFormat: new (options?: {
+    fastStart?: "in-memory" | "fragmented" | false;
+  }) => MediabunnyMp4Format;
   EncodedVideoPacketSource: new (
     codec: string,
   ) => MediabunnyPacketSource;
@@ -243,6 +247,7 @@ function isMediabunnyModule(value: unknown): value is MediabunnyModule {
     typeof mod.Output === "function" &&
     typeof mod.BufferTarget === "function" &&
     typeof mod.MovOutputFormat === "function" &&
+    typeof mod.Mp4OutputFormat === "function" &&
     typeof mod.EncodedVideoPacketSource === "function" &&
     typeof mod.EncodedPacket === "function" &&
     typeof (mod.EncodedPacket as { fromEncodedChunk?: unknown }).fromEncodedChunk === "function"
@@ -429,6 +434,100 @@ export class MediabunnyMovMuxer implements VideoMuxer {
   }
 }
 
+/**
+ * MP4 muxer (CH-56, staged): the same shape as `MediabunnyMovMuxer`,
+ * writing a real MP4 container via mediabunny `Mp4OutputFormat`.
+ * The Classic MP4 renders (the owner's format) go through this when
+ * the WebCodecs flag is on; the MOV muxer above is untouched. Used
+ * only by `exportMp4WebCodecs`, which is flag-gated — do NOT call
+ * this from a live path while the flag is off.
+ */
+export class MediabunnyMp4Muxer implements VideoMuxer {
+  private output: MediabunnyOutput | null = null;
+  private target: MediabunnyBufferTarget | null = null;
+  private source: MediabunnyPacketSource | null = null;
+  private started = false;
+  private startPromise: Promise<void> | null = null;
+  private _chunksAccepted = 0;
+  private _chunksRejected = 0;
+  private _errors: string[] = [];
+
+  constructor(private mod: MediabunnyModule) {}
+
+  get chunksAccepted(): number {
+    return this._chunksAccepted;
+  }
+
+  get chunksRejected(): number {
+    return this._chunksRejected;
+  }
+
+  get errors(): string[] {
+    return [...this._errors];
+  }
+
+  private ensureStarted(): void {
+    if (this.started) return;
+    this.started = true;
+    try {
+      const target = new this.mod.BufferTarget();
+      const output = new this.mod.Output({
+        format: new this.mod.Mp4OutputFormat(),
+        target,
+      });
+      const source = new this.mod.EncodedVideoPacketSource("avc");
+      output.addVideoTrack(source);
+      this.target = target;
+      this.output = output;
+      this.source = source;
+      this.startPromise = output.start();
+    } catch (e) {
+      this._errors.push(
+        `Muxer start failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      this._chunksRejected++;
+    }
+  }
+
+  async addChunk(chunk: EncodedVideoChunk, meta?: EncodedVideoChunkMetadata): Promise<void> {
+    this.ensureStarted();
+    if (!this.source || !this.startPromise) {
+      this._chunksRejected++;
+      this._errors.push("Muxer has no video track — chunk rejected.");
+      return;
+    }
+    try {
+      const packet = this.mod.EncodedPacket.fromEncodedChunk(chunk);
+      await this.source.add(packet, meta);
+      this._chunksAccepted++;
+    } catch (e) {
+      this._chunksRejected++;
+      this._errors.push(
+        `Chunk rejected at timestamp ${chunk.timestamp} µs: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
+    }
+  }
+
+  async finalize(): Promise<Blob> {
+    if (!this.output || !this.target || !this.startPromise) {
+      throw new Error(
+        "MP4 muxing failed: the muxer never started, so no MP4 file exists.",
+      );
+    }
+    await this.startPromise;
+    await this.output.finalize();
+    const buffer = this.target.buffer;
+    if (!buffer || buffer.byteLength === 0) {
+      throw new Error(
+        "MP4 muxing failed: the muxer finalised but produced 0 bytes — no file was kept.",
+      );
+    }
+    return new Blob([buffer], { type: "video/mp4" });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Shared encode step: scheduler + VideoEncoder (CH-07 / CH-47)
 // ---------------------------------------------------------------------------
@@ -528,7 +627,7 @@ export async function encodeFramesToChunks(
           }
         },
       },
-      (index, t01) => {
+      async (index, t01) => {
         opts.drawFrame(octx, t01);
         // Explicit timestamp: frame i is due at i / fps seconds.
         const timestamp = Math.round((index * 1_000_000) / opts.fps);
@@ -541,6 +640,20 @@ export async function encodeFramesToChunks(
           });
         } finally {
           frame.close();
+        }
+        // CH-56: bound the encoder queue — on a weak machine the
+        // encoder lags the draw loop; without a bound, queued frames
+        // grow without limit while the scheduler keeps drawing. Yield
+        // while the queue is deep; on a fast machine the queue stays
+        // short and this never triggers. The wait counts in the
+        // scheduler's draw time (it is pipeline time per frame), and
+        // it stops early on encoder error or abort.
+        while (
+          encoder.encodeQueueSize > 30 &&
+          !encoderError &&
+          !opts.signal?.aborted
+        ) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 5));
         }
       },
     );
@@ -659,6 +772,103 @@ export async function exportMov(
     blob,
     url: URL.createObjectURL(blob),
     format: "mov",
+    sizeBytes: blob.size,
+    fps,
+    scheduler: encoded.scheduler,
+    chunksAccepted: muxer.chunksAccepted,
+    chunksRejected: muxer.chunksRejected,
+    muxerErrors: muxer.errors,
+    settings: opts.settings,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CH-56 — WebCodecs MP4 export (STAGED, flag-gated, not live)
+// ---------------------------------------------------------------------------
+
+export type WebCodecsMp4ExportOptions = {
+  width: number;
+  height: number;
+  durationSec: number;
+  /** Only "mp4" is implemented here — the owner's format. */
+  format: "mp4";
+  bitrateMbps?: number;
+  fps?: 30 | 60;
+  settings?: ExportSettings;
+  drawFrame: (ctx: CanvasRenderingContext2D, t01: number) => void;
+  onProgress?: (p01: number) => void;
+  signal?: AbortSignal;
+};
+
+export type WebCodecsMp4ExportResult = {
+  blob: Blob;
+  url: string;
+  format: "mp4";
+  sizeBytes: number;
+  fps: number;
+  scheduler: SchedulerStats;
+  /** Muxer counters: every pushed chunk accounted for. */
+  chunksAccepted: number;
+  chunksRejected: number;
+  muxerErrors: string[];
+  settings?: ExportSettings;
+};
+
+/**
+ * The WebCodecs MP4 export path (CH-56). Same explicit-timestamp
+ * encoder as the MOV path (`encodeFramesToChunks` — frame i at
+ * i × 1,000,000 / fps µs, so duration is exact by construction no
+ * matter how long drawing takes), muxed to MP4 by mediabunny
+ * instead of QuickTime. DISABLED by default: throws
+ * `WEBCODECS_DISABLED_REASON` while `WEBCODECS_EXPORT_ENABLED` is
+ * false. Classic `runJob` calls this when the flag is on; the
+ * MediaRecorder path is untouched while the flag is off. Do NOT flip
+ * the flag without Gate 2/3 approval — the wiring is staged only.
+ */
+export async function exportMp4WebCodecs(
+  opts: WebCodecsMp4ExportOptions,
+): Promise<WebCodecsMp4ExportResult> {
+  if (!WEBCODECS_EXPORT_ENABLED) {
+    throw new Error(WEBCODECS_DISABLED_REASON);
+  }
+  const fps = opts.fps ?? 30;
+  // The muxer is loaded FIRST: a load failure throws an honest
+  // MP4-specific error before any frame is drawn, so no partial
+  // work and no fake file exist. (loadMediabunny's own error names
+  // MOV, so it is reworded here.)
+  let mod: MediabunnyModule;
+  try {
+    mod = await loadMediabunny();
+  } catch (e) {
+    throw new Error(
+      `MP4 (WebCodecs) muxing is not available — the muxer could not be loaded (${e instanceof Error ? e.message : String(e)}). MediaRecorder export still works.`,
+    );
+  }
+  const encoded = await encodeFramesToChunks({
+    width: opts.width,
+    height: opts.height,
+    durationSec: opts.durationSec,
+    fps,
+    bitrateMbps: opts.bitrateMbps,
+    settings: opts.settings,
+    drawFrame: opts.drawFrame,
+    onProgress: opts.onProgress,
+    signal: opts.signal,
+  });
+  const muxer = new MediabunnyMp4Muxer(mod);
+  for (const { chunk, meta } of encoded.chunks) {
+    await muxer.addChunk(chunk, meta);
+  }
+  if (muxer.chunksRejected > 0) {
+    throw new Error(
+      `MP4 muxing failed: ${muxer.chunksRejected} of ${encoded.chunks.length} encoded chunks were rejected by the muxer (${muxer.errors[0] ?? "no detail"}). No file was kept.`,
+    );
+  }
+  const blob = await muxer.finalize();
+  return {
+    blob,
+    url: URL.createObjectURL(blob),
+    format: "mp4",
     sizeBytes: blob.size,
     fps,
     scheduler: encoded.scheduler,
