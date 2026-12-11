@@ -41,6 +41,16 @@ export const home: Dict = {
   "home.studentsBannerPhoto": { en: "Group photo {n} of the offline students", bn: "অফলাইন ছাত্র ছাত্রীদের দলগত ছবি {n}" },
   "home.studentsSliderPhoto": { en: "Offline student photo {n}", bn: "অফলাইন ছাত্র ছাত্রীর ছবি {n}" },
 
+  // ---- Homepage: notice board (owner, voice call 2026-12-11
+  // ~19:38-19:42) ---- Homepage section only (no header link, no
+  // separate page): the owner gives a title + PDF from the Admin
+  // panel; notices always show here, newest first, public for
+  // everyone; clicking one opens the PDF in a new tab.
+  "home.noticeTitle": { en: "Notice Board", bn: "নোটিশ বোর্ড" },
+  "home.noticeDesc": { en: "Official notices from Team IT Center. Click a notice to open its PDF.", bn: "Team IT Center-এর অফিসিয়াল নোটিশ। PDF খুলতে নোটিশে ক্লিক করুন।" },
+  "home.noticeEmpty": { en: "No notices yet.", bn: "এখনো কোনো নোটিশ নেই।" },
+  "home.noticeOpen": { en: "Open PDF", bn: "PDF খুলুন" },
+
   // ---- Team IT Center homepage (owner, 2026-12-08 ~19:29) ----
   // The homepage (/) is now the Centre page: admissions + paid
   // classes + student counts only. Framing copy only — every fact

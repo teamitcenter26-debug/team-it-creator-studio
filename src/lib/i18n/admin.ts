@@ -209,6 +209,7 @@ export const admin: Dict = {
   "admin.tabs.offlineAdmission": { en: "অফলাইন ভর্তি / Offline Admission", bn: "অফলাইন ভর্তি" },
   "admin.tabs.studentPhotos": { en: "অফলাইন ছাত্র ছাত্রীদের ছবি / Photos of Our Offline Students", bn: "অফলাইন ছাত্র ছাত্রীদের ছবি" },
   "admin.tabs.homepageVideo": { en: "হোমপেজ ভিডিও / Homepage Video", bn: "হোমপেজ ভিডিও" },
+  "admin.tabs.noticeBoard": { en: "নোটিশ বোর্ড / Notice Board", bn: "নোটিশ বোর্ড" },
   "admin.tabs.recordedClasses": { en: "রেকর্ড ক্লাস / Recorded Classes", bn: "রেকর্ড ক্লাস" },
   "admin.tabs.socialLinks": { en: "সোশ্যাল মিডিয়া / Social Media", bn: "সোশ্যাল মিডিয়া" },
   // ---- Social media links (owner, voice call 2026-12-10 ~13:02):
@@ -479,6 +480,35 @@ export const admin: Dict = {
   "admin.homepageVideo.removeConfirm": { en: "Remove your uploaded video? The default logo-animation video will play on the homepage again.", bn: "আপনার আপলোড করা ভিডিওটা সরিয়ে দেবেন? হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
   "admin.homepageVideo.removed": { en: "✓ Removed — the default logo-animation video now plays on the homepage again.", bn: "✓ সরিয়ে দেওয়া হয়েছে — হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
   "admin.homepageVideo.setupNeeded": { en: "The homepage video storage is not set up yet. Run supabase-homepage-video.sql in the Supabase dashboard (SQL Editor), then try again. Until then the default video keeps playing.", bn: "হোমপেজ ভিডিওর স্টোরেজ এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-homepage-video.sql চালিয়ে আবার চেষ্টা করুন। ততক্ষণ ডিফল্ট ভিডিওটাই চলতে থাকবে।" },
+
+  // ---- Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
+  // homepage section only; the owner gives only a title + PDF;
+  // notices always show on the homepage, newest first, public
+  // for everyone; clicking opens the PDF in a new tab. ----
+  "admin.noticeBoard.intro": { en: "Notices you add here show on the homepage notice board for everyone — newest first. Give a title and upload the PDF; clicking a notice opens its PDF in a new tab.", bn: "এখানে যোগ করা নোটিশ হোমপেজের নোটিশ বোর্ডে সবার জন্য দেখাবে — নতুনটা আগে। টাইটেল দিয়ে PDF আপলোড করুন; নোটিশে ক্লিক করলে PDF নতুন ট্যাবে খুলবে।" },
+  "admin.noticeBoard.addTitle": { en: "Add a notice", bn: "নোটিশ যোগ করুন" },
+  "admin.noticeBoard.titleLabel": { en: "Notice title / headline", bn: "নোটিশের টাইটেল / হেডলাইন" },
+  "admin.noticeBoard.titlePlaceholder": { en: "e.g. Admission notice for the new batch", bn: "যেমন: নতুন ব্যাচের ভর্তি নোটিশ" },
+  "admin.noticeBoard.titleFirst": { en: "Write the notice title first.", bn: "আগে নোটিশের টাইটেল লিখুন।" },
+  "admin.noticeBoard.fileLabel": { en: "Notice PDF (PDF only, max 20 MB)", bn: "নোটিশের PDF (শুধু PDF, সর্বোচ্চ 20 MB)" },
+  "admin.noticeBoard.chooseFile": { en: "Choose a PDF file", bn: "একটি PDF ফাইল বেছে নিন" },
+  "admin.noticeBoard.fileFirst": { en: "Choose the notice PDF file first.", bn: "আগে নোটিশের PDF ফাইল বেছে নিন।" },
+  "admin.noticeBoard.invalidFile": { en: "That file is not a PDF. Notices accept PDF files only.", bn: "এই ফাইলটি PDF নয়। নোটিশে শুধু PDF ফাইল দেওয়া যায়।" },
+  "admin.noticeBoard.tooBig": { en: "This PDF is {mb} MB — larger than the 20 MB upload limit. Please upload a smaller PDF.", bn: "এই PDFটি {mb} MB — 20 MB আপলোড সীমার চেয়ে বড়। ছোট একটি PDF আপলোড করুন।" },
+  "admin.noticeBoard.addBtn": { en: "Add notice", bn: "নোটিশ যোগ করুন" },
+  "admin.noticeBoard.added": { en: "✓ Saved — “{title}” now shows on the homepage notice board.", bn: "✓ সেভ হয়েছে — “{title}” এখন হোমপেজের নোটিশ বোর্ডে দেখাচ্ছে।" },
+  "admin.noticeBoard.listTitle": { en: "Notices on the homepage", bn: "হোমপেজের নোটিশসমূহ" },
+  "admin.noticeBoard.none": { en: "No notices yet. Add the first notice above.", bn: "এখনো কোনো নোটিশ নেই। উপরে প্রথম নোটিশটি যোগ করুন।" },
+  "admin.noticeBoard.viewPdf": { en: "Open PDF", bn: "PDF খুলুন" },
+  "admin.noticeBoard.editTitle": { en: "Edit notice", bn: "নোটিশ এডিট করুন" },
+  "admin.noticeBoard.replaceFileLabel": { en: "Replace the PDF (optional — leave empty to keep the current PDF)", bn: "PDF বদলান (ঐচ্ছিক — খালি রাখলে বর্তমান PDF-ই থাকবে)" },
+  "admin.noticeBoard.updated": { en: "✓ Saved — “{title}” is updated on the homepage notice board.", bn: "✓ সেভ হয়েছে — “{title}” হোমপেজের নোটিশ বোর্ডে আপডেট হয়েছে।" },
+  "admin.noticeBoard.oldFileLeft": { en: "The notice was updated, but the old PDF file could not be removed from storage. It is no longer linked anywhere.", bn: "নোটিশ আপডেট হয়েছে, কিন্তু পুরোনো PDF ফাইলটি স্টোরেজ থেকে সরানো যায়নি। সেটি এখন আর কোথাও লিংক করা নেই।" },
+  "admin.noticeBoard.deleteBtn": { en: "Delete", bn: "মুছুন" },
+  "admin.noticeBoard.deleteConfirm": { en: "Delete the notice “{title}”? It will disappear from the homepage notice board and its PDF will be removed. This cannot be undone.", bn: "“{title}” নোটিশটি মুছে ফেলবেন? এটি হোমপেজের নোটিশ বোর্ড থেকে সরে যাবে এবং PDFটিও মুছে যাবে। এটি ফেরানো যাবে না।" },
+  "admin.noticeBoard.deleted": { en: "✓ Deleted — “{title}” no longer shows on the homepage notice board.", bn: "✓ মোছা হয়েছে — “{title}” আর হোমপেজের নোটিশ বোর্ডে দেখাচ্ছে না।" },
+  "admin.noticeBoard.deleteFileLeft": { en: "The notice was deleted, but its PDF file could not be removed from storage. It is no longer linked anywhere.", bn: "নোটিশ মোছা হয়েছে, কিন্তু PDF ফাইলটি স্টোরেজ থেকে সরানো যায়নি। সেটি এখন আর কোথাও লিংক করা নেই।" },
+  "admin.noticeBoard.setupNeeded": { en: "The notice board is not set up yet. Run supabase-notice-board.sql in the Supabase dashboard (SQL Editor), then try again. Until then the homepage shows “no notices yet”.", bn: "নোটিশ বোর্ড এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-notice-board.sql চালিয়ে আবার চেষ্টা করুন। ততক্ষণ হোমপেজে “এখনো কোনো নোটিশ নেই” দেখাবে।" },
   "admin.certs.deleted": { en: "Certificate deleted.", bn: "সার্টিফিকেট মোছা হয়েছে।" },
   "admin.certs.editBtn": { en: "Edit", bn: "এডিট" },
   "admin.certs.recordUpdated": { en: "✓ Saved — the registration number and mobile number for {reg} are corrected.", bn: "✓ সেভ হয়েছে — {reg}-এর রেজিস্ট্রেশন নম্বর ও মোবাইল নম্বর ঠিক করা হয়েছে।" },
