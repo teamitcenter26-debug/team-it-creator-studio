@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
 import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
-import { getSupabase, type CertificateRecord, type ClassAccess, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
+import { getSupabase, type CertificateRecord, type ClassAccess, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type NoticeRecord, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -125,12 +125,27 @@ function isStudentPhotoSetupError(message: string): boolean {
   return /show_name|show_photo|permission denied|42501/i.test(message);
 }
 
+/** Notice Board (owner, 2026-12-11 ~19:38-19:42): PDF only,
+ *  max 20 MB — the same limit the notice-pdfs bucket enforces
+ *  in supabase-notice-board.sql. */
+const NOTICE_PDF_MAX_BYTES = 20 * 1024 * 1024;
+function isNoticePdfFile(f: File): boolean {
+  return f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+}
+
+/** Public URL of a notice PDF (public notice-pdfs bucket) — the
+ *  same link homepage visitors open in a new tab. */
+function noticePdfUrl(filePath: string): string {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  return `${base}/storage/v1/object/public/notice-pdfs/${filePath}`;
+}
+
 /** Display label for a script category. Null / anything else counts as Vector. */
 function scriptCategoryLabel(category: string | null | undefined): "Vector" | "Photoshop" {
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -181,6 +196,11 @@ const ADMIN_TAB_GROUPS: {
       // the owner removes the homepage logo-animation video and
       // uploads a new one here whenever he wishes.
       { id: "homepageVideo", labelKey: "admin.tabs.homepageVideo" },
+      // Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
+      // homepage section only — the owner gives a title + PDF
+      // here; notices always show on the homepage, newest first,
+      // public for everyone; clicking opens the PDF in a new tab.
+      { id: "noticeBoard", labelKey: "admin.tabs.noticeBoard" },
       // Social media links (owner, voice call 2026-12-10 ~13:02):
       // the owner adds every social profile link here; the footer
       // on the homepage (and every page) shows the ones he set.
@@ -267,6 +287,14 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
       <rect x="2.5" y="5" width="19" height="14" rx="2" />
       <path d="M2.5 9h19M7 5v14M17 5v14" />
       <path d="M10.5 10.2l4 1.8-4 1.8z" />
+    </svg>
+  ),
+  // Notice Board (owner, voice call 2026-12-11 ~19:38-19:42).
+  noticeBoard: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="14" rx="2" />
+      <path d="M7 9h10M7 13h6" />
+      <path d="M12 18v3" />
     </svg>
   ),
   // Recorded Classes (owner, voice call 2026-12-10 ~12:55).
@@ -1555,6 +1583,23 @@ export default function AdminDashboardPage() {
   const [homepageVideoSaved, setHomepageVideoSaved] = useState("");
   const [homepageVideoFile, setHomepageVideoFile] = useState<File | null>(null);
   const [homepageVideoFileName, setHomepageVideoFileName] = useState("");
+  // Notice Board (public.notices + public notice-pdfs bucket,
+  // owner 2026-12-11 ~19:38-19:42) — title + PDF only; the
+  // homepage section shows them newest first for everyone.
+  // noticesMissing = supabase-notice-board.sql has not run yet.
+  const [notices, setNotices] = useState<NoticeRecord[]>([]);
+  const [noticesMissing, setNoticesMissing] = useState(false);
+  const [noticesError, setNoticesError] = useState("");
+  const [noticesSaved, setNoticesSaved] = useState("");
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeFile, setNoticeFile] = useState<File | null>(null);
+  const [noticeFileName, setNoticeFileName] = useState("");
+  const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
+  const [editNoticeTitle, setEditNoticeTitle] = useState("");
+  const [editNoticeFile, setEditNoticeFile] = useState<File | null>(null);
+  const [editNoticeFileName, setEditNoticeFileName] = useState("");
+  const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
   // Offline student photos (public.student_photos, owner
   // 2026-12-09 ~19:25) — the owner uploads offline students'
   // passport-size photos (name + photo only; batch removed
@@ -2385,6 +2430,18 @@ export default function AdminDashboardPage() {
     } else {
       setStudentPhotos((studentPhotoData as StudentPhotoRecord[]) || []);
     }
+    // Notice Board: a missing table leaves the list empty and
+    // shows the setup message instead of breaking the dashboard
+    // (run supabase-notice-board.sql).
+    const { data: noticeData, error: noticeFetchError } = await supabase
+      .from("notices")
+      .select("id, title, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (noticeFetchError) {
+      if (isMissingTableError(noticeFetchError.message)) setNoticesMissing(true);
+    } else {
+      setNotices((noticeData as NoticeRecord[]) || []);
+    }
     // Recorded classes: a missing table leaves the list empty
     // instead of breaking the dashboard (run
     // supabase-admission-student-login.sql).
@@ -3107,6 +3164,225 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     const { data } = await fetchStudentPhotos(supabase);
     if (data) setStudentPhotos(data as StudentPhotoRecord[]);
+  };
+
+  const loadNoticesOnly = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from("notices")
+      .select("id, title, file_path, file_name, file_size, created_at")
+      .order("created_at", { ascending: false });
+    if (error) {
+      if (isMissingTableError(error.message)) setNoticesMissing(true);
+      return;
+    }
+    setNoticesMissing(false);
+    if (data) setNotices(data as NoticeRecord[]);
+  };
+
+  /** Notice PDF pick (owner, 2026-12-11): PDF only, max 20 MB —
+   *  refused up front with a clear message instead of failing
+   *  mid-upload. Used by both the add form and the edit form. */
+  const pickNoticeFile = (
+    f: File | undefined | null,
+    setFile: (file: File | null) => void,
+    setFileName: (name: string) => void,
+  ) => {
+    setNoticesSaved("");
+    if (!f) {
+      setFile(null);
+      setFileName("");
+      return;
+    }
+    if (!isNoticePdfFile(f)) {
+      setFile(null);
+      setFileName("");
+      setNoticesError(t("admin.noticeBoard.invalidFile"));
+      return;
+    }
+    if (f.size > NOTICE_PDF_MAX_BYTES) {
+      setFile(null);
+      setFileName("");
+      setNoticesError(t("admin.noticeBoard.tooBig", { mb: (f.size / (1024 * 1024)).toFixed(1) }));
+      return;
+    }
+    setNoticesError("");
+    setFile(f);
+    setFileName(f.name);
+  };
+
+  /** Add a notice (owner, 2026-12-11): title + PDF only. The
+   *  file goes to the public notice-pdfs bucket under a random
+   *  name; if the row insert fails the uploaded file is removed
+   *  so nothing orphaned is left behind. Before
+   *  supabase-notice-board.sql runs, the plain setup message
+   *  shows and nothing changes. */
+  const addNotice = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = noticeTitle.trim();
+    if (!title) {
+      setNoticesError(t("admin.noticeBoard.titleFirst"));
+      return;
+    }
+    if (!noticeFile) {
+      setNoticesError(t("admin.noticeBoard.fileFirst"));
+      return;
+    }
+    setNoticesError("");
+    setNoticesSaved("");
+    setNoticeBusy(true);
+    const path = `${crypto.randomUUID()}.pdf`;
+    const { error: uploadError } = await supabase.storage
+      .from("notice-pdfs")
+      .upload(path, noticeFile, { contentType: "application/pdf", upsert: false });
+    if (uploadError) {
+      setNoticeBusy(false);
+      if (/not found|bucket/i.test(uploadError.message)) {
+        setNoticesMissing(true);
+        setNoticesError(t("admin.noticeBoard.setupNeeded"));
+      } else {
+        setNoticesError(uploadError.message);
+      }
+      return;
+    }
+    const { data: inserted, error } = await supabase
+      .from("notices")
+      .insert({ title, file_path: path, file_name: noticeFile.name, file_size: noticeFile.size })
+      .select("id")
+      .single();
+    setNoticeBusy(false);
+    if (error) {
+      await supabase.storage.from("notice-pdfs").remove([path]);
+      if (isMissingTableError(error.message)) {
+        setNoticesMissing(true);
+        setNoticesError(t("admin.noticeBoard.setupNeeded"));
+      } else {
+        setNoticesError(error.message);
+      }
+      return;
+    }
+    await auditAdmin("notice_add", "notice", inserted?.id || path, { title, file_name: noticeFile.name });
+    setNoticeTitle("");
+    setNoticeFile(null);
+    setNoticeFileName("");
+    setNoticesSaved(t("admin.noticeBoard.added", { title }));
+    await loadNoticesOnly();
+  };
+
+  /** Save an edited notice (owner, 2026-12-11): title, and
+   *  optionally a replacement PDF. Upload-first-then-update —
+   *  the new file is stored before the row changes, and the
+   *  old file is removed only after the row points at the new
+   *  one, so a failed replace never breaks the live notice. */
+  const saveNoticeEdit = async (notice: NoticeRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const title = editNoticeTitle.trim();
+    if (!title) {
+      setNoticesError(t("admin.edit.titleRequired"));
+      return;
+    }
+    setNoticesError("");
+    setNoticesSaved("");
+    setNoticeBusy(true);
+    let newPath: string | null = null;
+    if (editNoticeFile) {
+      newPath = `${crypto.randomUUID()}.pdf`;
+      const { error: uploadError } = await supabase.storage
+        .from("notice-pdfs")
+        .upload(newPath, editNoticeFile, { contentType: "application/pdf", upsert: false });
+      if (uploadError) {
+        setNoticeBusy(false);
+        if (/not found|bucket/i.test(uploadError.message)) {
+          setNoticesMissing(true);
+          setNoticesError(t("admin.noticeBoard.setupNeeded"));
+        } else {
+          setNoticesError(uploadError.message);
+        }
+        return;
+      }
+    }
+    const { error } = await supabase
+      .from("notices")
+      .update(
+        newPath && editNoticeFile
+          ? { title, file_path: newPath, file_name: editNoticeFile.name, file_size: editNoticeFile.size }
+          : { title },
+      )
+      .eq("id", notice.id);
+    setNoticeBusy(false);
+    if (error) {
+      // Row unchanged — remove the just-uploaded replacement so
+      // the live notice keeps its old, working PDF.
+      if (newPath) await supabase.storage.from("notice-pdfs").remove([newPath]);
+      if (isMissingTableError(error.message)) {
+        setNoticesMissing(true);
+        setNoticesError(t("admin.noticeBoard.setupNeeded"));
+      } else {
+        setNoticesError(error.message);
+      }
+      return;
+    }
+    await auditAdmin("notice_edit", "notice", notice.id, {
+      title,
+      replaced_pdf: !!newPath,
+      file_name: editNoticeFile?.name || notice.file_name,
+    });
+    setEditingNoticeId(null);
+    setEditNoticeFile(null);
+    setEditNoticeFileName("");
+    if (newPath) {
+      const { error: removeError } = await supabase.storage.from("notice-pdfs").remove([notice.file_path]);
+      if (removeError) {
+        console.error("[notice-edit] old PDF could not be removed", {
+          bucket: "notice-pdfs",
+          path: notice.file_path,
+          reason: removeError.message,
+        });
+        setNoticesError(t("admin.noticeBoard.oldFileLeft"));
+      }
+    }
+    setNoticesSaved(t("admin.noticeBoard.updated", { title }));
+    await loadNoticesOnly();
+  };
+
+  /** Delete a notice (owner, 2026-12-11): confirmation naming
+   *  the notice; row FIRST, then the file — a leftover file
+   *  after a deleted row is harmless (nothing points to it),
+   *  and a partial failure is reported plainly. */
+  const deleteNotice = async (notice: NoticeRecord) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (!window.confirm(t("admin.noticeBoard.deleteConfirm", { title: notice.title }))) return;
+    setNoticesError("");
+    setNoticesSaved("");
+    setDeletingNoticeId(notice.id);
+    const { error } = await supabase.from("notices").delete().eq("id", notice.id);
+    setDeletingNoticeId(null);
+    if (error) {
+      if (isMissingTableError(error.message)) {
+        setNoticesMissing(true);
+        setNoticesError(t("admin.noticeBoard.setupNeeded"));
+      } else {
+        setNoticesError(error.message);
+      }
+      return;
+    }
+    await auditAdmin("notice_delete", "notice", notice.id, { title: notice.title, file_name: notice.file_name });
+    const { error: removeError } = await supabase.storage.from("notice-pdfs").remove([notice.file_path]);
+    if (removeError) {
+      console.error("[notice-delete] stored PDF could not be removed", {
+        bucket: "notice-pdfs",
+        path: notice.file_path,
+        reason: removeError.message,
+      });
+      setNoticesError(t("admin.noticeBoard.deleteFileLeft"));
+    }
+    if (editingNoticeId === notice.id) setEditingNoticeId(null);
+    setNoticesSaved(t("admin.noticeBoard.deleted", { title: notice.title }));
+    await loadNoticesOnly();
   };
 
   const loadBannerPhotosOnly = async () => {
@@ -7460,6 +7736,140 @@ export default function AdminDashboardPage() {
                 )}
               </div>
             </div>
+          </>)}
+
+          {activeTab === "noticeBoard" && (<>
+            {/* Notice Board (owner, voice call 2026-12-11
+                ~19:38-19:42): homepage section only — the owner
+                gives only a title + PDF here; notices always
+                show on the homepage, newest first, public for
+                everyone; clicking one opens its PDF in a new
+                tab. Edit (title, replace PDF) and Delete with
+                confirmation, like the rest of the panel. */}
+            <p className="text-sm text-slate-600">{t("admin.noticeBoard.intro")}</p>
+            {noticesError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{noticesError}</p>
+            )}
+            {noticesSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{noticesSaved}</p>
+            )}
+            {noticesMissing && (
+              <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                {t("admin.noticeBoard.setupNeeded")}
+              </p>
+            )}
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-lg font-bold text-navy">{t("admin.noticeBoard.addTitle")}</h3>
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.noticeBoard.titleLabel")}</label>
+              <input
+                type="text"
+                value={noticeTitle}
+                onChange={(e) => setNoticeTitle(e.target.value)}
+                placeholder={t("admin.noticeBoard.titlePlaceholder")}
+                aria-label={t("admin.noticeBoard.titleLabel")}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-700"
+              />
+              <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.noticeBoard.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.noticeBoard.chooseFile")}<input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      pickNoticeFile(e.target.files?.[0], setNoticeFile, setNoticeFileName);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {noticeFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {noticeFileName}</span>}
+              </div>
+              <button type="button" onClick={addNotice} disabled={noticeBusy} className="mt-5 rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                {noticeBusy ? t("admin.common.uploading") : t("admin.noticeBoard.addBtn")}
+              </button>
+            </div>
+            <h3 className="mt-8 text-lg font-bold text-navy">{t("admin.noticeBoard.listTitle")}</h3>
+            {notices.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.noticeBoard.none")}</p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {notices.map((notice) => (
+                  <li key={notice.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <span className="min-w-0 flex-1 text-base font-bold text-navy">{notice.title}</span>
+                      <span className="text-sm text-slate-500">{new Date(notice.created_at).toLocaleDateString("en-GB")}</span>
+                      <a href={noticePdfUrl(notice.file_path)} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark">
+                        {t("admin.noticeBoard.viewPdf")}
+                      </a>
+                      <button
+                        type="button"
+                        aria-expanded={editingNoticeId === notice.id}
+                        onClick={() => {
+                          if (editingNoticeId === notice.id) {
+                            setEditingNoticeId(null);
+                          } else {
+                            setEditingNoticeId(notice.id);
+                            setEditNoticeTitle(notice.title);
+                            setEditNoticeFile(null);
+                            setEditNoticeFileName("");
+                            setNoticesError("");
+                            setNoticesSaved("");
+                          }
+                        }}
+                        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
+                      >
+                        {t("admin.edit.edit")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteNotice(notice)}
+                        disabled={deletingNoticeId === notice.id}
+                        className="rounded-lg border border-red-300 px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        {deletingNoticeId === notice.id ? t("admin.common.deleting") : t("admin.noticeBoard.deleteBtn")}
+                      </button>
+                    </div>
+                    {notice.file_name && <p className="mt-1 text-xs text-slate-500">{notice.file_name}</p>}
+                    {editingNoticeId === notice.id && (
+                      <div className="mt-4 rounded-xl border border-slate-200 bg-bg p-4">
+                        <h4 className="text-base font-bold text-navy">{t("admin.noticeBoard.editTitle")}</h4>
+                        <label className="mt-3 block text-sm font-semibold text-navy">{t("admin.noticeBoard.titleLabel")}</label>
+                        <input
+                          type="text"
+                          value={editNoticeTitle}
+                          onChange={(e) => setEditNoticeTitle(e.target.value)}
+                          aria-label={t("admin.noticeBoard.titleLabel")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-700"
+                        />
+                        <label className="mt-4 block text-sm font-semibold text-navy">{t("admin.noticeBoard.replaceFileLabel")}</label>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                            {t("admin.noticeBoard.chooseFile")}<input
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              className="hidden"
+                              onChange={(e) => {
+                                pickNoticeFile(e.target.files?.[0], setEditNoticeFile, setEditNoticeFileName);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          {editNoticeFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {editNoticeFileName}</span>}
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                          <button type="button" onClick={() => saveNoticeEdit(notice)} disabled={noticeBusy} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                            {noticeBusy ? t("admin.common.saving") : t("admin.edit.saveChanges")}
+                          </button>
+                          <button type="button" onClick={() => setEditingNoticeId(null)} disabled={noticeBusy} className="rounded-lg border border-slate-300 px-6 py-3 text-base font-bold text-slate-700 hover:bg-white disabled:opacity-50">
+                            {t("admin.common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </>)}
 
           {activeTab === "contributors" && (<>
