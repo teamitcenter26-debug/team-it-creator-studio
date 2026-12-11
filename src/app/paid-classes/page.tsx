@@ -10,7 +10,10 @@ export const metadata: Metadata = {
   title: { absolute: "Paid Classes — Adobe Stock, Shutterstock & Dreamstime Video Courses | Team IT Center" },
   description:
     "Video classes from Team IT Center — Adobe Stock Advance, Shutterstock Advance and Dreamstime Advance. Pay with bKash and watch online from home.",
-  keywords: ["paid classes", "পেইড ক্লাস", "Adobe Stock Advance", "Shutterstock Advance", "Dreamstime Advance", "video classes", "ভিডিও ক্লাস", "Team IT Center", "টিম আইটি সেন্টার", "online course", "অনলাইন কোর্স", "microstock course"],
+  keywords: ["paid classes", "পেইড ক্লাস", "Adobe Stock Advance", "Shutterstock Advance", "Dreamstime Advance", "video classes", "ভিডিও ক্লাস", "Team IT Center", "টিম আইটি সেন্টার", "online course", "অনলাইন কোর্স", "microstock course",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's tags that
+  // match these stock-market video classes. Meta only.
+  "Team IT Center Bangladesh", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh"],
   alternates: { canonical: "/paid-classes" },
   openGraph: {
     url: "/paid-classes",
