@@ -7,6 +7,7 @@ import PaidClassList from "@/components/PaidClassList";
 import StudentGroupBanner from "@/components/StudentGroupBanner";
 import StudentPhotoSlider from "@/components/StudentPhotoSlider";
 import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
+import { getHomepageVideo, HOMEPAGE_VIDEO_DEFAULT_SRC } from "@/lib/homepageVideo";
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
@@ -80,19 +81,39 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
  *  first, at most 20. Returns [] when Supabase is not configured,
  *  the SQL has not run yet, or the call fails — the slider then
  *  renders nothing and the page never errors. */
-async function getStudentPhotos(): Promise<{ id: string; image_data: string; name: string; batch: string }[]> {
+async function getStudentPhotos(): Promise<{ id: string; image_data: string; name: string; batch: string; show_name: boolean }[]> {
   try {
     const supabase = getSupabase();
     if (!supabase) return [];
-    const { data, error } = await supabase
+    // show_name/show_photo (owner, 2026-12-11 ~15:40–15:41)
+    // exist only after supabase-student-photo-show-hide.sql
+    // runs; before that the select errors and we retry without
+    // them — every photo and name shows, exactly as before.
+    // The page never errors either way. A hidden photo
+    // (show_photo false) is absent from the slider entirely —
+    // hide without deleting; the record stays in admin.
+    const first = await supabase
       .from("student_photos")
-      .select("id, image_data, name, batch")
+      .select("id, image_data, name, batch, show_name, show_photo")
       .order("created_at", { ascending: false })
       .limit(20);
+    let data = first.data as
+      | { id: string; image_data: string; name: string; batch: string; show_name?: boolean; show_photo?: boolean }[]
+      | null;
+    let error = first.error;
+    if (error) {
+      const retry = await supabase
+        .from("student_photos")
+        .select("id, image_data, name, batch")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
     if (error || !data) return [];
-    return (data as { id: string; image_data: string; name: string; batch: string }[]).filter(
-      (p) => typeof p.image_data === "string" && p.image_data.length > 0,
-    );
+    return data
+      .filter((p) => typeof p.image_data === "string" && p.image_data.length > 0 && p.show_photo !== false)
+      .map((p) => ({ ...p, show_name: p.show_name !== false }));
   } catch {
     return [];
   }
@@ -136,6 +157,24 @@ async function getStudentBannerSrc(): Promise<string | null> {
     return await getStudentBanner(supabase);
   } catch {
     return null;
+  }
+}
+
+/** Homepage video banner (owner, voice call 2026-12-11 ~15:46):
+ *  the owner controls the homepage video from the Admin panel —
+ *  upload a new one or remove it back to the bundled default.
+ *  The custom video's URL comes from app_config
+ *  (src/lib/homepageVideo.ts); with none set (or before the
+ *  one-time setup SQL runs) the bundled logo-animation video
+ *  plays exactly as before, and the page never errors. */
+async function getHomepageVideoSrc(): Promise<string> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return HOMEPAGE_VIDEO_DEFAULT_SRC;
+    const video = await getHomepageVideo(supabase);
+    return video.url || HOMEPAGE_VIDEO_DEFAULT_SRC;
+  } catch {
+    return HOMEPAGE_VIDEO_DEFAULT_SRC;
   }
 }
 
@@ -235,6 +274,10 @@ export default async function HomePage() {
       : bannerOverride
         ? [bannerOverride]
         : [STUDENT_BANNER_DEFAULT_SRC];
+  // Homepage video (owner, 2026-12-11 ~15:46): the custom video
+  // the owner uploaded from the Admin panel, or the bundled
+  // default when none is set.
+  const homepageVideoSrc = await getHomepageVideoSrc();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
@@ -494,7 +537,7 @@ export default async function HomePage() {
       <section className="home-stage bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
           <div className="home-step home-step-1">
-            <StudentGroupBanner photos={bannerSrcs} />
+            <StudentGroupBanner photos={bannerSrcs} videoSrc={homepageVideoSrc} />
           </div>
           {photos.length > 0 && (
             <>
