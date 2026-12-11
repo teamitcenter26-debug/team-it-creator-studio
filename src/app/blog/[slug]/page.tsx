@@ -190,6 +190,10 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
     "@type": "BlogPosting",
     headline: post.title,
     description: post.description,
+    // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): the post's own tags as
+    // the schema.org keywords field — for the Bangladesh article these are
+    // exactly his 10 supplied SEO tags. Meta only, per post.
+    keywords: post.tags.join(", "),
     datePublished: post.date,
     author: { "@type": "Organization", name: "Team IT Creator Studio", url: `${SITE_URL}/creator-studio` },
     publisher: {
