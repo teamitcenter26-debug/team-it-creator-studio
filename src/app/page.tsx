@@ -143,21 +143,31 @@ export const metadata: Metadata = {
   // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
   // title so the global " | Team IT Creator Studio" template does not
   // append Studio branding to the Centre's search result.
-  title: { absolute: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj" },
+  // Owner approval 2026-12-10 ~20:56 (tapped "হ্যাঁ, টাইটেলে Bangladesh যোগ করো"):
+  // "Bangladesh" added to the <title> — matches his article branding and the
+  // OG/Twitter titles below.
+  title: { absolute: "Team IT Center Bangladesh — Admissions, Courses & Paid Classes in Nabiganj, Habiganj" },
   description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
-  keywords: ["Team IT Center", "টিম আইটি সেন্টার", "Team IT Centre", "freelancing training centre Habiganj", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার হবিগঞ্জ", "graphic design course Habiganj", "গ্রাফিক ডিজাইন কোর্স", "digital marketing course", "ডিজিটাল মার্কেটিং", "video editing course", "ভিডিও এডিটিং", "POD dropshipping", "microstock contributor training", "মাইক্রোস্টক", "online admission", "অনলাইন ভর্তি", "offline admission", "অফলাইন ভর্তি", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার", "Adobe Stock", "Shutterstock", "Dreamstime"],
+  keywords: ["Team IT Center", "টিম আইটি সেন্টার", "Team IT Centre", "freelancing training centre Habiganj", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার হবিগঞ্জ", "graphic design course Habiganj", "গ্রাফিক ডিজাইন কোর্স", "digital marketing course", "ডিজিটাল মার্কেটিং", "video editing course", "ভিডিও এডিটিং", "POD dropshipping", "microstock contributor training", "মাইক্রোস্টক", "online admission", "অনলাইন ভর্তি", "offline admission", "অফলাইন ভর্তি", "Nabiganj", "নবীগঞ্জ", "Habiganj", "হবিগঞ্জ", "Aushkandi Bazar", "আউশকান্দি বাজার", "Adobe Stock", "Shutterstock", "Dreamstime",
+  // Hidden-keyword SEO (owner, voice call 2026-12-10 ~20:47 — "গুপন SEO"):
+  // his article's 10 SEO tags (team-it-center-bangladesh-article-seo-2026-12-10.md),
+  // focus keyword "Team IT Center Bangladesh" first. Meta only — no visible copy changed.
+  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Team IT Creator Studio", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh", "Metadata Generator"],
   alternates: { canonical: "/" },
   openGraph: {
     url: "/",
     type: "website",
     siteName: "Team IT Center",
-    title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
+    // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): OG/Twitter titles carry
+    // his focus phrase "Team IT Center Bangladesh" (his own article branding).
+    // The <title> above now matches them (owner approval 2026-12-10 ~20:56).
+    title: "Team IT Center Bangladesh — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
     description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
     images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Team IT Center — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
+    title: "Team IT Center Bangladesh — Admissions, Courses & Paid Classes in Nabiganj, Habiganj",
     description: "Team IT Center admissions — online Microstock Contributor Training and in-person Computer Basics with Graphics Design + AI Course, plus paid video classes.",
     images: ["/og-image-centre.jpg"],
   },
@@ -172,10 +182,14 @@ const centreJsonLd = {
   "@context": "https://schema.org",
   "@type": "EducationalOrganization",
   name: "Team IT Center",
-  alternateName: ["Team IT Centre", "Team IT Creator Studio"],
+  alternateName: ["Team IT Centre", "Team IT Center Bangladesh", "Team IT Creator Studio"],
   url: SITE_URL,
   logo: `${SITE_URL}/team-it-centre-logo.jpg`,
   description: "Team IT Center is a freelancing training centre in Nabiganj, Habiganj, Bangladesh, offering Graphic Design with AI, Digital Marketing, Video Editing, POD Dropshipping, Computer Basics with Graphics Design + AI, and Microstock Contributor Training (Adobe Stock, Shutterstock, Dreamstime), with online and offline admissions.",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's 10 SEO
+  // tags as the schema.org keywords field — legitimate structured data,
+  // never visible page copy.
+  keywords: "Team IT Center Bangladesh, Graphic Design Training, AI Tools, Digital Skills Bangladesh, Team IT Creator Studio, Stock Contributor, AI Image Upscaler, Freelancing Bangladesh, Metadata Generator, Team IT Center",
   address: {
     "@type": "PostalAddress",
     streetAddress: "Saudia Mansion, Aushkandi Bazar",
@@ -189,7 +203,14 @@ const centreJsonLd = {
     email: "teamitcenter26@gmail.com",
     contactType: "admissions",
   },
-  sameAs: ["https://teamitcenter.com"],
+  // Social-profile SEO (owner, 2026-12-11 ~15:16): his confirmed
+  // Facebook page + YouTube channel, so Google connects the website
+  // with both profiles as the same institution.
+  sameAs: [
+    "https://teamitcenter.com",
+    "https://www.facebook.com/TeamITCenter",
+    "https://www.youtube.com/@TeamITCenter",
+  ],
   subOrganization: {
     "@type": "Organization",
     name: "Team IT Creator Studio",
