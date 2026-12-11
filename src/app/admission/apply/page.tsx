@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import AdmissionApplyForm from "@/components/AdmissionApplyForm";
+import OnlineAdmissionStatusCheck from "@/components/OnlineAdmissionStatusCheck";
 import { T } from "@/lib/language";
 import { AdmissionApplyHeroLine } from "@/components/AdmissionDates";
 
@@ -68,6 +69,9 @@ export default function AdmissionApplyPage() {
       <section className="bg-bg">
         <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:px-8">
           <AdmissionApplyForm />
+          {/* Status check + Send Back edit (owner, 2026-12-11):
+              mobile + email, no login needed. */}
+          <OnlineAdmissionStatusCheck />
           <p className="mt-6 text-center text-sm text-slate-500">Team IT Creator Studio — A product of Team IT Center</p>
         </div>
       </section>
