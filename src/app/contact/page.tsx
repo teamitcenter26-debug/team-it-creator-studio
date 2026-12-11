@@ -11,7 +11,10 @@ export const metadata: Metadata = {
   // branding to this Centre page's search result.
   title: { absolute: "Contact Team IT Center — Habiganj, Bangladesh" },
   description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.",
-  keywords: ["contact Team IT Center", "Team IT Center phone", "টিম আইটি সেন্টার যোগাযোগ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ", "Aushkandi Bazar", "teamitcenter.com"],
+  keywords: ["contact Team IT Center", "Team IT Center phone", "টিম আইটি সেন্টার যোগাযোগ", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ", "Aushkandi Bazar", "teamitcenter.com",
+  // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): brand + focus keyword only —
+  // a contact page carries no course/tool tags. Meta only.
+  "Team IT Center", "Team IT Center Bangladesh"],
   alternates: { canonical: "/contact" },
   openGraph: { url: "/contact", type: "website", siteName: "Team IT Center", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.", images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }] },
   twitter: { card: "summary_large_image", title: "Contact Team IT Center — Habiganj, Bangladesh", description: "Contact Team IT Center — Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Phone +8801778742446, website teamitcenter.com.", images: ["/og-image-centre.jpg"] } };
