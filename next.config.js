@@ -12,8 +12,28 @@ const nextConfig = {
   // next.config.js redirects fire for "/" and every path, so the
   // paid-tools middleware (matcher: only the four tool pages) is
   // left untouched.
-  async redirects() {
+  // Security headers (audit 2026-12-11): no framing by other sites
+  // (clickjacking), no MIME sniffing, referrer trimmed so ?code= /
+  // ?ref= values do not leak to third parties. A full CSP is NOT
+  // set yet — it must allow Supabase, Google sign-in and Adsterra,
+  // and needs report-only testing first (owner decision, report).
+  async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+    ];
+  },
+  async redirects() {    return [
       {
         source: "/:path*",
         has: [{ type: "host", value: "team-it-creator-studio.vercel.app" }],
