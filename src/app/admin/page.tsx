@@ -28,6 +28,14 @@ import {
 } from "@/lib/socialLinks";
 import SocialIcon from "@/components/SocialIcon";
 import {
+  getHomepageVideo,
+  homepageVideoFileKind,
+  HOMEPAGE_VIDEO_DEFAULT_SRC,
+  HOMEPAGE_VIDEO_MAX_BYTES,
+  removeHomepageVideo,
+  uploadHomepageVideo,
+} from "@/lib/homepageVideo";
+import {
   PAYONEER_LINK_DEFAULT,
   PAYONEER_NAME_DEFAULT,
   getPayoneerLink,
@@ -68,12 +76,39 @@ function isMissingTableError(message: string): boolean {
   return /could not find the table|relation .* does not exist|PGRST205/i.test(message);
 }
 
+/** Fetch offline student photos incl. the show_name/show_photo
+ *  flags (owner, 2026-12-11 ~15:40–15:41). Those columns exist
+ *  only after supabase-student-photo-show-hide.sql runs; before
+ *  that the select errors and we retry without them — absent
+ *  flags count as showing, exactly the old behavior. */
+async function fetchStudentPhotos(supabase: NonNullable<ReturnType<typeof getSupabase>>) {
+  const withFlags = await supabase
+    .from("student_photos")
+    .select("id, image_data, name, batch, created_at, show_name, show_photo")
+    .order("created_at", { ascending: false });
+  if (!withFlags.error || !/show_name|show_photo|column/i.test(withFlags.error.message)) {
+    return withFlags;
+  }
+  return supabase
+    .from("student_photos")
+    .select("id, image_data, name, batch, created_at")
+    .order("created_at", { ascending: false });
+}
+
+/** True when a student-photo save failed only because the
+ *  one-time show/hide setup SQL has not run yet (missing
+ *  show_name/show_photo column, or no UPDATE grant — the
+ *  original table granted only select/insert/delete). */
+function isStudentPhotoSetupError(message: string): boolean {
+  return /show_name|show_photo|permission denied|42501/i.test(message);
+}
+
 /** Display label for a script category. Null / anything else counts as Vector. */
 function scriptCategoryLabel(category: string | null | undefined): "Vector" | "Photoshop" {
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -120,6 +155,10 @@ const ADMIN_TAB_GROUPS: {
       // photos here; they slide on the homepage under the heading
       // "আমাদের অফলাইন ছাত্রসমূহ".
       { id: "studentPhotos", labelKey: "admin.tabs.studentPhotos" },
+      // Homepage video (owner, voice call 2026-12-11 ~15:46):
+      // the owner removes the homepage logo-animation video and
+      // uploads a new one here whenever he wishes.
+      { id: "homepageVideo", labelKey: "admin.tabs.homepageVideo" },
       // Social media links (owner, voice call 2026-12-10 ~13:02):
       // the owner adds every social profile link here; the footer
       // on the homepage (and every page) shows the ones he set.
@@ -198,6 +237,14 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <circle cx="9" cy="9" r="2" />
       <path d="M21 15l-4.5-4.5L6 21" />
+    </svg>
+  ),
+  // Homepage video (owner, voice call 2026-12-11 ~15:46).
+  homepageVideo: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M2.5 9h19M7 5v14M17 5v14" />
+      <path d="M10.5 10.2l4 1.8-4 1.8z" />
     </svg>
   ),
   // Recorded Classes (owner, voice call 2026-12-10 ~12:55).
@@ -1095,6 +1142,16 @@ export default function AdminDashboardPage() {
   const [regCardFile, setRegCardFile] = useState<File | null>(null);
   const [regCardFileName, setRegCardFileName] = useState("");
   const [deletingRegCardId, setDeletingRegCardId] = useState<string | null>(null);
+  // Correct a saved registration / mobile number on a certificate,
+  // ID card or registration card record (owner, voice call
+  // 2026-12-11 ~15:37: students often write the mobile number
+  // wrong, so both numbers must be correctable without deleting
+  // and re-uploading). One row edits at a time across the three
+  // lists; the edit state holds the typed values only.
+  const [editingCard, setEditingCard] = useState<{ kind: "certificates" | "idCards" | "regCards"; id: string } | null>(null);
+  const [editCardReg, setEditCardReg] = useState("");
+  const [editCardMobile, setEditCardMobile] = useState("");
+  const [editCardBusy, setEditCardBusy] = useState(false);
   // Recorded classes (public.recorded_classes, owner, voice call
   // 2026-12-10 ~12:55): the owner adds a YouTube Unlisted link +
   // title here; approved students watch them on /recorded-classes.
@@ -1122,6 +1179,19 @@ export default function AdminDashboardPage() {
   const [socialBusy, setSocialBusy] = useState(false);
   const [socialMessage, setSocialMessage] = useState("");
   const [socialSeedMissing, setSocialSeedMissing] = useState(false);
+  // Homepage video banner (owner, voice call 2026-12-11 ~15:46):
+  // the owner removes the homepage logo-animation video and
+  // uploads a new one here whenever he wishes. Empty path = the
+  // bundled default video plays. homepageVideoSetupMissing =
+  // supabase-homepage-video.sql has not run yet.
+  const [homepageVideoPath, setHomepageVideoPath] = useState("");
+  const [homepageVideoUrl, setHomepageVideoUrl] = useState<string | null>(null);
+  const [homepageVideoSetupMissing, setHomepageVideoSetupMissing] = useState(false);
+  const [homepageVideoBusy, setHomepageVideoBusy] = useState(false);
+  const [homepageVideoError, setHomepageVideoError] = useState("");
+  const [homepageVideoSaved, setHomepageVideoSaved] = useState("");
+  const [homepageVideoFile, setHomepageVideoFile] = useState<File | null>(null);
+  const [homepageVideoFileName, setHomepageVideoFileName] = useState("");
   // Offline student photos (public.student_photos, owner
   // 2026-12-09 ~19:25) — the owner uploads offline students'
   // passport-size photos (name + photo only; batch removed
@@ -1136,6 +1206,12 @@ export default function AdminDashboardPage() {
   const [studentPhotoFile, setStudentPhotoFile] = useState<File | null>(null);
   const [studentPhotoFileName, setStudentPhotoFileName] = useState("");
   const [deletingStudentPhotoId, setDeletingStudentPhotoId] = useState<string | null>(null);
+  // Name edit + show/hide name + show/hide photo per student
+  // (owner, voice call 2026-12-11 ~15:40–15:41).
+  const [editingStudentPhotoId, setEditingStudentPhotoId] = useState<string | null>(null);
+  const [editStudentPhotoName, setEditStudentPhotoName] = useState("");
+  const [savingStudentPhotoName, setSavingStudentPhotoName] = useState(false);
+  const [togglingStudentPhotoId, setTogglingStudentPhotoId] = useState<string | null>(null);
   // Daily visitor graph (owner, voice call 2026-12-09 ~21:17) — one
   // bar per day for the last 30 days at the top of Overview. The
   // rows come from public.visitor_stats (supabase-visitor-stats.sql);
@@ -1765,6 +1841,14 @@ export default function AdminDashboardPage() {
     const social = await getSocialLinks(supabase);
     setSocialValues(social.values);
     setSocialSeedMissing(!social.seeded);
+    // Homepage video (owner, voice call 2026-12-11 ~15:46): a
+    // missing seed row leaves the default video showing — the
+    // upload/remove controls only save once
+    // supabase-homepage-video.sql has run.
+    const homepageVideo = await getHomepageVideo(supabase);
+    setHomepageVideoPath(homepageVideo.path);
+    setHomepageVideoUrl(homepageVideo.url);
+    setHomepageVideoSetupMissing(!homepageVideo.seeded);
     // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): a
     // missing row leaves the current name + link in the fields —
     // the editor only saves once supabase-payoneer-link.sql has run.
@@ -1854,10 +1938,7 @@ export default function AdminDashboardPage() {
     // Offline student photos: a missing table leaves the list
     // empty instead of breaking the dashboard (run
     // supabase-student-photos.sql).
-    const { data: studentPhotoData, error: studentPhotoFetchError } = await supabase
-      .from("student_photos")
-      .select("id, image_data, name, batch, created_at")
-      .order("created_at", { ascending: false });
+    const { data: studentPhotoData, error: studentPhotoFetchError } = await fetchStudentPhotos(supabase);
     if (studentPhotoFetchError) {
       if (isMissingTableError(studentPhotoFetchError.message)) setStudentPhotosMissing(true);
     } else {
@@ -2119,6 +2200,90 @@ export default function AdminDashboardPage() {
     setSocialMessage(t("admin.socialLinks.saved"));
   };
 
+  /** Homepage video pick (owner, voice call 2026-12-11 ~15:46):
+   *  MP4/WebM only, max 50 MB — refused up front with a clear
+   *  message instead of failing mid-upload. */
+  const pickHomepageVideoFile = (f: File | undefined | null) => {
+    if (!f) return;
+    setHomepageVideoSaved("");
+    if (!homepageVideoFileKind(f)) {
+      setHomepageVideoFile(null);
+      setHomepageVideoFileName("");
+      setHomepageVideoError(t("admin.homepageVideo.invalidFile"));
+      return;
+    }
+    if (f.size > HOMEPAGE_VIDEO_MAX_BYTES) {
+      setHomepageVideoFile(null);
+      setHomepageVideoFileName("");
+      setHomepageVideoError(
+        t("admin.homepageVideo.tooBig", { mb: (f.size / 1024 / 1024).toFixed(1) }),
+      );
+      return;
+    }
+    setHomepageVideoError("");
+    setHomepageVideoFile(f);
+    setHomepageVideoFileName(f.name);
+  };
+
+  /** Upload/replace the homepage video (owner, voice call
+   *  2026-12-11 ~15:46): the new file goes to the homepage-video
+   *  Storage bucket and becomes the video the homepage plays;
+   *  the previous custom file is deleted. Before the one-time
+   *  setup SQL runs this shows the setup-needed message and the
+   *  default video keeps playing — never a silent failure. */
+  const uploadHomepageVideoFile = async () => {
+    const supabase = getSupabase();
+    if (!supabase || homepageVideoBusy) return;
+    if (!homepageVideoFile) {
+      setHomepageVideoError(t("admin.homepageVideo.fileFirst"));
+      return;
+    }
+    setHomepageVideoError("");
+    setHomepageVideoSaved("");
+    setHomepageVideoBusy(true);
+    const result = await uploadHomepageVideo(supabase, homepageVideoFile, homepageVideoPath);
+    setHomepageVideoBusy(false);
+    if (!result.ok) {
+      setHomepageVideoSetupMissing(result.setupMissing);
+      setHomepageVideoError(
+        result.setupMissing ? t("admin.homepageVideo.setupNeeded") : result.message,
+      );
+      return;
+    }
+    setHomepageVideoSetupMissing(false);
+    setHomepageVideoPath(result.path);
+    setHomepageVideoUrl(result.url);
+    setHomepageVideoFile(null);
+    setHomepageVideoFileName("");
+    setHomepageVideoSaved(t("admin.homepageVideo.uploaded"));
+  };
+
+  /** Remove the custom homepage video (owner, voice call
+   *  2026-12-11 ~15:46): the bundled default logo-animation
+   *  video plays again; the uploaded file is deleted from
+   *  Storage. The bundled default itself is never touched. */
+  const removeHomepageVideoFile = async () => {
+    const supabase = getSupabase();
+    if (!supabase || homepageVideoBusy || !homepageVideoPath) return;
+    if (!window.confirm(t("admin.homepageVideo.removeConfirm"))) return;
+    setHomepageVideoError("");
+    setHomepageVideoSaved("");
+    setHomepageVideoBusy(true);
+    const result = await removeHomepageVideo(supabase, homepageVideoPath);
+    setHomepageVideoBusy(false);
+    if (!result.ok) {
+      setHomepageVideoSetupMissing(result.setupMissing);
+      setHomepageVideoError(
+        result.setupMissing ? t("admin.homepageVideo.setupNeeded") : result.message,
+      );
+      return;
+    }
+    setHomepageVideoSetupMissing(false);
+    setHomepageVideoPath("");
+    setHomepageVideoUrl(null);
+    setHomepageVideoSaved(t("admin.homepageVideo.removed"));
+  };
+
   /** Save the Payoneer Sign Up name + link (owner, 2026-12-09
    *  ~18:54): the name + referral link in the header button between
    *  All Stock Market and CSVGen Pro. Only works once the rows exist
@@ -2240,10 +2405,7 @@ export default function AdminDashboardPage() {
   const loadStudentPhotosOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data } = await supabase
-      .from("student_photos")
-      .select("id, image_data, name, batch, created_at")
-      .order("created_at", { ascending: false });
+    const { data } = await fetchStudentPhotos(supabase);
     if (data) setStudentPhotos(data as StudentPhotoRecord[]);
   };
 
@@ -2670,6 +2832,45 @@ export default function AdminDashboardPage() {
    *  file (PDF or image) plus the student's registration number.
    *  The file goes to the private certificates Storage bucket under
    *  a random name — no student name in the file path. */
+  /** Student-path download check (2026-12-10 download-link bug):
+   *  verifies a stored file exactly the way a SIGNED-OUT student
+   *  would use it — a raw Storage sign call with ONLY the public
+   *  anon key, no owner session. The owner's own signed-in session
+   *  must NOT be used for this check: on 2026-12-10 owner-side
+   *  signing worked while signed-out signing failed, so an
+   *  owner-side check would have hidden the bug. The upload call
+   *  itself already proves the object exists; this check proves a
+   *  student can actually make a link for it. */
+  const checkStudentDownload = async (
+    bucket: string,
+    path: string,
+  ): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return { ok: false, reason: "Supabase is not configured" };
+    try {
+      const res = await fetch(
+        `${url}/storage/v1/object/sign/${bucket}/${encodeURIComponent(path)}`,
+        {
+          method: "POST",
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: 300 }),
+        },
+      );
+      const body = (await res.json().catch(() => null)) as
+        | { signedUrl?: string; message?: string; error?: string }
+        | null;
+      if (res.ok && body?.signedUrl) return { ok: true };
+      return { ok: false, reason: body?.message || body?.error || `storage sign failed (${res.status})` };
+    } catch (e) {
+      return { ok: false, reason: e instanceof Error ? e.message : "network error" };
+    }
+  };
+
   const uploadCertificate = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -2722,27 +2923,68 @@ export default function AdminDashboardPage() {
       else setCertificatesError(error.message);
       return;
     }
+    // Verify before reporting success (2026-12-10 bug): first as
+    // the owner — this proves the stored file can be signed at all.
+    // If even that fails, the file itself is unusable: roll the
+    // whole upload back so no row ever points at it.
+    const { data: ownerSigned, error: ownerSignError } = await supabase.storage
+      .from("certificates")
+      .createSignedUrl(path, 300, { download: certFile.name });
+    if (ownerSignError || !ownerSigned?.signedUrl) {
+      await supabase.storage.from("certificates").remove([path]);
+      await supabase.from("certificates").delete().eq("registration_number", reg);
+      setCertificatesError(
+        t("admin.certs.verifyMissing", {
+          reason: ownerSignError?.message || "no signed URL was returned",
+        }),
+      );
+      await loadCertificatesOnly();
+      return;
+    }
+    // Then as a signed-out student — the file is fine, but a
+    // student still may not be able to make a link (that is what
+    // happened on 2026-12-10). The record STAYS — the file is
+    // good — but the owner is warned at once instead of a student
+    // finding out later.
+    const studentCheck = await checkStudentDownload("certificates", path);
     // Keep the registration number + mobile number for the next
     // upload.
     setCertFile(null);
     setCertFileName("");
-    setCertSaved(t("admin.certs.uploaded", { reg }));
+    if (!studentCheck.ok) {
+      setCertificatesError(t("admin.certs.studentCheckFailed", { reg, reason: studentCheck.reason }));
+    } else {
+      setCertSaved(t("admin.certs.uploaded", { reg }));
+    }
     await loadCertificatesOnly();
   };
 
-  /** Delete a certificate (owner only) — row and file together. */
+  /** Delete a certificate (owner only) — row and file together.
+   *  Row FIRST, then the file (2026-12-10 hardening): the old
+   *  order removed the file first, so a failed row delete left a
+   *  row pointing at a missing file — students would see "found
+   *  but the link could not be made" forever. A leftover file
+   *  after a deleted row is harmless (nothing points to it). */
   const deleteCertificate = async (cert: CertificateRecord) => {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!window.confirm(t("admin.certs.deleteConfirm", { reg: cert.registration_number }))) return;
     setCertificatesError("");
     setDeletingCertId(cert.id);
-    await supabase.storage.from("certificates").remove([cert.file_path]);
     const { error } = await supabase.from("certificates").delete().eq("id", cert.id);
     setDeletingCertId(null);
     if (error) {
       setCertificatesError(error.message);
       return;
+    }
+    const { error: removeError } = await supabase.storage.from("certificates").remove([cert.file_path]);
+    if (removeError) {
+      console.error("[cert-delete] stored file could not be removed", {
+        bucket: "certificates",
+        path: cert.file_path,
+        reason: removeError.message,
+      });
+      setCertificatesError(t("admin.certs.deleteFileLeft"));
     }
     setCertSaved(t("admin.certs.deleted"));
     await loadCertificatesOnly();
@@ -2831,6 +3073,87 @@ export default function AdminDashboardPage() {
     }
     setStudentPhotosSaved(t("admin.studentPhotos.deleted"));
     await loadStudentPhotosOnly();
+  };
+
+  /** Correct a student photo's name (owner, voice call 2026-12-11
+   *  ~15:40): inline edit per entry, Save/Cancel. Save disables
+   *  while saving; success reloads the list and confirms; any
+   *  error is shown in plain words and the old name stays saved.
+   *  Needs the UPDATE grant from
+   *  supabase-student-photo-show-hide.sql — before it runs, the
+   *  save shows the setup-needed message instead of crashing. */
+  const saveStudentPhotoName = async (photo: StudentPhotoRecord) => {
+    if (savingStudentPhotoName) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const name = editStudentPhotoName.trim();
+    if (!name) {
+      setStudentPhotosError(t("admin.studentPhotos.nameFirst"));
+      return;
+    }
+    setStudentPhotosError("");
+    setStudentPhotosSaved("");
+    setSavingStudentPhotoName(true);
+    const { data, error } = await supabase
+      .from("student_photos")
+      .update({ name })
+      .eq("id", photo.id)
+      .select("id");
+    setSavingStudentPhotoName(false);
+    if (error || !data || data.length === 0) {
+      setStudentPhotosError(
+        error && isStudentPhotoSetupError(error.message)
+          ? t("admin.studentPhotos.setupNeeded")
+          : error?.message || t("admin.studentPhotos.setupNeeded"),
+      );
+      return;
+    }
+    setEditingStudentPhotoId(null);
+    setStudentPhotosSaved(t("admin.studentPhotos.nameUpdated", { name }));
+    await loadStudentPhotosOnly();
+  };
+
+  /** Show/hide one student's name or photo on the homepage
+   *  slider (owner, voice call 2026-12-11 ~15:40–15:41): one
+   *  click each, nothing deleted — a hidden photo keeps its
+   *  record here and one click brings it back. Same save
+   *  reliability: busy state, clear confirmation, plain-words
+   *  error (setup-needed before the SQL runs). */
+  const toggleStudentPhotoFlag = async (photo: StudentPhotoRecord, flag: "show_name" | "show_photo") => {
+    if (togglingStudentPhotoId) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const next = photo[flag] === false;
+    setStudentPhotosError("");
+    setStudentPhotosSaved("");
+    setTogglingStudentPhotoId(photo.id);
+    const { data, error } = await supabase
+      .from("student_photos")
+      .update({ [flag]: next })
+      .eq("id", photo.id)
+      .select("id");
+    setTogglingStudentPhotoId(null);
+    if (error || !data || data.length === 0) {
+      setStudentPhotosError(
+        error && isStudentPhotoSetupError(error.message)
+          ? t("admin.studentPhotos.setupNeeded")
+          : error?.message || t("admin.studentPhotos.setupNeeded"),
+      );
+      return;
+    }
+    setStudentPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, [flag]: next } : p)));
+    setStudentPhotosSaved(
+      t(
+        flag === "show_name"
+          ? next
+            ? "admin.studentPhotos.nameNowShowing"
+            : "admin.studentPhotos.nameNowHidden"
+          : next
+            ? "admin.studentPhotos.photoNowShowing"
+            : "admin.studentPhotos.photoNowHidden",
+        { name: photo.name },
+      ),
+    );
   };
 
   /** Recorded classes (owner, voice call 2026-12-10 ~12:55): the
@@ -3046,27 +3369,62 @@ export default function AdminDashboardPage() {
       else setCertificatesError(error.message);
       return;
     }
+    // Verify before reporting success (2026-12-10 bug — see
+    // uploadCertificate): owner-side sign first — if even that
+    // fails the file is unusable, roll the upload back; then the
+    // signed-out student check — the file is fine, but warn at
+    // once if a student cannot make a link for it.
+    const { data: ownerSigned, error: ownerSignError } = await supabase.storage
+      .from("id-cards")
+      .createSignedUrl(path, 300, { download: idCardFile.name });
+    if (ownerSignError || !ownerSigned?.signedUrl) {
+      await supabase.storage.from("id-cards").remove([path]);
+      await supabase.from("id_cards").delete().eq("registration_number", reg);
+      setCertificatesError(
+        t("admin.idCards.verifyMissing", {
+          reason: ownerSignError?.message || "no signed URL was returned",
+        }),
+      );
+      await loadIdCardsOnly();
+      return;
+    }
+    const studentCheck = await checkStudentDownload("id-cards", path);
     // Keep the registration number + mobile number, as in
     // uploadCertificate above.
     setIdCardFile(null);
     setIdCardFileName("");
-    setIdCardSaved(t("admin.idCards.uploaded", { reg }));
+    if (!studentCheck.ok) {
+      setCertificatesError(t("admin.idCards.studentCheckFailed", { reg, reason: studentCheck.reason }));
+    } else {
+      setIdCardSaved(t("admin.idCards.uploaded", { reg }));
+    }
     await loadIdCardsOnly();
   };
 
-  /** Delete an ID card (owner only) — row and file together. */
+  /** Delete an ID card (owner only) — row and file together.
+   *  Row FIRST, then the file (2026-12-10 hardening — see
+   *  deleteCertificate): a failed row delete must never leave a
+   *  row pointing at a missing file. */
   const deleteIdCard = async (card: IdCardRecord) => {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!window.confirm(t("admin.idCards.deleteConfirm", { reg: card.registration_number }))) return;
     setCertificatesError("");
     setDeletingIdCardId(card.id);
-    await supabase.storage.from("id-cards").remove([card.file_path]);
     const { error } = await supabase.from("id_cards").delete().eq("id", card.id);
     setDeletingIdCardId(null);
     if (error) {
       setCertificatesError(error.message);
       return;
+    }
+    const { error: removeError } = await supabase.storage.from("id-cards").remove([card.file_path]);
+    if (removeError) {
+      console.error("[cert-delete] stored file could not be removed", {
+        bucket: "id-cards",
+        path: card.file_path,
+        reason: removeError.message,
+      });
+      setCertificatesError(t("admin.idCards.deleteFileLeft"));
     }
     setIdCardSaved(t("admin.idCards.deleted"));
     await loadIdCardsOnly();
@@ -3139,30 +3497,142 @@ export default function AdminDashboardPage() {
       else setCertificatesError(error.message);
       return;
     }
+    // Verify before reporting success (2026-12-10 bug — see
+    // uploadCertificate): owner-side sign first — if even that
+    // fails the file is unusable, roll the upload back; then the
+    // signed-out student check — the file is fine, but warn at
+    // once if a student cannot make a link for it.
+    const { data: ownerSigned, error: ownerSignError } = await supabase.storage
+      .from("registration-cards")
+      .createSignedUrl(path, 300, { download: regCardFile.name });
+    if (ownerSignError || !ownerSigned?.signedUrl) {
+      await supabase.storage.from("registration-cards").remove([path]);
+      await supabase.from("registration_cards").delete().eq("registration_number", reg);
+      setCertificatesError(
+        t("admin.regCards.verifyMissing", {
+          reason: ownerSignError?.message || "no signed URL was returned",
+        }),
+      );
+      await loadRegCardsOnly();
+      return;
+    }
+    const studentCheck = await checkStudentDownload("registration-cards", path);
     // Keep the registration number + mobile number, as in
     // uploadCertificate above.
     setRegCardFile(null);
     setRegCardFileName("");
-    setRegCardSaved(t("admin.regCards.uploaded", { reg }));
+    if (!studentCheck.ok) {
+      setCertificatesError(t("admin.regCards.studentCheckFailed", { reg, reason: studentCheck.reason }));
+    } else {
+      setRegCardSaved(t("admin.regCards.uploaded", { reg }));
+    }
     await loadRegCardsOnly();
   };
 
-  /** Delete a student registration card (owner only) — row and file together. */
+  /** Delete a student registration card (owner only) — row and file together.
+   *  Row FIRST, then the file (2026-12-10 hardening — see
+   *  deleteCertificate): a failed row delete must never leave a
+   *  row pointing at a missing file. */
   const deleteRegistrationCard = async (card: RegistrationCardRecord) => {
     const supabase = getSupabase();
     if (!supabase) return;
     if (!window.confirm(t("admin.regCards.deleteConfirm", { reg: card.registration_number }))) return;
     setCertificatesError("");
     setDeletingRegCardId(card.id);
-    await supabase.storage.from("registration-cards").remove([card.file_path]);
     const { error } = await supabase.from("registration_cards").delete().eq("id", card.id);
     setDeletingRegCardId(null);
     if (error) {
       setCertificatesError(error.message);
       return;
     }
+    const { error: removeError } = await supabase.storage.from("registration-cards").remove([card.file_path]);
+    if (removeError) {
+      console.error("[cert-delete] stored file could not be removed", {
+        bucket: "registration-cards",
+        path: card.file_path,
+        reason: removeError.message,
+      });
+      setCertificatesError(t("admin.regCards.deleteFileLeft"));
+    }
     setRegCardSaved(t("admin.regCards.deleted"));
     await loadRegCardsOnly();
+  };
+
+  /** Correct the registration number + mobile number saved on one
+   *  certificate / ID card / registration card record (owner,
+   *  voice call 2026-12-11 ~15:37). Only those two columns change;
+   *  the file, upload and delete paths are untouched. The
+   *  registration number is trimmed + uppercased exactly like the
+   *  upload path; the mobile is stored trimmed exactly like the
+   *  upload path (the student lookup strips spaces/dashes on both
+   *  sides, so storing the trimmed value stays consistent). On
+   *  any error the old values stay saved and the row stays in
+   *  edit mode so the typing can be fixed — no silent failure. */
+  const startCardEdit = (
+    kind: "certificates" | "idCards" | "regCards",
+    record: { id: string; registration_number: string; mobile_number: string | null },
+  ) => {
+    setCertificatesError("");
+    setEditingCard({ kind, id: record.id });
+    setEditCardReg(record.registration_number);
+    setEditCardMobile(record.mobile_number ?? "");
+  };
+
+  const cancelCardEdit = () => {
+    setEditingCard(null);
+    setEditCardReg("");
+    setEditCardMobile("");
+  };
+
+  const saveCardEdit = async () => {
+    if (!editingCard || editCardBusy) return;
+    const reg = editCardReg.trim().toUpperCase();
+    if (!reg) {
+      setCertificatesError(t("admin.certs.regFirst"));
+      return;
+    }
+    const mobile = editCardMobile.trim();
+    if (!mobile) {
+      setCertificatesError(t("admin.certs.mobileFirst"));
+      return;
+    }
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const table =
+      editingCard.kind === "certificates"
+        ? "certificates"
+        : editingCard.kind === "idCards"
+          ? "id_cards"
+          : "registration_cards";
+    setCertificatesError("");
+    setEditCardBusy(true);
+    const { error } = await supabase
+      .from(table)
+      .update({ registration_number: reg, mobile_number: mobile })
+      .eq("id", editingCard.id);
+    setEditCardBusy(false);
+    if (error) {
+      // Stay in edit mode with the typed values so they can be
+      // corrected; the saved record still holds the old values.
+      setCertificatesError(
+        /duplicate|unique/i.test(error.message)
+          ? t("admin.certs.editDuplicate", { reg })
+          : error.message,
+      );
+      return;
+    }
+    const kind = editingCard.kind;
+    cancelCardEdit();
+    if (kind === "certificates") {
+      setCertSaved(t("admin.certs.recordUpdated", { reg }));
+      await loadCertificatesOnly();
+    } else if (kind === "idCards") {
+      setIdCardSaved(t("admin.certs.recordUpdated", { reg }));
+      await loadIdCardsOnly();
+    } else {
+      setRegCardSaved(t("admin.certs.recordUpdated", { reg }));
+      await loadRegCardsOnly();
+    }
   };
 
   const loadScriptsOnly = async () => {
@@ -5056,14 +5526,51 @@ export default function AdminDashboardPage() {
               <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {certificates.map((cert) => (
                   <div key={cert.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                    <div>
-                      <p className="font-semibold text-navy">{cert.registration_number}</p>
-                      {cert.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {cert.mobile_number}</p>}
-                      <p className="text-sm text-slate-600">{cert.file_name} · {t("admin.common.uploaded")} {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
-                    </div>
-                    <button type="button" disabled={deletingCertId === cert.id} onClick={() => deleteCertificate(cert)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingCertId === cert.id ? t("admin.common.deleting") : t("common.delete")}
-                    </button>
+                    {editingCard?.kind === "certificates" && editingCard.id === cert.id ? (
+                      <div className="w-full">
+                        <label className="block text-sm font-semibold text-navy">{t("admin.certs.regLabel")}</label>
+                        <input
+                          type="text"
+                          value={editCardReg}
+                          onChange={(e) => setEditCardReg(e.target.value)}
+                          placeholder={t("admin.certs.regPh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <label className="mt-3 block text-sm font-semibold text-navy">{t("admin.certs.mobileLabel")}</label>
+                        <input
+                          type="tel"
+                          value={editCardMobile}
+                          onChange={(e) => setEditCardMobile(e.target.value)}
+                          placeholder={t("admin.certs.mobilePh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <p className="mt-2 text-sm text-slate-600">{cert.file_name} · {t("admin.common.uploaded")} {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" disabled={editCardBusy} onClick={saveCardEdit} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                            {editCardBusy ? t("admin.common.saving") : t("common.save")}
+                          </button>
+                          <button type="button" disabled={editCardBusy} onClick={cancelCardEdit} className="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-bg disabled:opacity-50">
+                            {t("common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="font-semibold text-navy">{cert.registration_number}</p>
+                          {cert.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {cert.mobile_number}</p>}
+                          <p className="text-sm text-slate-600">{cert.file_name} · {t("admin.common.uploaded")} {new Date(cert.created_at).toLocaleDateString("en-GB")}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => startCardEdit("certificates", cert)} className="rounded-lg border border-navy px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                            {t("admin.certs.editBtn")}
+                          </button>
+                          <button type="button" disabled={deletingCertId === cert.id} onClick={() => deleteCertificate(cert)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                            {deletingCertId === cert.id ? t("admin.common.deleting") : t("common.delete")}
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -5076,14 +5583,51 @@ export default function AdminDashboardPage() {
               <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {idCards.map((card) => (
                   <div key={card.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                    <div>
-                      <p className="font-semibold text-navy">{card.registration_number}</p>
-                      {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
-                      <p className="text-sm text-slate-600">{card.file_name || "id-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
-                    </div>
-                    <button type="button" disabled={deletingIdCardId === card.id} onClick={() => deleteIdCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingIdCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
-                    </button>
+                    {editingCard?.kind === "idCards" && editingCard.id === card.id ? (
+                      <div className="w-full">
+                        <label className="block text-sm font-semibold text-navy">{t("admin.certs.regLabel")}</label>
+                        <input
+                          type="text"
+                          value={editCardReg}
+                          onChange={(e) => setEditCardReg(e.target.value)}
+                          placeholder={t("admin.certs.regPh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <label className="mt-3 block text-sm font-semibold text-navy">{t("admin.certs.mobileLabel")}</label>
+                        <input
+                          type="tel"
+                          value={editCardMobile}
+                          onChange={(e) => setEditCardMobile(e.target.value)}
+                          placeholder={t("admin.certs.mobilePh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <p className="mt-2 text-sm text-slate-600">{card.file_name || "id-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" disabled={editCardBusy} onClick={saveCardEdit} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                            {editCardBusy ? t("admin.common.saving") : t("common.save")}
+                          </button>
+                          <button type="button" disabled={editCardBusy} onClick={cancelCardEdit} className="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-bg disabled:opacity-50">
+                            {t("common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="font-semibold text-navy">{card.registration_number}</p>
+                          {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
+                          <p className="text-sm text-slate-600">{card.file_name || "id-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => startCardEdit("idCards", card)} className="rounded-lg border border-navy px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                            {t("admin.certs.editBtn")}
+                          </button>
+                          <button type="button" disabled={deletingIdCardId === card.id} onClick={() => deleteIdCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                            {deletingIdCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -5096,14 +5640,51 @@ export default function AdminDashboardPage() {
               <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
                 {regCards.map((card) => (
                   <div key={card.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-                    <div>
-                      <p className="font-semibold text-navy">{card.registration_number}</p>
-                      {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
-                      <p className="text-sm text-slate-600">{card.file_name || "registration-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
-                    </div>
-                    <button type="button" disabled={deletingRegCardId === card.id} onClick={() => deleteRegistrationCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingRegCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
-                    </button>
+                    {editingCard?.kind === "regCards" && editingCard.id === card.id ? (
+                      <div className="w-full">
+                        <label className="block text-sm font-semibold text-navy">{t("admin.certs.regLabel")}</label>
+                        <input
+                          type="text"
+                          value={editCardReg}
+                          onChange={(e) => setEditCardReg(e.target.value)}
+                          placeholder={t("admin.certs.regPh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <label className="mt-3 block text-sm font-semibold text-navy">{t("admin.certs.mobileLabel")}</label>
+                        <input
+                          type="tel"
+                          value={editCardMobile}
+                          onChange={(e) => setEditCardMobile(e.target.value)}
+                          placeholder={t("admin.certs.mobilePh")}
+                          className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                        />
+                        <p className="mt-2 text-sm text-slate-600">{card.file_name || "registration-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" disabled={editCardBusy} onClick={saveCardEdit} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                            {editCardBusy ? t("admin.common.saving") : t("common.save")}
+                          </button>
+                          <button type="button" disabled={editCardBusy} onClick={cancelCardEdit} className="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-bg disabled:opacity-50">
+                            {t("common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div>
+                          <p className="font-semibold text-navy">{card.registration_number}</p>
+                          {card.mobile_number && <p className="text-sm text-slate-600">{t("admin.certs.mobileShort")}: {card.mobile_number}</p>}
+                          <p className="text-sm text-slate-600">{card.file_name || "registration-card.pdf"} · {t("admin.common.uploaded")} {new Date(card.created_at).toLocaleDateString("en-GB")}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" onClick={() => startCardEdit("regCards", card)} className="rounded-lg border border-navy px-4 py-2 text-sm font-semibold text-navy hover:bg-bg">
+                            {t("admin.certs.editBtn")}
+                          </button>
+                          <button type="button" disabled={deletingRegCardId === card.id} onClick={() => deleteRegistrationCard(card)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                            {deletingRegCardId === card.id ? t("admin.common.deleting") : t("common.delete")}
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
@@ -5228,18 +5809,142 @@ export default function AdminDashboardPage() {
                 {studentPhotos.map((photo) => (
                   <div key={photo.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                     <div className="flex items-center gap-3">
-                      <img src={photo.image_data} alt={photo.name} className="aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover" />
-                      <div>
-                        <p className="font-semibold text-navy">{photo.name}</p>
-                      </div>
+                      <img src={photo.image_data} alt={photo.name} className={`aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover ${photo.show_photo === false ? "opacity-40" : ""}`} />
+                      {editingStudentPhotoId === photo.id ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={editStudentPhotoName}
+                            onChange={(e) => setEditStudentPhotoName(e.target.value)}
+                            placeholder={t("admin.studentPhotos.namePh")}
+                            className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-3 text-base text-slate-700"
+                          />
+                          <button type="button" disabled={savingStudentPhotoName} onClick={() => saveStudentPhotoName(photo)} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                            {savingStudentPhotoName ? t("admin.common.saving") : t("common.save")}
+                          </button>
+                          <button type="button" disabled={savingStudentPhotoName} onClick={() => setEditingStudentPhotoId(null)} className="rounded-lg border border-slate-300 px-5 py-3 text-base font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                            {t("common.cancel")}
+                          </button>
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="font-semibold text-navy">{photo.name}</p>
+                        </div>
+                      )}
                     </div>
-                    <button type="button" disabled={deletingStudentPhotoId === photo.id} onClick={() => deleteStudentPhoto(photo)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                      {deletingStudentPhotoId === photo.id ? t("admin.common.deleting") : t("common.delete")}
-                    </button>
+                    {editingStudentPhotoId !== photo.id && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Show/hide photo + name (owner, 2026-12-11
+                            ~15:40–15:41): two one-click toggles,
+                            big and bold, state always visible.
+                            Hiding deletes nothing. */}
+                        <button
+                          type="button"
+                          aria-pressed={photo.show_photo !== false}
+                          disabled={togglingStudentPhotoId !== null}
+                          onClick={() => toggleStudentPhotoFlag(photo, "show_photo")}
+                          className={`rounded-lg px-5 py-3 text-base font-bold disabled:opacity-50 ${photo.show_photo === false ? "border-2 border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200" : "bg-green-600 text-white hover:bg-green-700"}`}
+                        >
+                          {photo.show_photo === false ? t("admin.studentPhotos.photoHidden") : t("admin.studentPhotos.photoShowing")}
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={photo.show_name !== false}
+                          disabled={togglingStudentPhotoId !== null}
+                          onClick={() => toggleStudentPhotoFlag(photo, "show_name")}
+                          className={`rounded-lg px-5 py-3 text-base font-bold disabled:opacity-50 ${photo.show_name === false ? "border-2 border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200" : "bg-green-600 text-white hover:bg-green-700"}`}
+                        >
+                          {photo.show_name === false ? t("admin.studentPhotos.nameHidden") : t("admin.studentPhotos.nameShowing")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingStudentPhotoId(photo.id);
+                            setEditStudentPhotoName(photo.name);
+                            setStudentPhotosError("");
+                          }}
+                          className="rounded-lg border border-navy px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50"
+                        >
+                          {t("admin.certs.editBtn")}
+                        </button>
+                        <button type="button" disabled={deletingStudentPhotoId === photo.id} onClick={() => deleteStudentPhoto(photo)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                          {deletingStudentPhotoId === photo.id ? t("admin.common.deleting") : t("common.delete")}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             )}
+          </>)}
+
+          {activeTab === "homepageVideo" && (<>
+            {/* Homepage video (owner, voice call 2026-12-11
+                ~15:46): the owner removes the homepage
+                logo-animation video and uploads a new one here
+                whenever he wishes. Removing brings the bundled
+                default back — the default file is never deleted.
+                One click on the sidebar item opens this section,
+                clicking it again closes it, like every section. */}
+            <p className="text-sm text-slate-600">{t("admin.homepageVideo.intro")}</p>
+            {homepageVideoError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{homepageVideoError}</p>
+            )}
+            {homepageVideoSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{homepageVideoSaved}</p>
+            )}
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-lg font-bold text-navy">{t("admin.homepageVideo.title")}</h3>
+              <p className="mt-2 text-base font-bold text-navy">
+                {homepageVideoPath
+                  ? t("admin.homepageVideo.currentCustom")
+                  : t("admin.homepageVideo.currentDefault")}
+              </p>
+              <video
+                key={homepageVideoUrl || HOMEPAGE_VIDEO_DEFAULT_SRC}
+                src={homepageVideoUrl || HOMEPAGE_VIDEO_DEFAULT_SRC}
+                controls
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                className="mt-3 h-auto w-full max-w-2xl rounded-xl border border-slate-200"
+              />
+              {homepageVideoSetupMissing && (
+                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.homepageVideo.setupNeeded")}
+                </p>
+              )}
+              <label className="mt-5 block text-sm font-semibold text-navy">{t("admin.homepageVideo.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.homepageVideo.chooseFile")}<input
+                    type="file"
+                    accept="video/mp4,video/webm"
+                    className="hidden"
+                    onChange={(e) => {
+                      pickHomepageVideoFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {homepageVideoFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {homepageVideoFileName}</span>}
+              </div>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button type="button" onClick={uploadHomepageVideoFile} disabled={homepageVideoBusy} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                  {homepageVideoBusy
+                    ? t("admin.common.uploading")
+                    : homepageVideoPath
+                      ? t("admin.homepageVideo.replaceBtn")
+                      : t("admin.homepageVideo.uploadBtn")}
+                </button>
+                {homepageVideoPath && (
+                  <button type="button" onClick={removeHomepageVideoFile} disabled={homepageVideoBusy} className="rounded-lg border border-red-300 px-6 py-3 text-base font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                    {t("admin.homepageVideo.removeBtn")}
+                  </button>
+                )}
+              </div>
+            </div>
           </>)}
 
           {activeTab === "contributors" && (<>
