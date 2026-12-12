@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
-import { BLOG_POSTS, getBlogPost, type ArticleBlock } from "@/lib/blog";
+import { BLOG_POSTS, getBlogPost, getRelatedPosts, type ArticleBlock, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
@@ -43,25 +43,40 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const post = getBlogPost(params.slug);
   if (!post) return { title: "Guide not found", robots: { index: false, follow: false } };
   // Owner-supplied SEO title (2026-12-10) is the meta title; the on-page H1 stays the article title.
+  // SEO batch 2026-12-12: every post now carries a keyword-led seoTitle
+  // and a concise seoDescription; the featured image (when it is a real
+  // URL, not an inline data image) becomes the social-share image.
   const metaTitle = post.seoTitle ?? post.title;
+  const metaDescription = post.seoDescription ?? post.description;
+  const featured = (await getFeaturedImage(post.slug)) ?? post.image ?? null;
+  const shareImage =
+    featured && (featured.src.startsWith("http") || featured.src.startsWith("/"))
+      ? { url: featured.src, alt: featured.alt || post.title }
+      : { url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" };
   return {
     title: metaTitle,
-    description: post.description,
+    description: metaDescription,
     keywords: post.tags,
     alternates: { canonical: `/blog/${post.slug}` },
+    robots: { index: true, follow: true },
     openGraph: {
       title: `${metaTitle} | Team IT Creator Studio`,
-      description: post.description,
+      description: metaDescription,
       url: `${SITE_URL}/blog/${post.slug}`,
       type: "article",
       siteName: "Team IT Creator Studio",
-      images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }],
+      publishedTime: post.date,
+      modifiedTime: post.updated ?? post.date,
+      authors: ["Team IT Center"],
+      section: post.category,
+      tags: post.tags,
+      images: [shareImage],
     },
     twitter: {
       card: "summary_large_image",
       title: `${metaTitle} | Team IT Creator Studio`,
-      description: post.description,
-      images: ["/og-image.jpg"],
+      description: metaDescription,
+      images: [shareImage.url],
     },
   };
 }
@@ -221,6 +236,37 @@ function inArticleAdAfterIndexes(body: ArticleBlock[]): Set<number> {
 }
 
 /**
+ * Internal-link targets for one guide (SEO batch 2026-12-12): the
+ * tools and admission pages the guide genuinely leads to, matched
+ * from the post's own category, title and tags. Tool links come
+ * first, then the training/admission pages for Bangladesh readers;
+ * capped at four so the block stays a helpful signpost, not a
+ * link farm.
+ */
+function exploreLinksFor(post: BlogPost): { href: string; labelKey: string }[] {
+  const haystack = `${post.category} ${post.title} ${post.tags.join(" ")}`.toLowerCase();
+  const links: { href: string; labelKey: string }[] = [];
+  const add = (href: string, labelKey: string) => {
+    if (!links.some((l) => l.href === href)) links.push({ href, labelKey });
+  };
+  if (/bangladesh|digital skills|training|freelanc/.test(haystack)) {
+    add("/admission", "blog.linkAdmission");
+    add("/offline-admission", "blog.linkOffline");
+    add("/paid-classes", "blog.linkPaidClasses");
+  }
+  if (/metadata|keyword|csv|title|embedding|tag/.test(haystack)) add("/metadata-generator", "blog.linkMetadata");
+  if (/upscal/.test(haystack)) add("/image-upscaler", "blog.linkUpscaler");
+  if (/video|motion|animat/.test(haystack)) add("/video-studio", "blog.linkVideo");
+  if (/script|illustrator|eps|vector/.test(haystack)) add("/vector-scripts", "blog.linkScripts");
+  if (/prompt/.test(haystack)) add("/prompt-engineering", "blog.linkPrompt");
+  if (/calendar|seasonal|event/.test(haystack)) add("/event-calendar", "blog.linkCalendar");
+  if (/rejection|trademark|ip risk|compliance|generative ai guidelines/.test(haystack)) add("/ip-risk-checker", "blog.linkIpRisk");
+  add("/creator-studio", "blog.linkStudio");
+  add("/admission", "blog.linkAdmission");
+  return links.slice(0, 4);
+}
+
+/**
  * Single guide view. The full article text comes from the owner, transcribed
  * exactly from the reference page he supplied — it is never invented here.
  * Posts without a body yet show the supplied description and a "coming soon"
@@ -240,43 +286,104 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   // Exactly one rectangle per article either way.
   const inArticleAdOrder = [...inArticleAds].sort((a, b) => a - b);
   const rectangleAfterIndex = inArticleAdOrder.length >= 2 ? inArticleAdOrder[1] : null;
-  // BlogPosting structured data (SEO 2026-12-09): the post's own
-  // title, description and date — nothing new is claimed.
+  // BlogPosting structured data (SEO 2026-12-09; completed 2026-12-12
+  // with dateModified, image, section, language and the Blog parent):
+  // the post's own title, description and dates — nothing new is claimed.
+  const shareImageUrl =
+    featured && (featured.src.startsWith("http") || featured.src.startsWith("/"))
+      ? featured.src.startsWith("http")
+        ? featured.src
+        : `${SITE_URL}${featured.src}`
+      : `${SITE_URL}/og-image.jpg`;
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: post.description,
+    description: post.seoDescription ?? post.description,
     // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): the post's own tags as
     // the schema.org keywords field — for the Bangladesh article these are
     // exactly his 10 supplied SEO tags. Meta only, per post.
     keywords: post.tags.join(", "),
     datePublished: post.date,
-    author: { "@type": "Organization", name: "Team IT Creator Studio", url: `${SITE_URL}/creator-studio` },
+    dateModified: post.updated ?? post.date,
+    inLanguage: "en",
+    articleSection: post.category,
+    image: shareImageUrl,
+    author: { "@type": "Organization", name: "Team IT Center", url: SITE_URL },
     publisher: {
       "@type": "Organization",
-      name: "Team IT Creator Studio",
-      url: `${SITE_URL}/creator-studio`,
+      name: "Team IT Center",
+      url: SITE_URL,
       logo: { "@type": "ImageObject", url: `${SITE_URL}/team-it-centre-logo.jpg` },
     },
+    isPartOf: { "@type": "Blog", name: "Creator Blog", url: `${SITE_URL}/blog` },
     mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE_URL}/blog/${post.slug}` },
   };
+  // Breadcrumb structured data (SEO batch 2026-12-12) — matches the
+  // visible breadcrumb trail rendered above the article.
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Creator Blog", item: `${SITE_URL}/blog` },
+      { "@type": "ListItem", position: 3, name: post.title, item: `${SITE_URL}/blog/${post.slug}` },
+    ],
+  };
+  // FAQ structured data (SEO batch 2026-12-12): only when the article
+  // itself carries an FAQ block — the questions/answers are the post's own.
+  const faqBlock = post.body?.find((b) => b.type === "faq");
+  const faqJsonLd =
+    faqBlock && faqBlock.type === "faq"
+      ? {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: faqBlock.items.map((item) => ({
+            "@type": "Question",
+            name: item.q,
+            acceptedAnswer: { "@type": "Answer", text: item.a },
+          })),
+        }
+      : null;
+  // Internal links (SEO batch 2026-12-12): related guides by shared
+  // tags/category, plus the tools and admission pages this guide
+  // genuinely leads to — matched from the post's own category/tags.
+  const relatedPosts = getRelatedPosts(post, 3);
+  const exploreLinks = exploreLinksFor(post);
   return (
     <div className="bg-bg text-slate">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      {faqJsonLd ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      ) : null}
       <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <Link href="/blog" className="inline-block rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-cyan hover:text-cyan">
-            <T k="blog.back" />
-          </Link>
-        </div>
+        <nav aria-label="Breadcrumb" className="rounded-xl border border-slate-200 bg-white px-4 py-3">
+          <ol className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-600">
+            <li>
+              <Link href="/" className="hover:text-cyan">
+                <T k="blog.breadcrumbHome" />
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li>
+              <Link href="/blog" className="hover:text-cyan">
+                <T k="blog.eyebrow" />
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li aria-current="page" className="text-navy">
+              {post.title}
+            </li>
+          </ol>
+        </nav>
 
         <p className="mt-8">
           <span className="rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-cyan">{post.category}</span>
         </p>
         <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>
         <p className="mt-3 text-xs text-slate-500">
-          {post.date}
+          <time dateTime={post.date}>{post.date}</time>
           {post.readTime ? (
             <>
               {" • "}
@@ -293,7 +400,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         {featured ? (
           // Featured image (admin-uploaded, or the post's own image).
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={featured.src} alt={featured.alt} className="mt-8 w-full rounded-xl border border-slate-200" />
+          <img src={featured.src} alt={featured.alt || post.title} className="mt-8 w-full rounded-xl border border-slate-200" />
         ) : null}
 
         {post.body ? (
@@ -341,6 +448,48 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             </span>
           ))}
         </div>
+
+        {/* Internal links (SEO batch 2026-12-12): related guides and
+            the tools/training this guide leads to — helps readers
+            keep going and spreads crawl paths across the site. */}
+        {relatedPosts.length > 0 ? (
+          <section className="mt-12">
+            <h2 className="text-xl font-bold text-navy">
+              <T k="blog.related" />
+            </h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {relatedPosts.map((related) => (
+                <article key={related.slug} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{related.category}</p>
+                  <h3 className="mt-2 text-sm font-bold leading-snug text-navy">
+                    <Link href={`/blog/${related.slug}`} className="hover:text-cyan">
+                      {related.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{related.seoDescription ?? related.description}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="mt-10 rounded-xl border border-cyan/30 bg-white p-5">
+          <h2 className="text-xl font-bold text-navy">
+            <T k="blog.exploreTitle" />
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            <T k="blog.exploreDesc" />
+          </p>
+          <ul className="mt-4 space-y-2">
+            {exploreLinks.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="text-sm font-medium text-cyan hover:underline">
+                  <T k={link.labelKey} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );
