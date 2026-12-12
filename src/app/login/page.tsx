@@ -12,6 +12,7 @@ import { OWNER_EMAIL } from "@/lib/site";
 import { writeSessionCookie } from "@/lib/sessionCookie";
 import { getPricingEnabled } from "@/lib/pricingToggle";
 import { PricingOnly } from "@/components/PricingGate";
+import { StudioOnly } from "@/components/StudioGate";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -164,19 +165,23 @@ export default function LoginPage() {
           <p className="mt-3 text-center text-sm text-slate-600">
             <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">{t("auth.forgotPassword")}</Link>
           </p>
+          <StudioOnly>
           <PricingOnly>
             <p className="mt-4 text-center text-sm text-slate-600">
               {t("auth.noPlanYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link> {t("auth.orSignup")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.signupFree")}</Link> {t("auth.freePlanSuffix")}
             </p>
           </PricingOnly>
+          </StudioOnly>
           <p className="mt-2 text-center text-sm text-slate-600">
             {t("auth.noAccountYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.createAccount")}</Link>
           </p>
           <GoogleSignIn next={next} showOneTap />
         </form>
+        <StudioOnly>
         <p className="mt-4 text-center text-sm text-slate-500">
           {t("auth.toolsNeedLogin")} <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> {t("auth.and")} <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.
         </p>
+        </StudioOnly>
       </div>
     </section>
   );
