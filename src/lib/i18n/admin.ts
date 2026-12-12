@@ -614,18 +614,20 @@ export const admin: Dict = {
 
   // ---- Plan tab ----
   // Pricing system toggle (owner, 2026-12-12): OFF = Studio tools
-  // free with ads, pricing hidden; ON = today's plan system back.
+  // free with ads, pricing hidden; ON = today's plan system back
+  // AND all ads stop (owner, 2026-12-12 ~16:16: one switch —
+  // ads run only while the tools are free).
   "admin.pricingToggle.title": { en: "Pricing system", bn: "প্রাইসিং সিস্টেম" },
   "admin.pricingToggle.desc": {
-    en: "OFF: Creator Studio tools are free for every signed-in user (no plan, no daily limits), pricing/payment/referral pages are hidden, and Adsterra ads run in the Studio panels. ON: the plan system works exactly as before. Admissions, paid classes and certificates are not affected either way. Nothing is deleted — switching ON brings everything back.",
-    bn: "বন্ধ: ক্রিয়েটর স্টুডিওর টুলগুলো সাইন-ইন করা সবার জন্য ফ্রি (কোনো প্ল্যান নেই, দৈনিক সীমা নেই), প্রাইসিং/পেমেন্ট/রেফারাল পৃষ্ঠা লুকানো থাকবে, আর স্টুডিও প্যানেলে Adsterra বিজ্ঞাপন চলবে। চালু: প্ল্যান সিস্টেম আগের মতোই কাজ করবে। ভর্তি, পেইড ক্লাস আর সার্টিফিকেটে কোনো অবস্থাতেই প্রভাব পড়বে না। কিছুই মোছা হয় না — চালু করলেই সব ফিরে আসবে।",
+    en: "OFF: Creator Studio tools are free for everyone, no sign-in needed (no plan, no daily limits), pricing/payment/referral pages are hidden, and Adsterra ads run in the Studio and on the Creator Blog. ON: everything becomes paid — the plan system works exactly as before and all ads stop (no entry ads on the tools, no blog ads, no ad page for stock-market links). Admissions, paid classes and certificates are not affected either way. Nothing is deleted — switching back brings the free-with-ads model back.",
+    bn: "বন্ধ: ক্রিয়েটর স্টুডিওর টুলগুলো সবার জন্য ফ্রি, সাইন-ইন লাগবে না (কোনো প্ল্যান নেই, দৈনিক সীমা নেই), প্রাইসিং/পেমেন্ট/রেফারাল পৃষ্ঠা লুকানো থাকবে, আর স্টুডিও ও ক্রিয়েটর ব্লগে Adsterra বিজ্ঞাপন চলবে। চালু: সবকিছু পেইড হয়ে যাবে — প্ল্যান সিস্টেম আগের মতোই কাজ করবে আর সব বিজ্ঞাপন বন্ধ হয়ে যাবে (টুলে ঢোকার বিজ্ঞাপন নেই, ব্লগে বিজ্ঞাপন নেই, স্টক-মার্কেট লিংকের বিজ্ঞাপন পৃষ্ঠা নেই)। ভর্তি, পেইড ক্লাস আর সার্টিফিকেটে কোনো অবস্থাতেই প্রভাব পড়বে না। কিছুই মোছা হয় না — আবার বন্ধ করলেই ফ্রি ও বিজ্ঞাপনের ব্যবস্থা ফিরে আসবে।",
   },
-  "admin.pricingToggle.on": { en: "ON — plans and payments are live", bn: "চালু — প্ল্যান ও পেমেন্ট লাইভ আছে" },
+  "admin.pricingToggle.on": { en: "ON — everything is paid, ads are off", bn: "চালু — সবকিছু পেইড, বিজ্ঞাপন বন্ধ" },
   "admin.pricingToggle.off": { en: "OFF — Studio tools are free, ads are running", bn: "বন্ধ — স্টুডিও টুল ফ্রি, বিজ্ঞাপন চলছে" },
   "admin.pricingToggle.turnOn": { en: "Turn pricing ON", bn: "প্রাইসিং চালু করুন" },
   "admin.pricingToggle.turnOff": { en: "Turn pricing OFF", bn: "প্রাইসিং বন্ধ করুন" },
-  "admin.pricingToggle.savedOn": { en: "Pricing system is ON — plans, payments and referrals are back exactly as before.", bn: "প্রাইসিং সিস্টেম চালু হয়েছে — প্ল্যান, পেমেন্ট আর রেফারাল আগের মতোই ফিরে এসেছে।" },
-  "admin.pricingToggle.savedOff": { en: "Pricing system is OFF — Studio tools are free for signed-in users and ads carry the revenue.", bn: "প্রাইসিং সিস্টেম বন্ধ হয়েছে — সাইন-ইন করা ব্যবহারকারীদের জন্য স্টুডিও টুল ফ্রি, আয় আসবে বিজ্ঞাপন থেকে।" },
+  "admin.pricingToggle.savedOn": { en: "Pricing system is ON — everything is paid again (plans, payments and referrals back exactly as before) and all ads have stopped.", bn: "প্রাইসিং সিস্টেম চালু হয়েছে — সবকিছু আবার পেইড (প্ল্যান, পেমেন্ট আর রেফারাল আগের মতোই ফিরে এসেছে) আর সব বিজ্ঞাপন বন্ধ হয়ে গেছে।" },
+  "admin.pricingToggle.savedOff": { en: "Pricing system is OFF — Studio tools are free for everyone and ads are showing again to carry the revenue.", bn: "প্রাইসিং সিস্টেম বন্ধ হয়েছে — সবার জন্য স্টুডিও টুল ফ্রি, আর আয়ের জন্য বিজ্ঞাপন আবার দেখাচ্ছে।" },
   "admin.pricingToggle.setupNeeded": {
     en: "Setup needed: this switch cannot save yet — run supabase-pricing-toggle.sql in the Supabase dashboard (SQL Editor) once, then it will work. Until then the site stays in the OFF state (tools free, pricing hidden).",
     bn: "সেটআপ দরকার: এই সুইচটি এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-pricing-toggle.sql চালান, তারপর এটি কাজ করবে। ততক্ষণ সাইট বন্ধ অবস্থাতেই থাকবে (টুল ফ্রি, প্রাইসিং লুকানো)।",
