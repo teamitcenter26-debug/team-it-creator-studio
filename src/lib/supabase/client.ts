@@ -276,6 +276,10 @@ export type NoticeRecord = {
 export type StudentPhotoRecord = {
   id: string;
   image_data: string;
+  /** Storage path in the student-photos bucket (speed fix,
+   *  2026-12-12). Null/absent = not migrated yet; readers fall
+   *  back to image_data. */
+  image_path?: string | null;
   name: string;
   batch: string;
   created_at: string;
@@ -300,6 +304,9 @@ export type StudentPhotoRecord = {
 export type StudentBannerPhotoRecord = {
   id: string;
   image_data: string;
+  /** Storage path in the student-photos bucket (speed fix,
+   *  2026-12-12). Null/absent = not migrated yet. */
+  image_path?: string | null;
   created_at: string;
 };
 
