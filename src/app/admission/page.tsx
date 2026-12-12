@@ -63,7 +63,7 @@ export default function AdmissionPage() {
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
           <div className="rounded-2xl bg-white p-2 shadow-xl">
             <Image
-              src="/team-it-centre-logo.jpg"
+              src="/team-it-centre-logo.webp"
               alt="Team IT Center"
               width={96}
               height={96}
