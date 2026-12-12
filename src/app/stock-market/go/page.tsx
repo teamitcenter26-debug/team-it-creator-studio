@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import StockMarketGoClient from "./StockMarketGoClient";
+import { StudioGate } from "@/components/StudioGate";
 
 /**
  * All Stock Market interstitial (owner, 2026-12-12): our own page
@@ -15,8 +16,10 @@ export const metadata: Metadata = {
 
 export default function StockMarketGoPage() {
   return (
+    <StudioGate>
     <Suspense fallback={null}>
       <StockMarketGoClient />
     </Suspense>
+    </StudioGate>
   );
 }
