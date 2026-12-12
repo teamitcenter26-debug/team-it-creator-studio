@@ -7,7 +7,7 @@ import PaidClassList from "@/components/PaidClassList";
 import StudentGroupBanner from "@/components/StudentGroupBanner";
 import StudentPhotoSlider from "@/components/StudentPhotoSlider";
 import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
-import { getHomepageVideo, HOMEPAGE_VIDEO_DEFAULT_SRC } from "@/lib/homepageVideo";
+import { getHomepageVideo, getHomepageVideoEnabled, HOMEPAGE_VIDEO_DEFAULT_SRC } from "@/lib/homepageVideo";
 import {
   getAdmissionBanner,
   ADMISSION_BANNER_DEFAULT_SRC,
@@ -219,15 +219,24 @@ async function getStudentBannerSrc(): Promise<string | null> {
  *  The custom video's URL comes from app_config
  *  (src/lib/homepageVideo.ts); with none set (or before the
  *  one-time setup SQL runs) the bundled logo-animation video
- *  plays exactly as before, and the page never errors. */
-async function getHomepageVideoSrc(): Promise<string> {
+ *  plays exactly as before, and the page never errors.
+ *  Show/hide switch (owner, voice call 2026-12-12 ~14:04): the
+ *  owner can also hide the video entirely from the Admin panel
+ *  and show it again — read server-side here so a hidden video
+ *  never renders (no poster, no download, no flash). Default
+ *  SHOW; this page is ISR 60, so a flip appears within about a
+ *  minute. */
+async function getHomepageVideoBanner(): Promise<{ src: string; enabled: boolean }> {
   try {
     const supabase = getSupabase();
-    if (!supabase) return HOMEPAGE_VIDEO_DEFAULT_SRC;
-    const video = await getHomepageVideo(supabase);
-    return video.url || HOMEPAGE_VIDEO_DEFAULT_SRC;
+    if (!supabase) return { src: HOMEPAGE_VIDEO_DEFAULT_SRC, enabled: true };
+    const [video, enabled] = await Promise.all([
+      getHomepageVideo(supabase),
+      getHomepageVideoEnabled(supabase),
+    ]);
+    return { src: video.url || HOMEPAGE_VIDEO_DEFAULT_SRC, enabled };
   } catch {
-    return HOMEPAGE_VIDEO_DEFAULT_SRC;
+    return { src: HOMEPAGE_VIDEO_DEFAULT_SRC, enabled: true };
   }
 }
 
@@ -391,13 +400,13 @@ export default async function HomePage() {
   // Speed fix (2026-12-12): all homepage data in parallel — the
   // seven queries used to run one after another, stacking
   // cross-region round trips into the first paint.
-  const [counts, photos, slideshowPhotos, bannerOverride, homepageVideoSrc, admissionBanner, notices, paidClasses] =
+  const [counts, photos, slideshowPhotos, bannerOverride, homepageVideo, admissionBanner, notices, paidClasses] =
     await Promise.all([
       getStudentCounts(),
       getStudentPhotos(),
       getBannerPhotos(),
       getStudentBannerSrc(),
-      getHomepageVideoSrc(),
+      getHomepageVideoBanner(),
       getAdmissionBannerSettings(),
       getNotices(),
       getPaidClasses(),
@@ -735,14 +744,21 @@ export default async function HomePage() {
           no slideshow photo exists yet, or the default supplied
           group photo; the heading + carousel show only once the
           owner uploads the first student photo. */}
+      {/* The whole section renders only when it has something
+          to show: the video (unless the owner hid it with the
+          Admin show/hide switch, 2026-12-12 ~14:04) and/or the
+          student photos — a hidden video leaves no empty gap. */}
+      {(homepageVideo.enabled || photos.length > 0) && (
       <section className="home-stage bg-bg">
         <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
-          <div className="home-step home-step-1">
-            <StudentGroupBanner photos={bannerSrcs} videoSrc={homepageVideoSrc} />
-          </div>
+          {homepageVideo.enabled && (
+            <div className="home-step home-step-1">
+              <StudentGroupBanner photos={bannerSrcs} videoSrc={homepageVideo.src} />
+            </div>
+          )}
           {photos.length > 0 && (
             <>
-              <h2 id="offline-students-title" className="home-step home-step-2 mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
+              <h2 id="offline-students-title" className={`home-step home-step-2 ${homepageVideo.enabled ? "mt-10 " : ""}text-center text-2xl font-bold text-navy sm:text-3xl`}><T k="home.studentsOfflineTitle" /></h2>
               <div className="home-step home-step-3 mt-8">
                 <StudentPhotoSlider photos={photos} />
               </div>
@@ -750,6 +766,7 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+      )}
 
       {/* Paid Classes (owner, 2026-12-06) — video classes from
           Team IT Center. Every class stays locked until the owner
