@@ -38,7 +38,7 @@ export const HOMEPAGE_VIDEO_CONFIG = "homepage_video_path";
 /** Public Storage bucket for the owner-uploaded homepage video. */
 export const HOMEPAGE_VIDEO_BUCKET = "homepage-video";
 /** Bundled default video — plays whenever no custom video is set. */
-export const HOMEPAGE_VIDEO_DEFAULT_SRC = "/team-it-center-logo-animation.mp4";
+export const HOMEPAGE_VIDEO_DEFAULT_SRC = "/team-it-center-logo-animation-720p.mp4";
 /** Upload guard — the free Supabase Storage plan allows 50 MB
  *  per file (same limit as the paid-class video uploads). */
 export const HOMEPAGE_VIDEO_MAX_MB = 50;
