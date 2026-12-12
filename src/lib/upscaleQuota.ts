@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 import { getAppConfigInt, todayDhaka } from "@/lib/dailyLimit";
 
 /**
@@ -187,13 +188,15 @@ export function useUpscaleDailyQuota(): UpscaleDailyQuota {
   const [planKnown, setPlanKnown] = useState(false);
   const [limit, setLimit] = useState<number>(DEFAULT_UPSCALE_DAILY_LIMIT);
   const [used, setUsed] = useState<number | null>(null);
+  const [pricingEnabled, setPricingEnabled] = useState<boolean | null>(null);
   const userIdRef = useRef<string | null>(null);
   const isFreeRef = useRef(false);
   const limitRef = useRef<number>(DEFAULT_UPSCALE_DAILY_LIMIT);
   const usedRef = useRef<number | null>(null);
   usedRef.current = used;
 
-  const isFree = plan === "Free" && !isOwner;
+  // Pricing OFF (owner, 2026-12-12): no caps for anyone.
+  const isFree = pricingEnabled === true && plan === "Free" && !isOwner;
   isFreeRef.current = isFree;
   limitRef.current = limit;
 
@@ -204,6 +207,9 @@ export function useUpscaleDailyQuota(): UpscaleDailyQuota {
       return;
     }
     let cancelled = false;
+    void getPricingEnabled(supabase).then((v) => {
+      if (!cancelled) setPricingEnabled(v);
+    });
     (async () => {
       const { data } = await supabase.auth.getSession();
       const sessionUser = data.session?.user ?? null;

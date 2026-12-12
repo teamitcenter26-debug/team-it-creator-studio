@@ -15,6 +15,7 @@
  */
 
 import { getSupabase } from "./supabase/client";
+import { getPricingEnabled } from "./pricingToggle";
 
 export const KEY_STORAGE = "itcs_gemini_api_key"; // legacy single-key storage (migrated on load)
 export const KEYS_STORAGE = "itcs_gemini_api_keys"; // key pool: JSON { keys: [{id, key}], activeId }
@@ -769,6 +770,17 @@ export async function callGeminiFallback(
     throw new GeminiFallbackError(
       "unreachable",
       "The site's paid key could not be reached right now — your own key's daily quota is used up. Try again later.",
+    );
+  }
+  // Pricing OFF (owner, 2026-12-12): the owner's paid key must not
+  // serve anyone while tools are free+ads — own keys only. Refused
+  // here before the Edge Function is ever invoked. (The function
+  // itself still enforces the paid plan server-side; teaching it
+  // the toggle needs a function redeploy — see the batch report.)
+  if (!(await getPricingEnabled(supabase))) {
+    throw new GeminiFallbackError(
+      "plan_not_active",
+      "Your own key's daily quota is used up. Add another of your own keys in API Key Settings, or try again tomorrow.",
     );
   }
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError");

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * Phase 5 — Free-plan daily metadata limit + shared helpers.
@@ -203,8 +204,11 @@ export type DailyQuota = {
   /** Session user id, or null when signed out / Supabase unconfigured. */
   userId: string | null;
   plan: string | null;
-  /** True only when the profile plan is exactly 'Free'. */
+  /** True only when pricing is ON and the profile plan is exactly 'Free'.
+   *  Pricing OFF (owner, 2026-12-12) = no cap for anyone. */
   isFree: boolean;
+  /** Pricing system toggle: null until read, false = free+ads model. */
+  pricingEnabled: boolean | null;
   /** True once the plan read has settled (even if it failed). */
   planKnown: boolean;
   /** Free daily limit from app_config (default 50). */
@@ -236,13 +240,14 @@ export function useDailyQuota(): DailyQuota {
   const [planKnown, setPlanKnown] = useState(false);
   const [limit, setLimit] = useState<number>(DEFAULT_DAILY_METADATA_LIMIT);
   const [used, setUsed] = useState<number | null>(null);
+  const [pricingEnabled, setPricingEnabled] = useState<boolean | null>(null);
   const userIdRef = useRef<string | null>(null);
   const usedRef = useRef<number | null>(null);
   usedRef.current = used;
   const limitRef = useRef<number>(DEFAULT_DAILY_METADATA_LIMIT);
   limitRef.current = limit;
   const isFreeRef = useRef(false);
-  isFreeRef.current = plan === "Free";
+  isFreeRef.current = pricingEnabled === true && plan === "Free";
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -251,6 +256,9 @@ export function useDailyQuota(): DailyQuota {
       return;
     }
     let cancelled = false;
+    void getPricingEnabled(supabase).then((v) => {
+      if (!cancelled) setPricingEnabled(v);
+    });
     (async () => {
       const { data } = await supabase.auth.getSession();
       const id = data.session?.user.id ?? null;
@@ -311,7 +319,8 @@ export function useDailyQuota(): DailyQuota {
   const recordOne = useCallback(async (): Promise<boolean> => {
     const supabase = getSupabase();
     const id = userIdRef.current;
-    if (!supabase || !id) return false;
+    // Pricing OFF: no caps, so nothing is recorded either.
+    if (!supabase || !id || !isFreeRef.current) return false;
     const result = await recordGeneration(supabase, id, todayDhaka());
     // Use the authoritative server count when there is one; unlimited
     // (paid / owner) users have no count to update.
@@ -322,7 +331,8 @@ export function useDailyQuota(): DailyQuota {
   return {
     userId,
     plan,
-    isFree: plan === "Free",
+    isFree: pricingEnabled === true && plan === "Free",
+    pricingEnabled,
     planKnown,
     limit,
     used,
