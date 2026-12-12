@@ -15,7 +15,8 @@ import {
 } from "@/lib/admissionBanner";
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
-import { getSupabase } from "@/lib/supabase/client";
+import { getSupabase, type PaidClass } from "@/lib/supabase/client";
+import { studentPhotoUrl } from "@/lib/studentPhotosStorage";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
 // homepage (/) is now the Team IT Center page — ONLY Centre things:
@@ -28,25 +29,18 @@ import { getSupabase } from "@/lib/supabase/client";
 // here (course names, contacts) already exists in the repo —
 // nothing new is claimed on this page.
 
-/** Student counts are read LIVE on every visit (owner, 2026-12-08
- *  ~18:42-18:43): as soon as the owner approves a student in the admin
- *  panel, the homepage must show the new number. A static prerender
- *  would freeze the counts at build time, so this page is dynamic. */
-export const dynamic = "force-dynamic";
-
-/** Fresh data on every visit (owner, 2026-12-10 ~12:00 — the
- *  student-photo slider diagnosis): `force-dynamic` above only
- *  makes the page RENDER per request; it does NOT stop Next.js
- *  from caching the Supabase `fetch()` calls themselves in its
- *  Data Cache. The student-photos query was first cached EMPTY
- *  (2026-12-09 ~20:14, before the owner uploaded the photos),
- *  and that empty result survived every redeploy — the live
- *  server kept logging rows: 0 while a differently-shaped
- *  query (no image_data column) returned the 2 rows fresh in
- *  the same render. `force-no-store` makes every fetch on this
- *  page hit Supabase live, so new photos and new counts show
- *  as soon as they exist. */
-export const fetchCache = "force-no-store";
+/** Homepage caching (speed fix, owner approval 2026-12-12):
+ *  the page is regenerated at most once a minute (ISR) instead of
+ *  on every visit. Student counts, notices, banner and photos
+ *  tolerate that freshness — an admin change (new approval,
+ *  notice, banner toggle, photo) appears within ~60 seconds
+ *  instead of instantly. This replaces force-dynamic +
+ *  force-no-store, which made every visit re-run all Supabase
+ *  queries (and, with base64 photos, ship a 3.76 MB page). The
+ *  old empty-cache incident (2026-12-09) cannot recur the same
+ *  way: ISR re-runs the data functions on regeneration, so a
+ *  stale empty result lives at most one minute. */
+export const revalidate = 60;
 
 type StudentCounts = { online: number; offline: number; total: number };
 
@@ -85,51 +79,70 @@ async function getStudentCounts(): Promise<StudentCounts | null> {
  *  the Admissions section and the Paid Classes section. Newest
  *  first, at most 20. Returns [] when Supabase is not configured,
  *  the SQL has not run yet, or the call fails — the slider then
- *  renders nothing and the page never errors. */
-async function getStudentPhotos(): Promise<{ id: string; image_data: string; name: string; batch: string; show_name: boolean }[]> {
+ *  renders nothing and the page never errors.
+ *
+ *  Speed fix (2026-12-12): photos live in the student-photos
+ *  Storage bucket and the slider serves plain URLs. Rows not yet
+ *  migrated (image_path null, only base64 image_data) still show
+ *  via a second targeted fetch, so nothing disappears before the
+ *  admin migration runs; once migrated, image_data is never
+ *  selected here again. */
+async function getStudentPhotos(): Promise<{ id: string; src: string; name: string; batch: string; show_name: boolean }[]> {
   try {
     const supabase = getSupabase();
     if (!supabase) return [];
-    // show_name/show_photo (owner, 2026-12-11 ~15:40–15:41)
-    // exist only after supabase-student-photo-show-hide.sql
-    // runs; before that the select errors and we retry without
-    // them — every photo and name shows, exactly as before.
-    // The page never errors either way. A hidden photo
-    // (show_photo false) is absent from the slider entirely —
-    // hide without deleting; the record stays in admin.
+    // show_name/show_photo (owner, 2026-12-11) and image_path
+    // (2026-12-12) exist only after their setup SQL runs; before
+    // that the select errors and we retry the old shape — every
+    // photo and name shows, exactly as before.
     const first = await supabase
       .from("student_photos")
-      .select("id, image_data, name, batch, show_name, show_photo")
+      .select("id, image_path, name, batch, show_name, show_photo")
       // Security fix 2026-12-11: hidden photos are filtered in the
       // query (and by RLS after the security SQL), and a hidden
       // name/batch is stripped below so it never reaches the page.
       .eq("show_photo", true)
       .order("created_at", { ascending: false })
       .limit(20);
-    let data = first.data as
-      | { id: string; image_data: string; name: string; batch: string; show_name?: boolean; show_photo?: boolean }[]
-      | null;
-    let error = first.error;
-    if (error) {
+    if (first.error) {
       const retry = await supabase
         .from("student_photos")
         .select("id, image_data, name, batch")
         .order("created_at", { ascending: false })
         .limit(20);
-      data = retry.data as typeof data;
-      error = retry.error;
+      if (retry.error || !retry.data) return [];
+      return (retry.data as { id: string; image_data: string; name: string; batch: string }[])
+        .filter((p) => typeof p.image_data === "string" && p.image_data.length > 0)
+        .map((p) => ({ id: p.id, src: p.image_data, name: p.name, batch: p.batch, show_name: true }));
     }
-    if (error || !data) return [];
-    return data
-      .filter((p) => typeof p.image_data === "string" && p.image_data.length > 0 && p.show_photo !== false)
+    const rows = (first.data ?? []) as {
+      id: string; image_path: string | null; name: string; batch: string;
+      show_name?: boolean; show_photo?: boolean;
+    }[];
+    // Unmigrated rows only: fetch their base64 fallback by id.
+    const missingIds = rows.filter((r) => !r.image_path).map((r) => r.id);
+    const fallback = new Map<string, string>();
+    if (missingIds.length > 0) {
+      const { data } = await supabase
+        .from("student_photos")
+        .select("id, image_data")
+        .in("id", missingIds);
+      for (const r of (data ?? []) as { id: string; image_data: string }[]) {
+        if (typeof r.image_data === "string" && r.image_data.length > 0) fallback.set(r.id, r.image_data);
+      }
+    }
+    return rows
       .map((p) => ({
         id: p.id,
-        image_data: p.image_data,
+        src: p.image_path ? studentPhotoUrl(supabase, p.image_path) : (fallback.get(p.id) ?? ""),
         // Hidden name/batch never leave the server.
         name: p.show_name === false ? "" : p.name,
         batch: p.show_name === false ? "" : p.batch,
         show_name: p.show_name !== false,
-      }));
+        show_photo: p.show_photo,
+      }))
+      .filter((p) => p.src.length > 0 && p.show_photo !== false)
+      .map(({ show_photo: _hidden, ...p }) => p);
   } catch {
     return [];
   }
@@ -142,20 +155,44 @@ async function getStudentPhotos(): Promise<{ id: string; image_data: string; nam
  *  first (created_at ascending), at most 20. Returns [] when
  *  Supabase is not configured, the SQL has not run yet, or the
  *  call fails — the banner then falls back to the old single
- *  override or the default file, and the page never errors. */
+ *  override or the default file, and the page never errors.
+ *  Speed fix (2026-12-12): Storage URLs preferred, base64
+ *  fallback for unmigrated rows (same as getStudentPhotos). */
 async function getBannerPhotos(): Promise<string[]> {
   try {
     const supabase = getSupabase();
     if (!supabase) return [];
-    const { data, error } = await supabase
+    const first = await supabase
       .from("student_banner_photos")
-      .select("image_data")
+      .select("id, image_path")
       .order("created_at", { ascending: true })
       .limit(20);
-    if (error || !data) return [];
-    return (data as { image_data: string }[])
-      .map((p) => p.image_data)
-      .filter((src) => typeof src === "string" && src.length > 0);
+    if (first.error) {
+      const retry = await supabase
+        .from("student_banner_photos")
+        .select("image_data")
+        .order("created_at", { ascending: true })
+        .limit(20);
+      if (retry.error || !retry.data) return [];
+      return (retry.data as { image_data: string }[])
+        .map((p) => p.image_data)
+        .filter((src) => typeof src === "string" && src.length > 0);
+    }
+    const rows = (first.data ?? []) as { id: string; image_path: string | null }[];
+    const missingIds = rows.filter((r) => !r.image_path).map((r) => r.id);
+    const fallback = new Map<string, string>();
+    if (missingIds.length > 0) {
+      const { data } = await supabase
+        .from("student_banner_photos")
+        .select("id, image_data")
+        .in("id", missingIds);
+      for (const r of (data ?? []) as { id: string; image_data: string }[]) {
+        if (typeof r.image_data === "string" && r.image_data.length > 0) fallback.set(r.id, r.image_data);
+      }
+    }
+    return rows
+      .map((r) => (r.image_path ? studentPhotoUrl(supabase, r.image_path) : (fallback.get(r.id) ?? "")))
+      .filter((src) => src.length > 0);
   } catch {
     return [];
   }
@@ -250,6 +287,26 @@ async function getNotices(): Promise<{ id: string; title: string; url: string; c
   }
 }
 
+/** Paid classes for the homepage section, fetched on the server
+ *  (speed fix, 2026-12-12) so the cards render with the page —
+ *  no "loading" flash. Null when Supabase is not configured or
+ *  the table is missing; PaidClassList then fetches client-side
+ *  exactly as before. */
+async function getPaidClasses(): Promise<PaidClass[] | null> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("paid_classes")
+      .select("id, title, description, price_bdt, video_count, created_at")
+      .order("created_at", { ascending: false });
+    if (error || !data) return null;
+    return data as PaidClass[];
+  } catch {
+    return null;
+  }
+}
+
 export const metadata: Metadata = {
   // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
   // title so the global " | Team IT Creator Studio" template does not
@@ -331,33 +388,31 @@ const centreJsonLd = {
 };
 
 export default async function HomePage() {
-  const counts = await getStudentCounts();
-  const photos = await getStudentPhotos();
+  // Speed fix (2026-12-12): all homepage data in parallel — the
+  // seven queries used to run one after another, stacking
+  // cross-region round trips into the first paint.
+  const [counts, photos, slideshowPhotos, bannerOverride, homepageVideoSrc, admissionBanner, notices, paidClasses] =
+    await Promise.all([
+      getStudentCounts(),
+      getStudentPhotos(),
+      getBannerPhotos(),
+      getStudentBannerSrc(),
+      getHomepageVideoSrc(),
+      getAdmissionBannerSettings(),
+      getNotices(),
+      getPaidClasses(),
+    ]);
   // Banner fallback chain (slideshow, owner voice call 2026-12-09
   // ~19:38): uploaded slideshow photos first; when none are
   // uploaded yet, the old single-photo override (if the owner set
   // one before the slideshow); otherwise the default supplied
   // group photo — so the banner always shows.
-  const slideshowPhotos = await getBannerPhotos();
-  const bannerOverride = await getStudentBannerSrc();
   const bannerSrcs =
     slideshowPhotos.length > 0
       ? slideshowPhotos
       : bannerOverride
         ? [bannerOverride]
         : [STUDENT_BANNER_DEFAULT_SRC];
-  // Homepage video (owner, 2026-12-11 ~15:46): the custom video
-  // the owner uploaded from the Admin panel, or the bundled
-  // default when none is set.
-  const homepageVideoSrc = await getHomepageVideoSrc();
-  // Admission banner (owner, 2026-12-12 ~11:35): above the
-  // Admission section; ON with the supplied image until the
-  // owner changes it in the Admin panel.
-  const admissionBanner = await getAdmissionBannerSettings();
-  // Notice board (owner, 2026-12-11 ~19:38-19:42): always
-  // visible, newest first; empty until the owner adds the
-  // first notice (or before supabase-notice-board.sql runs).
-  const notices = await getNotices();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
@@ -461,7 +516,7 @@ export default async function HomePage() {
         <div className="mx-auto flex max-w-[1600px] flex-col items-center gap-8 px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
           <div className="hero-px hero-px-logo rounded-2xl bg-white p-2 shadow-xl">
             <Image
-              src="/team-it-centre-logo.jpg"
+              src="/team-it-centre-logo.webp"
               alt="Team IT Center"
               width={96}
               height={96}
@@ -705,7 +760,7 @@ export default async function HomePage() {
             <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
           </div>
           <div className="home-step-cards mt-10">
-            <PaidClassList />
+            <PaidClassList initialClasses={paidClasses} />
           </div>
           <p className="home-step home-step-5 mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
