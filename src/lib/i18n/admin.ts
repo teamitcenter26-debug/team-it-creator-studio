@@ -487,6 +487,19 @@ export const admin: Dict = {
   "admin.homepageVideo.removeConfirm": { en: "Remove your uploaded video? The default logo-animation video will play on the homepage again.", bn: "আপনার আপলোড করা ভিডিওটা সরিয়ে দেবেন? হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
   "admin.homepageVideo.removed": { en: "✓ Removed — the default logo-animation video now plays on the homepage again.", bn: "✓ সরিয়ে দেওয়া হয়েছে — হোমপেজে আবার ডিফল্ট লোগো-অ্যানিমেশন ভিডিওটা চলবে।" },
   "admin.homepageVideo.setupNeeded": { en: "The homepage video storage is not set up yet. Run supabase-homepage-video.sql in the Supabase dashboard (SQL Editor), then try again. Until then the default video keeps playing.", bn: "হোমপেজ ভিডিওর স্টোরেজ এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-homepage-video.sql চালিয়ে আবার চেষ্টা করুন। ততক্ষণ ডিফল্ট ভিডিওটাই চলতে থাকবে।" },
+  // ---- Homepage video show/hide switch (owner, voice call
+  // 2026-12-12 ~14:04): show the homepage video when he wishes,
+  // hide it when he does not. ----
+  "admin.homepageVideo.toggleTitle": { en: "Homepage video — show / hide", bn: "হোমপেজ ভিডিও — দেখান / লুকান" },
+  "admin.homepageVideo.toggleDesc": { en: "One click hides the video from the homepage completely, and one click brings it back. Hiding does not delete anything — your uploaded video (or the default) stays saved and shows again when you turn it back on. The change appears on the homepage within about a minute.", bn: "এক ক্লিকে হোমপেজ থেকে ভিডিওটা পুরোপুরি লুকিয়ে যাবে, আবার এক ক্লিকে ফিরে আসবে। লুকালে কিছু মুছে যাবে না — আপনার আপলোড করা ভিডিওটা (বা ডিফল্টটা) সেভ থাকবে, আবার চালু করলেই দেখাবে। বদলটা হোমপেজে দেখাতে প্রায় এক মিনিট লাগতে পারে।" },
+  "admin.homepageVideo.toggleOn": { en: "SHOWING — the video is on the homepage", bn: "দেখাচ্ছে — ভিডিওটা হোমপেজে আছে" },
+  "admin.homepageVideo.toggleOff": { en: "HIDDEN — the video is not on the homepage", bn: "লুকানো — ভিডিওটা হোমপেজে নেই" },
+  "admin.homepageVideo.toggleHide": { en: "Hide the video", bn: "ভিডিওটা লুকান" },
+  "admin.homepageVideo.toggleShow": { en: "Show the video", bn: "ভিডিওটা দেখান" },
+  "admin.homepageVideo.toggleSavedOn": { en: "✓ The homepage video is SHOWING again — it appears on the homepage within about a minute.", bn: "✓ হোমপেজ ভিডিও আবার দেখানো হচ্ছে — প্রায় এক মিনিটের মধ্যে হোমপেজে দেখাবে।" },
+  "admin.homepageVideo.toggleSavedOff": { en: "✓ The homepage video is HIDDEN — it leaves the homepage within about a minute. Nothing was deleted.", bn: "✓ হোমপেজ ভিডিও লুকানো হয়েছে — প্রায় এক মিনিটের মধ্যে হোমপেজ থেকে সরে যাবে। কিছুই মোছা হয়নি।" },
+  "admin.homepageVideo.toggleSetupNeeded": { en: "The homepage video switch is not set up yet. Run supabase-homepage-video-toggle.sql in the Supabase dashboard (SQL Editor), then try again. Until then the video keeps showing.", bn: "হোমপেজ ভিডিওর সুইচটা এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-homepage-video-toggle.sql চালিয়ে আবার চেষ্টা করুন। ততক্ষণ ভিডিওটা দেখাতেই থাকবে।" },
+  "admin.homepageVideo.currentHidden": { en: "The video is hidden from the homepage right now (your switch above). This is the video that will show when you turn it back on:", bn: "ভিডিওটা এখন হোমপেজ থেকে লুকানো আছে (উপরের সুইচ দিয়ে)। আবার চালু করলে এই ভিডিওটাই দেখাবে:" },
 
   // ---- Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
   // homepage section only; the owner gives only a title + PDF;
