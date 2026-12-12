@@ -3,6 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import ProductCard from "@/components/ProductCard";
 import CtaSection from "@/components/CtaSection";
 import { T } from "@/lib/language";
+import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "Features", description: "Features: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering.", alternates: { canonical: "/features" }, openGraph: { url: "/features", type: "website", siteName: "Team IT Creator Studio", title: "Features | Team IT Creator Studio", description: "All seven studio products at a glance: video, upscaler, metadata, scripts, Metadata Remover, Event Calendar and Prompt Engineering.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Features | Team IT Creator Studio", description: "All seven studio products at a glance: video, upscaler, metadata, scripts, Metadata Remover, Event Calendar and Prompt Engineering.", images: ["/og-image.jpg"] } };
 
@@ -18,6 +19,7 @@ const FEATURES = [
 
 export default function FeaturesPage() {
   return (
+    <StudioGate>
     <>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading eyebrow={<T k="features.eyebrow" />} title={<T k="features.title" />} description={<T k="features.desc" />} />
@@ -36,5 +38,6 @@ export default function FeaturesPage() {
       </section>
       <CtaSection />
     </>
+    </StudioGate>
   );
 }
