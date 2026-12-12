@@ -12,6 +12,7 @@ import { PricingOnly } from "@/components/PricingGate";
 import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { FAQS, SITE_URL } from "@/lib/site";
+import { StudioGate } from "@/components/StudioGate";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
 // old homepage moved here — the Team IT Creator Studio page. The
@@ -80,6 +81,7 @@ const BENEFITS = [
 
 export default function CreatorStudioPage() {
   return (
+    <StudioGate>
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(studioJsonLd) }} />
       <Hero
@@ -240,5 +242,6 @@ export default function CreatorStudioPage() {
 
       <CtaSection />
     </>
+    </StudioGate>
   );
 }
