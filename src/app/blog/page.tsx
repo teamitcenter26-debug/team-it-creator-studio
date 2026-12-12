@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { T } from "@/lib/language";
-import { BLOG_KEYWORDS, BLOG_POSTS } from "@/lib/blog";
+import { BLOG_KEYWORDS, BLOG_POSTS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 
@@ -32,6 +32,32 @@ export const metadata: Metadata = {
 /** Newest first by date; all 28 dates are 2026-12-02 (our rewrite date), so the array order decides ties. */
 const SORTED_POSTS = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
 
+function PostCard({ post }: { post: BlogPost }) {
+  return (
+    <article className="flex flex-col rounded-xl border border-slate-200 bg-white p-6">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{post.category}</p>
+      <h3 className="mt-2 text-xl font-bold leading-snug text-navy">{post.title}</h3>
+      <p className="mt-3 text-sm leading-relaxed text-slate-600">{post.description}</p>
+      <div className="mb-5 mt-4 flex flex-wrap gap-2">
+        {post.tags.map((tag) => (
+          <span key={tag} className="rounded-full border border-slate-200 bg-bg px-2.5 py-1 text-[11px] text-slate-600">
+            {tag}
+          </span>
+        ))}
+      </div>
+      <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-4">
+        <span className="text-xs text-slate-500">{post.date}</span>
+        <Link
+          href={`/blog/${post.slug}`}
+          className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
+        >
+          <T k="blog.readGuide" />
+        </Link>
+      </div>
+    </article>
+  );
+}
+
 /** Blog index — layout copied from the reference blog page the owner supplied (2026-12-01); branding is Team IT Creator Studio throughout. */
 export default function BlogPage() {
   return (
@@ -54,28 +80,22 @@ export default function BlogPage() {
         </div>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">
-          {SORTED_POSTS.map((post) => (
-            <article key={post.slug} className="flex flex-col rounded-xl border border-slate-200 bg-white p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{post.category}</p>
-              <h3 className="mt-2 text-xl font-bold leading-snug text-navy">{post.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">{post.description}</p>
-              <div className="mb-5 mt-4 flex flex-wrap gap-2">
-                {post.tags.map((tag) => (
-                  <span key={tag} className="rounded-full border border-slate-200 bg-bg px-2.5 py-1 text-[11px] text-slate-600">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-4">
-                <span className="text-xs text-slate-500">{post.date}</span>
-                <Link
-                  href={`/blog/${post.slug}`}
-                  className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
-                >
-                  <T k="blog.readGuide" />
-                </Link>
-              </div>
-            </article>
+          {SORTED_POSTS.slice(0, 6).map((post) => (
+            <PostCard key={post.slug} post={post} />
+          ))}
+        </div>
+
+        {/* Mid-list Adsterra Banner (owner, 2026-12-12: more ads in
+            the Creator Blog) — Creator Blog only, labelled,
+            collapses if unfilled. Banner, not native: the native
+            container id is a singleton already used at the bottom,
+            while the banner's JS async queue supports extra
+            placements. */}
+        {SORTED_POSTS.length > 6 ? <AdsterraBanner728 className="mt-10" /> : null}
+
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
+          {SORTED_POSTS.slice(6).map((post) => (
+            <PostCard key={post.slug} post={post} />
           ))}
         </div>
 
