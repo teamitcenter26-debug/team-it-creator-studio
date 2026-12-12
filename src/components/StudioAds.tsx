@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 
@@ -11,10 +12,21 @@ import { useLanguage } from "@/lib/language";
  * Creator Blog (NativeBanner_1 + Banner 728x90 — see
  * AdsterraAds.tsx; no new unit codes).
  *
+ * PLACEMENT CHANGE (owner, voice call 2026-12-12 ~15:38): the
+ * in-page banner/native/rectangle blocks changed how the
+ * dashboard and tool panels look, which he does not want. Ads
+ * now appear only as an entry overlay (StudioEntryAd below):
+ * when a customer opens a tool page the ad shows, they close it
+ * with the ✕, and then use the tool — the pages themselves look
+ * exactly as they did before ads. The in-page wrappers
+ * (StudioAdBanner/Native/Rectangle) remain only for the
+ * /stock-market/go interstitial page, whose whole purpose is the
+ * ad stop. Creator Blog placements are untouched.
+ *
  * The 300x250 rectangle (unit 300x250_1, added 2026-12-12)
- * runs below the native unit on Studio pages: the 728x90 gets no
- * fill in Bangladesh, the rectangle is the placement expected to
- * fill there. At most one rectangle per page.
+ * runs on the interstitial and blog: the 728x90 gets no fill in
+ * Bangladesh, the rectangle is the placement expected to fill
+ * there. At most one rectangle per page.
  *
  * Placement rules (account safety — Adsterra bans invalid-click
  * inducement, and the owner ordered only good ads):
@@ -61,11 +73,10 @@ export function StudioAdNative({ className = "" }: { className?: string }) {
 }
 
 /**
- * Big prominent placement for Video Studio (owner, 2026-12-12: a
- * large ad contributors see when they enter Video Studio, since
- * the tool is free). Both units stacked in one clearly labelled
- * block at the top of the page — prominent and honest, never
- * covering the studio controls and never a click trap.
+ * Big prominent placement — both units stacked in one clearly
+ * labelled block. Since the 2026-12-12 placement change this
+ * block lives inside the StudioEntryAd overlay (it used to sit
+ * at the top of /video-studio and /metadata-remover).
  */
 export function StudioAdBig({ className = "" }: { className?: string }) {
   return (
@@ -76,6 +87,119 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
       <AdsterraBanner728 showLabel={false} />
       <div className="mt-4">
         <AdsterraNativeBanner />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Entry ad gate for Studio tool pages (owner, voice call
+ * 2026-12-12 ~15:38): when a customer opens a tool, the ad
+ * appears automatically in an overlay; they close it with the
+ * ✕ and then enter the tool panel. The tool pages themselves
+ * carry no in-page ads any more, so their look is unchanged.
+ *
+ * Honest-placement rules (Adsterra bans click traps and
+ * inducement):
+ *  * the ✕ close button is visible from the first moment and
+ *    works immediately — never a forced wait, never hidden;
+ *  * clicking the backdrop or pressing Escape also closes it;
+ *  * if neither unit fills within a few seconds the overlay
+ *    dismisses itself, so an unfilled ad never blocks the tool;
+ *  * shown once per tool-page entry (per page load; no cookies
+ *    or storage — closing it simply reveals the tool).
+ *
+ * Rendered inside StudioGate on each tool page, so a hidden
+ * section shows its unavailable state with no ad at all.
+ */
+export function StudioEntryAd() {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(true);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // Lock page scroll while the overlay is up; focus the close
+  // button so keyboard users can dismiss it at once.
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // If no ad fills (both units empty — e.g. no eligible offers
+  // for this visitor), dismiss the overlay instead of leaving
+  // an empty box over the tool. The ✕ stays usable meanwhile.
+  useEffect(() => {
+    if (!open) return;
+    const hasFill = () => {
+      const el = contentRef.current;
+      if (!el) return false;
+      if (el.querySelector("iframe, img, video, canvas")) return true;
+      // Native container filled with real nodes (script tags
+      // alone do not count as an ad).
+      const native = el.querySelector('[id^="container-"]');
+      if (native) {
+        for (const child of Array.from(native.children)) {
+          if (child.tagName !== "SCRIPT") return true;
+        }
+      }
+      return false;
+    };
+    const timer = setTimeout(() => {
+      if (!hasFill()) setOpen(false);
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("ads.label")}
+      className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/70 px-3 py-6 sm:items-center"
+      onClick={() => setOpen(false)}
+    >
+      <div
+        className="relative w-full max-w-[860px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label={t("ads.close")}
+          className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            aria-hidden="true"
+            className="shrink-0"
+          >
+            <path
+              d="M1 1l12 12M13 1L1 13"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+          {t("ads.close")}
+        </button>
+        <div ref={contentRef} className="pt-8">
+          <StudioAdBig />
+        </div>
       </div>
     </div>
   );
