@@ -8,6 +8,11 @@ import StudentGroupBanner from "@/components/StudentGroupBanner";
 import StudentPhotoSlider from "@/components/StudentPhotoSlider";
 import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
 import { getHomepageVideo, HOMEPAGE_VIDEO_DEFAULT_SRC } from "@/lib/homepageVideo";
+import {
+  getAdmissionBanner,
+  ADMISSION_BANNER_DEFAULT_SRC,
+  type AdmissionBanner,
+} from "@/lib/admissionBanner";
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
@@ -189,6 +194,31 @@ async function getHomepageVideoSrc(): Promise<string> {
   }
 }
 
+/** Admission banner (owner, voice call 2026-12-12 ~11:35): the
+ *  owner-supplied "ভর্তি চলছে" banner above the Admission
+ *  section, controlled from the Admin panel (show/hide, image
+ *  — src/lib/admissionBanner.ts). Plain image only, NOT
+ *  clickable (owner correction ~11:36). Defaults to ON with
+ *  the supplied image when Supabase is not configured, the
+ *  setup SQL has not run yet, or the call fails — the banner
+ *  shows from the first deploy and the page never errors.
+ *  Institute side: no ads in this section. */
+async function getAdmissionBannerSettings(): Promise<AdmissionBanner> {
+  const fallback: AdmissionBanner = {
+    enabled: true,
+    imagePath: "",
+    imageSrc: ADMISSION_BANNER_DEFAULT_SRC,
+    seeded: false,
+  };
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return fallback;
+    return await getAdmissionBanner(supabase);
+  } catch {
+    return fallback;
+  }
+}
+
 /** Notice board (owner, voice call 2026-12-11 ~19:38-19:42):
  *  homepage section only — the owner gives a title + PDF from
  *  the Admin panel; notices always show here, newest first,
@@ -320,6 +350,10 @@ export default async function HomePage() {
   // the owner uploaded from the Admin panel, or the bundled
   // default when none is set.
   const homepageVideoSrc = await getHomepageVideoSrc();
+  // Admission banner (owner, 2026-12-12 ~11:35): above the
+  // Admission section; ON with the supplied image until the
+  // owner changes it in the Admin panel.
+  const admissionBanner = await getAdmissionBannerSettings();
   // Notice board (owner, 2026-12-11 ~19:38-19:42): always
   // visible, newest first; empty until the owner adds the
   // first notice (or before supabase-notice-board.sql runs).
@@ -541,6 +575,32 @@ export default async function HomePage() {
                 <p className="mt-2 text-sm font-semibold text-white"><T k="home.studentsTotal" /></p>
               </div>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* Admission banner (owner, voice call 2026-12-12 ~11:35):
+          the owner-supplied "ভর্তি চলছে / ভর্তির জন্য নিচে ক্লিক
+          করুন" banner, directly ABOVE the Admission section.
+          The owner controls it from the Admin panel ("ভর্তি
+          ব্যানার / Admission Banner"): show/hide, replace the
+          image, reset to this supplied image. Plain image
+          only — NOT clickable, no link (owner correction
+          ~11:36). Institute side — no ads here. */}
+      {admissionBanner.enabled && (
+        <section className="home-stage mx-auto max-w-[1600px] px-4 pt-14 sm:px-6 lg:px-8" aria-label="Admission banner">
+          <div className="home-step home-step-1 mx-auto max-w-5xl">
+            {/* Plain <img>: the image may be an uploaded file on
+                the public Supabase bucket (no next/image remote
+                config on this site — same as the blog featured
+                image). width/height keep the layout steady. */}
+            <img
+              src={admissionBanner.imageSrc}
+              alt="ভর্তি চলছে — ভর্তির জন্য ক্লিক করুন"
+              width={1672}
+              height={941}
+              className="h-auto w-full rounded-2xl shadow-sm"
+            />
           </div>
         </section>
       )}
