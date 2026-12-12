@@ -31,10 +31,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * attempts return a clear setup-needed result instead of
  * crashing. There is no INSERT policy for signed-in users by
  * design, so the seed row can only come from that SQL.
+ *
+ * Show/hide switch (owner, voice call 2026-12-12 ~14:04): on
+ * top of upload/remove, the owner can hide the homepage video
+ * entirely and show it again ("ইচ্ছে করলে দেখাতে পারি আবার
+ * ইচ্ছে করলে না দেখাতে পারি"). The switch is the app_config
+ * key HOMEPAGE_VIDEO_ENABLED_CONFIG below, default SHOW;
+ * hiding removes the whole video block from the homepage
+ * (no poster, no download) whichever video would play, and
+ * showing brings it back exactly as before. Its seed row
+ * comes from supabase-homepage-video-toggle.sql.
  */
 
 /** app_config key holding the custom homepage video's storage path. */
 export const HOMEPAGE_VIDEO_CONFIG = "homepage_video_path";
+/** app_config key for the show/hide switch (owner, voice call
+ *  2026-12-12 ~14:04): 'true' = the homepage video shows,
+ *  'false' = the whole video block is hidden. Default SHOW —
+ *  a missing row reads as shown, so the homepage is unchanged
+ *  until the owner hides it (seed:
+ *  supabase-homepage-video-toggle.sql). */
+export const HOMEPAGE_VIDEO_ENABLED_CONFIG = "homepage_video_enabled";
 /** Public Storage bucket for the owner-uploaded homepage video. */
 export const HOMEPAGE_VIDEO_BUCKET = "homepage-video";
 /** Bundled default video — plays whenever no custom video is set. */
@@ -180,6 +197,92 @@ export async function uploadHomepageVideo(
       ok: false,
       setupMissing: false,
       message: e instanceof Error ? e.message : "Could not upload the homepage video.",
+    };
+  }
+}
+
+/** Only these stored values hide the video; everything else
+ *  (including a missing row) means SHOW — the owner's default. */
+function parseHomepageVideoEnabled(value: unknown): boolean {
+  return !["false", "0", "off", "no"].includes(String(value ?? "").trim().toLowerCase());
+}
+
+/** Is the homepage video shown (show/hide switch, owner
+ *  2026-12-12 ~14:04)? Shown when the row is missing or
+ *  unreadable — the homepage never errors and behaves exactly
+ *  as before until the owner hides the video. Applies to
+ *  whichever video would play (custom upload or bundled
+ *  default); the custom-video choice itself is untouched. */
+export async function getHomepageVideoEnabled(supabase: SupabaseClient): Promise<boolean> {
+  try {
+    const { data, error } = await supabase
+      .from("app_config")
+      .select("value")
+      .eq("key", HOMEPAGE_VIDEO_ENABLED_CONFIG)
+      .maybeSingle();
+    if (error || !data) return true;
+    return parseHomepageVideoEnabled((data as { value?: unknown }).value);
+  } catch {
+    return true;
+  }
+}
+
+export type HomepageVideoToggleState = {
+  /** False only when the stored value explicitly hides the video. */
+  enabled: boolean;
+  /** True only when the seed row exists (the switch can save). */
+  seeded: boolean;
+};
+
+/** Read the show/hide switch for the Admin panel (enabled +
+ *  whether it can save yet). */
+export async function getHomepageVideoToggleState(
+  supabase: SupabaseClient,
+): Promise<HomepageVideoToggleState> {
+  try {
+    const { data, error } = await supabase
+      .from("app_config")
+      .select("value")
+      .eq("key", HOMEPAGE_VIDEO_ENABLED_CONFIG)
+      .maybeSingle();
+    if (error || !data) return { enabled: true, seeded: false };
+    return { enabled: parseHomepageVideoEnabled((data as { value?: unknown }).value), seeded: true };
+  } catch {
+    return { enabled: true, seeded: false };
+  }
+}
+
+export type SetHomepageVideoEnabledResult =
+  | { ok: true; seedMissing: false }
+  | { ok: false; seedMissing: boolean; message: string };
+
+const TOGGLE_SETUP_MESSAGE =
+  "The homepage video switch could not be saved — its app_config row is not set up yet. Run supabase-homepage-video-toggle.sql in the Supabase dashboard (SQL Editor), then try again.";
+
+/** Save the show/hide switch (owner only, from the Admin
+ *  panel). Only works once the seed row exists
+ *  (supabase-homepage-video-toggle.sql). The homepage is ISR
+ *  (revalidate 60), so a flip appears within about a minute. */
+export async function setHomepageVideoEnabled(
+  supabase: SupabaseClient,
+  enabled: boolean,
+): Promise<SetHomepageVideoEnabledResult> {
+  try {
+    const { data, error } = await supabase
+      .from("app_config")
+      .update({ value: enabled ? "true" : "false", updated_at: new Date().toISOString() })
+      .eq("key", HOMEPAGE_VIDEO_ENABLED_CONFIG)
+      .select("key");
+    if (error) return { ok: false, seedMissing: false, message: error.message };
+    if (!data || data.length === 0) {
+      return { ok: false, seedMissing: true, message: TOGGLE_SETUP_MESSAGE };
+    }
+    return { ok: true, seedMissing: false };
+  } catch (e) {
+    return {
+      ok: false,
+      seedMissing: false,
+      message: e instanceof Error ? e.message : "Could not save the homepage video switch.",
     };
   }
 }
