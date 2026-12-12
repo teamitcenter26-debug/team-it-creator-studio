@@ -10,6 +10,7 @@ import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { captureReferralFromUrl, normalizeReferralCode } from "@/lib/referral";
 import { claimFreePlan } from "@/lib/plan";
+import { PricingOnly } from "@/components/PricingGate";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -195,7 +196,9 @@ export default function SignupPage() {
             ) : (
               <Link href="/login" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("auth.loginAndStart")}</Link>
             )}
-            <p className="mt-3 text-sm text-slate-600">{t("auth.wantPaidPlan")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link></p>
+            <PricingOnly>
+              <p className="mt-3 text-sm text-slate-600">{t("auth.wantPaidPlan")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link></p>
+            </PricingOnly>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
