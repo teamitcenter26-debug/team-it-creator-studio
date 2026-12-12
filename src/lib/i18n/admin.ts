@@ -635,6 +635,56 @@ export const admin: Dict = {
     en: "Setup needed: this switch cannot save yet — run supabase-creator-studio-toggle.sql in the Supabase dashboard (SQL Editor) once, then it will work. Until then the Creator Studio stays OPEN (visible) as now.",
     bn: "সেটআপ দরকার: এই সুইচটি এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-creator-studio-toggle.sql চালান, তারপর এটি কাজ করবে। ততক্ষণ ক্রিয়েটর স্টুডিও এখনকার মতোই খোলা (দৃশ্যমান) থাকবে।",
   },
+  // Per-section Creator Studio switches (owner, voice call
+  // 2026-12-12 ~13:04): every Studio section/tool has its own
+  // show/hide toggle under the master switch, so he can hide them
+  // one by one as well as all together.
+  "admin.sectionToggles.title": { en: "Creator Studio sections — show / hide one by one", bn: "ক্রিয়েটর স্টুডিওর সেকশন — একটা একটা করে দেখান / লুকান" },
+  "admin.sectionToggles.desc": {
+    en: "Each section below has its own switch. Hiding one section removes only that tool/link for customers (its page shows \"currently unavailable\"); everything else stays open. The master switch above still hides or opens the whole Studio at once. You stay signed in as owner, so you can still open hidden sections to check them. Nothing is deleted.",
+    bn: "নিচের প্রতিটা সেকশনের নিজের সুইচ আছে। একটা সেকশন লুকালে কাস্টমারদের জন্য শুধু ওই টুল/লিংকটাই অদৃশ্য হবে (ওই পৃষ্ঠায় \"এখন বন্ধ আছে\" দেখাবে); বাকি সব খোলা থাকবে। উপরের মূল সুইচ দিয়ে পুরো স্টুডিও একসাথে লুকানো বা খোলা যাবে। আপনি owner হিসেবে সাইন-ইন থাকায় লুকানো সেকশনও খুলে দেখতে পারবেন। কিছুই মোছা হয় না।",
+  },
+  "admin.sectionToggles.on": { en: "OPEN", bn: "খোলা" },
+  "admin.sectionToggles.off": { en: "HIDDEN", bn: "লুকানো" },
+  "admin.sectionToggles.hide": { en: "Hide", bn: "লুকান" },
+  "admin.sectionToggles.show": { en: "Open", bn: "খুলুন" },
+  "admin.sectionToggles.savedOn": { en: "{name} is OPEN — customers can see and use it again.", bn: "{name} খোলা হয়েছে — কাস্টমাররা আবার দেখতে ও ব্যবহার করতে পারবে।" },
+  "admin.sectionToggles.savedOff": { en: "{name} is HIDDEN — customers no longer see it. You can still open it while signed in as owner.", bn: "{name} লুকানো হয়েছে — কাস্টমাররা আর দেখতে পাবে না। আপনি owner হিসেবে সাইন-ইন থাকায় এখনো খুলতে পারবেন।" },
+  "admin.sectionToggles.setupNeeded": {
+    en: "Setup needed: these section switches cannot save yet — run supabase-studio-section-toggles.sql in the Supabase dashboard (SQL Editor) once, then they will work. Until then every section stays OPEN (visible) as now.",
+    bn: "সেটআপ দরকার: এই সেকশন সুইচগুলো এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-studio-section-toggles.sql চালান, তারপর এগুলো কাজ করবে। ততক্ষণ প্রতিটা সেকশন এখনকার মতোই খোলা (দৃশ্যমান) থাকবে।",
+  },
+  "admin.sectionToggles.masterHiddenNote": {
+    en: "The whole Creator Studio is currently HIDDEN by the master switch above, so customers see none of these sections right now — whatever these switches say. Open the master switch to show the sections that are OPEN here.",
+    bn: "উপরের মূল সুইচ দিয়ে পুরো ক্রিয়েটর স্টুডিও এখন লুকানো আছে, তাই এই সুইচগুলো যাই থাকুক, কাস্টমাররা এখন কোনো সেকশনই দেখতে পাচ্ছে না। এখানে খোলা সেকশনগুলো দেখাতে মূল সুইচটি খুলুন।",
+  },
+  // Admin notifications (owner, voice call 2026-12-12 ~13:36):
+  // a message in the admin panel as soon as a new online/offline
+  // application arrives, so he knows immediately.
+  "admin.notifications.title": { en: "Notifications — new applications", bn: "নোটিফিকেশন — নতুন আবেদন" },
+  "admin.notifications.desc": {
+    en: "As soon as a student submits an online or offline admission application, it appears here. Click one to open that admission list.",
+    bn: "কোনো ছাত্র অনলাইন বা অফলাইন ভর্তির আবেদন পাঠালেই সেটা এখানে আসবে। একটাতে ক্লিক করলেই ওই ভর্তির তালিকা খুলবে।",
+  },
+  "admin.notifications.empty": { en: "No notifications yet.", bn: "এখনো কোনো নোটিফিকেশন নেই।" },
+  "admin.notifications.unread": { en: "{count} new", bn: "{count}টি নতুন" },
+  "admin.notifications.markAllRead": { en: "Mark all as read", bn: "সব পড়া হয়েছে বলে চিহ্নিত করুন" },
+  "admin.notifications.setupNeeded": {
+    en: "Notifications are not set up yet — run supabase-notifications.sql in the Supabase dashboard (SQL Editor) once, then new applications will appear here.",
+    bn: "নোটিফিকেশনের ব্যবস্থা এখনো চালু হয়নি — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-notifications.sql চালান, তারপর নতুন আবেদন এখানে আসবে।",
+  },
+  "admin.notifications.sendBackSent": {
+    en: "Sent back. A notification with your note was sent to the student's account.",
+    bn: "ফেরত পাঠানো হয়েছে। আপনার বার্তাসহ নোটিফিকেশন ছাত্রের অ্যাকাউন্টে পাঠানো হয়েছে।",
+  },
+  "admin.notifications.sendBackNoAccount": {
+    en: "Sent back, but no notification could be sent: this application has no email and no linked login account, so there is no student account to notify. The student can still see the correction note in the application status check.",
+    bn: "ফেরত পাঠানো হয়েছে, কিন্তু নোটিফিকেশন পাঠানো যায়নি: এই আবেদনে ইমেইল নেই এবং কোনো লগইন অ্যাকাউন্ট যুক্ত নেই, তাই নোটিফিকেশন পাওয়ার মতো ছাত্রের অ্যাকাউন্ট নেই। ছাত্র আবেদনের অবস্থা যাচাইয়ে সংশোধনের বার্তাটা দেখতে পাবে।",
+  },
+  "admin.notifications.sendBackFailed": {
+    en: "Sent back, but the student notification could not be saved (notifications may not be set up yet — run supabase-notifications.sql). The student can still see the correction note in the application status check.",
+    bn: "ফেরত পাঠানো হয়েছে, কিন্তু ছাত্রের নোটিফিকেশন সংরক্ষণ করা যায়নি (নোটিফিকেশনের ব্যবস্থা হয়তো এখনো চালু হয়নি — supabase-notifications.sql চালান)। ছাত্র আবেদনের অবস্থা যাচাইয়ে সংশোধনের বার্তাটা দেখতে পাবে।",
+  },
   "admin.plan.recentPayments": { en: "Recent payments", bn: "সাম্প্রতিক পেমেন্ট" },
   "admin.plan.loadingPayments": { en: "Loading payments…", bn: "পেমেন্ট লোড হচ্ছে…" },
   "admin.plan.noPayments": { en: "No payments yet.", bn: "এখনো কোনো পেমেন্ট নেই।" },

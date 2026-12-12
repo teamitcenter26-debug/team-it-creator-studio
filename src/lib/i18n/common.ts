@@ -209,6 +209,17 @@ export const common: Dict = {
   },
   "stockGo.loading": { en: "Loading…", bn: "লোড হচ্ছে…" },
 
+  // Notifications (owner, voice call 2026-12-12 ~13:32-13:36):
+  // when the owner sends an application back for correction, a
+  // notification reaches the student's account so on login they
+  // understand the mistake and can fix + resubmit.
+  "notifications.title": { en: "Notifications", bn: "নোটিফিকেশন" },
+  "notifications.empty": { en: "No notifications.", bn: "কোনো নোটিফিকেশন নেই।" },
+  "notifications.unread": { en: "{count} new", bn: "{count}টি নতুন" },
+  "notifications.markAllRead": { en: "Mark all as read", bn: "সব পড়া হয়েছে বলে চিহ্নিত করুন" },
+  "notifications.open": { en: "Open", bn: "খুলুন" },
+  "notifications.bellLabel": { en: "Notifications", bn: "নোটিফিকেশন" },
+
   // Language toggle
   "lang.switchLabel": { en: "Switch language", bn: "ভাষা বদলান" },
 };
