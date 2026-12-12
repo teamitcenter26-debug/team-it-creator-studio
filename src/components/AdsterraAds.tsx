@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLanguage } from "@/lib/language";
+import { usePricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * Adsterra ad units (owner order 2026-12-11: Native Banner +
@@ -33,6 +34,19 @@ import { useLanguage } from "@/lib/language";
  * suffix so ids never clash. If a placement gets no fill, its
  * block collapses instead of leaving a blank gap (see the fill
  * watcher below).
+ *
+ * PRICING GATE (owner, voice call 2026-12-12 ~16:16, confirmed
+ * "হ্যাঁ ঠিক তাই"): one switch controls both — pricing OFF =
+ * tools free + ads show; pricing ON = everything paid + NO ads
+ * anywhere. Every unit below therefore renders only while the
+ * pricing system is confirmed OFF (usePricingEnabled() ===
+ * false); while the first toggle read is in flight, and whenever
+ * pricing is ON, the components render nothing at all — no ad
+ * script is injected, no container, no gap. This is the single
+ * choke point for every placement: Creator Blog (top, in-article,
+ * mid-list, after-content), the Studio entry-ad overlay, and
+ * the /stock-market/go interstitial all render through these
+ * components (directly or via StudioAds.tsx).
  */
 
 const NATIVE_SCRIPT_SRC =
@@ -83,6 +97,7 @@ function injectScriptOnce(
  * at most ONCE per page.
  */
 export function AdsterraNativeBanner({ className = "" }: { className?: string }) {
+  const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,6 +111,9 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
       "data-cfasync": "false",
     });
   }, []);
+
+  // Pricing gate: ads exist only in the free model (pricing OFF).
+  if (pricingEnabled !== false) return null;
 
   return (
     <div
@@ -158,6 +176,7 @@ function AdsterraAsyncBanner({
   showLabel?: boolean;
 }) {
   const { t } = useLanguage();
+  const pricingEnabled = usePricingEnabled();
   const wrapRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -228,6 +247,11 @@ function AdsterraAsyncBanner({
       clearTimeout(stop);
     };
   }, []);
+
+  // Pricing gate: ads exist only in the free model (pricing OFF).
+  // While gated off nothing renders, so the effects above see no
+  // container and never queue or load an ad.
+  if (pricingEnabled !== false) return null;
 
   return (
     <div

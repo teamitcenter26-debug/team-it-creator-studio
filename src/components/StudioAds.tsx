@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
+import { usePricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * Adsterra ads inside Creator Studio panels (owner, voice call
@@ -40,6 +41,16 @@ import { useLanguage } from "@/lib/language";
  *    classes, certificate) and none in the Admin panel — these
  *    wrappers are only imported by Creator Studio routes and the
  *    contributor dashboard.
+ *
+ * PRICING GATE (owner, voice call 2026-12-12 ~16:16): one switch
+ * controls both — pricing OFF = tools free + ads show; pricing
+ * ON = everything paid + NO ads. Every wrapper below (and the
+ * entry overlay) renders only while pricing is confirmed OFF, so
+ * when the owner turns pricing ON the tool pages, the blog and
+ * the /stock-market/go interstitial carry no ad markup at all —
+ * no overlay, no labelled block, no empty wrapper or gap. The
+ * underlying units in AdsterraAds.tsx carry the same gate, so
+ * the blog's direct placements are covered too.
  */
 
 function AdLabel() {
@@ -53,8 +64,10 @@ function AdLabel() {
 
 /** Banner 728x90 in its own block (scales down on mobile; the
  *  component renders its own "Advertisement" label and collapses
- *  if the placement gets no fill). */
+ *  if the placement gets no fill). Pricing ON → renders nothing. */
 export function StudioAdBanner({ className = "" }: { className?: string }) {
+  const pricingEnabled = usePricingEnabled();
+  if (pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdsterraBanner728 />
@@ -62,8 +75,10 @@ export function StudioAdBanner({ className = "" }: { className?: string }) {
   );
 }
 
-/** Native Banner in its own labelled block. */
+/** Native Banner in its own labelled block. Pricing ON → nothing. */
 export function StudioAdNative({ className = "" }: { className?: string }) {
+  const pricingEnabled = usePricingEnabled();
+  if (pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdLabel />
@@ -79,6 +94,8 @@ export function StudioAdNative({ className = "" }: { className?: string }) {
  * at the top of /video-studio and /metadata-remover).
  */
 export function StudioAdBig({ className = "" }: { className?: string }) {
+  const pricingEnabled = usePricingEnabled();
+  if (pricingEnabled !== false) return null;
   return (
     <div
       className={`mx-auto w-full max-w-[820px] rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm ${className}`}
@@ -111,17 +128,25 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  *
  * Rendered inside StudioGate on each tool page, so a hidden
  * section shows its unavailable state with no ad at all.
+ *
+ * PRICING GATE (owner, 2026-12-12 ~16:16): the overlay exists
+ * only in the free model. While pricing is ON (or the toggle
+ * read is still in flight) it never renders — no overlay, no
+ * scroll lock, the tool is simply there. While pricing is OFF
+ * it behaves exactly as before.
  */
 export function StudioEntryAd() {
   const { t } = useLanguage();
+  const pricingEnabled = usePricingEnabled();
   const [open, setOpen] = useState(true);
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const show = open && pricingEnabled === false;
 
   // Lock page scroll while the overlay is up; focus the close
   // button so keyboard users can dismiss it at once.
   useEffect(() => {
-    if (!open) return;
+    if (!show) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
@@ -133,13 +158,13 @@ export function StudioEntryAd() {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [show]);
 
   // If no ad fills (both units empty — e.g. no eligible offers
   // for this visitor), dismiss the overlay instead of leaving
   // an empty box over the tool. The ✕ stays usable meanwhile.
   useEffect(() => {
-    if (!open) return;
+    if (!show) return;
     const hasFill = () => {
       const el = contentRef.current;
       if (!el) return false;
@@ -158,9 +183,9 @@ export function StudioEntryAd() {
       if (!hasFill()) setOpen(false);
     }, 8000);
     return () => clearTimeout(timer);
-  }, [open]);
+  }, [show]);
 
-  if (!open) return null;
+  if (!show) return null;
 
   return (
     <div
@@ -206,8 +231,11 @@ export function StudioEntryAd() {
 }
 
 /** Banner 300x250 in its own block (centred, max 300px; renders
- *  its own "Advertisement" label and collapses if unfilled). */
+ *  its own "Advertisement" label and collapses if unfilled).
+ *  Pricing ON → renders nothing. */
 export function StudioAdRectangle({ className = "" }: { className?: string }) {
+  const pricingEnabled = usePricingEnabled();
+  if (pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdsterraBanner300 />
