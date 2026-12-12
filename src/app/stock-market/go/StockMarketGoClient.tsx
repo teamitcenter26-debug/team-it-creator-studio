@@ -10,7 +10,7 @@ import {
   getStockMarketLinks,
   type StockMarketLink,
 } from "@/lib/stockMarketLinks";
-import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 
 /**
  * All Stock Market interstitial (owner, 2026-12-12): clicking a
@@ -95,6 +95,8 @@ export default function StockMarketGoClient() {
           </p>
         </div>
 
+        {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
+        <StudioAdRectangle className="mt-10" />
         <StudioAdNative className="mt-10" />
       </div>
     </div>

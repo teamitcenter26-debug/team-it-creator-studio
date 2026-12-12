@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function StockMarketGoPage() {
   return (
-    <StudioGate>
+    <StudioGate section="all-stock-market">
     <Suspense fallback={null}>
       <StockMarketGoClient />
     </Suspense>
