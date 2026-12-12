@@ -8,6 +8,8 @@ import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
+import { PricingOnly } from "@/components/PricingGate";
+import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { FAQS, SITE_URL } from "@/lib/site";
 
@@ -86,6 +88,10 @@ export default function CreatorStudioPage() {
         primaryHref="/pricing" primaryLabel={<T k="home.heroPrimary" />} secondaryHref="/features" secondaryLabel={<T k="home.heroSecondary" />}
       />
 
+      {/* Adsterra banner (owner, 2026-12-12): Studio panels carry
+          ads in the free+ads model. Institute pages never do. */}
+      <StudioAdBanner className="py-6" />
+
       {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated
           the /features page, so the homepage now starts with the tool overviews) */}
@@ -104,7 +110,9 @@ export default function CreatorStudioPage() {
         </div>
       </section>
 
-      {/* Pricing */}
+      {/* Pricing — hidden while the pricing system is OFF
+          (owner, 2026-12-12); the admin toggle brings it back. */}
+      <PricingOnly>
       <section className="bg-white" aria-labelledby="pricing-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow={<T k="home.pricingEyebrow" />} title={<T k="home.pricingTitle" />} description={<T k="home.pricingDesc" />} />
@@ -112,6 +120,7 @@ export default function CreatorStudioPage() {
           <p className="mt-6 text-center text-sm"><Link href="/pricing" className="font-semibold text-cyan-dark hover:underline"><T k="home.pricingSeeFull" /></Link></p>
         </div>
       </section>
+      </PricingOnly>
 
       {/* Image Upscaler Overview */}
       <section aria-labelledby="image-title">
@@ -217,6 +226,8 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+
+      <StudioAdNative className="py-6" />
 
       {/* FAQ */}
       <section aria-labelledby="faq-title">
