@@ -13,8 +13,10 @@ import { useLanguage } from "@/lib/language";
  *
  * Placement rules (account safety — Adsterra bans invalid-click
  * inducement, and the owner ordered only good ads):
- *  * each unit appears at most ONCE per page (the native container
- *    id and the banner's global atOptions are singletons);
+ *  * the native unit appears at most ONCE per page (its container
+ *    id is a singleton); the banner uses Adsterra's JS async queue,
+ *    so extra banner placements (blog in-article) each get their
+ *    own container — see AdsterraAds.tsx;
  *  * ads sit in their own clearly labelled block, never overlapping
  *    buttons/controls and never disguised as tool UI;
  *  * NO ads on institute pages (homepage, admissions, paid
@@ -32,11 +34,12 @@ function AdLabel() {
   );
 }
 
-/** Banner 728x90 in its own labelled block (scales down on mobile). */
+/** Banner 728x90 in its own block (scales down on mobile; the
+ *  component renders its own "Advertisement" label and collapses
+ *  if the placement gets no fill). */
 export function StudioAdBanner({ className = "" }: { className?: string }) {
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
-      <AdLabel />
       <AdsterraBanner728 />
     </div>
   );
@@ -65,7 +68,7 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
       className={`mx-auto w-full max-w-[820px] rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm ${className}`}
     >
       <AdLabel />
-      <AdsterraBanner728 />
+      <AdsterraBanner728 showLabel={false} />
       <div className="mt-4">
         <AdsterraNativeBanner />
       </div>

@@ -334,8 +334,11 @@ export default function Header() {
                 ) : (
                   marketLinks.map((item) => (
                     <div key={item.link} className="px-1">
+                      {/* Via our /stock-market/go interstitial (owner,
+                          2026-12-12): ads sit on our page, then a
+                          clear Continue button goes to the market. */}
                       <a
-                        href={item.link}
+                        href={`/stock-market/go?to=${encodeURIComponent(item.name)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => setOpenGroup(null)}
@@ -466,8 +469,10 @@ export default function Header() {
                   ) : (
                     marketLinks.map((item) => (
                       <li key={item.link}>
+                        {/* Via our /stock-market/go interstitial
+                            (owner, 2026-12-12), same as desktop. */}
                         <a
-                          href={item.link}
+                          href={`/stock-market/go?to=${encodeURIComponent(item.name)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => setOpen(false)}
