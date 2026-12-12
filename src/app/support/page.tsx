@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { T } from "@/lib/language";
 import { PricingOnly } from "@/components/PricingGate";
 import { StudioOnly } from "@/components/StudioGate";
+import { studioSectionSlugForHref } from "@/lib/studioSections";
 
 export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: ["/og-image.jpg"] } };
 
@@ -32,9 +33,12 @@ export default function SupportPage() {
             // every Studio topic hides while the Studio itself is
             // hidden (owner, 2026-12-12). Accounts/FAQ stays.
             if (t.href === "/faq") return card;
+            // Per-section switches (owner, 2026-12-12 ~13:04): a
+            // hidden tool's support card disappears with its page.
+            const sectionSlug = studioSectionSlugForHref(t.href);
             return t.href === "/pricing"
               ? <StudioOnly key={t.href}><PricingOnly>{card}</PricingOnly></StudioOnly>
-              : <StudioOnly key={t.href}>{card}</StudioOnly>;
+              : <StudioOnly key={t.href} section={sectionSlug}>{card}</StudioOnly>;
           })}
         </div>
         <div className="mt-12 grid gap-8 lg:grid-cols-2">
