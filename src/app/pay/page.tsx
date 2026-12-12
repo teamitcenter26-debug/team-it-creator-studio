@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { PricingGate } from "@/components/PricingGate";
+import { StudioGate } from "@/components/StudioGate";
 import { useLanguage } from "@/lib/language";
 import { getSupabase, isSupabaseConfigured, type Payment } from "@/lib/supabase/client";
 import { BKASH_PERSONAL_NUMBER, PRICING_PLANS, type PricingPlan } from "@/lib/site";
@@ -327,8 +328,10 @@ function PayPageInner() {
  *  not-available state; ON restores the payment form exactly. */
 export default function PayPage() {
   return (
+    <StudioGate>
     <PricingGate>
       <PayPageInner />
     </PricingGate>
+    </StudioGate>
   );
 }
