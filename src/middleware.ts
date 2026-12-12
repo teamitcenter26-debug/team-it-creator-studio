@@ -3,6 +3,12 @@ import type { NextRequest } from "next/server";
 
 /**
  * Paid-only tool gate, server-side (M1, 2026-12-07 audit).
+ * /vector-scripts is the exception: any signed-in user with an
+ * active plan opens it, Free included (owner, 2026-12-10 — some
+ * scripts moved to the Free plan). Free users only ever receive
+ * free rows because the scripts SELECT policy
+ * (supabase-scripts-free.sql) only lets plan_active users read
+ * is_free rows; paid rows stay owner-or-paid-only.
  *
  * The client-side ToolGate alone can be bypassed (it runs in the
  * browser), so this middleware re-checks the plan on the server
@@ -20,10 +26,11 @@ import type { NextRequest } from "next/server";
  * their own profile row). The cookie itself grants nothing: a
  * forged value fails the Auth check and is redirected to /login.
  *
- * SCOPE (matcher below): ONLY the four paid-only tools —
- * /video-studio, /ip-risk-checker, /metadata-remover,
- * /vector-scripts (and their subpaths). Everything else is
- * untouched: public pages, /login, /signup, /pricing, /pay,
+ * SCOPE (matcher below): the three paid-only tools —
+ * /video-studio, /ip-risk-checker, /metadata-remover — plus
+ * /vector-scripts, which opens for any signed-in user with an
+ * active plan (Free included; owner, 2026-12-10). Everything else
+ * is untouched: public pages, /login, /signup, /pricing, /pay,
  * /admission/apply, /certificate, /auth/callback, API routes and
  * static assets never reach this code.
  *
@@ -35,7 +42,10 @@ import type { NextRequest } from "next/server";
  * - Profile row unreadable / missing → /pricing (no provable paid plan).
  * - Effective plan Free (including a paid plan past its expiry, which
  *   reads as Free — same rule as getEffectivePlan in src/lib/plan.ts)
- *   → /pricing.
+ *   → /pricing. Exception: /vector-scripts opens for any
+ *   plan_active user, Free included — Free users only ever
+ *   receive free rows because the scripts SELECT policy only lets
+ *   plan_active users read is_free rows (supabase-scripts-free.sql).
  * - Paid plan, active, not expired → through.
  * - Supabase env vars unset → through (the site is not configured yet;
  *   same fail-open-during-setup as getSupabase() returning null).
@@ -116,10 +126,47 @@ function redirectToLogin(req: NextRequest): NextResponse {
   return NextResponse.redirect(login);
 }
 
+/** Pricing toggle cache (owner, 2026-12-12): one app_config read
+ *  per edge isolate per 30s is plenty for a manual admin switch. */
+let pricingCache: { value: boolean; at: number } | null = null;
+
+/**
+ * Is the pricing system ON? Default OFF (owner order): a missing
+ * row, an unreadable table, or a failed fetch all read as OFF —
+ * matching src/lib/pricingToggle.ts. While OFF the Studio tools
+ * are free with NO sign-in, so this gate lets everyone through.
+ */
+async function pricingEnabled(supabaseUrl: string, anonKey: string): Promise<boolean> {
+  if (pricingCache && Date.now() - pricingCache.at < 30_000) return pricingCache.value;
+  let value = false;
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/app_config?select=value&key=eq.pricing_system_enabled`,
+      { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` } },
+    );
+    if (res.ok) {
+      const rows = (await res.json()) as { value?: unknown }[];
+      const raw = Array.isArray(rows) && rows.length > 0 ? String(rows[0]?.value ?? "") : "";
+      value = ["true", "1", "on", "yes"].includes(raw.trim().toLowerCase());
+    }
+  } catch {
+    value = false;
+  }
+  pricingCache = { value, at: Date.now() };
+  return value;
+}
+
 export async function middleware(req: NextRequest): Promise<NextResponse> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !anonKey) return NextResponse.next();
+
+  // Pricing OFF (owner, 2026-12-12): Studio tools are free with no
+  // sign-in at all — no session or plan check. Pricing ON restores
+  // the paid-only gate below exactly as before.
+  if (!(await pricingEnabled(supabaseUrl, anonKey))) {
+    return NextResponse.next();
+  }
 
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return redirectToLogin(req);
@@ -134,6 +181,20 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 
   const profile = await fetchProfile(supabaseUrl, anonKey, token, user.id);
   if (!profile) {
+    return NextResponse.redirect(new URL("/pricing", req.url));
+  }
+
+  // Script Collection (owner, 2026-12-10): /vector-scripts opens
+  // for any signed-in user with an active plan, Free included.
+  // Free users only ever receive free rows because the scripts
+  // SELECT policy only lets plan_active users read is_free rows
+  // (supabase-scripts-free.sql); paid rows stay hidden from them.
+  // The other three tools stay paid-only.
+  if (
+    req.nextUrl.pathname === "/vector-scripts" ||
+    req.nextUrl.pathname.startsWith("/vector-scripts/")
+  ) {
+    if (profile.plan_active === true) return NextResponse.next();
     return NextResponse.redirect(new URL("/pricing", req.url));
   }
 
