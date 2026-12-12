@@ -2,6 +2,26 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
 import { T } from "@/lib/language";
+import { getSupabase, type PaidClass } from "@/lib/supabase/client";
+
+// Speed fix (2026-12-12): regenerate at most once a minute and
+// server-fetch the classes, so cards render with the page.
+export const revalidate = 60;
+
+async function getPaidClasses(): Promise<PaidClass[] | null> {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return null;
+    const { data, error } = await supabase
+      .from("paid_classes")
+      .select("id, title, description, price_bdt, video_count, created_at")
+      .order("created_at", { ascending: false });
+    if (error || !data) return null;
+    return data as PaidClass[];
+  } catch {
+    return null;
+  }
+}
 
 export const metadata: Metadata = {
   // Team IT Center SEO (owner, voice call 2026-12-08 ~20:32): absolute
@@ -33,7 +53,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function PaidClassesPage() {
+export default async function PaidClassesPage() {
+  const paidClasses = await getPaidClasses();
   return (
     <section className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
       <SectionHeading
@@ -42,7 +63,7 @@ export default function PaidClassesPage() {
         description={<T k="classes.pageDesc" />}
       />
       <div className="mt-10">
-        <PaidClassList showEmptyState />
+        <PaidClassList showEmptyState initialClasses={paidClasses} />
       </div>
     </section>
   );
