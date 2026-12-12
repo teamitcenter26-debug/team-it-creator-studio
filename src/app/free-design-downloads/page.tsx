@@ -10,6 +10,12 @@ import SectionHeading from "@/components/SectionHeading";
 import BiText from "@/components/BiText";
 import DesignCard from "@/components/DesignCard";
 import DesignFaq from "@/components/DesignFaq";
+import {
+  AdsterraBanner300,
+  AdsterraBanner728,
+  AdsterraDesignPageScripts,
+  AdsterraNativeBanner,
+} from "@/components/AdsterraAds";
 
 /**
  * Free Design Download — design library list (owner, voice call
@@ -213,19 +219,42 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           <T k="designs.count" vars={{ count: filtered.length }} />
         </p>
 
-        <div id="design-list" className="mt-4 scroll-mt-24">
+        {/* Design-panel ads (owner, 2026-12-12): top, in-grid and
+            bottom placements inside Free Design Download only;
+            Creator Studio ads are unchanged. All placements are
+            pricing-gated inside AdsterraAds (ads stop when pricing
+            is ON) and collapse when unfilled. Social Bar +
+            Popunder scripts run on design pages only. */}
+        <AdsterraDesignPageScripts />
+        <AdsterraBanner728 className="mt-6" />
+
+        <div id="design-list" className="mt-6 scroll-mt-24">
           {pageDesigns.length === 0 ? (
             <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
               <T k="designs.none" />
             </p>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {pageDesigns.map((d) => (
-                <DesignCard key={d.slug} design={d} />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {pageDesigns.slice(0, 8).map((d) => (
+                  <DesignCard key={d.slug} design={d} />
+                ))}
+              </div>
+              {pageDesigns.length > 8 ? (
+                <>
+                  <AdsterraNativeBanner className="mt-8" />
+                  <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {pageDesigns.slice(8).map((d) => (
+                      <DesignCard key={d.slug} design={d} />
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </>
           )}
         </div>
+
+        <AdsterraBanner300 className="mt-10" />
 
         {totalPages > 1 ? (
           <nav aria-label="Design pages" className="mt-10 flex flex-wrap items-center justify-center gap-2">
@@ -295,6 +324,8 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             ))}
           </div>
         </section>
+
+        <AdsterraBanner728 className="mt-12" />
 
         <section className="mt-12 rounded-xl border border-cyan/30 bg-white p-6">
           <h2 className="text-xl font-bold text-navy">

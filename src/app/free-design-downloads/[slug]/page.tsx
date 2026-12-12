@@ -13,6 +13,12 @@ import { StudioGate } from "@/components/StudioGate";
 import DesignDownloadGate from "@/components/DesignDownloadGate";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
+import {
+  AdsterraBanner160x600,
+  AdsterraBanner300,
+  AdsterraBanner728,
+  AdsterraDesignPageScripts,
+} from "@/components/AdsterraAds";
 
 /**
  * One free design (owner, voice call 2026-12-12 ~16:45-16:54):
@@ -182,15 +188,29 @@ export default async function DesignDetailPage({ params }: DetailProps) {
           <span aria-current="page" className="font-medium text-navy">{design.title}</span>
         </nav>
 
+        {/* Design-panel ads (owner, 2026-12-12): top, side and
+            bottom placements on design pages. The download gate
+            keeps the Native unit, so this page uses the banner
+            units only (no duplicate native container). Social
+            Bar + Popunder scripts run on design pages only. */}
+        <AdsterraDesignPageScripts />
+        <AdsterraBanner728 className="mt-6" />
+
         <div className="mt-6 grid gap-10 lg:grid-cols-2">
           <div>
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              {/* Natural aspect ratio (width/height 0 + h-auto):
+                  landscape previews display as landscape, portrait
+                  as portrait — no cropping (owner, 2026-12-12).
+                  max-h caps very tall previews; object-contain
+                  letterboxes instead of cropping when capped. */}
               <Image
                 src={design.preview}
                 alt={`Preview of ${design.title}`}
-                width={900}
-                height={1125}
-                className="w-full object-cover"
+                width={0}
+                height={0}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="h-auto max-h-[80vh] w-full object-contain"
                 priority
                 unoptimized={design.preview.startsWith("http")}
               />
@@ -298,6 +318,10 @@ export default async function DesignDetailPage({ params }: DetailProps) {
                 ))}
               </p>
             </div>
+
+            <AdsterraBanner300 className="mt-8" />
+
+            <AdsterraBanner160x600 className="mt-8 lg:sticky lg:top-24" />
           </div>
         </div>
 
@@ -311,13 +335,13 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((d) => (
                 <article key={d.slug} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  <Link href={`/free-design-downloads/${d.slug}`} className="block bg-bg">
+                  <Link href={`/free-design-downloads/${d.slug}`} className="block bg-slate-100">
                     <Image
                       src={d.preview}
                       alt={d.title}
                       width={600}
-                      height={750}
-                      className="aspect-[4/5] w-full object-cover"
+                      height={900}
+                      className="aspect-[2/3] w-full object-contain"
                       unoptimized={d.preview.startsWith("http")}
                     />
                   </Link>
@@ -334,6 +358,8 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             </div>
           </section>
         ) : null}
+
+        <AdsterraBanner728 className="mt-12" />
 
         {guides.length > 0 ? (
           <section className="mt-12">

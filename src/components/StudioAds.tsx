@@ -156,7 +156,7 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  * the three-step sequence runs.
  */
 const ENTRY_AD_TOTAL_STEPS = 3;
-const ENTRY_AD_UNFILLED_MS = 6000;
+const ENTRY_AD_UNFILLED_MS = 12000;
 
 export function StudioEntryAd() {
   const { t } = useLanguage();
@@ -287,11 +287,11 @@ export function StudioEntryAd() {
               </p>
             </div>
             {step === 0 ? (
-              <AdsterraBanner728 showLabel={false} />
-            ) : step === 1 ? (
-              <AdsterraBanner300 showLabel={false} />
-            ) : (
               <AdsterraNativeBanner />
+            ) : step === 1 ? (
+              <AdsterraBanner728 showLabel={false} />
+            ) : (
+              <AdsterraBanner300 showLabel={false} />
             )}
           </div>
         </div>

@@ -179,16 +179,19 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
     ],
   },
   "Sale Posters": {
-    metaTitle: "Free Christmas Sale Poster Downloads | Free Design Download | Team IT Center",
+    metaTitle: "Free Sale Poster Downloads — Christmas, Boxing Week & Holiday Sales | Team IT Center",
     metaDescription:
-      "Download free Christmas sale posters — 30%, 50% and up to 70% off designs in red and gold for shops and online stores. Free for commercial use with our license, ready for your holiday promotion.",
+      "Download free sale posters for shops and online stores — Christmas Sale, Boxing Week, Winter Sale, Year-End and New Year Sale 2026, Holiday Deals and Festive Offer designs with handbags, headphones, watches, perfume and more. Free for commercial use with our license.",
     keywords: [
+      "free sale poster download",
       "free Christmas sale poster",
-      "sale poster design free download",
-      "Christmas discount poster",
-      "mega sale poster free",
+      "Boxing Week poster",
+      "Winter Sale poster",
+      "Year-End Sale poster",
+      "New Year Sale 2026 poster",
+      "holiday deals poster",
+      "retail promotion poster",
       "shop sale poster design",
-      "holiday promotion poster",
       "Team IT Center",
     ],
     h1: {
@@ -196,8 +199,8 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
       bn: "ফ্রি সেল পোস্টার — বাণিজ্যিক লাইসেন্সসহ ডাউনলোড",
     },
     intro: {
-      en: "Bold Christmas sale posters for shops and online stores: 30% off minimal gold, 50% off snowy street and gift-box designs, up to 70% off red-and-gold, and a mega sale showstopper. Every poster is free for commercial use — print it for your shop window, post it on Facebook and Instagram, and add your own prices and dates.",
-      bn: "দোকান ও অনলাইন স্টোরের জন্য জমকালো ক্রিসমাস সেল পোস্টার: ৩০% ছাড়ের মিনিমাল গোল্ড, ৫০% ছাড়ের তুষারঢাকা রাস্তা ও গিফট-বক্স ডিজাইন, ৭০% পর্যন্ত ছাড়ের লাল-সোনালি, আর মেগা সেলের আকর্ষণীয় ডিজাইন। প্রতিটি পোস্টার বাণিজ্যিক ব্যবহারের জন্য ফ্রি — দোকানের জানালায় ছাপান, Facebook ও Instagram-এ পোস্ট করুন, নিজের দাম ও তারিখ যোগ করুন।",
+      en: "Retail sale posters for shops and online stores across the whole festive season: Christmas Sale up to 50% and 70% off, Boxing Week special offers, Holiday Sale save 40%, Winter Sale, Year-End Sale 2026, New Year Sale 2026 fresh deals, Festive Offer 2026 and 2026 Holiday Deals — featuring handbags, espresso machines, gift boxes, headphones, lamps, perfume, skincare, sneakers, wristwatches and smartphones. Every poster is free for commercial use — print it for your shop window, post it on Facebook and Instagram, and add your own prices and dates.",
+      bn: "দোকান ও অনলাইন স্টোরের জন্য পুরো উৎসব মৌসুমের রিটেইল সেল পোস্টার: ক্রিসমাস সেলে ৫০% ও ৭০% পর্যন্ত ছাড়, বক্সিং উইক স্পেশাল অফার, হলিডে সেলে ৪০% সাশ্রয়, উইন্টার সেল, ইয়ার-এন্ড সেল ২০২৬, নিউ ইয়ার সেল ২০২৬, ফেস্টিভ অফার ২০২৬ ও ২০২৬ হলিডে ডিলস — হ্যান্ডব্যাগ, এসপ্রেসো মেশিন, গিফট বক্স, হেডফোন, ল্যাম্প, পারফিউম, স্কিনকেয়ার, স্নিকার, হাতঘড়ি ও স্মার্টফোনসহ। প্রতিটি পোস্টার বাণিজ্যিক ব্যবহারের জন্য ফ্রি — দোকানের জানালায় ছাপান, Facebook ও Instagram-এ পোস্ট করুন, নিজের দাম ও তারিখ যোগ করুন।",
     },
     faq: [
       {
@@ -210,8 +213,8 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
       {
         q: { en: "Can I change the discount percentage on the poster?", bn: "পোস্টারের ছাড়ের শতাংশ কি বদলাতে পারি?" },
         a: {
-          en: "The percentage is part of the artwork, so pick the poster that matches your offer — 30%, 50%, up to 70% or mega sale. You can add your own text, prices and dates around the design after downloading.",
-          bn: "শতাংশটি আর্টওয়ার্কের অংশ, তাই আপনার অফারের সাথে মেলে এমন পোস্টার বেছে নিন — ৩০%, ৫০%, ৭০% পর্যন্ত বা মেগা সেল। ডাউনলোডের পর ডিজাইনের চারপাশে নিজের লেখা, দাম ও তারিখ যোগ করতে পারবেন।",
+          en: "The percentage is part of the artwork, so pick the poster that matches your offer — save 40%, up to 50% or 70% off, Boxing Week special offers, fresh deals or extra savings. You can add your own text, prices and dates around the design after downloading.",
+          bn: "শতাংশটি আর্টওয়ার্কের অংশ, তাই আপনার অফারের সাথে মেলে এমন পোস্টার বেছে নিন — ৪০% সাশ্রয়, ৫০% বা ৭০% পর্যন্ত ছাড়, বক্সিং উইক স্পেশাল অফার, ফ্রেশ ডিলস বা এক্সট্রা সেভিংস। ডাউনলোডের পর ডিজাইনের চারপাশে নিজের লেখা, দাম ও তারিখ যোগ করতে পারবেন।",
         },
       },
       {

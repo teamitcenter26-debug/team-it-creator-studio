@@ -23,7 +23,7 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  */
 
 const TOTAL_STEPS = 3;
-const UNFILLED_MS = 6000;
+const UNFILLED_MS = 12000;
 
 type Phase = "idle" | "ads" | "license" | "preparing" | "paid";
 
@@ -194,11 +194,11 @@ export default function DesignDownloadGate({ slug, title }: { slug: string; titl
                       </p>
                     </div>
                     {step === 0 ? (
-                      <AdsterraBanner728 showLabel={false} />
-                    ) : step === 1 ? (
-                      <AdsterraBanner300 showLabel={false} />
-                    ) : (
                       <AdsterraNativeBanner />
+                    ) : step === 1 ? (
+                      <AdsterraBanner728 showLabel={false} />
+                    ) : (
+                      <AdsterraBanner300 showLabel={false} />
                     )}
                     <p className="mt-3 text-center text-xs text-slate-500">{t("designs.gateAdsNote")}</p>
                   </div>

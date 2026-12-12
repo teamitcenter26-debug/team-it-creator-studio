@@ -602,7 +602,7 @@ export default function DesignDownloadsAdmin() {
           <li key={row.id} className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={row.preview_url} alt={row.title} className="h-16 w-14 rounded-md object-cover" />
+              <img src={row.preview_url} alt={row.title} className="h-16 w-14 rounded-md bg-slate-100 object-contain" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-navy">{row.title}</p>
                 <p className="mt-0.5 text-xs text-slate-500">
@@ -646,7 +646,7 @@ export default function DesignDownloadsAdmin() {
             <li key={builtIn.slug} className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={builtIn.preview} alt={view.title} className="h-16 w-14 rounded-md object-cover" />
+                <img src={builtIn.preview} alt={view.title} className="h-16 w-14 rounded-md bg-slate-100 object-contain" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-navy">{view.title}</p>
                   <p className="mt-0.5 text-xs text-slate-500">

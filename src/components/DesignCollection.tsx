@@ -7,6 +7,11 @@ import type { BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import BiText from "./BiText";
 import DesignFaq from "./DesignFaq";
+import {
+  AdsterraBanner728,
+  AdsterraDesignPageScripts,
+  AdsterraNativeBanner,
+} from "./AdsterraAds";
 
 /**
  * A "Best …" collection page (SEO batch 2026-12-12): curated
@@ -87,19 +92,26 @@ export default function DesignCollectionView({
         <BiText text={collection.howToChoose} />
       </p>
 
+      {/* Design-panel ads (owner, 2026-12-12): top + bottom.
+          Social Bar + Popunder scripts run on design pages only. */}
+      <AdsterraDesignPageScripts />
+      <AdsterraBanner728 className="mt-8" />
+
       <div className="mt-10 space-y-6">
         {picks.map(({ design, why }, i) => (
           <article
             key={design.slug}
             className="grid gap-5 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-[220px_1fr]"
           >
-            <Link href={`/free-design-downloads/${design.slug}`} className="block bg-bg">
+            <Link href={`/free-design-downloads/${design.slug}`} className="flex items-center bg-slate-100">
+              {/* object-contain: landscape previews show fully,
+                  never cropped (owner, 2026-12-12). */}
               <Image
                 src={design.preview}
                 alt={`Preview of ${design.title}`}
                 width={440}
-                height={550}
-                className="aspect-[4/5] h-full w-full object-cover"
+                height={660}
+                className="aspect-[2/3] w-full object-contain"
                 unoptimized={design.preview.startsWith("http")}
               />
             </Link>
@@ -138,6 +150,8 @@ export default function DesignCollectionView({
           <T k="designs.viewAllCategory" />: {collection.category} →
         </Link>
       </p>
+
+      <AdsterraNativeBanner className="mt-10" />
 
       <DesignFaq faq={collection.faq} />
 

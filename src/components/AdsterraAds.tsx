@@ -21,7 +21,20 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  *     so this smaller unit carries the Bangladesh placements;
  *     Gambling/Betting + Dating filtered by Adsterra support,
  *     Adult off, same as the other units)
+ *   - Banner 160x600 "Banner 160x600_1" (ID 32819354, added
+ *     2026-12-12 evening for the Free Design Download sidebar;
+ *     Adsterra offers no 300x600 size and no second Native
+ *     Banner — support Sam confirmed both the same evening)
+ *   - Social Bar "SocialBar_1" (ID 32819373) and Popunder
+ *     "Popunder_1" (ID 32819386), added 2026-12-12 evening —
+ *     support's recommended most profitable chain is Popunder +
+ *     Social Bar + Native Banner. These two run ONLY on Free
+ *     Design Download pages (owner scope 2026-12-12: expand ads
+ *     in the design panel; Creator Studio ads unchanged).
  * Keys/URLs below are verbatim from Adsterra — do not alter.
+ * (2026-12-12 evening: the 300x250 key in code did not match
+ * the dashboard GET CODE — corrected to the dashboard key
+ * 6b30ef8f…; the old key explains the unit's near-zero fill.)
  *
  * Banner code (owner, 2026-12-12): the original IFRAME SYNC code
  * rendered blank after the Gambling/Betting + Dating filters were
@@ -59,11 +72,22 @@ const BANNER_CONTAINER_BASE = `atContainer-${BANNER_KEY}`;
 const BANNER_WIDTH = 728;
 const BANNER_HEIGHT = 90;
 
-const RECTANGLE_KEY = "52ced549de66a6216cac588ca2b9fe93";
+const RECTANGLE_KEY = "6b30ef8f3cc5a9f3a0a6d2b53b8aee0a";
 const RECTANGLE_SCRIPT_SRC = `https://bauval.org/22/${RECTANGLE_KEY}`;
 const RECTANGLE_CONTAINER_BASE = `atContainer-${RECTANGLE_KEY}`;
 const RECTANGLE_WIDTH = 300;
 const RECTANGLE_HEIGHT = 250;
+
+const SKYSCRAPER_KEY = "34922a1c20c01910ae373652e21c9f96";
+const SKYSCRAPER_SCRIPT_SRC = `https://bauval.org/22/${SKYSCRAPER_KEY}`;
+const SKYSCRAPER_CONTAINER_BASE = `atContainer-${SKYSCRAPER_KEY}`;
+const SKYSCRAPER_WIDTH = 160;
+const SKYSCRAPER_HEIGHT = 600;
+
+const SOCIAL_BAR_SCRIPT_SRC =
+  "https://bauval.org/14/acee0fd3ee3b03b6569235bd55b23d23";
+const POPUNDER_SCRIPT_SRC =
+  "https://abscloud.org/1/2449a38d2a235a01e65deedacfd5d7d3";
 
 /**
  * Inject a script into `host` exactly once. The dataset flag lives on
@@ -333,4 +357,60 @@ export function AdsterraBanner300({
       showLabel={showLabel}
     />
   );
+}
+
+/**
+ * Banner 160x600 (unit Banner 160x600_1, ID 32819354) — the tall
+ * sidebar placement for Free Design Download detail pages
+ * (Adsterra offers no 300x600; support Sam, 2026-12-12). Same
+ * async queue + unique container + collapse-if-unfilled as the
+ * other banners. One placement per page.
+ */
+export function AdsterraBanner160x600({
+  className = "",
+  showLabel = true,
+}: {
+  className?: string;
+  showLabel?: boolean;
+}) {
+  return (
+    <AdsterraAsyncBanner
+      adKey={SKYSCRAPER_KEY}
+      scriptSrc={SKYSCRAPER_SCRIPT_SRC}
+      containerBase={SKYSCRAPER_CONTAINER_BASE}
+      width={SKYSCRAPER_WIDTH}
+      height={SKYSCRAPER_HEIGHT}
+      className={className}
+      showLabel={showLabel}
+    />
+  );
+}
+
+/**
+ * Social Bar + Popunder scripts for Free Design Download pages
+ * ONLY (owner scope, voice call 2026-12-12 ~20:25–20:26: more
+ * ads inside the Free Design Download panel; Creator Studio ads
+ * stay exactly as they are, institute pages stay ad-free).
+ * Support's recommended most profitable chain is Popunder +
+ * Social Bar + Native Banner. Both scripts load once per page
+ * view, only while pricing is OFF (same pricing gate as every
+ * other unit). Betting/Gambling + Dating are disabled for these
+ * units at Adsterra account level; Adult ads are OFF.
+ */
+export function AdsterraDesignPageScripts() {
+  const pricingEnabled = usePricingEnabled();
+
+  useEffect(() => {
+    if (pricingEnabled !== false) return;
+    const body = document.body;
+    for (const src of [SOCIAL_BAR_SCRIPT_SRC, POPUNDER_SCRIPT_SRC]) {
+      if (body.querySelector(`script[src="${src}"]`)) continue;
+      const script = document.createElement("script");
+      script.src = src;
+      script.setAttribute("data-cfasync", "false");
+      body.appendChild(script);
+    }
+  }, [pricingEnabled]);
+
+  return null;
 }

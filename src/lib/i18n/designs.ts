@@ -153,8 +153,8 @@ export const designs: Dict = {
   "admin.tabs.freeDesignDownload": { en: "Free Design Download", bn: "ফ্রি ডিজাইন ডাউনলোড" },
   "admin.designs.title": { en: "Free Design Download", bn: "ফ্রি ডিজাইন ডাউনলোড" },
   "admin.designs.desc": {
-    en: "Add new designs, edit titles and keywords, and hide or show each design — including the 95 built-in designs shipped with the site. Editing or hiding a built-in saves an override; \"Reset to original\" removes it and restores the built-in exactly. The whole section can be hidden from the Overview tab's section switches.",
-    bn: "নতুন ডিজাইন যোগ করুন, টাইটেল ও কিওয়ার্ড সম্পাদনা করুন এবং প্রতিটি ডিজাইন লুকান বা দেখান — সাইটের সাথে আসা ৯৫টি বিল্ট-ইন ডিজাইনসহ। বিল্ট-ইন ডিজাইন সম্পাদনা বা লুকালে একটি ওভাররাইড সংরক্ষিত হয়; \"আসল অবস্থায় ফেরত\" দিলে তা মুছে গিয়ে ডিজাইনটি হুবহু আগের মতো হয়ে যায়। পুরো সেকশনটি Overview ট্যাবের সেকশন সুইচ থেকে লুকানো যায়।",
+    en: "Add new designs, edit titles and keywords, and hide or show each design — including the 193 built-in designs shipped with the site. Editing or hiding a built-in saves an override; \"Reset to original\" removes it and restores the built-in exactly. The whole section can be hidden from the Overview tab's section switches.",
+    bn: "নতুন ডিজাইন যোগ করুন, টাইটেল ও কিওয়ার্ড সম্পাদনা করুন এবং প্রতিটি ডিজাইন লুকান বা দেখান — সাইটের সাথে আসা ১৯৩টি বিল্ট-ইন ডিজাইনসহ। বিল্ট-ইন ডিজাইন সম্পাদনা বা লুকালে একটি ওভাররাইড সংরক্ষিত হয়; \"আসল অবস্থায় ফেরত\" দিলে তা মুছে গিয়ে ডিজাইনটি হুবহু আগের মতো হয়ে যায়। পুরো সেকশনটি Overview ট্যাবের সেকশন সুইচ থেকে লুকানো যায়।",
   },
   "admin.designs.setupNeeded": {
     en: "Database setup pending — run supabase-design-downloads.sql in the Supabase dashboard (SQL Editor) to enable adding, editing and hiding designs. Until then the section runs on the built-in catalog.",

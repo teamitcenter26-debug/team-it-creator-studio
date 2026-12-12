@@ -8,13 +8,16 @@ import type { Design } from "@/lib/designs";
 export default function DesignCard({ design }: { design: Design }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <Link href={`/free-design-downloads/${design.slug}`} className="block bg-bg">
+      <Link href={`/free-design-downloads/${design.slug}`} className="block bg-slate-100">
+        {/* Uniform 2:3 frame (matches portrait previews) with
+            object-contain so landscape designs show fully,
+            letterboxed — never cropped (owner, 2026-12-12). */}
         <Image
           src={design.preview}
           alt={`Preview of ${design.title}`}
           width={600}
-          height={750}
-          className="aspect-[4/5] w-full object-cover"
+          height={900}
+          className="aspect-[2/3] w-full object-contain"
           unoptimized={design.preview.startsWith("http")}
         />
       </Link>

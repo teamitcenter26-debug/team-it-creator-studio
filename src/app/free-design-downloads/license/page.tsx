@@ -4,6 +4,7 @@ import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { StudioGate } from "@/components/StudioGate";
 import SectionHeading from "@/components/SectionHeading";
+import { AdsterraBanner728, AdsterraDesignPageScripts } from "@/components/AdsterraAds";
 
 /**
  * Free Design Download license (owner, voice call 2026-12-12
@@ -66,6 +67,9 @@ export default function DesignLicensePage() {
             <T k="designs.licenseOwnText" />
           </p>
         </div>
+
+        <AdsterraDesignPageScripts />
+        <AdsterraBanner728 className="mt-10" />
 
         <p className="mt-8">
           <Link href="/free-design-downloads" className="text-sm font-medium text-cyan hover:underline">
