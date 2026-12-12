@@ -3,6 +3,7 @@ import MotionStudio from "@/components/MotionStudio";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import { T } from "@/lib/language";
+import { StudioAdBig } from "@/components/StudioAds";
 
 export const metadata: Metadata = { title: "Video Studio", description: "Video Studio: turn a still image into a short motion video with animation templates, a live preview and a real WebM export — right in your browser.", alternates: { canonical: "/video-studio" }, openGraph: { url: "/video-studio", type: "website", siteName: "Team IT Creator Studio", title: "Video Studio | Team IT Creator Studio", description: "Turn a still image into a short motion video with animation templates, a live preview, Gemini motion suggestions and a real WebM export. The new Image-to-Motion mode plans motion with AI and exports up to 4K for paid users.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Video Studio | Team IT Creator Studio", description: "Turn a still image into a short motion video with animation templates, a live preview, Gemini motion suggestions and a real WebM export. The new Image-to-Motion mode plans motion with AI and exports up to 4K for paid users.", images: ["/og-image.jpg"] } };
 
@@ -10,6 +11,10 @@ export default function VideoStudioPage() {
   return (
     <>
       <section className="w-full px-0 pb-2 pt-0">
+        {/* BIG Adsterra placement immediately on panel entry
+            (owner, 2026-12-12) — prominent, labelled, honest:
+            never over the studio controls, never a click trap. */}
+        <StudioAdBig className="my-4" />
         <div>
           <PanelWorkspace
             id="video-studio-page"
