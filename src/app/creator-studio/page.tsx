@@ -9,10 +9,10 @@ import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
 import { PricingOnly } from "@/components/PricingGate";
-import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { FAQS, SITE_URL } from "@/lib/site";
-import { StudioGate } from "@/components/StudioGate";
+import { StudioGate, StudioOnly } from "@/components/StudioGate";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
 // old homepage moved here — the Team IT Creator Studio page. The
@@ -97,6 +97,8 @@ export default function CreatorStudioPage() {
       {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated
           the /features page, so the homepage now starts with the tool overviews) */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="video-studio">
       <section className="bg-white" aria-labelledby="video-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
@@ -111,6 +113,7 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Pricing — hidden while the pricing system is OFF
           (owner, 2026-12-12); the admin toggle brings it back. */}
@@ -125,6 +128,8 @@ export default function CreatorStudioPage() {
       </PricingOnly>
 
       {/* Image Upscaler Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="image-upscaler">
       <section aria-labelledby="image-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" role="img" aria-label="Preview of the Image Upscaler tool">
@@ -139,8 +144,11 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Metadata Generator Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="metadata-generator">
       <section className="bg-white" aria-labelledby="meta-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
@@ -156,24 +164,33 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Script Collection Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="vector-scripts">
       <section aria-labelledby="vector-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow={<T k="home.slideScriptsEyebrow" />} title="Script Collection" description={<T k="home.scriptsDesc" />} />
           <Link href="/vector-scripts" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.scriptsBrowse" /></Link>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Metadata Remover Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="metadata-remover">
       <section aria-labelledby="remove-bg-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <SectionHeading eyebrow="Metadata Remover" title="Metadata Remover" description={<T k="home.removerDesc" />} />
           <Link href="/metadata-remover" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="home.removerLearnMore" /></Link>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Event Calendar Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="event-calendar">
       <section className="bg-white" aria-labelledby="calendar-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
@@ -188,8 +205,11 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Prompt Engineering Overview */}
+      {/* Per-section switch (owner, 2026-12-12): hidden section = no overview block. */}
+      <StudioOnly section="prompt-engineering">
       <section aria-labelledby="prompts-title">
         <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="order-2 rounded-xl border border-slate-200 bg-white p-6 lg:order-1" aria-label="Preview of the Prompt Engineering tool">
@@ -204,6 +224,7 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
+      </StudioOnly>
 
       {/* Benefits */}
       <section className="bg-white" aria-labelledby="benefits-title">
@@ -230,6 +251,8 @@ export default function CreatorStudioPage() {
       </section>
 
       <StudioAdNative className="py-6" />
+      {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
+      <StudioAdRectangle className="pb-6" />
 
       {/* FAQ */}
       <section aria-labelledby="faq-title">
