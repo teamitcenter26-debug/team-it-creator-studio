@@ -27,7 +27,7 @@ export default function AboutPage() {
         {/* Team IT Center — parent institution (owner, voice call 2026-12-08 ~20:35) */}
         <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex items-start gap-4">
-            <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={64} height={64} className="h-16 w-16 shrink-0 rounded-full object-cover" />
+            <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={64} height={64} className="h-16 w-16 shrink-0 rounded-full object-cover" />
             <div>
               <h2 className="text-2xl font-bold text-navy"><T k="about.centreTitle" /></h2>
               <p className="mt-1 text-slate-600"><T k="about.centreIntro" /></p>
