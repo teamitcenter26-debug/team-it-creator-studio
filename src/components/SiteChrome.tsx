@@ -7,10 +7,11 @@ import { usePathname, useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import LanguageToggle from "@/components/LanguageToggle";
+import { NotificationBell } from "@/components/Notifications";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
 import { getSupabase } from "@/lib/supabase/client";
-import { useStudioAccess } from "@/lib/studioToggle";
+import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } from "@/lib/studioToggle";
 
 const PANEL_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -70,7 +71,15 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   // panel bar keeps only Dashboard (paid classes live there);
   // tool links disappear for everyone except the signed-in owner.
   const studioVisible = useStudioAccess() === true;
-  const panelLinks = studioVisible ? PANEL_LINKS : PANEL_LINKS.filter((l) => l.href === "/dashboard");
+  // Per-section switches (owner, 2026-12-12 ~13:04): a hidden
+  // tool's panel-bar link disappears too; Dashboard always stays.
+  const sectionAccess = useStudioSectionsAccess();
+  const panelLinks = studioVisible
+    ? PANEL_LINKS.filter((l) => {
+        const slug = studioSectionSlugForHref(l.href);
+        return !slug || sectionAccess?.[slug] === true;
+      })
+    : PANEL_LINKS.filter((l) => l.href === "/dashboard");
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -169,6 +178,9 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               ))}
             </nav>
             <div className="flex shrink-0 items-center gap-2">
+              {/* Notification bell (owner, 2026-12-12): account
+                  messages (e.g. Send Back) inside the panel too. */}
+              <NotificationBell />
               <LanguageToggle />
               {signedIn && (
                 <button type="button" onClick={signOut} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-bg">

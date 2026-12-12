@@ -15,6 +15,11 @@ import { useLanguage } from "@/lib/language";
  * website ID 6271049):
  *   - Native Banner "NativeBanner_1" (ID 32796474)
  *   - Banner 728x90 "728x90_1" (ID 32796475)
+ *   - Banner 300x250 "300x250_1" (ID 32811814, added 2026-12-12:
+ *     the 728x90 fills abroad but not in Bangladesh — geo fill —
+ *     so this smaller unit carries the Bangladesh placements;
+ *     Gambling/Betting + Dating filtered by Adsterra support,
+ *     Adult off, same as the other units)
  * Keys/URLs below are verbatim from Adsterra — do not alter.
  *
  * Banner code (owner, 2026-12-12): the original IFRAME SYNC code
@@ -39,6 +44,12 @@ const BANNER_SCRIPT_SRC = `https://bauval.org/22/${BANNER_KEY}`;
 const BANNER_CONTAINER_BASE = `atContainer-${BANNER_KEY}`;
 const BANNER_WIDTH = 728;
 const BANNER_HEIGHT = 90;
+
+const RECTANGLE_KEY = "52ced549de66a6216cac588ca2b9fe93";
+const RECTANGLE_SCRIPT_SRC = `https://bauval.org/22/${RECTANGLE_KEY}`;
+const RECTANGLE_CONTAINER_BASE = `atContainer-${RECTANGLE_KEY}`;
+const RECTANGLE_WIDTH = 300;
+const RECTANGLE_HEIGHT = 250;
 
 /**
  * Inject a script into `host` exactly once. The dataset flag lives on
@@ -129,10 +140,20 @@ type AtAsyncOption = {
  * container within a few seconds the whole block (label included)
  * collapses; if an ad arrives later it reappears.
  */
-export function AdsterraBanner728({
+function AdsterraAsyncBanner({
+  adKey,
+  scriptSrc,
+  containerBase,
+  width,
+  height,
   className = "",
   showLabel = true,
 }: {
+  adKey: string;
+  scriptSrc: string;
+  containerBase: string;
+  width: number;
+  height: number;
   className?: string;
   showLabel?: boolean;
 }) {
@@ -142,14 +163,14 @@ export function AdsterraBanner728({
   const [scale, setScale] = useState(1);
   const [filled, setFilled] = useState(true);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const containerId = `${BANNER_CONTAINER_BASE}-${uid}`;
+  const containerId = `${containerBase}-${uid}`;
 
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const update = () => {
-      const width = wrap.clientWidth;
-      if (width > 0) setScale(Math.min(1, width / BANNER_WIDTH));
+      const wrapWidth = wrap.clientWidth;
+      if (wrapWidth > 0) setScale(Math.min(1, wrapWidth / width));
     };
     update();
     const observer = new ResizeObserver(update);
@@ -168,7 +189,7 @@ export function AdsterraBanner728({
       w.atAsyncOptions = [];
     }
     w.atAsyncOptions.push({
-      key: BANNER_KEY,
+      key: adKey,
       format: "js",
       async: true,
       container: containerId,
@@ -177,11 +198,11 @@ export function AdsterraBanner728({
     const script = document.createElement("script");
     script.type = "text/javascript";
     script.async = true;
-    script.src = BANNER_SCRIPT_SRC;
+    script.src = scriptSrc;
     script.fetchPriority = "high";
     script.setAttribute("data-cfasync", "false");
     document.getElementsByTagName("head")[0].appendChild(script);
-  }, [containerId]);
+  }, [containerId, adKey, scriptSrc]);
 
   // Collapse the block if the placement gets no fill, so a blank
   // slot never leaves an empty gap (or an orphan "Advertisement"
@@ -211,8 +232,8 @@ export function AdsterraBanner728({
   return (
     <div
       aria-label="Advertisement"
-      className={`mx-auto w-full max-w-[728px] ${className}`}
-      style={filled ? undefined : { display: "none" }}
+      className={`mx-auto w-full ${className}`}
+      style={filled ? { maxWidth: width } : { display: "none", maxWidth: width }}
     >
       {showLabel ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
@@ -222,13 +243,13 @@ export function AdsterraBanner728({
       <div
         ref={wrapRef}
         className="relative w-full overflow-hidden"
-        style={{ height: BANNER_HEIGHT * scale }}
+        style={{ height: height * scale }}
       >
         <div
           className="absolute left-1/2 top-0"
           style={{
-            width: BANNER_WIDTH,
-            height: BANNER_HEIGHT,
+            width,
+            height,
             transform: `translateX(-50%) scale(${scale})`,
             transformOrigin: "top center",
           }}
@@ -237,5 +258,55 @@ export function AdsterraBanner728({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Banner 728x90 (JS ASYNC) — the wide leaderboard placement. */
+export function AdsterraBanner728({
+  className = "",
+  showLabel = true,
+}: {
+  className?: string;
+  showLabel?: boolean;
+}) {
+  return (
+    <AdsterraAsyncBanner
+      adKey={BANNER_KEY}
+      scriptSrc={BANNER_SCRIPT_SRC}
+      containerBase={BANNER_CONTAINER_BASE}
+      width={BANNER_WIDTH}
+      height={BANNER_HEIGHT}
+      className={className}
+      showLabel={showLabel}
+    />
+  );
+}
+
+/**
+ * Banner 300x250 (JS ASYNC, unit 300x250_1 ID 32811814) — added
+ * 2026-12-12 because the 728x90 gets no fill in Bangladesh (it
+ * fills from abroad; Adsterra support Sam confirmed with a
+ * screenshot from his location). Same JS async queue, same
+ * unique-container + collapse-if-unfilled behaviour, centred at
+ * max 300px wide. At most ONE placement per page for now
+ * (multi-instance fill unproven for this unit).
+ */
+export function AdsterraBanner300({
+  className = "",
+  showLabel = true,
+}: {
+  className?: string;
+  showLabel?: boolean;
+}) {
+  return (
+    <AdsterraAsyncBanner
+      adKey={RECTANGLE_KEY}
+      scriptSrc={RECTANGLE_SCRIPT_SRC}
+      containerBase={RECTANGLE_CONTAINER_BASE}
+      width={RECTANGLE_WIDTH}
+      height={RECTANGLE_HEIGHT}
+      className={className}
+      showLabel={showLabel}
+    />
   );
 }

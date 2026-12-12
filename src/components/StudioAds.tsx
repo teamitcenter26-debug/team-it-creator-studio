@@ -1,6 +1,6 @@
 "use client";
 
-import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 
 /**
@@ -10,6 +10,11 @@ import { useLanguage } from "@/lib/language";
  * Studio panel carries the same two units already live on the
  * Creator Blog (NativeBanner_1 + Banner 728x90 — see
  * AdsterraAds.tsx; no new unit codes).
+ *
+ * The 300x250 rectangle (unit 300x250_1, added 2026-12-12)
+ * runs below the native unit on Studio pages: the 728x90 gets no
+ * fill in Bangladesh, the rectangle is the placement expected to
+ * fill there. At most one rectangle per page.
  *
  * Placement rules (account safety — Adsterra bans invalid-click
  * inducement, and the owner ordered only good ads):
@@ -72,6 +77,16 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
       <div className="mt-4">
         <AdsterraNativeBanner />
       </div>
+    </div>
+  );
+}
+
+/** Banner 300x250 in its own block (centred, max 300px; renders
+ *  its own "Advertisement" label and collapses if unfilled). */
+export function StudioAdRectangle({ className = "" }: { className?: string }) {
+  return (
+    <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
+      <AdsterraBanner300 />
     </div>
   );
 }

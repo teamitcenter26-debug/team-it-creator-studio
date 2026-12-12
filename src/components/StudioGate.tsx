@@ -4,15 +4,16 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
 import { useLanguage } from "@/lib/language";
-import { useStudioAccess } from "@/lib/studioToggle";
+import { useStudioAccess, useStudioSectionAccess } from "@/lib/studioToggle";
 
 /**
  * Creator Studio visibility helpers (owner, voice call 2026-12-12
- * ~12:41): while the Studio is hidden from the Admin panel
+ * ~12:41 master switch; ~13:04 per-section switches): while the
+ * Studio — or one section of it — is hidden from the Admin panel
  * (Overview tab), its nav links, footer links and pages disappear
  * for everyone except the signed-in owner, who keeps full access
  * to check it. The institute side and the Creator Blog are never
- * touched. Opening the switch brings everything back exactly as
+ * touched. Opening a switch brings everything back exactly as
  * before — nothing is deleted.
  *
  * Both helpers render nothing Studio-shaped while the toggle read
@@ -20,9 +21,21 @@ import { useStudioAccess } from "@/lib/studioToggle";
  * (same pattern as PricingOnly in PricingGate.tsx).
  */
 
-/** Render children only while the Studio is open (or for the owner). */
-export function StudioOnly({ children }: { children: ReactNode }) {
-  const access = useStudioAccess();
+/**
+ * Render children only while the Studio is open (or for the owner).
+ * With `section`, only while that section is open too (master AND
+ * section switch) — used for per-tool links/cards.
+ */
+export function StudioOnly({
+  children,
+  section,
+}: {
+  children: ReactNode;
+  section?: string;
+}) {
+  const masterAccess = useStudioAccess();
+  const sectionAccess = useStudioSectionAccess(section ?? "");
+  const access = section ? sectionAccess : masterAccess;
   if (access !== true) return null;
   return <>{children}</>;
 }
@@ -32,12 +45,22 @@ export function StudioOnly({ children }: { children: ReactNode }) {
  * /features, /pricing, /pay, /stock-market/go): while the Studio
  * is hidden a direct visit shows a plain bilingual "currently
  * unavailable" state with a link back home — no tool UI, no ads.
- * The signed-in owner passes through. While open, the page renders
+ * With `section` (the tool pages), hiding that one section in the
+ * Admin panel shows the same state for that page only. The
+ * signed-in owner passes through. While open, the page renders
  * exactly as before.
  */
-export function StudioGate({ children }: { children: ReactNode }) {
+export function StudioGate({
+  children,
+  section,
+}: {
+  children: ReactNode;
+  section?: string;
+}) {
   const { t } = useLanguage();
-  const access = useStudioAccess();
+  const masterAccess = useStudioAccess();
+  const sectionAccess = useStudioSectionAccess(section ?? "");
+  const access = section ? sectionAccess : masterAccess;
 
   if (access === null) {
     return (

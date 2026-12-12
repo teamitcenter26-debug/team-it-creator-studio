@@ -9,12 +9,13 @@ import { NAV_LINK_COLOURS } from "@/lib/sectionColours";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
 import LanguageToggle from "@/components/LanguageToggle";
+import { NotificationBell } from "@/components/Notifications";
 import { getSupabase } from "@/lib/supabase/client";
 import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/csvgenLink";
 import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
 import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
 import { usePricingEnabled } from "@/lib/pricingToggle";
-import { useStudioAccess } from "@/lib/studioToggle";
+import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } from "@/lib/studioToggle";
 
 /** Sticky site header with mobile menu. */
 export default function Header() {
@@ -153,6 +154,13 @@ export default function Header() {
   // Rendered only once access is confirmed true, so Studio links
   // never flash while hidden (same pattern as PricingOnly).
   const studioVisible = useStudioAccess() === true;
+  // Per-section switches (owner, voice call 2026-12-12 ~13:04):
+  // each tool / header-link section can be hidden on its own from
+  // the Admin panel, on top of the master switch above. Links
+  // render only once access is confirmed, so a hidden section
+  // never flashes. The owner sees every section.
+  const sectionAccess = useStudioSectionsAccess();
+  const sectionVisible = (slug: string) => sectionAccess?.[slug] === true;
   const VISIBLE_LINKS = loggedIn || toolsOpenToAll
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
@@ -169,6 +177,12 @@ export default function Header() {
     links: g.hrefs
       .map((href) => TOP_NAV_LINKS.find((l) => l.href === href))
       .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
+      // Per-section switches: a hidden tool's link disappears from
+      // the dropdown (the Studio Home item has no section switch).
+      .filter((l) => {
+        const slug = studioSectionSlugForHref(l.href);
+        return !slug || sectionVisible(slug);
+      })
       .map((l): GroupLink => ({ ...l, locked: !loggedIn && !toolsOpenToAll && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
   }));
   // Top-level links: visible links in no group (Creator Blog and
@@ -326,7 +340,7 @@ export default function Header() {
               a new tab. The open/close handling (outside click,
               Escape, route change) is the shared openGroup logic
               above, so this dropdown behaves like the groups. */}
-          {studioVisible && (
+          {studioVisible && sectionVisible("all-stock-market") && (
           <div className="relative">
             <button
               type="button"
@@ -372,7 +386,7 @@ export default function Header() {
               open an account. The name + link are admin-editable
               (app_config) and default to "Payoneer Sign Up" /
               his share.payoneer.com referral link. */}
-          {studioVisible && (
+          {studioVisible && sectionVisible("payoneer-sign-up") && (
           <a
             href={payoneerLink}
             target="_blank"
@@ -387,7 +401,7 @@ export default function Header() {
               before About. Opens the owner's separate panel in a
               new tab. The name + link are admin-editable (app_config)
               and default to "CSVGen Pro" / csvgen.pro/?ref=DC4BG. */}
-          {studioVisible && (
+          {studioVisible && sectionVisible("csvgen-pro") && (
           <a
             href={csvgenLink}
             target="_blank"
@@ -399,6 +413,9 @@ export default function Header() {
           )}
           {TOP_LEVEL_LINKS.map((l) => renderNavLink(l))}
           <LanguageToggle />
+          {/* Notification bell (owner, 2026-12-12): signed-in users
+              see Send Back / account messages here with a badge. */}
+          <NotificationBell />
           {loggedIn ? (
             <Link href="/dashboard" className="ml-2 rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("nav.dashboard")}</Link>
           ) : (
@@ -406,6 +423,7 @@ export default function Header() {
           )}
         </nav>
         <div className="flex items-center gap-2 lg:hidden">
+          <NotificationBell />
           <LanguageToggle />
           <button type="button" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium" aria-expanded={open} aria-controls="mobile-menu" onClick={() => { if (open) setOpenGroup(null); setOpen(!open); }}>
             {open ? t("nav.closeMenu") : t("nav.menu")}
@@ -468,7 +486,7 @@ export default function Header() {
                 same spot as desktop: beside the Team IT Creator
                 Studio group, before About (owner, voice call
                 2026-12-09 evening, FINAL). */}
-            {studioVisible && (
+            {studioVisible && sectionVisible("all-stock-market") && (
             <li>
               <button
                 type="button"
@@ -508,7 +526,7 @@ export default function Header() {
             {/* Payoneer Sign Up — same spot as desktop: between All
                 Stock Market and CSVGen Pro (owner, voice call
                 2026-12-09 ~18:54). */}
-            {studioVisible && (
+            {studioVisible && sectionVisible("payoneer-sign-up") && (
             <li>
               <a
                 href={payoneerLink}
@@ -521,7 +539,7 @@ export default function Header() {
               </a>
             </li>
             )}
-            {studioVisible && (
+            {studioVisible && sectionVisible("csvgen-pro") && (
             <li>
               <a
                 href={csvgenLink}

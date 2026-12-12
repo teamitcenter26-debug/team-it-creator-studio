@@ -7,7 +7,7 @@ import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
 import FooterSocialLinks from "@/components/FooterSocialLinks";
 import { PricingOnly } from "@/components/PricingGate";
-import { useStudioAccess } from "@/lib/studioToggle";
+import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } from "@/lib/studioToggle";
 
 /**
  * Site footer — all policy/support links required by the brief.
@@ -36,6 +36,10 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
   // confirmed access, so tool links never flash while hidden.
   const studioAccess = useStudioAccess();
   const studioVisible = studioAccess === true;
+  // Per-section switches (owner, 2026-12-12 ~13:04): a hidden
+  // tool's Products link disappears too (/features has no section
+  // switch and stays while the Studio is open).
+  const sectionAccess = useStudioSectionsAccess();
   const centre = centreOnly || studioAccess === false;
   const brandName = centre ? SITE_PARENT : SITE_NAME;
   return (
@@ -58,7 +62,7 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
         <nav aria-label="Products">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/70"><T k="footer.products" /></p>
           <ul className="mt-3 space-y-2 text-sm">
-            {NAV_LINKS.filter((l) => ["/video-studio", "/image-upscaler", "/metadata-generator", "/vector-scripts", "/features"].includes(l.href)).map((l) => (
+            {NAV_LINKS.filter((l) => ["/video-studio", "/image-upscaler", "/metadata-generator", "/vector-scripts", "/features"].includes(l.href)).filter((l) => { const slug = studioSectionSlugForHref(l.href); return !slug || sectionAccess?.[slug] === true; }).map((l) => (
               <li key={l.href}><Link className="text-white/90 hover:underline" href={l.href}><T k={NAV_KEY_BY_HREF[l.href] ?? l.label} /></Link></li>
             ))}
           </ul>
