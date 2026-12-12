@@ -14,6 +14,7 @@ import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import { getPricingEnabled, usePricingEnabled } from "@/lib/pricingToggle";
 import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioOnly } from "@/components/StudioGate";
 
 /**
  * Dashboard — only for signed-in contributors WITH an active plan.
@@ -195,8 +196,9 @@ export default function DashboardPage() {
     <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
       <div>
         <SectionHeading align="left" eyebrow={t("dash.eyebrow")} title={profile?.full_name ? t("dash.welcomeName", { name: profile.full_name }) : t("dash.welcome")} description={pricingEnabled ? t("dash.welcomeDesc", { email, plan: planLabel }) : t("pricingOff.desc")} />
-        <StudioAdBanner className="mt-6" />
+        <StudioOnly><StudioAdBanner className="mt-6" /></StudioOnly>
         {pricingEnabled && (
+        <StudioOnly>
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm font-semibold text-navy">{t("dash.planLabel", { plan: planLabel })}</p>
           {isFree && (
@@ -239,16 +241,18 @@ export default function DashboardPage() {
             <Link href="/pricing" className="text-sm font-semibold text-cyan-dark hover:underline">{t("dash.upgradePaid")}</Link>
           )}
         </div>
+        </StudioOnly>
         )}
         {/* Image Upscaler download card removed (owner, 2026-12-07): the top nav already has an Image Upscaler button — the dashboard copy was a duplicate. The download itself still lives at /image-upscaler. */}
         {/* API Key Settings (CH-39, Gate 1 / P5) — after the plan
             strip, before the referral section. The contributor's own
             Gemini / Mistral / OpenAI keys, managed in one place. */}
-        <ApiKeySettings />
+        <StudioOnly><ApiKeySettings /></StudioOnly>
         {/* My Referral Link (Phase 3) — above the PanelWorkspace, never
             as workspace children. Serves every active-plan user (Free or
             paid, contributor or approved customer). */}
         {pricingEnabled && (
+        <StudioOnly>
         <ReferralSection
           userId={userId}
           referralCode={profile?.referral_code ?? null}
@@ -257,6 +261,7 @@ export default function DashboardPage() {
           referralSuspended={profile?.referral_suspended ?? null}
           isOwner={isOwner}
         />
+        </StudioOnly>
         )}
         {/* Paid Classes (owner, 2026-12-06 ~13:38) — every class with
             its price and this student's lock status (Unlocked /
@@ -268,7 +273,7 @@ export default function DashboardPage() {
             while signed in, so they can log in with email +
             password later. */}
         <SetPasswordForm email={email} />
-        <StudioAdNative className="mt-8" />
+        <StudioOnly><StudioAdNative className="mt-8" /></StudioOnly>
       </div>
     </section>
   );
