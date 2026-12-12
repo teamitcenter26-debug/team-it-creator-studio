@@ -15,7 +15,22 @@ import {
   setAdmissionText,
 } from "@/lib/admissionText";
 import { getPricingToggleState, setPricingEnabled } from "@/lib/pricingToggle";
-import { getStudioToggleState, setStudioEnabled } from "@/lib/studioToggle";
+import {
+  STUDIO_SECTIONS,
+  getStudioSectionToggleStates,
+  getStudioToggleState,
+  setStudioEnabled,
+  setStudioSectionEnabled,
+  type StudioToggleState,
+} from "@/lib/studioToggle";
+import {
+  getMyNotifications,
+  insertSendBackNotification,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type AppNotification,
+} from "@/lib/notifications";
+import { AdminNotificationsPanel } from "@/components/Notifications";
 import {
   BANNER_PHOTO_MAX_WIDTH,
   SLIDER_PHOTO_MAX_WIDTH,
@@ -1441,6 +1456,22 @@ export default function AdminDashboardPage() {
   const [studioBusy, setStudioBusy] = useState(false);
   const [studioMessage, setStudioMessage] = useState("");
   const [studioSeedMissing, setStudioSeedMissing] = useState(false);
+  // Per-section Creator Studio switches (owner, voice call
+  // 2026-12-12 ~13:04): one toggle per Studio section under the
+  // master switch, so he can hide/show them one by one.
+  const [sectionToggles, setSectionToggles] = useState<Record<string, StudioToggleState>>({});
+  const [sectionBusySlug, setSectionBusySlug] = useState<string | null>(null);
+  const [sectionMessage, setSectionMessage] = useState("");
+  const [sectionSeedMissing, setSectionSeedMissing] = useState(false);
+  // Admin notifications (owner, voice call 2026-12-12 ~13:36):
+  // new online/offline applications land here (database triggers)
+  // so he knows immediately; shown on Overview + sidebar badges.
+  const [adminNotifications, setAdminNotifications] = useState<AppNotification[]>([]);
+  const [notificationsSetupMissing, setNotificationsSetupMissing] = useState(false);
+  // Send Back notification result notice (student notified / could
+  // not be), shown at the top of each admission tab.
+  const [applicationsNotice, setApplicationsNotice] = useState("");
+  const [offlineApplicationsNotice, setOfflineApplicationsNotice] = useState("");
   // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): the
   // name + referral link in the header button between All Stock
   // Market and CSVGen Pro — editable here, stored in app_config,
@@ -2410,6 +2441,18 @@ export default function AdminDashboardPage() {
     const studioToggle = await getStudioToggleState(supabase);
     setStudioOn(studioToggle.enabled);
     setStudioSeedMissing(!studioToggle.seeded);
+    // Per-section switches (owner, 2026-12-12 ~13:04): missing
+    // seed rows read OPEN and the list shows the setup notice
+    // until supabase-studio-section-toggles.sql has run.
+    const sectionStates = await getStudioSectionToggleStates(supabase);
+    setSectionToggles(sectionStates);
+    setSectionSeedMissing(STUDIO_SECTIONS.some((sec) => !sectionStates[sec.slug]?.seeded));
+    // Admin notifications (owner, 2026-12-12 ~13:36): the owner's
+    // own notification rows (new applications). Missing table
+    // reads empty + setup note until supabase-notifications.sql.
+    const notifResult = await getMyNotifications(supabase, 50);
+    setAdminNotifications(notifResult.notifications);
+    setNotificationsSetupMissing(notifResult.setupMissing);
     // Social media links (owner, voice call 2026-12-10 ~13:02):
     // a missing row leaves that platform empty (hidden on the
     // site) — the editor only saves once supabase-social-links.sql
@@ -2712,6 +2755,7 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     setApplicationsError("");
+    setApplicationsNotice("");
     setReviewingId(id);
     const { error: updateError } = await supabase
       .from("admission_applications")
@@ -2726,6 +2770,25 @@ export default function AdminDashboardPage() {
       );
       return;
     }
+    // Student notification (owner, 2026-12-12 ~13:32): the
+    // correction note reaches the student's account so on login
+    // they understand the mistake. A failed insert never undoes
+    // the Send Back — it only warns here.
+    const sentBackApp = applications.find((a) => a.id === id);
+    const notif = await insertSendBackNotification(supabase, {
+      applicationKind: "online",
+      applicationId: id,
+      email: sentBackApp?.email ?? null,
+      studentUserId: sentBackApp?.student_user_id ?? null,
+      note,
+    });
+    setApplicationsNotice(
+      notif.ok
+        ? t("admin.notifications.sendBackSent")
+        : notif.reason === "no-account"
+          ? t("admin.notifications.sendBackNoAccount")
+          : t("admin.notifications.sendBackFailed"),
+    );
     await loadApplicationsOnly();
   };
 
@@ -2735,6 +2798,7 @@ export default function AdminDashboardPage() {
     const supabase = getSupabase();
     if (!supabase) return;
     setOfflineApplicationsError("");
+    setOfflineApplicationsNotice("");
     setOfflineReviewingId(id);
     const { error: updateError } = await supabase
       .from("offline_admission_applications")
@@ -2749,6 +2813,23 @@ export default function AdminDashboardPage() {
       );
       return;
     }
+    // Student notification — same rule as the online Send Back
+    // above (owner, 2026-12-12 ~13:32-13:36: online AND offline).
+    const sentBackOfflineApp = offlineApplications.find((a) => a.id === id);
+    const offlineNotif = await insertSendBackNotification(supabase, {
+      applicationKind: "offline",
+      applicationId: id,
+      email: sentBackOfflineApp?.email ?? null,
+      studentUserId: sentBackOfflineApp?.student_user_id ?? null,
+      note,
+    });
+    setOfflineApplicationsNotice(
+      offlineNotif.ok
+        ? t("admin.notifications.sendBackSent")
+        : offlineNotif.reason === "no-account"
+          ? t("admin.notifications.sendBackNoAccount")
+          : t("admin.notifications.sendBackFailed"),
+    );
     await loadOfflineApplicationsOnly();
   };
 
@@ -3051,6 +3132,61 @@ export default function AdminDashboardPage() {
     setStudioSeedMissing(false);
     setStudioOn(next);
     setStudioMessage(t(next ? "admin.studioToggle.savedOn" : "admin.studioToggle.savedOff"));
+  };
+
+  /** Flip one Creator Studio section switch (owner, 2026-12-12
+   *  ~13:04). Only saves once the seed rows exist
+   *  (supabase-studio-section-toggles.sql); until then every
+   *  section stays OPEN and this shows the setup notice. */
+  const toggleStudioSection = async (slug: string, labelKey: string) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const next = !(sectionToggles[slug]?.enabled ?? true);
+    setSectionMessage("");
+    setSectionBusySlug(slug);
+    const result = await setStudioSectionEnabled(supabase, slug, next);
+    setSectionBusySlug(null);
+    if (!result.ok) {
+      setSectionSeedMissing(result.seedMissing);
+      setSectionMessage(result.message);
+      return;
+    }
+    setSectionSeedMissing(false);
+    setSectionToggles((prev) => ({
+      ...prev,
+      [slug]: { enabled: next, seeded: true },
+    }));
+    setSectionMessage(
+      t(next ? "admin.sectionToggles.savedOn" : "admin.sectionToggles.savedOff", {
+        name: t(labelKey),
+      }),
+    );
+  };
+
+  /** Open an admin notification: mark it read and jump to the
+   *  relevant admission list (owner, 2026-12-12 ~13:36). */
+  const openAdminNotification = (n: AppNotification) => {
+    setAdminNotifications((prev) =>
+      prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)),
+    );
+    const supabase = getSupabase();
+    if (supabase) void markNotificationRead(supabase, n.id);
+    if (n.application_kind === "offline") {
+      setOfflineAdmissionSubTab("pending");
+      setActiveTab("offlineAdmission");
+    } else if (n.application_kind === "online") {
+      setAdmissionSubTab("pending");
+      setShowStudentInfo(false);
+      setActiveTab("admission");
+    }
+    setSidebarOpen(false);
+  };
+
+  /** Mark every admin notification read. */
+  const markAllAdminNotificationsRead = () => {
+    setAdminNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+    const supabase = getSupabase();
+    if (supabase) void markAllNotificationsRead(supabase);
   };
 
   const saveCsvgenLink = async () => {
@@ -6189,10 +6325,30 @@ export default function AdminDashboardPage() {
    *  section headers showed. Null = no badge on that tab. */
   const tabBadge = (id: AdminSectionId): string | null => {
     switch (id) {
-      case "admission":
+      case "admission": {
+        // Unread new-application notifications ride along with the
+        // pending count (owner, 2026-12-12 ~13:36).
+        const unreadOnline = adminNotifications.filter(
+          (n) => !n.is_read && n.application_kind === "online",
+        ).length;
+        if (pendingApplications > 0 && unreadOnline > 0)
+          return `${t("admin.badge.pending", { count: pendingApplications })} · ${t("admin.notifications.unread", { count: unreadOnline })}`;
+        if (unreadOnline > 0) return t("admin.notifications.unread", { count: unreadOnline });
         return pendingApplications > 0 ? t("admin.badge.pending", { count: pendingApplications }) : null;
-      case "offlineAdmission":
+      }
+      case "offlineAdmission": {
+        const unreadOffline = adminNotifications.filter(
+          (n) => !n.is_read && n.application_kind === "offline",
+        ).length;
+        if (pendingOfflineApplications > 0 && unreadOffline > 0)
+          return `${t("admin.badge.pending", { count: pendingOfflineApplications })} · ${t("admin.notifications.unread", { count: unreadOffline })}`;
+        if (unreadOffline > 0) return t("admin.notifications.unread", { count: unreadOffline });
         return pendingOfflineApplications > 0 ? t("admin.badge.pending", { count: pendingOfflineApplications }) : null;
+      }
+      case "overview": {
+        const unreadAll = adminNotifications.filter((n) => !n.is_read).length;
+        return unreadAll > 0 ? t("admin.notifications.unread", { count: unreadAll }) : null;
+      }
       case "paidClasses":
         return pendingClassPayments.length > 0
           ? t(pendingClassPayments.length === 1 ? "admin.badge.paymentToReview" : "admin.badge.paymentsToReview", { count: pendingClassPayments.length })
@@ -6423,6 +6579,15 @@ export default function AdminDashboardPage() {
             </svg>
           </button>
           {activeTab === "overview" && (<>
+            {/* Admin notifications (owner, voice call 2026-12-12
+                ~13:36): new online/offline applications appear
+                here immediately; click opens that admission list. */}
+            <AdminNotificationsPanel
+              notifications={adminNotifications}
+              setupMissing={notificationsSetupMissing}
+              onOpen={openAdminNotification}
+              onMarkAllRead={markAllAdminNotificationsRead}
+            />
             {/* Creator Studio show/hide switch (owner, voice call
                 2026-12-12 ~12:41): one click hides the ENTIRE
                 Studio from customers; institute + blog stay open;
@@ -6450,6 +6615,53 @@ export default function AdminDashboardPage() {
               )}
               {studioMessage && (
                 <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${studioSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{studioMessage}</p>
+              )}
+            </div>
+            {/* Per-section Creator Studio switches (owner, voice
+                call 2026-12-12 ~13:04): each section/tool has its
+                own toggle under the master switch — hide/show one
+                by one, or all together with the master above. */}
+            <div className="mb-8 rounded-xl border border-slate-200 bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.sectionToggles.title")}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t("admin.sectionToggles.desc")}</p>
+              {!studioOn && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.sectionToggles.masterHiddenNote")}
+                </p>
+              )}
+              <ul className="mt-4 divide-y divide-slate-100">
+                {STUDIO_SECTIONS.map((sec) => {
+                  const state = sectionToggles[sec.slug];
+                  const on = state?.enabled ?? true;
+                  return (
+                    <li key={sec.slug} className="flex flex-wrap items-center gap-3 py-3">
+                      <span className="min-w-0 flex-1 text-sm font-semibold text-navy">{t(sec.labelKey)}</span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                        {on ? t("admin.sectionToggles.on") : t("admin.sectionToggles.off")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void toggleStudioSection(sec.slug, sec.labelKey)}
+                        disabled={sectionBusySlug !== null}
+                        className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                      >
+                        {sectionBusySlug === sec.slug
+                          ? t("admin.common.saving")
+                          : on
+                            ? t("admin.sectionToggles.hide")
+                            : t("admin.sectionToggles.show")}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {sectionSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.sectionToggles.setupNeeded")}
+                </p>
+              )}
+              {sectionMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${sectionSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{sectionMessage}</p>
               )}
             </div>
             {/* Daily visitors graph (owner, voice call 2026-12-09
@@ -6621,6 +6833,9 @@ export default function AdminDashboardPage() {
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 {t("admin.admission.tableMissing")}
               </p>
+            )}
+            {applicationsNotice && (
+              <p className="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{applicationsNotice}</p>
             )}
             {applicationsError && (
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{applicationsError}</p>
@@ -6903,6 +7118,9 @@ export default function AdminDashboardPage() {
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 {t("admin.offlineAdmission.tableMissing")}
               </p>
+            )}
+            {offlineApplicationsNotice && (
+              <p className="mt-4 rounded-md bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{offlineApplicationsNotice}</p>
             )}
             {offlineApplicationsError && (
               <p className="mt-4 rounded-md bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{offlineApplicationsError}</p>
