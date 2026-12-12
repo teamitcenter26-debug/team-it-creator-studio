@@ -3,7 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ScriptLibrary from "@/components/ScriptLibrary";
 import ToolGate from "@/components/ToolGate";
-import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { StudioGate } from "@/components/StudioGate";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Script Collection — Vector & Photo
 
 export default function VectorScriptsPage() {
   return (
-    <StudioGate>
+    <StudioGate section="vector-scripts">
     <>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
       {/* Adsterra ads (owner, 2026-12-12): Studio panels carry ads; institute pages never do. */}
@@ -35,6 +35,8 @@ export default function VectorScriptsPage() {
           </PanelWorkspace>
         </div>
         <StudioAdNative className="py-6" />
+        {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
+        <StudioAdRectangle className="pb-6" />
       </section>
     </>
     </StudioGate>
