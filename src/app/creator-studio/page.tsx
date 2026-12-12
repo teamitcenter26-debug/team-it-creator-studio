@@ -9,7 +9,6 @@ import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import IpRiskBadge from "@/components/IpRiskBadge";
 import { PricingOnly } from "@/components/PricingGate";
-import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { FAQS, SITE_URL } from "@/lib/site";
 import { StudioGate, StudioOnly } from "@/components/StudioGate";
@@ -89,10 +88,6 @@ export default function CreatorStudioPage() {
         subtitle={<T k="home.heroSubtitle" />}
         primaryHref="/pricing" primaryLabel={<T k="home.heroPrimary" />} secondaryHref="/features" secondaryLabel={<T k="home.heroSecondary" />}
       />
-
-      {/* Adsterra banner (owner, 2026-12-12): Studio panels carry
-          ads in the free+ads model. Institute pages never do. */}
-      <StudioAdBanner className="py-6" />
 
       {/* Video Studio Overview (the "One studio, seven creator tools" product-cards
           section that used to sit here was removed 2026-11-29 — it duplicated
@@ -249,10 +244,6 @@ export default function CreatorStudioPage() {
           </div>
         </div>
       </section>
-
-      <StudioAdNative className="py-6" />
-      {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
-      <StudioAdRectangle className="pb-6" />
 
       {/* FAQ */}
       <section aria-labelledby="faq-title">
