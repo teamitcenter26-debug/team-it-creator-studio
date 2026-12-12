@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running reverts check_quota/record_quota_use to the pre-2026-12-07 version (Free video quota returns) and record_upscale_use to lifetime-10.
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Team IT Creator Studio — N3 FIX: server-side free-quota enforcement (2026-12-02)
 --
 -- WHAT WAS WRONG (finding N3 / F-A23-02 / S-03, re-check 2026-12-02):

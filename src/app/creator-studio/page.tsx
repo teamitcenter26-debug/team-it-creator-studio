@@ -221,6 +221,24 @@ export default function CreatorStudioPage() {
       </section>
       </StudioOnly>
 
+      {/* Free Design Download (owner, voice call 2026-12-12 ~16:45-16:54):
+          the design library — hub entry beside the other sections;
+          its main-menu link sits next to Creator Blog. */}
+      <StudioOnly section="free-design-download">
+      <section aria-labelledby="designs-title">
+        <div className="mx-auto grid max-w-[1600px] gap-8 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <div className="order-2 overflow-hidden rounded-xl border border-slate-200 bg-white lg:order-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/designs/previews/merry-christmas-santa-claus-village-poster.webp" alt="Free Design Download" className="aspect-[4/3] w-full object-cover object-top" />
+          </div>
+          <div className="order-1 lg:order-2">
+            <SectionHeading align="left" eyebrow={<T k="designs.eyebrow" />} title={<T k="designs.title" />} description={<T k="designs.desc" />} />
+            <Link href="/free-design-downloads" className="mt-6 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white"><T k="designs.viewDesign" /></Link>
+          </div>
+        </div>
+      </section>
+      </StudioOnly>
+
       {/* Benefits */}
       <section className="bg-white" aria-labelledby="benefits-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">

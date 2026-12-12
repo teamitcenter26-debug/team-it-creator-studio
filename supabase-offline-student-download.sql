@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running overwrites lookup_offline_admission with the pre-send-back version (students lose the correction/edit path; office fields leak again).
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Student download of the approved 3-page offline admission form
 -- (owner, voice call 2026-12-09 ~19:10): after the admin approves
 -- an offline application, the student can download their filled

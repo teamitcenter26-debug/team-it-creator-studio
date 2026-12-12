@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running restores table-level UPDATE on profiles (line ~57) — any signed-in user could set their own paid plan again (F4 hole).
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Team IT Creator Studio — payments table (Phase 3 step 2: manual bKash payment)
 -- Run this once in the Supabase Dashboard: SQL Editor → New query → paste → Run.
 -- Stores contributor bKash payment submissions. The owner reviews them on

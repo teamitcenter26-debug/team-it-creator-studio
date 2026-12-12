@@ -3,6 +3,7 @@ import { auth } from "./auth";
 import { classes } from "./classes";
 import { common } from "./common";
 import { dashboard } from "./dashboard";
+import { designs } from "./designs";
 import { home } from "./home";
 import { legal } from "./legal";
 import { toolsMeta } from "./toolsMeta";
@@ -28,4 +29,5 @@ export const DICT: Dict = {
   ...video,
   ...admin,
   ...legal,
+  ...designs,
 };

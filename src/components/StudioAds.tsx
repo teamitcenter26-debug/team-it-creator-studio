@@ -24,6 +24,14 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  * /stock-market/go interstitial page, whose whole purpose is the
  * ad stop. Creator Blog placements are untouched.
  *
+ * THREE-STEP ENTRY SEQUENCE (owner, voice call 2026-12-12
+ * ~16:33): the entry overlay now shows three ads one after
+ * another — 728x90, then 300x250, then NativeBanner_1. The
+ * visitor presses the ✕ three times (once per ad) and then
+ * enters the tool. The ✕ works instantly on every step (no
+ * forced wait); a step whose ad does not fill auto-advances
+ * after a few seconds so nobody is stuck on an empty box.
+ *
  * The 300x250 rectangle (unit 300x250_1, added 2026-12-12)
  * runs on the interstitial and blog: the 728x90 gets no fill in
  * Bangladesh, the rectangle is the placement expected to fill
@@ -89,9 +97,10 @@ export function StudioAdNative({ className = "" }: { className?: string }) {
 
 /**
  * Big prominent placement — both units stacked in one clearly
- * labelled block. Since the 2026-12-12 placement change this
- * block lives inside the StudioEntryAd overlay (it used to sit
- * at the top of /video-studio and /metadata-remover).
+ * labelled block. Kept for reuse; the StudioEntryAd overlay
+ * showed this block until 2026-12-12 ~16:33, when the owner
+ * ordered the three-step entry sequence (728x90 → 300x250 →
+ * NativeBanner_1) instead.
  */
 export function StudioAdBig({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
@@ -111,20 +120,31 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
 
 /**
  * Entry ad gate for Studio tool pages (owner, voice call
- * 2026-12-12 ~15:38): when a customer opens a tool, the ad
- * appears automatically in an overlay; they close it with the
- * ✕ and then enter the tool panel. The tool pages themselves
- * carry no in-page ads any more, so their look is unchanged.
+ * 2026-12-12 ~15:38; three-step sequence owner, 2026-12-12
+ * ~16:33): when a customer opens a tool, the ads appear
+ * automatically in an overlay — three ads one after another
+ * (step 1: Banner 728x90, step 2: Banner 300x250, step 3:
+ * NativeBanner_1). The visitor presses the ✕ on each ad and
+ * after the third ✕ enters the tool panel. The tool pages
+ * themselves carry no in-page ads, so their look is unchanged.
  *
  * Honest-placement rules (Adsterra bans click traps and
  * inducement):
- *  * the ✕ close button is visible from the first moment and
- *    works immediately — never a forced wait, never hidden;
- *  * clicking the backdrop or pressing Escape also closes it;
- *  * if neither unit fills within a few seconds the overlay
- *    dismisses itself, so an unfilled ad never blocks the tool;
+ *  * the ✕ close button is visible from the first moment of
+ *    every step and works immediately — never a forced wait,
+ *    never a countdown, never hidden, never a fake button;
+ *  * every step is clearly labelled "Advertisement" with its
+ *    step indicator ("Ad 1 of 3" …), so the visitor always
+ *    knows where they are in the sequence;
+ *  * clicking the backdrop or pressing Escape advances one
+ *    step, exactly like the ✕ — the visitor is never trapped;
+ *  * if a step's ad does not fill within a few seconds the
+ *    sequence auto-advances to the next step, and if no step
+ *    fills the overlay dismisses itself entirely — an unfilled
+ *    ad never blocks the tool;
  *  * shown once per tool-page entry (per page load; no cookies
- *    or storage — closing it simply reveals the tool).
+ *    or storage — finishing the sequence simply reveals the
+ *    tool).
  *
  * Rendered inside StudioGate on each tool page, so a hidden
  * section shows its unavailable state with no ad at all.
@@ -133,57 +153,78 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  * only in the free model. While pricing is ON (or the toggle
  * read is still in flight) it never renders — no overlay, no
  * scroll lock, the tool is simply there. While pricing is OFF
- * it behaves exactly as before.
+ * the three-step sequence runs.
  */
+const ENTRY_AD_TOTAL_STEPS = 3;
+const ENTRY_AD_UNFILLED_MS = 6000;
+
 export function StudioEntryAd() {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
   const [open, setOpen] = useState(true);
+  const [step, setStep] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const show = open && pricingEnabled === false;
 
+  // ✕ / backdrop / Escape: move to the next ad; after the last
+  // ad the overlay closes and the tool is usable.
+  const advance = () => {
+    if (step >= ENTRY_AD_TOTAL_STEPS - 1) {
+      setOpen(false);
+    } else {
+      setStep(step + 1);
+    }
+  };
+
   // Lock page scroll while the overlay is up; focus the close
-  // button so keyboard users can dismiss it at once.
+  // button on every step so keyboard users can advance at once.
   useEffect(() => {
     if (!show) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") advance();
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener("keydown", onKey);
     };
-  }, [show]);
+    // advance() reads the current step, so re-bind per step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, step]);
 
-  // If no ad fills (both units empty — e.g. no eligible offers
-  // for this visitor), dismiss the overlay instead of leaving
-  // an empty box over the tool. The ✕ stays usable meanwhile.
+  // If this step's ad does not fill (e.g. no eligible offers
+  // for this visitor), auto-advance instead of leaving an empty
+  // box over the tool; after the last unfilled step the overlay
+  // dismisses itself. The ✕ stays usable meanwhile. A filled
+  // step never auto-advances — the visitor closes it.
   useEffect(() => {
     if (!show) return;
     const hasFill = () => {
       const el = contentRef.current;
       if (!el) return false;
       if (el.querySelector("iframe, img, video, canvas")) return true;
-      // Native container filled with real nodes (script tags
-      // alone do not count as an ad).
-      const native = el.querySelector('[id^="container-"]');
-      if (native) {
-        for (const child of Array.from(native.children)) {
+      // Banner / native containers filled with real nodes
+      // (script tags alone do not count as an ad).
+      const containers = el.querySelectorAll(
+        '[id^="atContainer-"], [id^="container-"]',
+      );
+      for (const container of Array.from(containers)) {
+        for (const child of Array.from(container.children)) {
           if (child.tagName !== "SCRIPT") return true;
         }
       }
       return false;
     };
     const timer = setTimeout(() => {
-      if (!hasFill()) setOpen(false);
-    }, 8000);
+      if (!hasFill()) advance();
+    }, ENTRY_AD_UNFILLED_MS);
     return () => clearTimeout(timer);
-  }, [show]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, step]);
 
   if (!show) return null;
 
@@ -193,7 +234,7 @@ export function StudioEntryAd() {
       aria-modal="true"
       aria-label={t("ads.label")}
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/70 px-3 py-6 sm:items-center"
-      onClick={() => setOpen(false)}
+      onClick={advance}
     >
       <div
         className="relative w-full max-w-[860px]"
@@ -202,7 +243,7 @@ export function StudioEntryAd() {
         <button
           ref={closeRef}
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={advance}
           aria-label={t("ads.close")}
           className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
         >
@@ -223,7 +264,36 @@ export function StudioEntryAd() {
           {t("ads.close")}
         </button>
         <div ref={contentRef} className="pt-8">
-          <StudioAdBig />
+          <div
+            key={step}
+            className="mx-auto flex min-h-[200px] w-full max-w-[820px] flex-col justify-center rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm"
+          >
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                {t("ads.label")}
+              </p>
+              <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                <span aria-hidden="true" className="flex items-center gap-1">
+                  {Array.from({ length: ENTRY_AD_TOTAL_STEPS }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        i === step ? "bg-slate-500" : "bg-slate-200"
+                      }`}
+                    />
+                  ))}
+                </span>
+                {t("ads.step", { step: step + 1, total: ENTRY_AD_TOTAL_STEPS })}
+              </p>
+            </div>
+            {step === 0 ? (
+              <AdsterraBanner728 showLabel={false} />
+            ) : step === 1 ? (
+              <AdsterraBanner300 showLabel={false} />
+            ) : (
+              <AdsterraNativeBanner />
+            )}
+          </div>
         </div>
       </div>
     </div>

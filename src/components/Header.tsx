@@ -191,7 +191,13 @@ export default function Header() {
   // out of the Team IT Creator Studio dropdown to here, beside
   // About, removed from the dropdown completely).
   const GROUPED_HREFS = new Set(NAV_GROUPS.flatMap((g) => g.hrefs));
-  const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href));
+  // Top-level links with a section switch (Free Design Download,
+  // owner 2026-12-12 ~16:53) disappear while their section is
+  // hidden in the Admin panel, exactly like the dropdown tools.
+  const TOP_LEVEL_LINKS = VISIBLE_LINKS.filter((l) => !GROUPED_HREFS.has(l.href)).filter((l) => {
+    const slug = studioSectionSlugForHref(l.href);
+    return !slug || sectionVisible(slug);
+  });
   // Top-level Home button (owner, voice call 2026-12-08 ~19:06):
   // a visible "Home" link before the "Team IT Center" group heading
   // (desktop AND mobile), so one click returns to the homepage from

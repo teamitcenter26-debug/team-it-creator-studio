@@ -15,6 +15,7 @@ export const NAV_KEY_BY_HREF: Record<string, string> = {
   "/vector-scripts": "nav.scripts",
   "/faq": "nav.faq",
   "/blog": "nav.blog",
+  "/free-design-downloads": "nav.freeDesignDownload",
   "/about": "nav.about",
   "/contact": "nav.contact",
   "/support": "nav.support",
@@ -173,6 +174,7 @@ export const common: Dict = {
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
   "ads.close": { en: "Close", bn: "বন্ধ করুন" },
+  "ads.step": { en: "Ad {step} of {total}", bn: "বিজ্ঞাপন {step} / {total}" },
 
   // Creator Studio hidden state (owner, voice call 2026-12-12):
   // the whole Studio can be hidden from the Admin panel; direct

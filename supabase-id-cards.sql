@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running recreates the one-argument lookup_id_card(p_reg) that skips the mobile check, and the anyone-read bucket policy dropped by supabase-security-fixes-2026-12-11.sql.
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- ID cards (owner, 2026-12-08 ~13:52): alongside certificates, the
 -- owner uploads an ID card PDF per student against the SAME
 -- registration number as their certificate. The student then types

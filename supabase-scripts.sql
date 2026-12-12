@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running reverts the scripts SELECT policy to paid-only (free scripts break).
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Team IT Creator Studio — Vector Scripts library table (admin upload)
 -- Run this once in the Supabase Dashboard: SQL Editor → New query → paste → Run.
 -- Stores Illustrator scripts the owner uploads from the admin panel

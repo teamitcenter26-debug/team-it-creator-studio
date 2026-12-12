@@ -62,7 +62,7 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
         <nav aria-label="Products">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/70"><T k="footer.products" /></p>
           <ul className="mt-3 space-y-2 text-sm">
-            {NAV_LINKS.filter((l) => ["/video-studio", "/image-upscaler", "/metadata-generator", "/vector-scripts", "/features"].includes(l.href)).filter((l) => { const slug = studioSectionSlugForHref(l.href); return !slug || sectionAccess?.[slug] === true; }).map((l) => (
+            {NAV_LINKS.filter((l) => ["/video-studio", "/image-upscaler", "/metadata-generator", "/vector-scripts", "/free-design-downloads", "/features"].includes(l.href)).filter((l) => { const slug = studioSectionSlugForHref(l.href); return !slug || sectionAccess?.[slug] === true; }).map((l) => (
               <li key={l.href}><Link className="text-white/90 hover:underline" href={l.href}><T k={NAV_KEY_BY_HREF[l.href] ?? l.label} /></Link></li>
             ))}
           </ul>

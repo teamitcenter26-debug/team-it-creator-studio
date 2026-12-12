@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running overwrites lookup_offline_admission with the version that returns office fields (fixed in supabase-security-fixes-2026-12-11.sql section 4).
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Admission "Send Back" / সংশোধনের জন্য ফেরত (owner, voice call
 -- 2026-12-11 ~17:53): students often make mistakes in their
 -- admission application. The admin panel gets a "Send Back"

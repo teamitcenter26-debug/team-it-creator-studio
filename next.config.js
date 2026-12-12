@@ -2,6 +2,19 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    // Free Design Download clean originals live in
+    // private/designs/downloads (outside public/, so they
+    // have no direct URL) and are streamed only by
+    // /api/design-download after the ad steps + license.
+    // The route builds the file path dynamically, so trace
+    // the private files into that route's deployment bundle
+    // explicitly — without this the deployed function would
+    // not have the files on disk.
+    outputFileTracingIncludes: {
+      "/api/design-download": ["./private/designs/downloads/*.jpg"],
+    },
+  },
   // Canonical-domain redirect (owner, voice call 2026-12-09 ~21:35):
   // any request to the exact Vercel production host
   // team-it-creator-studio.vercel.app permanently redirects (308)

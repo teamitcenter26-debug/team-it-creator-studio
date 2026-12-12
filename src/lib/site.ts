@@ -2,6 +2,8 @@
 // No secrets, no API keys, no auth/payment data here.
 
 import { BLOG_POSTS } from "./blog";
+import { DESIGNS, DESIGN_CATEGORIES } from "./designs";
+import { COLLECTIONS, categorySlug } from "./designSeo";
 
 export const SITE_NAME = "Team IT Creator Studio";
 export const SITE_PARENT = "Team IT Center";
@@ -74,6 +76,10 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
+  // Free Design Download (owner, voice call 2026-12-12 ~16:53):
+  // sits in the main menu right beside Creator Blog (top-level,
+  // visible to everyone) — the Pinterest design library.
+  { label: "Free Design Download", href: "/free-design-downloads" },
   { label: "About", href: "/about" },
 ];
 
@@ -283,4 +289,8 @@ export const ALL_ROUTES = [
   "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
   "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
   "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),
+  "free-design-downloads", "free-design-downloads/license",
+  ...DESIGN_CATEGORIES.map((c) => `free-design-downloads/category/${categorySlug(c)}`),
+  ...COLLECTIONS.map((c) => `free-design-downloads/${c.slug}`),
+  ...DESIGNS.map((d) => `free-design-downloads/${d.slug}`),
 ];

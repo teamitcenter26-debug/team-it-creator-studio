@@ -1,3 +1,8 @@
+-- NOTE (security audit 2026-12-11): the owner checks below use
+-- IS DISTINCT FROM — the original <> let a no-email caller (anon
+-- key) activate paid plans free. Fixed live by
+-- supabase-security-fixes-2026-12-11.sql and written back here.
+
 -- Team IT Creator Studio — plan security (owner, 2026-11-30)
 -- Run this once in the Supabase Dashboard: SQL Editor → New query → paste → Run.
 -- RUN supabase-plan-expiry.sql FIRST — activate_plan() below writes
@@ -54,6 +59,7 @@ create or replace function public.claim_free_plan()
 returns boolean
 language plpgsql
 security definer
+set search_path = public
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -64,7 +70,8 @@ begin
   insert into public.profiles (id, plan, plan_active, plan_expires_at)
   values (v_user_id, 'Free', true, null)
   on conflict (id) do update
-    set plan = 'Free', plan_active = true, plan_expires_at = null;
+    set plan = 'Free', plan_active = true, plan_expires_at = null
+    where public.profiles.plan is null;
   return true;
 end;
 $$;
@@ -73,6 +80,7 @@ create or replace function public.activate_plan(p_user_id uuid, p_plan text)
 returns timestamptz
 language plpgsql
 security definer
+set search_path = public
 as $$
 declare
   v_months int;
@@ -80,7 +88,7 @@ declare
   v_found boolean;
 begin
   -- Owner only: the caller must be teamitcenter26@gmail.com.
-  if (auth.jwt() ->> 'email') <> 'teamitcenter26@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from 'teamitcenter26@gmail.com' then
     raise exception 'not allowed: only the site owner can activate a paid plan';
   end if;
   v_months := case p_plan
@@ -116,10 +124,11 @@ create or replace function public.set_referral_suspended(p_user_id uuid, p_suspe
 returns boolean
 language plpgsql
 security definer
+set search_path = public
 as $$
 begin
   -- Owner only: the caller must be teamitcenter26@gmail.com.
-  if (auth.jwt() ->> 'email') <> 'teamitcenter26@gmail.com' then
+  if (auth.jwt() ->> 'email') is distinct from 'teamitcenter26@gmail.com' then
     raise exception 'not allowed: only the site owner can suspend referrals';
   end if;
   update public.profiles
@@ -153,6 +162,9 @@ create policy "Users can update own profile"
 
 -- The functions are the only plan-change path: any signed-in user
 -- may call them (each enforces its own caller check inside).
+revoke all on function public.activate_plan(uuid, text) from public, anon;
+revoke all on function public.set_referral_suspended(uuid, boolean) from public, anon;
+revoke all on function public.claim_free_plan() from public, anon;
 grant execute on function public.claim_free_plan() to authenticated;
 grant execute on function public.activate_plan(uuid, text) to authenticated;
 grant execute on function public.set_referral_suspended(uuid, boolean) to authenticated;

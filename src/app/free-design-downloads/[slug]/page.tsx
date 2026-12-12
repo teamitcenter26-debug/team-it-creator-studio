@@ -1,0 +1,355 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { T } from "@/lib/language";
+import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
+import { findDesign, getAllDesigns } from "@/lib/designsDb";
+import { categorySlug, designFaq, getCollection } from "@/lib/designSeo";
+import { BLOG_POSTS, type BlogPost } from "@/lib/blog";
+import { SITE_URL } from "@/lib/site";
+import { StudioGate } from "@/components/StudioGate";
+import DesignDownloadGate from "@/components/DesignDownloadGate";
+import DesignCollectionView from "@/components/DesignCollection";
+import DesignFaq from "@/components/DesignFaq";
+
+/**
+ * One free design (owner, voice call 2026-12-12 ~16:45-16:54):
+ * the page Pinterest pins link to. Watermarked preview, SEO
+ * metadata + CreativeWork structured data with the license URL,
+ * the ad → license → download gate, a Pin-it share link, and
+ * cross-links to related designs and Creator Blog guides (the
+ * section's SEO is joined with the blog's — no separate blog).
+ */
+
+type DetailProps = { params: { slug: string } };
+
+export async function generateMetadata({ params }: DetailProps): Promise<Metadata> {
+  const collection = getCollection(params.slug);
+  if (collection) {
+    const url = `${SITE_URL}/free-design-downloads/${collection.slug}`;
+    return {
+      title: { absolute: collection.metaTitle },
+      description: collection.metaDescription,
+      keywords: collection.keywords,
+      alternates: { canonical: `/free-design-downloads/${collection.slug}` },
+      openGraph: {
+        title: collection.metaTitle,
+        description: collection.metaDescription,
+        url,
+        type: "website",
+        siteName: "Team IT Creator Studio",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: collection.metaTitle,
+        description: collection.metaDescription,
+      },
+    };
+  }
+  const design = await findDesign(params.slug);
+  if (!design) return { title: "Design not found" };
+  const url = `${SITE_URL}/free-design-downloads/${design.slug}`;
+  const previewUrl = design.preview.startsWith("http") ? design.preview : `${SITE_URL}${design.preview}`;
+  const title = `Free ${design.title} — Download with Commercial License`;
+  return {
+    title,
+    description: design.description,
+    keywords: [...design.keywords, "free download", "commercial license", "Team IT Center"],
+    alternates: { canonical: `/free-design-downloads/${design.slug}` },
+    openGraph: {
+      title,
+      description: design.description,
+      url,
+      type: "website",
+      siteName: "Team IT Creator Studio",
+      images: [{ url: previewUrl, alt: `Preview of ${design.title}` }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: design.description,
+      images: [previewUrl],
+    },
+  };
+}
+
+/** Creator Blog guides related to this design, matched on the
+ *  design's keywords/category against post tags, titles and
+ *  categories; falls back to the newest guides. */
+function relatedGuides(design: Design, count = 3): BlogPost[] {
+  const terms = designSearchTerms(design);
+  const scored = BLOG_POSTS.map((post) => {
+    const hay = `${post.category} ${post.title} ${post.tags.join(" ")}`.toLowerCase();
+    let score = 0;
+    for (const term of terms) {
+      if (term.length >= 4 && hay.includes(term)) score += 1;
+    }
+    // Seasonal/design guides suit poster designs best.
+    if (/poster|design|seasonal|calendar|christmas|event/.test(hay)) score += 1;
+    return { post, score };
+  }).sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date));
+  const matched = scored.filter((s) => s.score > 0).map((s) => s.post);
+  const fallback = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
+  const out: BlogPost[] = [];
+  for (const p of [...matched, ...fallback]) {
+    if (!out.some((x) => x.slug === p.slug)) out.push(p);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+export default async function DesignDetailPage({ params }: DetailProps) {
+  const collection = getCollection(params.slug);
+  if (collection) {
+    const all = await getAllDesigns();
+    const picks = collection.picks
+      .map((p) => ({ design: all.find((d) => d.slug === p.slug), why: p.why }))
+      .filter((p): p is { design: Design; why: (typeof collection.picks)[number]["why"] } => Boolean(p.design));
+    const guides = picks.length > 0 ? relatedGuides(picks[0].design, 3) : [];
+    return (
+      <StudioGate section="free-design-download">
+        <DesignCollectionView collection={collection} picks={picks} guides={guides} />
+      </StudioGate>
+    );
+  }
+  const design = await findDesign(params.slug);
+  if (!design || design.hidden) notFound();
+  const all = await getAllDesigns();
+  const related = relatedDesigns(design, all, 4);
+  const guides = relatedGuides(design, 3);
+
+  const pageUrl = `${SITE_URL}/free-design-downloads/${design.slug}`;
+  const previewUrl = design.preview.startsWith("http") ? design.preview : `${SITE_URL}${design.preview}`;
+  const pinUrl =
+    "https://www.pinterest.com/pin/create/button/" +
+    `?url=${encodeURIComponent(pageUrl)}&media=${encodeURIComponent(previewUrl)}&description=${encodeURIComponent(design.pinterestDescription)}`;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    name: design.title,
+    description: design.description,
+    url: pageUrl,
+    image: previewUrl,
+    keywords: design.keywords.join(", "),
+    genre: design.category,
+    inLanguage: "en",
+    license: `${SITE_URL}/free-design-downloads/license`,
+    isAccessibleForFree: true,
+    creator: { "@type": "Organization", name: "Team IT Center", url: SITE_URL },
+    publisher: { "@type": "Organization", name: "Team IT Center", url: SITE_URL },
+    mainEntity: {
+      "@type": "ImageObject",
+      contentUrl: previewUrl,
+      caption: design.title,
+      license: `${SITE_URL}/free-design-downloads/license`,
+      acquireLicensePage: pageUrl,
+      creditText: "Team IT Center",
+      copyrightNotice: "© Team IT Center",
+    },
+  };
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Free Design Download", item: `${SITE_URL}/free-design-downloads` },
+      { "@type": "ListItem", position: 3, name: design.title, item: pageUrl },
+    ],
+  };
+
+  return (
+    <StudioGate section="free-design-download">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+
+        <nav aria-label="Breadcrumb" className="text-sm text-slate-500">
+          <Link href="/" className="hover:text-cyan">
+            <T k="designs.breadcrumbHome" />
+          </Link>
+          <span aria-hidden="true"> › </span>
+          <Link href="/free-design-downloads" className="hover:text-cyan">
+            <T k="designs.breadcrumbList" />
+          </Link>
+          <span aria-hidden="true"> › </span>
+          <span aria-current="page" className="font-medium text-navy">{design.title}</span>
+        </nav>
+
+        <div className="mt-6 grid gap-10 lg:grid-cols-2">
+          <div>
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <Image
+                src={design.preview}
+                alt={`Preview of ${design.title}`}
+                width={900}
+                height={1125}
+                className="w-full object-cover"
+                priority
+                unoptimized={design.preview.startsWith("http")}
+              />
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              <T k="designs.previewNote" />
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{design.category}</p>
+            <h1 className="mt-2 text-3xl font-bold leading-tight text-navy">{design.title}</h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-600">{design.description}</p>
+
+            <div className="mt-6">
+              <DesignDownloadGate slug={design.slug} title={design.title} />
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                <T k="designs.honestLine" />
+              </p>
+            </div>
+
+            <div className="mt-4">
+              <a
+                href={pinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-navy hover:bg-bg"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 2C6.5 2 2 6.5 2 12c0 4.2 2.6 7.8 6.3 9.3-.1-.8-.2-2 0-2.9l1.2-5s-.3-.6-.3-1.5c0-1.4.8-2.4 1.8-2.4.9 0 1.3.6 1.3 1.4 0 .9-.6 2.2-.9 3.4-.2 1 .5 1.9 1.6 1.9 1.9 0 3.3-2 3.3-4.8 0-2.5-1.8-4.3-4.4-4.3a4.6 4.6 0 0 0-4.7 4.6c0 .9.3 1.9.8 2.4.1.1.1.2.1.3l-.3 1.1c0 .2-.2.2-.4.1-1.2-.6-2-2.3-2-3.8 0-3.1 2.2-5.9 6.5-5.9 3.4 0 6 2.4 6 5.7 0 3.4-2.1 6.1-5.1 6.1-1 0-1.9-.5-2.3-1.1l-.6 2.4c-.2.9-.8 1.9-1.2 2.6.9.3 1.9.4 2.9.4 5.5 0 10-4.5 10-10S17.5 2 12 2z" />
+                </svg>
+                <T k="designs.pinIt" />
+              </a>
+            </div>
+
+            <div className="mt-8 border-t border-slate-200 pt-6">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-navy">
+                <T k="designs.factsTitle" />
+              </h2>
+              <table className="mt-3 w-full overflow-hidden rounded-lg border border-slate-200 text-sm">
+                <tbody>
+                  <tr className="border-b border-slate-200">
+                    <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                      <T k="designs.category" />
+                    </th>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <Link
+                        href={`/free-design-downloads/category/${categorySlug(design.category)}`}
+                        className="font-medium text-cyan hover:underline"
+                      >
+                        {design.category}
+                      </Link>
+                    </td>
+                  </tr>
+                  <tr className="border-b border-slate-200">
+                    <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                      <T k="designs.fileType" />
+                    </th>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <T k="designs.fileTypeValue" />
+                    </td>
+                  </tr>
+                  <tr className="border-b border-slate-200">
+                    <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                      <T k="designs.license" />
+                    </th>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <T k="designs.licenseShort" />{" "}
+                      <Link href="/free-design-downloads/license" className="font-medium text-cyan hover:underline">
+                        <T k="designs.readLicense" />
+                      </Link>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                      <T k="designs.downloadFact" />
+                    </th>
+                    <td className="px-4 py-2.5 text-slate-700">
+                      <T k="designs.downloadFactValue" />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <T k="designs.keywords" />
+              </p>
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {design.keywords.map((k) => (
+                  <span key={k} className="rounded-full border border-slate-200 bg-bg px-2.5 py-1 text-[11px] text-slate-600">
+                    {k}
+                  </span>
+                ))}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <DesignFaq faq={designFaq(design)} />
+
+        {related.length > 0 ? (
+          <section className="mt-14">
+            <h2 className="text-2xl font-bold text-navy">
+              <T k="designs.related" />
+            </h2>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {related.map((d) => (
+                <article key={d.slug} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <Link href={`/free-design-downloads/${d.slug}`} className="block bg-bg">
+                    <Image
+                      src={d.preview}
+                      alt={d.title}
+                      width={600}
+                      height={750}
+                      className="aspect-[4/5] w-full object-cover"
+                      unoptimized={d.preview.startsWith("http")}
+                    />
+                  </Link>
+                  <div className="p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{d.category}</p>
+                    <h3 className="mt-1 text-sm font-bold leading-snug text-navy">
+                      <Link href={`/free-design-downloads/${d.slug}`} className="hover:text-cyan">
+                        {d.title}
+                      </Link>
+                    </h3>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {guides.length > 0 ? (
+          <section className="mt-12">
+            <h2 className="text-2xl font-bold text-navy">
+              <T k="designs.relatedGuides" />
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              <T k="designs.relatedGuidesDesc" />
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {guides.map((g) => (
+                <article key={g.slug} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{g.category}</p>
+                  <h3 className="mt-2 text-sm font-bold leading-snug text-navy">
+                    <Link href={`/blog/${g.slug}`} className="hover:text-cyan">
+                      {g.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{g.seoDescription ?? g.description}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <p className="mt-10">
+          <Link href="/free-design-downloads" className="text-sm font-medium text-cyan hover:underline">
+            ← <T k="designs.backToList" />
+          </Link>
+        </p>
+      </section>
+    </StudioGate>
+  );
+}

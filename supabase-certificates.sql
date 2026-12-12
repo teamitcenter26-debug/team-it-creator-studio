@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running recreates the one-argument lookup_certificate(p_reg) that skips the mobile check, and the anyone-read bucket policy dropped by supabase-security-fixes-2026-12-11.sql.
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Certificates (owner, 2026-12-06 ~13:30): the owner uploads a
 -- certificate file (PDF or image) and types the student's registration
 -- number with it. The student then types that number on the public

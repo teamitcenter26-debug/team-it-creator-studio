@@ -31,6 +31,7 @@ import {
   type AppNotification,
 } from "@/lib/notifications";
 import { AdminNotificationsPanel } from "@/components/Notifications";
+import DesignDownloadsAdmin from "@/components/admin/DesignDownloadsAdmin";
 import {
   BANNER_PHOTO_MAX_WIDTH,
   SLIDER_PHOTO_MAX_WIDTH,
@@ -199,7 +200,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "freeDesignDownload";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -277,6 +278,11 @@ const ADMIN_TAB_GROUPS: {
       { id: "codes", labelKey: "admin.tabs.codes" },
       { id: "scripts", labelKey: "admin.tabs.scripts" },
       { id: "promptsNiches", labelKey: "admin.tabs.promptsNiches" },
+      // Free Design Download (owner, voice call 2026-12-12 ~16:52):
+      // the design library is controlled from the Admin panel —
+      // add/edit/hide designs here; the section switch is in the
+      // Overview section list.
+      { id: "freeDesignDownload", labelKey: "admin.tabs.freeDesignDownload" },
       // CSVGen Pro (owner, voice call 2026-12-09 ~16:10): its own
       // item — the owner edits the About-page box name + link here.
       { id: "csvgen", labelKey: "admin.tabs.csvgen" },
@@ -447,6 +453,15 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <path d="M3 20h18" />
       <path d="M6 20v-6M11 20V6M16 20v-9M21 20V4" />
+    </svg>
+  ),
+  // Free Design Download (owner, voice call 2026-12-12 ~16:52):
+  // a poster frame with a download arrow.
+  freeDesignDownload: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M12 7v7M8.5 11.5L12 15l3.5-3.5" />
+      <path d="M7 18.5h10" />
     </svg>
   ),
 };
@@ -8662,6 +8677,10 @@ export default function AdminDashboardPage() {
               </div>
             </div>
           </>)}
+
+          {activeTab === "freeDesignDownload" && (
+            <DesignDownloadsAdmin />
+          )}
 
           {activeTab === "contributors" && (<>
             <p className="text-sm text-slate-600">{t("admin.contributors.noDeleteNote")}</p>

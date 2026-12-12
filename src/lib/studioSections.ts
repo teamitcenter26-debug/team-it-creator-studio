@@ -38,6 +38,10 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   { slug: "all-stock-market", labelKey: "nav.allStockMarket", href: "/stock-market/go" },
   { slug: "csvgen-pro", labelKey: "nav.csbGenPro" },
   { slug: "payoneer-sign-up", labelKey: "nav.payoneerSignUp" },
+  // Free Design Download (owner, voice call 2026-12-12 ~16:45-16:54):
+  // the design library — top-level header link beside Creator Blog,
+  // Studio hub card, Admin tab + this switch.
+  { slug: "free-design-download", labelKey: "nav.freeDesignDownload", href: "/free-design-downloads" },
 ];
 
 /** app_config key for one section's switch. */

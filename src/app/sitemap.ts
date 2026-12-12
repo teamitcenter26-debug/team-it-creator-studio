@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { BLOG_POSTS } from "@/lib/blog";
 import { ALL_ROUTES, SITE_URL } from "@/lib/site";
+import { DESIGNS } from "@/lib/designs";
+import { getAllDesigns } from "@/lib/designsDb";
 
 // Sitemap (SEO batch 2026-12-12): real lastmod dates per page
 // (blog posts use their own publish/update dates), tiered
@@ -33,6 +35,10 @@ const LOW_PRIORITY = new Set([
 function priorityFor(route: string): number {
   if (route === "") return 1;
   if (route.startsWith("blog/")) return 0.9;
+  if (route === "free-design-downloads") return 0.9;
+  if (route.startsWith("free-design-downloads/category/")) return 0.9;
+  if (route.startsWith("free-design-downloads/best-free-")) return 0.9;
+  if (route.startsWith("free-design-downloads/")) return 0.8;
   if (route.startsWith("paid-classes/")) return 0.8;
   if (HIGH_PRIORITY.has(route)) return 0.9;
   if (LOW_PRIORITY.has(route)) return 0.3;
@@ -63,7 +69,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogDates = new Map(BLOG_POSTS.map((p) => [`blog/${p.slug}`, p.updated ?? p.date]));
   const paidClasses = await paidClassRoutes();
   const paidDates = new Map(paidClasses.map((p) => [p.route, p.lastModified]));
-  const routes = [...ALL_ROUTES, ...paidClasses.map((p) => p.route)];
+  // Design detail routes follow the live catalog: a design the
+  // owner hides in Admin (admin-added or built-in override)
+  // leaves the sitemap, and visible admin-added designs join
+  // it. List / license / category / collection routes in
+  // ALL_ROUTES are untouched.
+  const visibleDesigns = await getAllDesigns();
+  const visibleSlugs = new Set(visibleDesigns.map((d) => d.slug));
+  const builtInSlugs = new Set(DESIGNS.map((d) => d.slug));
+  const staticRoutes = ALL_ROUTES.filter((route) => {
+    const match = route.match(/^free-design-downloads\/(.+)$/);
+    if (!match) return true;
+    return builtInSlugs.has(match[1]) ? visibleSlugs.has(match[1]) : true;
+  });
+  const adminDesignRoutes = visibleDesigns
+    .filter((d) => d.fromAdmin)
+    .map((d) => `free-design-downloads/${d.slug}`);
+  const routes = [...staticRoutes, ...adminDesignRoutes, ...paidClasses.map((p) => p.route)];
   return routes.map((route) => ({
     url: route ? `${SITE_URL}/${route}` : SITE_URL,
     lastModified: new Date(blogDates.get(route) ?? paidDates.get(route) ?? "2026-12-12"),

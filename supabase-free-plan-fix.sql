@@ -1,3 +1,6 @@
+-- ⚠️ DO NOT RE-RUN (security audit 2026-12-11): re-running reactivates every deactivated account and resets inactive paid profiles to Free.
+-- Kept as history only. Current fixes: supabase-security-fixes-2026-12-11.sql
+
 -- Team IT Creator Studio — Free Plan grant fix (owner, 2026-11-30)
 -- Run this once in the Supabase Dashboard: SQL Editor → New query → paste → Run.
 --

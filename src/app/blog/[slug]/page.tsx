@@ -260,8 +260,14 @@ function exploreLinksFor(post: BlogPost): { href: string; labelKey: string }[] {
   if (/script|illustrator|eps|vector/.test(haystack)) add("/vector-scripts", "blog.linkScripts");
   if (/prompt/.test(haystack)) add("/prompt-engineering", "blog.linkPrompt");
   if (/calendar|seasonal|event/.test(haystack)) add("/event-calendar", "blog.linkCalendar");
+  // Free Design Download cross-link (owner, 2026-12-12 ~16:54): the
+  // design library's SEO is joined with the blog's — design-related
+  // guides point to the free designs, and the section is always in
+  // the explore list so readers can find it from any guide.
+  if (/poster|design|christmas|seasonal|greeting|calendar|template/.test(haystack)) add("/free-design-downloads", "blog.linkDesigns");
   if (/rejection|trademark|ip risk|compliance|generative ai guidelines/.test(haystack)) add("/ip-risk-checker", "blog.linkIpRisk");
   add("/creator-studio", "blog.linkStudio");
+  add("/free-design-downloads", "blog.linkDesigns");
   add("/admission", "blog.linkAdmission");
   return links.slice(0, 4);
 }

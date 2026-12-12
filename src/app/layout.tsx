@@ -50,15 +50,25 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: SITE_NAME, description: SITE_DESCRIPTION, images: ["/og-image.jpg"] },
   robots: { index: true, follow: true },
+  // Pinterest domain verification (owner, voice call 2026-12-12
+  // ~16:53): p:domain_verify for the pinterest.com/teamitcenter
+  // business account (created 2026-12-12). Value comes from
+  // NEXT_PUBLIC_PINTEREST_VERIFY when set, falling back to the
+  // account's claim value below (same pattern as the GA ID) so
+  // the tag ships with the deploy and the claim can be verified.
+  other: {
+    "p:domain_verify": process.env.NEXT_PUBLIC_PINTEREST_VERIFY || "e7903dce0c86a57d232dd1ccb5e73f91",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  // Google Analytics (owner, voice call 2026-12-08 ~20:32 — Team IT
-  // Center SEO): GA4 loads ONLY when NEXT_PUBLIC_GA_MEASUREMENT_ID is
-  // set in the environment. No measurement ID exists yet — do NOT
-  // hard-code one; Analytics stays inactive until the owner supplies
-  // his G- measurement ID.
-  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  // Google Analytics 4 (owner order, voice call 2026-12-12 ~16:24 —
+  // blog SEO + visitor tracking): GA4 property "Team IT Center", web
+  // stream "Team IT Center Web" (https://teamitcenter.com), created
+  // 2026-12-12. Measurement ID comes from
+  // NEXT_PUBLIC_GA_MEASUREMENT_ID when set, falling back to the live
+  // ID below so the tag works without env setup.
+  const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-XK2XXQC81X";
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col bg-bg text-slate">
