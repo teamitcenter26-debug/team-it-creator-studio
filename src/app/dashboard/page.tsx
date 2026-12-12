@@ -13,7 +13,6 @@ import { useLanguage } from "@/lib/language";
 import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import { getPricingEnabled, usePricingEnabled } from "@/lib/pricingToggle";
-import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 import { StudioOnly } from "@/components/StudioGate";
 import { NotificationPanel } from "@/components/Notifications";
 
@@ -202,7 +201,6 @@ export default function DashboardPage() {
             side — shows whether the Studio is open or hidden, and
             only when the user actually has notifications. */}
         <NotificationPanel className="mt-6" />
-        <StudioOnly><StudioAdBanner className="mt-6" /></StudioOnly>
         {pricingEnabled && (
         <StudioOnly>
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
@@ -279,9 +277,6 @@ export default function DashboardPage() {
             while signed in, so they can log in with email +
             password later. */}
         <SetPasswordForm email={email} />
-        <StudioOnly><StudioAdNative className="mt-8" /></StudioOnly>
-        {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
-        <StudioOnly><StudioAdRectangle className="mt-8" /></StudioOnly>
       </div>
     </section>
   );
