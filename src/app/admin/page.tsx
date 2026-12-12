@@ -54,10 +54,12 @@ import {
 import SocialIcon from "@/components/SocialIcon";
 import {
   getHomepageVideo,
+  getHomepageVideoToggleState,
   homepageVideoFileKind,
   HOMEPAGE_VIDEO_DEFAULT_SRC,
   HOMEPAGE_VIDEO_MAX_BYTES,
   removeHomepageVideo,
+  setHomepageVideoEnabled,
   uploadHomepageVideo,
 } from "@/lib/homepageVideo";
 import {
@@ -1682,6 +1684,16 @@ export default function AdminDashboardPage() {
   const [homepageVideoSaved, setHomepageVideoSaved] = useState("");
   const [homepageVideoFile, setHomepageVideoFile] = useState<File | null>(null);
   const [homepageVideoFileName, setHomepageVideoFileName] = useState("");
+  // Homepage video show/hide switch (owner, voice call
+  // 2026-12-12 ~14:04): SHOW (default) = the video is on the
+  // homepage exactly as now; HIDDEN = the whole video block
+  // leaves the homepage (nothing deleted — showing again
+  // brings the same video back). homepageVideoToggleSeedMissing
+  // = supabase-homepage-video-toggle.sql has not run yet.
+  const [homepageVideoOn, setHomepageVideoOn] = useState(true);
+  const [homepageVideoToggleBusy, setHomepageVideoToggleBusy] = useState(false);
+  const [homepageVideoToggleMessage, setHomepageVideoToggleMessage] = useState("");
+  const [homepageVideoToggleSeedMissing, setHomepageVideoToggleSeedMissing] = useState(false);
   // Notice Board (public.notices + public notice-pdfs bucket,
   // owner 2026-12-11 ~19:38-19:42) — title + PDF only; the
   // homepage section shows them newest first for everyone.
@@ -2468,6 +2480,13 @@ export default function AdminDashboardPage() {
     setHomepageVideoPath(homepageVideo.path);
     setHomepageVideoUrl(homepageVideo.url);
     setHomepageVideoSetupMissing(!homepageVideo.seeded);
+    // Homepage video show/hide switch (owner, 2026-12-12
+    // ~14:04): a missing seed row reads as SHOWING — the
+    // switch only saves once supabase-homepage-video-toggle.sql
+    // has run.
+    const homepageVideoToggle = await getHomepageVideoToggleState(supabase);
+    setHomepageVideoOn(homepageVideoToggle.enabled);
+    setHomepageVideoToggleSeedMissing(!homepageVideoToggle.seeded);
     // Admission Banner (owner, voice call 2026-12-12 ~11:35):
     // missing seed rows leave the supplied default banner
     // showing — the controls only save once
@@ -3160,6 +3179,32 @@ export default function AdminDashboardPage() {
       t(next ? "admin.sectionToggles.savedOn" : "admin.sectionToggles.savedOff", {
         name: t(labelKey),
       }),
+    );
+  };
+
+  /** Flip the homepage video show/hide switch (owner,
+   *  2026-12-12 ~14:04). Only saves once the seed row exists
+   *  (supabase-homepage-video-toggle.sql); until then the
+   *  video stays SHOWING and this shows the setup notice. The
+   *  homepage is ISR 60, so the flip appears within about a
+   *  minute. Hiding deletes nothing. */
+  const toggleHomepageVideoVisibility = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const next = !homepageVideoOn;
+    setHomepageVideoToggleMessage("");
+    setHomepageVideoToggleBusy(true);
+    const result = await setHomepageVideoEnabled(supabase, next);
+    setHomepageVideoToggleBusy(false);
+    if (!result.ok) {
+      setHomepageVideoToggleSeedMissing(result.seedMissing);
+      setHomepageVideoToggleMessage(result.message);
+      return;
+    }
+    setHomepageVideoToggleSeedMissing(false);
+    setHomepageVideoOn(next);
+    setHomepageVideoToggleMessage(
+      t(next ? "admin.homepageVideo.toggleSavedOn" : "admin.homepageVideo.toggleSavedOff"),
     );
   };
 
@@ -8303,8 +8348,11 @@ export default function AdminDashboardPage() {
                 logo-animation video and uploads a new one here
                 whenever he wishes. Removing brings the bundled
                 default back — the default file is never deleted.
-                One click on the sidebar item opens this section,
-                clicking it again closes it, like every section. */}
+                Show/hide switch (owner, 2026-12-12 ~14:04) sits
+                at the top: hide the video from the homepage or
+                show it again, deleting nothing. One click on
+                the sidebar item opens this section, clicking it
+                again closes it, like every section. */}
             <p className="text-sm text-slate-600">{t("admin.homepageVideo.intro")}</p>
             {homepageVideoError && (
               <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{homepageVideoError}</p>
@@ -8312,12 +8360,43 @@ export default function AdminDashboardPage() {
             {homepageVideoSaved && (
               <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{homepageVideoSaved}</p>
             )}
+            {/* Homepage video show/hide switch (owner, voice
+                call 2026-12-12 ~14:04): one click hides the
+                video from the homepage, one click shows it
+                again — nothing is deleted either way. */}
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-lg font-bold text-navy">{t("admin.homepageVideo.toggleTitle")}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t("admin.homepageVideo.toggleDesc")}</p>
+              <p className={`mt-4 inline-block rounded-full px-3 py-1 text-sm font-semibold ${homepageVideoOn ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                {homepageVideoOn ? t("admin.homepageVideo.toggleOn") : t("admin.homepageVideo.toggleOff")}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => void toggleHomepageVideoVisibility()}
+                  disabled={homepageVideoToggleBusy}
+                  className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {homepageVideoToggleBusy ? t("admin.common.saving") : homepageVideoOn ? t("admin.homepageVideo.toggleHide") : t("admin.homepageVideo.toggleShow")}
+                </button>
+              </div>
+              {homepageVideoToggleSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.homepageVideo.toggleSetupNeeded")}
+                </p>
+              )}
+              {homepageVideoToggleMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${homepageVideoToggleSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{homepageVideoToggleMessage}</p>
+              )}
+            </div>
             <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
               <h3 className="text-lg font-bold text-navy">{t("admin.homepageVideo.title")}</h3>
               <p className="mt-2 text-base font-bold text-navy">
-                {homepageVideoPath
-                  ? t("admin.homepageVideo.currentCustom")
-                  : t("admin.homepageVideo.currentDefault")}
+                {!homepageVideoOn
+                  ? t("admin.homepageVideo.currentHidden")
+                  : homepageVideoPath
+                    ? t("admin.homepageVideo.currentCustom")
+                    : t("admin.homepageVideo.currentDefault")}
               </p>
               <video
                 key={homepageVideoUrl || HOMEPAGE_VIDEO_DEFAULT_SRC}
