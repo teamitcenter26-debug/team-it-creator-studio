@@ -568,34 +568,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Offline student photo section (owner, voice call 2026-12-09
-          ~19:25, placement corrected ~19:26 then ~19:27; group
-          banner ~19:30, banner changeable from admin ~19:30,
-          banner animation ~19:31, banner slideshow ~19:38): its
-          OWN section — NOT inside the navy count band. Final order:
-          hero → count band → Admissions → group banner slideshow
-          → "আমাদের অফলাইন ছাত্রসমূহ" heading → carousel → Paid
-          Classes. The banner ALWAYS shows: the uploaded slideshow
-          photos one after another, or the old single override when
-          no slideshow photo exists yet, or the default supplied
-          group photo; the heading + carousel show only once the
-          owner uploads the first student photo. */}
-      <section className="home-stage bg-bg">
-        <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
-          <div className="home-step home-step-1">
-            <StudentGroupBanner photos={bannerSrcs} videoSrc={homepageVideoSrc} />
-          </div>
-          {photos.length > 0 && (
-            <>
-              <h2 id="offline-students-title" className="home-step home-step-2 mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
-              <div className="home-step home-step-3 mt-8">
-                <StudentPhotoSlider photos={photos} />
-              </div>
-            </>
-          )}
-        </div>
-      </section>
-
       {/* Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
           homepage section only — no header link, no separate
           page. The owner gives a title + PDF from the Admin
@@ -631,6 +603,36 @@ export default async function HomePage() {
               </ul>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Offline student photo section (owner, voice call 2026-12-09
+          ~19:25, placement corrected ~19:26 then ~19:27; group
+          banner ~19:30, banner changeable from admin ~19:30,
+          banner animation ~19:31, banner slideshow ~19:38): its
+          OWN section — NOT inside the navy count band. Final order:
+          hero → count band → Admissions → Notice Board (moved
+          above the students, owner voice call 2026-12-12) →
+          group banner slideshow
+          → "আমাদের অফলাইন ছাত্রসমূহ" heading → carousel → Paid
+          Classes. The banner ALWAYS shows: the uploaded slideshow
+          photos one after another, or the old single override when
+          no slideshow photo exists yet, or the default supplied
+          group photo; the heading + carousel show only once the
+          owner uploads the first student photo. */}
+      <section className="home-stage bg-bg">
+        <div className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
+          <div className="home-step home-step-1">
+            <StudentGroupBanner photos={bannerSrcs} videoSrc={homepageVideoSrc} />
+          </div>
+          {photos.length > 0 && (
+            <>
+              <h2 id="offline-students-title" className="home-step home-step-2 mt-10 text-center text-2xl font-bold text-navy sm:text-3xl"><T k="home.studentsOfflineTitle" /></h2>
+              <div className="home-step home-step-3 mt-8">
+                <StudentPhotoSlider photos={photos} />
+              </div>
+            </>
+          )}
         </div>
       </section>
 
