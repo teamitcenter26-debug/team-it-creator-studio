@@ -10,6 +10,8 @@ import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { writeSessionCookie } from "@/lib/sessionCookie";
+import { getPricingEnabled } from "@/lib/pricingToggle";
+import { PricingOnly } from "@/components/PricingGate";
 
 /** Only same-site paths may be used as a return destination. */
 function safeNext(raw: string | null): string {
@@ -122,7 +124,9 @@ export default function LoginPage() {
       .select("plan_active")
       .eq("id", data.user.id)
       .single();
-    if (!profile?.plan_active) {
+    // Pricing OFF (owner, 2026-12-12): no plan needed at all —
+    // straight to the destination/dashboard, never to Pricing.
+    if (!profile?.plan_active && (await getPricingEnabled(supabase))) {
       if (next.startsWith("/pay")) {
         router.push(next);
         return;
@@ -160,9 +164,11 @@ export default function LoginPage() {
           <p className="mt-3 text-center text-sm text-slate-600">
             <Link className="font-semibold text-cyan-dark hover:underline" href="/forgot-password">{t("auth.forgotPassword")}</Link>
           </p>
-          <p className="mt-4 text-center text-sm text-slate-600">
-            {t("auth.noPlanYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link> {t("auth.orSignup")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.signupFree")}</Link> {t("auth.freePlanSuffix")}
-          </p>
+          <PricingOnly>
+            <p className="mt-4 text-center text-sm text-slate-600">
+              {t("auth.noPlanYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/pricing">{t("auth.seePlans")}</Link> {t("auth.orSignup")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.signupFree")}</Link> {t("auth.freePlanSuffix")}
+            </p>
+          </PricingOnly>
           <p className="mt-2 text-center text-sm text-slate-600">
             {t("auth.noAccountYet")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("auth.createAccount")}</Link>
           </p>
