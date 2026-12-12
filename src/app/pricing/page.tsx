@@ -4,6 +4,7 @@ import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
 import { PricingGate } from "@/components/PricingGate";
+import { StudioGate } from "@/components/StudioGate";
 import { T } from "@/lib/language";
 import { BKASH_PERSONAL_NUMBER, FREE_PLAN, PRICING_PLANS, SITE_URL } from "@/lib/site";
 
@@ -37,6 +38,7 @@ const PRICING_FAQS = [
 
 export default function PricingPage({ searchParams }: { searchParams?: { noplan?: string } }) {
   return (
+    <StudioGate>
     <PricingGate>
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
@@ -71,5 +73,6 @@ export default function PricingPage({ searchParams }: { searchParams?: { noplan?
       <CtaSection />
     </>
     </PricingGate>
+    </StudioGate>
   );
 }
