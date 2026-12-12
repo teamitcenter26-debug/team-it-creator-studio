@@ -14,6 +14,7 @@ import {
   getAdmissionText,
   setAdmissionText,
 } from "@/lib/admissionText";
+import { getPricingToggleState, setPricingEnabled } from "@/lib/pricingToggle";
 import {
   CSVGEN_LINK_DEFAULT,
   CSVGEN_NAME_DEFAULT,
@@ -1373,6 +1374,14 @@ export default function AdminDashboardPage() {
   const [csvgenBusy, setCsvgenBusy] = useState(false);
   const [csvgenMessage, setCsvgenMessage] = useState("");
   const [csvgenSeedMissing, setCsvgenSeedMissing] = useState(false);
+  // Pricing system toggle (owner, 2026-12-12): OFF (default) =
+  // Studio tools free with ads, pricing hidden; ON = plan system
+  // back exactly as before. Stored in app_config, same pattern as
+  // the CSVGen Pro link above.
+  const [pricingOn, setPricingOn] = useState(false);
+  const [pricingBusy, setPricingBusy] = useState(false);
+  const [pricingMessage, setPricingMessage] = useState("");
+  const [pricingSeedMissing, setPricingSeedMissing] = useState(false);
   // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): the
   // name + referral link in the header button between All Stock
   // Market and CSVGen Pro — editable here, stored in app_config,
@@ -2314,6 +2323,12 @@ export default function AdminDashboardPage() {
     setCsvgenName(csvgen.name);
     setCsvgenLinkField(csvgen.link);
     setCsvgenSeedMissing(!csvgen.seeded);
+    // Pricing system toggle (owner, 2026-12-12): missing seed row
+    // reads OFF and the switch shows the setup notice until
+    // supabase-pricing-toggle.sql has run.
+    const pricingToggle = await getPricingToggleState(supabase);
+    setPricingOn(pricingToggle.enabled);
+    setPricingSeedMissing(!pricingToggle.seeded);
     // Social media links (owner, voice call 2026-12-10 ~13:02):
     // a missing row leaves that platform empty (hidden on the
     // site) — the editor only saves once supabase-social-links.sql
@@ -2897,6 +2912,27 @@ export default function AdminDashboardPage() {
    *  the name + link in the box on the public /about page. Only
    *  works once the rows exist (supabase-csvgen-link.sql). The link
    *  must be a full http(s) URL — it opens in a new tab. */
+  /** Flip the pricing system switch (owner, 2026-12-12). Only
+   *  saves once the seed row exists (supabase-pricing-toggle.sql);
+   *  until then the site stays OFF and this shows the setup notice. */
+  const togglePricingSystem = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const next = !pricingOn;
+    setPricingMessage("");
+    setPricingBusy(true);
+    const result = await setPricingEnabled(supabase, next);
+    setPricingBusy(false);
+    if (!result.ok) {
+      setPricingSeedMissing(result.seedMissing);
+      setPricingMessage(result.message);
+      return;
+    }
+    setPricingSeedMissing(false);
+    setPricingOn(next);
+    setPricingMessage(t(next ? "admin.pricingToggle.savedOn" : "admin.pricingToggle.savedOff"));
+  };
+
   const saveCsvgenLink = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -8023,6 +8059,32 @@ export default function AdminDashboardPage() {
           </>)}
 
           {activeTab === "plan" && (<>
+            {/* Pricing system toggle (owner, 2026-12-12) */}
+            <div className="mb-8 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.pricingToggle.title")}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t("admin.pricingToggle.desc")}</p>
+              <p className={`mt-4 inline-block rounded-full px-3 py-1 text-sm font-semibold ${pricingOn ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-700"}`}>
+                {pricingOn ? t("admin.pricingToggle.on") : t("admin.pricingToggle.off")}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={togglePricingSystem}
+                  disabled={pricingBusy}
+                  className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {pricingBusy ? t("admin.common.saving") : pricingOn ? t("admin.pricingToggle.turnOff") : t("admin.pricingToggle.turnOn")}
+                </button>
+              </div>
+              {pricingSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.pricingToggle.setupNeeded")}
+                </p>
+              )}
+              {pricingMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${pricingSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{pricingMessage}</p>
+              )}
+            </div>
             <h3 className="text-base font-bold text-navy">{t("admin.plan.recentPayments")}</h3>
             {state === "loading" ? (
               <p className="mt-4 text-sm text-slate-600">{t("admin.plan.loadingPayments")}</p>
