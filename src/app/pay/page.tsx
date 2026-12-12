@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SectionHeading from "@/components/SectionHeading";
+import { PricingGate } from "@/components/PricingGate";
 import { useLanguage } from "@/lib/language";
 import { getSupabase, isSupabaseConfigured, type Payment } from "@/lib/supabase/client";
 import { BKASH_PERSONAL_NUMBER, PRICING_PLANS, type PricingPlan } from "@/lib/site";
@@ -21,7 +22,7 @@ function isMissingTableError(message: string): boolean {
  * the owner approves it on /admin/payments — only then is the
  * account activated. No gateway, no card, no automatic charge.
  */
-export default function PayPage() {
+function PayPageInner() {
   const { t, lang } = useLanguage();
   const [plan, setPlan] = useState<PricingPlan | null | undefined>(undefined);
   const [user, setUser] = useState<{ id: string; email: string } | null>(null);
@@ -319,5 +320,15 @@ export default function PayPage() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Pricing OFF (owner, 2026-12-12): /pay shows the plain
+ *  not-available state; ON restores the payment form exactly. */
+export default function PayPage() {
+  return (
+    <PricingGate>
+      <PayPageInner />
+    </PricingGate>
   );
 }
