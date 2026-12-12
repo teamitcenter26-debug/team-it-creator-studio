@@ -445,6 +445,12 @@ export const admin: Dict = {
   "admin.studentPhotos.bannerAddBtn": { en: "Add banner photo", bn: "ব্যানারের ছবি যোগ করুন" },
   "admin.studentPhotos.bannerAdded": { en: "Banner photo added — it now shows in the homepage slideshow.", bn: "ব্যানারের ছবি যোগ হয়েছে — এখন এটি হোমপেজের স্লাইডশোতে দেখাবে।" },
   "admin.studentPhotos.bannerDeleted": { en: "Banner photo deleted.", bn: "ব্যানারের ছবি মুছে ফেলা হয়েছে।" },
+  "admin.studentPhotos.migrateTitle": { en: "Make the homepage faster", bn: "হোমপেজ দ্রুত করুন" },
+  "admin.studentPhotos.migrateDesc": { en: "Some photos are still stored the old heavy way inside the page. One click moves them to fast storage — no photo is lost, and the homepage loads much faster.", bn: "কিছু ছবি এখনো পুরনো ভারী পদ্ধতিতে পৃষ্ঠার ভিতরে আছে। এক ক্লিকে সেগুলো দ্রুত স্টোরেজে চলে যাবে — কোনো ছবি হারাবে না, আর হোমপেজ অনেক দ্রুত লোড হবে।" },
+  "admin.studentPhotos.migrateBtn": { en: "Move photos to fast storage", bn: "ছবিগুলো দ্রুত স্টোরেজে নিন" },
+  "admin.studentPhotos.migrating": { en: "Moving photos…", bn: "ছবি সরানো হচ্ছে…" },
+  "admin.studentPhotos.migrateDone": { en: "Done — {done} photo(s) moved to fast storage. The homepage is now much lighter.", bn: "হয়ে গেছে — {done}টি ছবি দ্রুত স্টোরেজে গেছে। হোমপেজ এখন অনেক হালকা।" },
+  "admin.studentPhotos.migrateFailed": { en: "{done} photo(s) moved, {failed} could not move. Run supabase-student-photos-storage.sql in the Supabase dashboard first, then click again — nothing was lost.", bn: "{done}টি ছবি গেছে, {failed}টি যায়নি। আগে Supabase ড্যাশবোর্ডে supabase-student-photos-storage.sql চালান, তারপর আবার ক্লিক করুন — কিছুই হারায়নি।" },
   "admin.studentPhotos.bannerDeleteConfirm": { en: "Delete this banner photo? It will stop showing in the homepage slideshow.", bn: "এই ব্যানারের ছবিটি মুছে ফেলবেন? এটি আর হোমপেজের স্লাইডশোতে দেখাবে না।" },
   "admin.studentPhotos.bannerNoPhotos": { en: "No banner photos uploaded yet — the homepage shows the default group photo.", bn: "এখনো কোনো ব্যানারের ছবি আপলোড হয়নি — হোমপেজে ডিফল্ট দলগত ছবিটি দেখাচ্ছে।" },
   "admin.studentPhotos.bannerTableMissing": { en: "The banner photos table is not set up yet. Run supabase-student-banner-photos.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ব্যানারের ছবির টেবিল এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-student-banner-photos.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
@@ -610,6 +616,24 @@ export const admin: Dict = {
   "admin.pricingToggle.setupNeeded": {
     en: "Setup needed: this switch cannot save yet — run supabase-pricing-toggle.sql in the Supabase dashboard (SQL Editor) once, then it will work. Until then the site stays in the OFF state (tools free, pricing hidden).",
     bn: "সেটআপ দরকার: এই সুইচটি এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-pricing-toggle.sql চালান, তারপর এটি কাজ করবে। ততক্ষণ সাইট বন্ধ অবস্থাতেই থাকবে (টুল ফ্রি, প্রাইসিং লুকানো)।",
+  },
+  // Creator Studio show/hide switch (owner, voice call 2026-12-12):
+  // OPEN (default) = Studio visible exactly as now; HIDDEN = the
+  // whole Studio disappears for customers in one click.
+  "admin.studioToggle.title": { en: "Creator Studio — show / hide", bn: "ক্রিয়েটর স্টুডিও — দেখান / লুকান" },
+  "admin.studioToggle.desc": {
+    en: "One click hides the ENTIRE Team IT Creator Studio from customers: the Studio menu and tool links, All Stock Market, CSVGen Pro and Payoneer Sign Up disappear, and Studio pages show a \"currently unavailable\" message. Team IT Center (admissions, paid classes, certificate, notice board) and the Creator Blog stay open as usual. You stay signed in as owner, so you can still open and check the Studio while it is hidden. Nothing is deleted — opening it again brings everything back exactly as before.",
+    bn: "এক ক্লিকেই পুরো টিম আইটি ক্রিয়েটর স্টুডিও কাস্টমারদের কাছ থেকে লুকিয়ে যাবে: স্টুডিও মেনু ও টুলের লিংক, অল স্টক মার্কেট, CSVGen Pro আর Payoneer Sign Up অদৃশ্য হয়ে যাবে, আর স্টুডিও পৃষ্ঠাগুলোতে \"এখন বন্ধ আছে\" বার্তা দেখাবে। টিম আইটি সেন্টার (ভর্তি, পেইড ক্লাস, সার্টিফিকেট, নোটিশ বোর্ড) আর ক্রিয়েটর ব্লগ আগের মতোই খোলা থাকবে। আপনি owner হিসেবে সাইন-ইন থাকায় লুকানো অবস্থাতেও স্টুডিও খুলে দেখতে পারবেন। কিছুই মোছা হয় না — আবার খুললেই সব আগের মতো ফিরে আসবে।",
+  },
+  "admin.studioToggle.on": { en: "OPEN — Creator Studio is visible to customers", bn: "খোলা — ক্রিয়েটর স্টুডিও কাস্টমাররা দেখতে পাচ্ছে" },
+  "admin.studioToggle.off": { en: "HIDDEN — customers cannot see Creator Studio", bn: "লুকানো — কাস্টমাররা ক্রিয়েটর স্টুডিও দেখতে পাচ্ছে না" },
+  "admin.studioToggle.hide": { en: "Hide Creator Studio", bn: "ক্রিয়েটর স্টুডিও লুকান" },
+  "admin.studioToggle.show": { en: "Open Creator Studio", bn: "ক্রিয়েটর স্টুডিও খুলুন" },
+  "admin.studioToggle.savedOn": { en: "Creator Studio is OPEN — customers can see and use it again, exactly as before.", bn: "ক্রিয়েটর স্টুডিও খোলা হয়েছে — কাস্টমাররা আবার আগের মতোই দেখতে ও ব্যবহার করতে পারবে।" },
+  "admin.studioToggle.savedOff": { en: "Creator Studio is HIDDEN — customers no longer see it. You can still open it while signed in as owner.", bn: "ক্রিয়েটর স্টুডিও লুকানো হয়েছে — কাস্টমাররা আর দেখতে পাবে না। আপনি owner হিসেবে সাইন-ইন থাকায় এখনো খুলতে পারবেন।" },
+  "admin.studioToggle.setupNeeded": {
+    en: "Setup needed: this switch cannot save yet — run supabase-creator-studio-toggle.sql in the Supabase dashboard (SQL Editor) once, then it will work. Until then the Creator Studio stays OPEN (visible) as now.",
+    bn: "সেটআপ দরকার: এই সুইচটি এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-creator-studio-toggle.sql চালান, তারপর এটি কাজ করবে। ততক্ষণ ক্রিয়েটর স্টুডিও এখনকার মতোই খোলা (দৃশ্যমান) থাকবে।",
   },
   "admin.plan.recentPayments": { en: "Recent payments", bn: "সাম্প্রতিক পেমেন্ট" },
   "admin.plan.loadingPayments": { en: "Loading payments…", bn: "পেমেন্ট লোড হচ্ছে…" },

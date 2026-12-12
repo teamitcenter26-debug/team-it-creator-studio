@@ -163,15 +163,31 @@ export const common: Dict = {
   "pricingOff.eyebrow": { en: "Creator Studio", bn: "ক্রিয়েটর স্টুডিও" },
   "pricingOff.title": { en: "Pricing is not available right now", bn: "এখন প্রাইসিং পাওয়া যাচ্ছে না" },
   "pricingOff.desc": {
-    en: "There are no paid plans at the moment — Creator Studio tools are free for signed-in users.",
-    bn: "এই মুহূর্তে কোনো পেইড প্ল্যান নেই — সাইন-ইন করা ব্যবহারকারীদের জন্য ক্রিয়েটর স্টুডিওর টুলগুলো ফ্রি।",
+    en: "There are no paid plans at the moment — every Creator Studio tool is free for everyone, no sign-in needed.",
+    bn: "এই মুহূর্তে কোনো পেইড প্ল্যান নেই — ক্রিয়েটর স্টুডিওর সব টুল সবার জন্য ফ্রি, সাইন-ইন লাগবে না।",
   },
   "pricingOff.freeNow": {
-    en: "Just sign in and use every Creator Studio tool — no plan, no payment.",
-    bn: "শুধু সাইন-ইন করুন আর ক্রিয়েটর স্টুডিওর সব টুল ব্যবহার করুন — কোনো প্ল্যান নেই, কোনো পেমেন্ট নেই।",
+    en: "Use every Creator Studio tool right away — no sign-in, no plan, no payment.",
+    bn: "এখনই ক্রিয়েটর স্টুডিওর সব টুল ব্যবহার করুন — সাইন-ইন নেই, প্ল্যান নেই, পেমেন্ট নেই।",
   },
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
+
+  // Creator Studio hidden state (owner, voice call 2026-12-12):
+  // the whole Studio can be hidden from the Admin panel; direct
+  // visits to Studio pages show this plain unavailable state.
+  "studioOff.eyebrow": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
+  "studioOff.title": { en: "Creator Studio is currently unavailable", bn: "ক্রিয়েটর স্টুডিও এখন বন্ধ আছে" },
+  "studioOff.desc": {
+    en: "Team IT Creator Studio is closed for now. Please check back later.",
+    bn: "টিম আইটি ক্রিয়েটর স্টুডিও আপাতত বন্ধ আছে। অনুগ্রহ করে পরে আবার দেখুন।",
+  },
+  "studioOff.instituteOpen": {
+    en: "Team IT Center admissions, paid classes and certificates are open as usual.",
+    bn: "টিম আইটি সেন্টারের ভর্তি, পেইড ক্লাস আর সার্টিফিকেট আগের মতোই খোলা আছে।",
+  },
+  "studioOff.backHome": { en: "← Back to Team IT Center home", bn: "← টিম আইটি সেন্টারের হোমে ফিরুন" },
+  "studioOff.checking": { en: "Loading…", bn: "লোড হচ্ছে…" },
 
   // All Stock Market interstitial (owner, 2026-12-12): clicking a
   // stock-market link lands on our own page first (ads live there,
