@@ -3,7 +3,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, BLOG_POSTS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
-import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 
 export const metadata: Metadata = {
   title: "Creator Blog",
@@ -85,13 +85,11 @@ export default function BlogPage() {
           ))}
         </div>
 
-        {/* Mid-list Adsterra Banner (owner, 2026-12-12: more ads in
-            the Creator Blog) — Creator Blog only, labelled,
-            collapses if unfilled. Banner, not native: the native
-            container id is a singleton already used at the bottom,
-            while the banner's JS async queue supports extra
-            placements. */}
-        {SORTED_POSTS.length > 6 ? <AdsterraBanner728 className="mt-10" /> : null}
+        {/* Mid-list Adsterra 300x250 (owner, 2026-12-12: more ads
+            in the Creator Blog; the 728x90 gets no fill in
+            Bangladesh, so the mid-list slot is the rectangle) —
+            Creator Blog only, labelled, collapses if unfilled. */}
+        {SORTED_POSTS.length > 6 ? <AdsterraBanner300 className="mt-10" /> : null}
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {SORTED_POSTS.slice(6).map((post) => (
