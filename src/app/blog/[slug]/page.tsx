@@ -173,6 +173,54 @@ function renderBlock(block: ArticleBlock, key: number) {
 }
 
 /**
+ * In-article ad placements (owner, 2026-12-12: "আঠারোটা blog এর
+ * ভিতরে বিজ্ঞাপনগুলা ঢুকিয়ে দাও. আরো." — more ads inside every
+ * Creator Blog article). Returns the block indexes AFTER which an
+ * in-article banner sits. Rules, so reading is not ruined:
+ *  * never in the first screenful — the first ad comes only after
+ *    4 content blocks, and only in articles with 8+ content blocks;
+ *  * a second ad only in long articles (14+ content blocks), at
+ *    least 6 content blocks after the first and with at least 3
+ *    content blocks still to read after it;
+ *  * hard cap of 2 in-article ads per article;
+ *  * ads sit after a text block (p/lead/lines/table), never right
+ *    before a heading, table of links, or the FAQ.
+ * "Content blocks" are p/lead/lines/table/faq — headings and link
+ * boxes do not count toward the spacing.
+ */
+function inArticleAdAfterIndexes(body: ArticleBlock[]): Set<number> {
+  const isContent = (b: ArticleBlock) =>
+    b.type === "p" || b.type === "lead" || b.type === "lines" || b.type === "table" || b.type === "faq";
+  const canFollow = (b: ArticleBlock) =>
+    b.type === "p" || b.type === "lead" || b.type === "lines" || b.type === "table";
+  const totalContent = body.filter(isContent).length;
+  const after = new Set<number>();
+  if (totalContent < 8) return after;
+
+  let contentSeen = 0;
+  let firstAdContentAt = -1;
+  for (let i = 0; i < body.length && after.size < 2; i++) {
+    if (isContent(body[i])) contentSeen += 1;
+    if (!canFollow(body[i])) continue;
+    const remaining = totalContent - contentSeen;
+    if (after.size === 0) {
+      if (contentSeen >= 4 && remaining >= 3) {
+        after.add(i);
+        firstAdContentAt = contentSeen;
+      }
+    } else if (
+      totalContent >= 14 &&
+      contentSeen >= firstAdContentAt + 6 &&
+      contentSeen >= Math.ceil(totalContent * 0.6) &&
+      remaining >= 3
+    ) {
+      after.add(i);
+    }
+  }
+  return after;
+}
+
+/**
  * Single guide view. The full article text comes from the owner, transcribed
  * exactly from the reference page he supplied — it is never invented here.
  * Posts without a body yet show the supplied description and a "coming soon"
@@ -184,6 +232,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   // Featured image: admin-uploaded first, else the post's own image
   // when set. Nothing when neither exists.
   const featured = (await getFeaturedImage(post.slug)) ?? post.image ?? null;
+  const inArticleAds = post.body ? inArticleAdAfterIndexes(post.body) : new Set<number>();
   // BlogPosting structured data (SEO 2026-12-09): the post's own
   // title, description and date — nothing new is claimed.
   const articleJsonLd = {
@@ -241,7 +290,19 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         ) : null}
 
         {post.body ? (
-          <div>{post.body.map((block, i) => renderBlock(block, i))}</div>
+          <div>
+            {post.body.flatMap((block, i) => {
+              const rendered = [renderBlock(block, i)];
+              if (inArticleAds.has(i)) {
+                rendered.push(
+                  // In-article Adsterra Banner (owner, 2026-12-12) —
+                  // Creator Blog only, labelled, collapses if unfilled.
+                  <AdsterraBanner728 key={`in-article-ad-${i}`} className="my-10" />,
+                );
+              }
+              return rendered;
+            })}
+          </div>
         ) : (
           <>
             <p className="mt-6 text-base leading-relaxed text-slate-700">{post.description}</p>
