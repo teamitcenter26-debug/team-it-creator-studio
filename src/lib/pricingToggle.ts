@@ -12,6 +12,14 @@ import { getSupabase } from "@/lib/supabase/client";
  * Adsterra ads instead; the institute side (admissions, paid
  * classes, certificate) is untouched either way.
  *
+ * ADS COUPLING (owner, voice call 2026-12-12 ~16:16): this one
+ * switch controls both sides — pricing OFF = tools free + ads
+ * show; pricing ON = everything paid + NO ads anywhere (tool
+ * entry overlay, Creator Blog placements, /stock-market/go
+ * interstitial). The ad components read this toggle through
+ * usePricingEnabled() and render only while it is OFF
+ * (src/components/AdsterraAds.tsx, src/components/StudioAds.tsx).
+ *
  * The switch lives in public.app_config as `pricing_system_enabled`
  * ('true' = ON, anything else = OFF), following the same pattern as
  * the CSVGen Pro link (src/lib/csvgenLink.ts):
