@@ -25,6 +25,10 @@ export type BlogPost = {
   readTime?: string;
   /** SEO title for the page <title> / meta title (owner-supplied). When set, generateMetadata uses this; the on-page H1 stays `title`. */
   seoTitle?: string;
+  /** Concise meta description (≤155 chars) for search results (SEO batch 2026-12-12). Falls back to `description`. */
+  seoDescription?: string;
+  /** Last meaningful content update (YYYY-MM-DD) for dateModified / sitemap lastmod. Falls back to `date`. */
+  updated?: string;
   /** Featured image for the article page (owner-supplied). Shown above the body with `alt` text; unset until he sends the image. */
   image?: { src: string; alt: string };
   /** Full article text, REGENERATED 2026-12-02 in fresh wording (owner
@@ -1829,7 +1833,7 @@ const BRAND = "Team IT Creator Studio";
 const TEAM_IT_CENTER_BANGLADESH_BODY: ArticleBlock[] = [
   { type: "p", text: "The digital world is changing rapidly, creating new opportunities for graphic designers, freelancers, stock contributors and digital entrepreneurs. To succeed in this competitive environment, people need more than basic computer knowledge — they need practical skills, modern technology and access to the right creative tools." },
   { type: "p", text: "Team IT Center Bangladesh is working toward this vision by combining professional digital skills training with innovative technology and AI-powered creative solutions." },
-  { type: "h2", text: "Professional Digital Skills Training in Bangladesh" },
+  { type: "h2", text: "Professional Graphic Design & Digital Skills Training in Bangladesh" },
   { type: "p", text: "Learning practical digital skills can open doors to new career opportunities. Team IT Center focuses on helping learners develop industry-relevant knowledge through practical training and hands-on experience." },
   { type: "p", text: "Its learning areas include Graphic Design with AI, Digital Marketing, Video Editing, Computer Basics, Print-on-Demand (POD) Dropshipping and Microstock Contributor Training." },
   { type: "p", text: "For people interested in learning graphic design in Bangladesh, combining traditional design knowledge with modern AI tools can help build a stronger creative foundation." },
@@ -1845,7 +1849,7 @@ const TEAM_IT_CENTER_BANGLADESH_BODY: ArticleBlock[] = [
   { type: "lead", lead: "AI Prompt Resources:", text: "Explore creative prompts for AI image-generation workflows." },
   { type: "lead", lead: "IP Risk Checker:", text: "Review potential intellectual property concerns before submitting creative assets." },
   { type: "p", text: "These features are designed to help creators organize their workflow and spend more time on creative work." },
-  { type: "h2", text: "Helping Stock Contributors Work Smarter" },
+  { type: "h2", text: "Helping Microstock Contributors Work Smarter" },
   { type: "p", text: "Stock photography and digital asset marketplaces offer opportunities for designers and independent creators. However, preparing images for submission involves more than creating attractive visuals." },
   { type: "p", text: "Contributors also need relevant titles, accurate descriptions, appropriate keywords, suitable image resolution and compliance with marketplace requirements." },
   { type: "p", text: "Team IT Creator Studio aims to simplify parts of this process through its metadata generator, image enhancement tools and creative workflow resources." },
@@ -1873,6 +1877,7 @@ const TEAM_IT_CENTER_BANGLADESH_BODY: ArticleBlock[] = [
       { label: "Creator Studio", href: "/features" },
       { label: "Available Plans", href: "/pricing" },
       { label: "About Team IT Center", href: "/about" },
+      { label: "Online Admission — Microstock Contributor Training", href: "/admission" },
       { label: "Offline Admission", href: "/offline-admission" },
       { label: "Contact", href: "mailto:teamitcenter26@gmail.com" },
     ],
@@ -1886,11 +1891,13 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "team-it-center-bangladesh-graphic-design-ai-tools",
     category: "DIGITAL SKILLS & AI TECHNOLOGY",
     title: "Team IT Center Bangladesh: Professional Graphic Design Training, AI Tools and Digital Skills for the Future",
-    seoTitle: "Team IT Center Bangladesh – Graphic Design Training & AI Tools",
+    seoTitle: "Team IT Center Bangladesh – Graphic Design Training",
+    seoDescription: "Team IT Center Bangladesh: graphic design training with AI tools, microstock contributor courses and digital skills for freelancers in Habiganj and online.",
     description:
       "Discover Team IT Center Bangladesh for graphic design training, AI-powered creative tools, digital skills development and solutions for stock contributors.",
     tags: ["Team IT Center", "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Team IT Creator Studio", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh", "Metadata Generator"],
     date: "2026-12-10",
+    updated: "2026-12-12",
     readTime: "4 min read",
     body: TEAM_IT_CENTER_BANGLADESH_BODY,
   },
@@ -1898,6 +1905,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-illustrator-script-library",
     category: "ADOBE ILLUSTRATOR AUTOMATION",
     title: "Adobe Illustrator Script Library: Essential Scripts to Automate Your Design Workflow",
+    seoTitle: "Adobe Illustrator Scripts: Automate Your Workflow",
+    seoDescription: "Essential Adobe Illustrator scripts to automate repetitive design work — batch renaming, artboard fixes and export helpers for stock contributors.",
     description:
       "An Adobe Illustrator Script Library is a collection of automation tools designed to make graphic design workflows faster, easier, and more efficient. Whether you are creating vector illustrations, icons, logos, typography, or large design collections, the right scripts can significantly reduce repetitive manual work.",
     tags: ["Adobe Illustrator Scripts", "Illustrator Automation", "Vector Design Tools", "Graphic Design Workflow", "JSX Scripts", "Illustrator Productivity", "Design Automation"],
@@ -1909,6 +1918,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "ai-motion-video-studio",
     category: "AI VIDEO CREATION",
     title: "AI Motion Video Studio: Transform Static Images into Stunning Animated Videos",
+    seoTitle: "AI Motion Video Studio: Animate Static Images",
+    seoDescription: "Turn static images into animated videos with an AI motion video studio — a practical workflow for stock contributors and social media creators.",
     description:
       "AI Motion Video Studio is changing the way creators produce digital video content. By combining artificial intelligence with advanced animation technology, creators can transform static images, illustrations, and visual concepts into engaging animated videos without requiring complex editing skills.",
     tags: [],
@@ -1920,6 +1931,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "shutterstock-csv-format-explained",
     category: "SHUTTERSTOCK CSV FORMAT",
     title: "Shutterstock CSV Format Explained (With Template)",
+    seoTitle: "Shutterstock CSV Format Explained (Free Template)",
+    seoDescription: "The exact Shutterstock CSV format explained with a ready template: columns, categories, keywords and the mistakes that get batches rejected.",
     description:
       "Shutterstock's CSV resembles Adobe's for roughly half a minute, then it catches you out: no title field, categories written as names, and keywords where the order carries no weight. Here is the exact template, the order to upload in, and the five checks that stop a batch from bouncing.",
     tags: ["shutterstock csv format", "shutterstock csv upload", "shutterstock metadata", "stock photo csv", BRAND],
@@ -1931,6 +1944,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-keyword-order-first-10-keywords",
     category: "ADOBE STOCK KEYWORD ORDER",
     title: "Adobe Stock Keyword Order: Why Your First 10 Keywords Matter Most",
+    seoTitle: "Adobe Stock Keyword Order: First 10 Keywords",
+    seoDescription: "Adobe Stock keyword order matters: why your first 10 keywords carry the most search weight and how to arrange them for better visibility.",
     description:
       "Two photos can share the identical keyword set and only one of them sells. Adobe Stock gives your first 10 keywords far more weight than the rest, so here is how to arrange them, what belongs after them, and the errors that bury good files.",
     tags: ["adobe stock keyword order", "adobe stock keywords", "stock photo keywords", "adobe stock seo", BRAND],
@@ -1942,6 +1957,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "microstock-metadata-generator-ai-keywording",
     category: "MICROSTOCK METADATA GENERATOR",
     title: "Microstock Metadata Generator: How AI Keywording Really Works",
+    seoTitle: "Microstock Metadata Generator: AI Keywording Guide",
+    seoDescription: "How a microstock metadata generator uses AI keywording to produce titles, descriptions and keywords for Adobe Stock, Shutterstock and Freepik.",
     description:
       "AI keywording promises to handle your metadata for you. Here is how it genuinely works, where it goes wrong, and how Team IT Creator Studio, MetaForge, PhotoTag.ai and StockSubmitter compare on the workflow that matters.",
     tags: ["microstock metadata generator", "ai keywording", "ai metadata generator", "stock photo keywords", BRAND],
@@ -1953,6 +1970,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "eps-to-jpg-converter-for-stock-contributors",
     category: "EPS TO JPG CONVERTER",
     title: "EPS to JPG Converter for Stock Contributors (Free)",
+    seoTitle: "EPS to JPG Converter for Stock Contributors",
+    seoDescription: "Convert EPS vectors to clean JPG previews for stock submission — sizes, colour settings and quality checks contributors should follow.",
     description:
       "An EPS file is a vector, and most apps cannot even open one. Here is how to turn it into a JPG properly and free — in Illustrator, Inkscape, GIMP, online, or from the command line — plus the mistakes that cost contributors sales.",
     tags: ["eps to jpg converter", "eps to jpg", "convert eps to jpg", "eps converter", BRAND],
@@ -1964,6 +1983,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "image-to-prompt-generator",
     category: "IMAGE TO PROMPT GENERATOR",
     title: "Image to Prompt Generator: Turn Any Picture Into an AI Prompt",
+    seoTitle: "Image to Prompt Generator: Picture to AI Prompt",
+    seoDescription: "Turn any picture into a detailed AI prompt with an image-to-prompt generator — useful for stock concepts, variations and creative briefs.",
     description:
       "An image to prompt generator turns a picture back into the words that would recreate it. Here is how to read any image into a working prompt, the free tools that handle it for you, and the limits nobody mentions.",
     tags: ["image to prompt generator", "image to prompt", "reverse image prompt", "ai image prompt generator", BRAND],
@@ -1975,6 +1996,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "how-to-write-adobe-stock-titles",
     category: "ADOBE STOCK TITLE",
     title: "How to Write Adobe Stock Titles That Actually Get Found",
+    seoTitle: "How to Write Adobe Stock Titles That Get Found",
+    seoDescription: "Write Adobe Stock titles buyers actually search for: keyword placement, natural phrasing and the title mistakes that bury good assets.",
     description:
       "A title does more than describe your image — it feeds Adobe's search as well. Here is the formula for titles buyers can actually find, plus the three mistakes that get files refused.",
     tags: ["adobe stock title", "stock photo title generator", "adobe stock titles", "adobe stock keywords", BRAND],
@@ -1986,6 +2009,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-csv-template",
     category: "ADOBE STOCK CSV TEMPLATE",
     title: "Adobe Stock CSV Template: The Exact Format That Gets Accepted",
+    seoTitle: "Adobe Stock CSV Template: Exact Accepted Format",
+    seoDescription: "The exact Adobe Stock CSV template format that gets accepted — columns, category numbers, keyword rules and a fill-in example.",
     description:
       "The exact five-column Adobe Stock CSV format, the 21 category numbers, and the errors that get a whole batch rejected in seconds.",
     tags: ["adobe stock csv template", "adobe stock csv format", "adobe stock csv upload", "stock csv template", BRAND],
@@ -1997,6 +2022,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-portfolio-tracker",
     category: "ADOBE STOCK PORTFOLIO TRACKER",
     title: "Adobe Stock Portfolio Tracker: How to Track Sales, Best-Selling Assets, and Contributor Earnings (2026 Guide)",
+    seoTitle: "Adobe Stock Portfolio Tracker: Sales & Earnings",
+    seoDescription: "Track Adobe Stock sales, best-selling assets and contributor earnings with a portfolio tracker — what to measure and how often to review.",
     description:
       "Master microstock portfolio analytics. Learn to track Adobe Stock downloads, watch your top-selling assets, work out your sell-through rate, and turn sales data into higher contributor earnings.",
     tags: ["adobe stock portfolio tracker", "adobe tracker", "track adobe stock sales", "microstock analytics", "stock contributor earnings", BRAND],
@@ -2008,6 +2035,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "prepare-upload-eps-ai-vectors-adobe-stock-freepik",
     category: "EPS AI VECTOR METADATA GENERATOR",
     title: "How to Prepare and Upload EPS & AI Vectors to Adobe Stock and Freepik: Complete Technical & Metadata Guide",
+    seoTitle: "Upload EPS & AI Vectors to Adobe Stock & Freepik",
+    seoDescription: "Prepare and upload EPS and AI vectors to Adobe Stock and Freepik: file specs, previews, metadata and the checks that prevent rejections.",
     description:
       "A complete technical guide for stock vector artists: Illustrator EPS 10 settings, RGB colour modes, font outlining, artboard limits, and instant CSV metadata generation with Team IT Creator Studio.",
     tags: ["eps ai vector metadata generator", "vector metadata converter", "adobe stock vector requirements", "freepik vector upload", "illustrator eps 10", BRAND],
@@ -2019,6 +2048,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "top-stock-photo-rejection-reasons",
     category: "TOP STOCK PHOTO REJECTION REASONS",
     title: "Top Stock Photo Rejection Reasons & How to Avoid Them: Technical, Non-Compliance, and Metadata Fixes",
+    seoTitle: "Top Stock Photo Rejection Reasons & Fixes",
+    seoDescription: "The most common stock photo rejection reasons — technical, compliance and metadata — with practical fixes before you resubmit.",
     description:
       "Stop wasting submissions. Learn the official Adobe Stock and Shutterstock rejection reasons — from noise and focus problems to keyword spamming and trademark violations — with practical fixes.",
     tags: ["stock photo rejection reasons", "adobe stock technical issues", "non compliant metadata adobe stock", "avoid stock rejections", "shutterstock rejection", BRAND],
@@ -2030,6 +2061,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-generative-ai-guidelines-2026",
     category: "ADOBE STOCK GENERATIVE AI GUIDELINES 2026",
     title: "Adobe Stock Generative AI Guidelines (2026): Rules, Quality Standards, and Metadata Best Practices",
+    seoTitle: "Adobe Stock Generative AI Guidelines (2026)",
+    seoDescription: "Adobe Stock generative AI guidelines for 2026: disclosure rules, quality standards and metadata best practices for AI contributors.",
     description:
       "Full 2026 guidance for selling AI-generated images on Adobe Stock: official labelling rules, property release details, quality checks, and prompt metadata workflows with Team IT Creator Studio.",
     tags: ["adobe stock generative ai guidelines 2026", "how to submit ai images to adobe stock", "adobe stock ai keywords", "generative ai contributor rules", "ai prompt metadata", BRAND],
@@ -2041,6 +2074,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "ai-image-upscaler-for-stock-contributors",
     category: "AI IMAGE UPSCALER",
     title: "AI Image Upscaler for Stock Contributors: Sharper Previews, Cleaner Delivery, Better Workflow",
+    seoTitle: "AI Image Upscaler for Stock Contributors",
+    seoDescription: "Use an AI image upscaler for sharper stock previews and cleaner delivery — settings, limits and when upscaling helps or hurts acceptance.",
     description:
       "A thorough guide to using an AI image upscaler in stock contributor workflows, covering when to upscale, how to keep detail intact, and how Team IT Creator Studio fits into delivery prep.",
     tags: ["ai image upscaler", "image upscale software", "photo upscaler", "stock image upscaler", "4x image upscale", BRAND],
@@ -2052,6 +2087,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "stock-event-calendar-for-contributors",
     category: "STOCK EVENT CALENDAR FOR CONTRIBUTORS",
     title: "Stock Event Calendar for Contributors: Plan Seasonal Content, Shoot Earlier, and Upload at the Right Time",
+    seoTitle: "Stock Event Calendar: Plan Seasonal Uploads",
+    seoDescription: "Plan seasonal stock content with an event calendar: shoot earlier, upload at the right time and catch buyer demand before each holiday.",
     description:
       "A thorough SEO guide to using a stock event calendar for seasonal planning, keyword timing, shoot scheduling, and earlier uploads that line up with buyer demand windows.",
     tags: ["stock event calendar for contributors", "stock content calendar", "seasonal content planning", "stock photography calendar", "event calendar for stock contributors", "upload timing for stock images", BRAND],
@@ -2063,6 +2100,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "ai-prompt-engine-for-stock-images",
     category: "AI PROMPT ENGINE FOR STOCK IMAGES",
     title: "AI Prompt Engine for Stock Images: How Contributors Generate Better Prompts for Commercial, Isolated, and Concept Visuals",
+    seoTitle: "AI Prompt Engine for Stock Images",
+    seoDescription: "Generate better prompts for commercial, isolated and concept stock images with an AI prompt engine — structure, style and keyword alignment.",
     description:
       "A long-form guide to using an AI prompt engine for stock images, building concepts, isolated objects, and prompt variation workflows that help contributors produce more usable stock visuals.",
     tags: ["ai prompt engine for stock images", "stock image prompt generator", "ai prompt engine", "prompt generator for stock contributors", "commercial image prompts", "prompt workflow for stock images", BRAND],
@@ -2074,6 +2113,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-metadata-generator-ai-tool",
     category: "ADOBE STOCK METADATA GENERATOR",
     title: "Adobe Stock Metadata Generator – AI Tool to Generate Titles, Keywords and CSV Instantly",
+    seoTitle: "Adobe Stock Metadata Generator – Free AI Tool",
+    seoDescription: "Generate Adobe Stock titles, keywords and CSV instantly with an AI metadata generator built for stock contributors. Free to use in your browser.",
     description:
       "Create Adobe Stock titles, descriptions and 40–50 keywords with AI automatically, then export upload-ready CSV metadata in seconds with Team IT Creator Studio.",
     tags: ["adobe stock metadata generator", "ai metadata generator for stock images", "adobe stock CSV Generator", "stock keyword generator", BRAND],
@@ -2085,6 +2126,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "free-adobe-stock-metadata-generator",
     category: "FREE ADOBE STOCK METADATA GENERATOR",
     title: "Free Adobe Stock Metadata Generator – Generate Titles and 50 Keywords Using AI",
+    seoTitle: "Free Adobe Stock Metadata Generator (AI)",
+    seoDescription: "A free Adobe Stock metadata generator that creates titles and 50 keywords with AI — export CSV and submit faster.",
     description:
       "See how a free AI metadata generator creates Adobe Stock titles and keywords automatically and exports upload-ready CSV metadata.",
     tags: ["free adobe stock metadata generator", "adobe stock keywords", "ai metadata generator", "adobe stock CSV Generator", BRAND],
@@ -2096,6 +2139,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "team-it-creator-studio-ai-metadata-generator",
     category: "TEAM IT CREATOR STUDIO",
     title: "AI Metadata Generator for Adobe Stock Titles, Keywords and CSV Files",
+    seoTitle: "Team IT Creator Studio AI Metadata Generator",
+    seoDescription: "Team IT Creator Studio's AI metadata generator for Adobe Stock, Shutterstock, Freepik and Dreamstime — titles, keywords and CSV in one workflow.",
     description:
       "Team IT Creator Studio is an AI metadata generator that creates Adobe Stock titles, descriptions and keywords automatically and exports CSV metadata ready to use.",
     tags: [BRAND, "adobe stock metadata generator", "csv metadata generator", "ai metadata generator for stock images"],
@@ -2107,6 +2152,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "ai-metadata-generator-images",
     category: "AI METADATA GENERATOR",
     title: "AI Metadata Generator – Automatically Create Titles, Descriptions and Keywords for Images",
+    seoTitle: "AI Metadata Generator for Images",
+    seoDescription: "An AI metadata generator for images: automatic titles, descriptions and keywords that match how stock buyers search.",
     description:
       "Create titles, descriptions and keywords automatically with an AI metadata generator. Upload images and export CSV metadata for stock platforms and digital assets.",
     tags: ["ai metadata generator", "image metadata generator", "metadata CSV Generator", "stock image metadata generator", BRAND],
@@ -2118,6 +2165,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "eps-metadata-generator",
     category: "EPS METADATA GENERATOR",
     title: "EPS Metadata Generator – Automatically Create Titles and Keywords for EPS Files",
+    seoTitle: "EPS Metadata Generator for Stock Vectors",
+    seoDescription: "Generate titles, keywords and categories for EPS vector files with an EPS metadata generator tuned for stock marketplaces.",
     description:
       "Create metadata automatically for EPS vector files. Make titles, descriptions and keyword tags for EPS images with AI and export CSV metadata instantly.",
     tags: ["eps metadata generator", "vector metadata", "ai metadata generator", "csv metadata generator", BRAND],
@@ -2129,6 +2178,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "automatic-image-metadata-embedding",
     category: "IMAGE METADATA EMBEDDING",
     title: "Automatic Image Metadata Embedding – Add Titles, Keywords and Descriptions to Images",
+    seoTitle: "Automatic Image Metadata Embedding Guide",
+    seoDescription: "Embed titles and keywords into image files automatically — IPTC/XMP metadata embedding explained for stock contributors.",
     description:
       "Write titles, descriptions and keywords straight into image files automatically. Keep images organised and easier to find with automated metadata embedding.",
     tags: ["image metadata embedding", "exif metadata", "iptc metadata", "xmp metadata"],
@@ -2140,6 +2191,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "best-ai-csv-metadata-generator-adobe-stock-shutterstock-freepik",
     category: "CSV METADATA GENERATOR",
     title: "The Best AI CSV Metadata Generator for Adobe Stock, Shutterstock, and Freepik (2026 Guide)",
+    seoTitle: "Best AI CSV Metadata Generator for Stock Sites",
+    seoDescription: "Compare AI CSV metadata generators for Adobe Stock, Shutterstock and Freepik — accuracy, keyword quality and export formats.",
     description:
       "Team IT Creator Studio is an AI CSV metadata generator that builds SEO-friendly titles, descriptions and keywords, then exports CSV files ready to upload to major stock platforms.",
     tags: ["csv metadata generator", "adobe stock CSV Generator", "shutterstock metadata generator", "ai keyword generator", "stock image metadata generator", BRAND],
@@ -2151,6 +2204,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "adobe-stock-csv-workflow",
     category: "ADOBE STOCK CSV WORKFLOW",
     title: "Adobe Stock CSV Workflow: Faster Metadata for Contributors",
+    seoTitle: "Adobe Stock CSV Workflow: Step-by-Step Guide",
+    seoDescription: "A step-by-step Adobe Stock CSV workflow: prepare files, generate metadata, validate the CSV and upload without errors.",
     description:
       "A step-by-step Adobe Stock CSV routine for creating stronger titles and keyword sets more quickly, without stuffing keywords.",
     tags: ["adobe stock keywords", "stock metadata generator", "csv workflow", BRAND],
@@ -2162,6 +2217,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "shutterstock-keyword-generator-guide",
     category: "SHUTTERSTOCK KEYWORD GENERATOR",
     title: "Shutterstock Keyword Generator Guide for Better Discoverability",
+    seoTitle: "Shutterstock Keyword Generator Guide",
+    seoDescription: "Use a Shutterstock keyword generator the right way: keyword limits, relevance, categories and CSV export for faster submissions.",
     description:
       "Build Shutterstock-ready titles and keyword sets of 7 to 50 terms that fit contributor standards and match what buyers look for.",
     tags: ["shutterstock contributor", "stock photo keywords", "keyword strategy", BRAND],
@@ -2173,6 +2230,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "freepik-metadata-best-practices",
     category: "FREEPIK METADATA",
     title: "Freepik Metadata Best Practices for AI and Stock Contributors",
+    seoTitle: "Freepik Metadata Best Practices",
+    seoDescription: "Freepik metadata best practices: titles, tags and categories that help your resources get found and downloaded.",
     description:
       "A hands-on metadata routine for Freepik uploads, covering title clarity, keyword grouping and steady batch quality.",
     tags: ["freepik keywords", "ai metadata generator", "image metadata", BRAND],
@@ -2184,6 +2243,8 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "stock-photo-keyword-strategy-2026",
     category: "STOCK PHOTO KEYWORD STRATEGY",
     title: "Stock Photo Keyword Strategy in 2026: What Still Works",
+    seoTitle: "Stock Photo Keyword Strategy (2026)",
+    seoDescription: "A 2026 stock photo keyword strategy: research buyer searches, order keywords by relevance and keep metadata honest and effective.",
     description:
       "A hands-on 2026 keyword approach for stock contributors built on intent matching, keyword grouping and metadata quality checks.",
     tags: ["stock photo keywords", "keyword clusters", "metadata seo", BRAND],
@@ -2201,3 +2262,23 @@ export function getBlogPost(slug: string): BlogPost | undefined {
 export const BLOG_KEYWORDS: string[] = Array.from(
   new Set(BLOG_POSTS.flatMap((p) => p.tags)),
 );
+
+/**
+ * Related guides for internal linking (SEO batch 2026-12-12):
+ * other posts ranked by shared tags first, then same category,
+ * newest first. The article page links the top matches so readers
+ * (and crawlers) move between related guides instead of leaving.
+ */
+export function getRelatedPosts(post: BlogPost, count = 3): BlogPost[] {
+  const tagSet = new Set(post.tags.map((t) => t.toLowerCase()));
+  return BLOG_POSTS.filter((p) => p.slug !== post.slug)
+    .map((p) => ({
+      post: p,
+      score:
+        p.tags.filter((t) => tagSet.has(t.toLowerCase())).length * 2 +
+        (p.category === post.category ? 1 : 0),
+    }))
+    .sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date))
+    .slice(0, count)
+    .map((x) => x.post);
+}
