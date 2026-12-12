@@ -61,6 +61,50 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function PaidClassWatchPage() {
-  return <PaidClassWatch />;
+export default async function PaidClassWatchPage({ params }: Props) {
+  // Course structured data (SEO batch 2026-12-12): the class's own
+  // title, description and price from the database — nothing is
+  // invented; when the class cannot be read, no schema is emitted.
+  let courseJsonLd: Record<string, unknown> | null = null;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (url && key) {
+    try {
+      const supabase = createClient(url, key);
+      const { data } = await supabase
+        .from("paid_classes")
+        .select("title, description, price_bdt")
+        .eq("id", params.id)
+        .maybeSingle();
+      if (data) {
+        courseJsonLd = {
+          "@context": "https://schema.org",
+          "@type": "Course",
+          name: data.title,
+          description:
+            data.description ??
+            `${data.title} — video class from Team IT Center, watch online from home.`,
+          url: `https://teamitcenter.com/paid-classes/${params.id}`,
+          provider: { "@type": "Organization", name: "Team IT Center", url: "https://teamitcenter.com" },
+          offers: {
+            "@type": "Offer",
+            price: Number(data.price_bdt || 0),
+            priceCurrency: "BDT",
+            category: "Paid",
+          },
+          hasCourseInstance: { "@type": "CourseInstance", courseMode: "online" },
+        };
+      }
+    } catch {
+      // No schema — the page itself still renders.
+    }
+  }
+  return (
+    <>
+      {courseJsonLd ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }} />
+      ) : null}
+      <PaidClassWatch />
+    </>
+  );
 }
