@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Adsterra ads for the Creator Blog ONLY (owner order 2026-12-11:
- * "শুধু Native Banner + Banner বসাও" — Native Banner + Banner only,
- * on the Creator Blog pages; nowhere else on the site).
+ * Adsterra ad units (owner order 2026-12-11: Native Banner +
+ * Banner only). First live on the Creator Blog; since 2026-12-12
+ * the same two units also run inside Creator Studio panels via
+ * src/components/StudioAds.tsx (pricing system OFF, tools free,
+ * ads carry the revenue). Still NO ads on institute pages
+ * (homepage, admissions, paid classes, certificate) or admin.
  *
  * Units from the owner's Adsterra Publisher account (teamitcenter.com,
  * website ID 6271049):

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { useLanguage } from "@/lib/language";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 
 /** Google OAuth client ID for One Tap (a public identifier, not a secret). */
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
@@ -68,7 +69,9 @@ export default function GoogleSignIn({
       .select("plan_active")
       .eq("id", user.id)
       .single();
-    if (!profile?.plan_active) {
+    // Pricing OFF (owner, 2026-12-12): no plan needed — never
+    // route a signed-in user to Pricing.
+    if (!profile?.plan_active && (await getPricingEnabled(supabase))) {
       if (next.startsWith("/pay")) {
         router.push(next);
         return;

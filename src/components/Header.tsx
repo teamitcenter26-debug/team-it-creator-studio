@@ -13,6 +13,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/csvgenLink";
 import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
 import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
+import { usePricingEnabled } from "@/lib/pricingToggle";
 
 /** Sticky site header with mobile menu. */
 export default function Header() {
@@ -136,7 +137,12 @@ export default function Header() {
   // (desktop and mobile) are gone.
   const TOP_NAV_LINKS = NAV_LINKS.filter((l) => l.href !== "/features" && l.href !== "/faq");
   const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"];
-  const VISIBLE_LINKS = loggedIn
+  // Pricing OFF (owner, 2026-12-12): Studio tools need NO sign-in,
+  // so their nav links show for everyone and open the tools
+  // directly. Pricing ON restores the signed-in-only nav exactly.
+  const pricingEnabled = usePricingEnabled();
+  const toolsOpenToAll = pricingEnabled === false;
+  const VISIBLE_LINKS = loggedIn || toolsOpenToAll
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
   // Groups ALWAYS render — both headings are visible whether the
@@ -152,7 +158,7 @@ export default function Header() {
     links: g.hrefs
       .map((href) => TOP_NAV_LINKS.find((l) => l.href === href))
       .filter((l): l is (typeof TOP_NAV_LINKS)[number] => l !== undefined)
-      .map((l): GroupLink => ({ ...l, locked: !loggedIn && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
+      .map((l): GroupLink => ({ ...l, locked: !loggedIn && !toolsOpenToAll && HIDDEN_WHEN_SIGNED_OUT.includes(l.href) })),
   }));
   // Top-level links: visible links in no group (Creator Blog and
   // About, in NAV_LINKS order — Creator Blog immediately before

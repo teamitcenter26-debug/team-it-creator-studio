@@ -4,6 +4,7 @@ import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
 import FooterSocialLinks from "@/components/FooterSocialLinks";
+import { PricingOnly } from "@/components/PricingGate";
 
 /**
  * Site footer — all policy/support links required by the brief.
@@ -56,7 +57,9 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
             <li><Link className="text-white/90 hover:underline" href="/contact"><T k="nav.contact" /></Link></li>
             <li><Link className="text-white/90 hover:underline" href="/support"><T k="nav.support" /></Link></li>
             <li><Link className="text-white/90 hover:underline" href="/faq"><T k="nav.faq" /></Link></li>
-            <li><Link className="text-white/90 hover:underline" href="/pricing"><T k="nav.pricing" /></Link></li>
+            <PricingOnly>
+              <li><Link className="text-white/90 hover:underline" href="/pricing"><T k="nav.pricing" /></Link></li>
+            </PricingOnly>
           </ul>
         </nav>
         <nav aria-label="Legal">

@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
 import { useLanguage } from "@/lib/language";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * ToolGate — hides a working tool until the visitor is signed in
@@ -21,10 +22,14 @@ import { useLanguage } from "@/lib/language";
  * Login (returns here via ?next=) and pricing links.
  *
  * paidOnly (owner, 2026-11-30): for tools that are on paid plans
- * only — currently Script Collection, Metadata Remover
- * (Metadata Remover paid-only, owner 2026-12-02) and Video Studio
- * (owner, 2026-12-06: LOCKED for Free, paid only — supersedes the
- * 2026-11-30 Free 10 videos/month rule). Opens only when the profile has
+ * only — currently Metadata Remover (Metadata Remover paid-only,
+ * owner 2026-12-02) and Video Studio (owner, 2026-12-06: LOCKED
+ * for Free, paid only — supersedes the 2026-11-30 Free 10
+ * videos/month rule). Script Collection was paid-only until
+ * 2026-12-10, when the owner moved some scripts to the Free plan:
+ * it now opens for any active plan, Free included, and Free users
+ * only ever receive free rows (RLS, supabase-scripts-free.sql).
+ * Opens only when the profile has
  * plan_active = true AND plan != 'Free'. The owner account is exempt
  * (his own profile plan is 'Free', but he must be able to open his
  * own tools). A signed-in Free user sees a locked screen saying the
@@ -49,6 +54,9 @@ export default function ToolGate({
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("");
   const [planActive, setPlanActive] = useState(false);
+  /** Pricing system toggle (owner, 2026-12-12): OFF = every signed-in
+   *  user opens the tool, no plan needed. Null until read. */
+  const [pricingEnabled, setPricingEnabled] = useState<boolean | null>(null);
   /** True once the session + profile check has settled. */
   const [checked, setChecked] = useState(false);
 
@@ -58,8 +66,18 @@ export default function ToolGate({
       setChecked(true);
       return;
     }
-    supabase.auth.getSession().then(async ({ data }) => {
+    Promise.all([supabase.auth.getSession(), getPricingEnabled(supabase)]).then(async ([{ data }, pricingOn]) => {
+      setPricingEnabled(pricingOn);
       const user = data.session?.user;
+      // Pricing OFF (owner, 2026-12-12, final decision): NO sign-in
+      // for Studio tools — anyone can use them, no plan, no limits.
+      // Pricing ON restores the sign-in + plan gate below exactly.
+      if (!pricingOn) {
+        setEmail(user?.email || "");
+        setOpen(true);
+        setChecked(true);
+        return;
+      }
       if (!user) {
         setChecked(true);
         return;
@@ -97,7 +115,7 @@ export default function ToolGate({
 
   // Paid-only lock, shown only to a signed-in Free user (a signed-out
   // visitor gets the login prompt below, as before).
-  if (paidOnly && email && planActive && plan === "Free") {
+  if (pricingEnabled && paidOnly && email && planActive && plan === "Free") {
     return (
       <div className="mx-auto max-w-md">
         <SectionHeading align="left" eyebrow={tool} title={t("toolgate.paidOnlyTitle")} description={t("toolgate.paidOnlyDesc")} />
@@ -119,8 +137,14 @@ export default function ToolGate({
         ) : (
           <p className="text-sm text-slate-600">{t("toolgate.forContributors")}</p>
         )}
-        <p className="mt-2 text-sm text-slate-600">{t("toolgate.buyPrompt")}</p>
-        <p className="mt-3 text-sm font-semibold text-navy">{t("toolgate.buyOrSignup")}</p>
+        {pricingEnabled ? (
+          <>
+            <p className="mt-2 text-sm text-slate-600">{t("toolgate.buyPrompt")}</p>
+            <p className="mt-3 text-sm font-semibold text-navy">{t("toolgate.buyOrSignup")}</p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-slate-600">{t("pricingOff.freeNow")}</p>
+        )}
         <Link href={`/login?next=${encodeURIComponent(next)}`} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("toolgate.loginBtn")}</Link>
         <p className="mt-3 text-sm text-slate-600">{t("toolgate.noAccount")} <Link className="font-semibold text-cyan-dark hover:underline" href="/signup">{t("toolgate.signupFree")}</Link></p>
       </div>

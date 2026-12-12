@@ -6,6 +6,7 @@ import Link from "next/link";
 import { getSupabase, type Script } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 import { useLanguage } from "@/lib/language";
 
 export type ScriptCategory = "vector" | "photoshop";
@@ -140,6 +141,12 @@ export default function ScriptLibrary() {
     if (!supabase) return;
     supabase.auth.getSession().then(async ({ data }) => {
       const user = data.session?.user;
+      // Pricing OFF (owner, 2026-12-12): every script downloads
+      // for everyone, no sign-in (RLS side: supabase-pricing-toggle.sql).
+      if (!(await getPricingEnabled(supabase))) {
+        setCanDownloadPaid(true);
+        return;
+      }
       if (!user) {
         setCanDownloadPaid(false);
         return;

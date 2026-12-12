@@ -12,6 +12,7 @@ import { reconcileIpResults, scanIpText, type GeminiIpCheck, type IpScanResult }
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
 import { getEffectivePlan, readPlanColumns } from "@/lib/plan";
+import { getPricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * IP Risk Checker — two ways to check, both in your browser:
@@ -159,6 +160,12 @@ export default function IpRiskDemo() {
     }
     let cancelled = false;
     (async () => {
+      // Pricing OFF (owner, 2026-12-12): unlocked for everyone,
+      // no sign-in — like the other Studio tools.
+      if (!(await getPricingEnabled(supabase))) {
+        if (!cancelled) setPaid(true);
+        return;
+      }
       const { data } = await supabase.auth.getSession();
       const user = data.session?.user ?? null;
       if (!user) {

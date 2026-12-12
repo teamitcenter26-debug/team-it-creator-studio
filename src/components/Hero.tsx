@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/language";
+import { usePricingEnabled } from "@/lib/pricingToggle";
 
 type Props = { title: ReactNode; subtitle: ReactNode; primaryHref?: string; primaryLabel?: ReactNode; secondaryHref?: string; secondaryLabel?: ReactNode };
 
@@ -26,6 +27,13 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const { t } = useLanguage();
+  // Pricing OFF (owner, 2026-12-12): the primary CTA must not send
+  // visitors to a hidden pricing page — tools are free, no sign-in.
+  const pricingEnabled = usePricingEnabled();
+  const effectivePrimaryHref =
+    primaryHref === "/pricing" && pricingEnabled === false ? "/metadata-generator" : primaryHref;
+  const effectivePrimaryLabel =
+    primaryHref === "/pricing" && pricingEnabled === false ? t("pricingOff.openStudio") : primaryLabel;
 
   const slides: Slide[] = [
     {
@@ -33,7 +41,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       title,
       subtitle,
       buttons: [
-        { label: primaryLabel, href: primaryHref, primary: true },
+        { label: effectivePrimaryLabel, href: effectivePrimaryHref, primary: true },
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
       footnote: "Video Studio · Image Upscaler · Metadata Generator · Script Collection · Metadata Remover · Event Calendar · Prompt Engineering",

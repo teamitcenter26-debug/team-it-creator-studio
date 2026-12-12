@@ -300,7 +300,9 @@ export default function MetadataStudio({
     // plan, so a Free caller is refused there). Free contributors
     // stay on their own key only, with the 50/day site cap as before.
     const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal, {
-      allowFallback: !quota.isFree,
+      // Pricing OFF (owner, 2026-12-12): the owner paid-key
+      // fallback must NOT serve anyone — own keys only.
+      allowFallback: quota.pricingEnabled === true && !quota.isFree,
     });
     // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
     // VALIDATE before anything is shown as a success. A reply with no
