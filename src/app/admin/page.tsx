@@ -15,6 +15,15 @@ import {
   setAdmissionText,
 } from "@/lib/admissionText";
 import { getPricingToggleState, setPricingEnabled } from "@/lib/pricingToggle";
+import { getStudioToggleState, setStudioEnabled } from "@/lib/studioToggle";
+import {
+  BANNER_PHOTO_MAX_WIDTH,
+  SLIDER_PHOTO_MAX_WIDTH,
+  removeStudentPhotoFile,
+  resizeDataUrl,
+  resizeImageFile,
+  uploadStudentPhotoFile,
+} from "@/lib/studentPhotosStorage";
 import {
   CSVGEN_LINK_DEFAULT,
   CSVGEN_NAME_DEFAULT,
@@ -114,6 +123,14 @@ function isProtectedAccountEmail(email: string | null | undefined): boolean {
  *  that the select errors and we retry without them — absent
  *  flags count as showing, exactly the old behavior. */
 async function fetchStudentPhotos(supabase: NonNullable<ReturnType<typeof getSupabase>>) {
+  // image_path (speed fix, 2026-12-12) joins the select; before
+  // supabase-student-photos-storage.sql runs it errors and we
+  // retry the older shapes — absent counts as not migrated.
+  const full = await supabase
+    .from("student_photos")
+    .select("id, image_data, image_path, name, batch, created_at, show_name, show_photo")
+    .order("created_at", { ascending: false });
+  if (!full.error) return full;
   const withFlags = await supabase
     .from("student_photos")
     .select("id, image_data, name, batch, created_at, show_name, show_photo")
@@ -125,6 +142,16 @@ async function fetchStudentPhotos(supabase: NonNullable<ReturnType<typeof getSup
     .from("student_photos")
     .select("id, image_data, name, batch, created_at")
     .order("created_at", { ascending: false });
+}
+
+/** Display src for a student/banner photo: Storage URL once
+ *  migrated (speed fix, 2026-12-12), base64 before that. */
+function studentPhotoSrc(photo: { image_data: string; image_path?: string | null }): string {
+  if (photo.image_path) {
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+    return `${base}/storage/v1/object/public/student-photos/${photo.image_path}`;
+  }
+  return photo.image_data;
 }
 
 /** True when a student-photo save failed only because the
@@ -1202,7 +1229,7 @@ function AdmissionPrintSheet({ target }: { target: PrintTarget }) {
       <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
         <div className="flex items-start gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/team-it-centre-logo.jpg" alt="Team IT Center" className="h-16 w-16 shrink-0 rounded-full object-cover" />
+          <img src="/team-it-centre-logo.webp" alt="Team IT Center" className="h-16 w-16 shrink-0 rounded-full object-cover" />
           <div>
             <p className="text-2xl font-bold">Team IT Center</p>
             <p className="mt-1 text-sm font-semibold">
@@ -1405,6 +1432,15 @@ export default function AdminDashboardPage() {
   const [pricingBusy, setPricingBusy] = useState(false);
   const [pricingMessage, setPricingMessage] = useState("");
   const [pricingSeedMissing, setPricingSeedMissing] = useState(false);
+  // Creator Studio show/hide switch (owner, voice call 2026-12-12
+  // ~12:41): OPEN (default) = Studio visible exactly as now;
+  // HIDDEN = the whole Studio disappears for customers in one
+  // click (owner still sees it). Stored in app_config, same
+  // pattern as the pricing toggle above; independent of it.
+  const [studioOn, setStudioOn] = useState(true);
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [studioMessage, setStudioMessage] = useState("");
+  const [studioSeedMissing, setStudioSeedMissing] = useState(false);
   // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): the
   // name + referral link in the header button between All Stock
   // Market and CSVGen Pro — editable here, stored in app_config,
@@ -1689,6 +1725,8 @@ export default function AdminDashboardPage() {
   const [bannerPhotoFile, setBannerPhotoFile] = useState<File | null>(null);
   const [bannerPhotoFileName, setBannerPhotoFileName] = useState("");
   const [deletingBannerPhotoId, setDeletingBannerPhotoId] = useState<string | null>(null);
+  // One-click photo migration to Storage (speed fix, 2026-12-12).
+  const [migratingPhotos, setMigratingPhotos] = useState(false);
   const [studentBannerSrc, setStudentBannerSrc] = useState<string | null>(null);
   const [sTitle, setSTitle] = useState("");
   const [sDescription, setSDescription] = useState("");
@@ -2366,6 +2404,12 @@ export default function AdminDashboardPage() {
     const pricingToggle = await getPricingToggleState(supabase);
     setPricingOn(pricingToggle.enabled);
     setPricingSeedMissing(!pricingToggle.seeded);
+    // Creator Studio show/hide switch (owner, 2026-12-12): missing
+    // seed row reads OPEN and the switch shows the setup notice
+    // until supabase-creator-studio-toggle.sql has run.
+    const studioToggle = await getStudioToggleState(supabase);
+    setStudioOn(studioToggle.enabled);
+    setStudioSeedMissing(!studioToggle.seeded);
     // Social media links (owner, voice call 2026-12-10 ~13:02):
     // a missing row leaves that platform empty (hidden on the
     // site) — the editor only saves once supabase-social-links.sql
@@ -2519,10 +2563,18 @@ export default function AdminDashboardPage() {
     // list empty instead of breaking the dashboard (run
     // supabase-student-banner-photos.sql). First uploaded shows
     // first on the homepage, so oldest first here.
-    const { data: bannerPhotoData, error: bannerPhotoFetchError } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let { data: bannerPhotoData, error: bannerPhotoFetchError }: { data: any[] | null; error: { message: string } | null } = await supabase
       .from("student_banner_photos")
-      .select("id, image_data, created_at")
+      .select("id, image_data, image_path, created_at")
       .order("created_at", { ascending: true });
+    if (bannerPhotoFetchError) {
+      // image_path column not set up yet (speed-fix SQL not run).
+      ({ data: bannerPhotoData, error: bannerPhotoFetchError } = await supabase
+        .from("student_banner_photos")
+        .select("id, image_data, created_at")
+        .order("created_at", { ascending: true }));
+    }
     if (bannerPhotoFetchError) {
       if (isMissingTableError(bannerPhotoFetchError.message)) setBannerPhotosMissing(true);
     } else {
@@ -2977,6 +3029,28 @@ export default function AdminDashboardPage() {
     setPricingSeedMissing(false);
     setPricingOn(next);
     setPricingMessage(t(next ? "admin.pricingToggle.savedOn" : "admin.pricingToggle.savedOff"));
+  };
+
+  /** Flip the Creator Studio show/hide switch (owner, 2026-12-12).
+   *  Only saves once the seed row exists
+   *  (supabase-creator-studio-toggle.sql); until then the Studio
+   *  stays OPEN and this shows the setup notice. */
+  const toggleCreatorStudio = async () => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const next = !studioOn;
+    setStudioMessage("");
+    setStudioBusy(true);
+    const result = await setStudioEnabled(supabase, next);
+    setStudioBusy(false);
+    if (!result.ok) {
+      setStudioSeedMissing(result.seedMissing);
+      setStudioMessage(result.message);
+      return;
+    }
+    setStudioSeedMissing(false);
+    setStudioOn(next);
+    setStudioMessage(t(next ? "admin.studioToggle.savedOn" : "admin.studioToggle.savedOff"));
   };
 
   const saveCsvgenLink = async () => {
@@ -3588,10 +3662,17 @@ export default function AdminDashboardPage() {
   const loadBannerPhotosOnly = async () => {
     const supabase = getSupabase();
     if (!supabase) return;
-    const { data } = await supabase
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let { data }: { data: any[] | null } = await supabase
       .from("student_banner_photos")
-      .select("id, image_data, created_at")
+      .select("id, image_data, image_path, created_at")
       .order("created_at", { ascending: true });
+    if (!data) {
+      ({ data } = await supabase
+        .from("student_banner_photos")
+        .select("id, image_data, created_at")
+        .order("created_at", { ascending: true }));
+    }
     if (data) setBannerPhotos(data as StudentBannerPhotoRecord[]);
   };
 
@@ -4429,13 +4510,30 @@ export default function AdminDashboardPage() {
         setStudentPhotosError(t("admin.studentPhotos.invalidFile"));
         return;
       }
-      const { error } = await supabase.from("student_photos").insert({
-        image_data: dataUrl,
+      // Speed fix (2026-12-12): resize (~400px WebP) and store
+      // the file in the student-photos bucket; the row keeps only
+      // the path. Any failure (setup SQL not run yet, decode
+      // error) falls back to the old base64 insert so the upload
+      // never blocks.
+      const resized = await resizeImageFile(file, SLIDER_PHOTO_MAX_WIDTH);
+      const path = resized ? await uploadStudentPhotoFile(supabase, "slider", resized) : null;
+      let { error } = await supabase.from("student_photos").insert({
+        image_data: path ? "" : dataUrl,
+        ...(path ? { image_path: path } : {}),
         name,
         // Batch no longer collected (owner, 2026-12-10 ~12:47) —
         // photo + name only. Column is NOT NULL, so store "".
         batch: "",
       });
+      if (error && path) {
+        // image_path column missing — save the old way instead.
+        await removeStudentPhotoFile(supabase, path);
+        ({ error } = await supabase.from("student_photos").insert({
+          image_data: dataUrl,
+          name,
+          batch: "",
+        }));
+      }
       setStudentPhotosBusy(false);
       if (error) {
         if (isMissingTableError(error.message)) setStudentPhotosMissing(true);
@@ -4455,9 +4553,8 @@ export default function AdminDashboardPage() {
     reader.readAsDataURL(file);
   };
 
-  /** Delete an offline student photo (owner only) — the row only;
-   *  the photo lives in the row itself (base64 data URL), so there
-   *  is no Storage file to remove. */
+  /** Delete an offline student photo (owner only) — the row, plus
+   *  its Storage file when it has one (speed fix, 2026-12-12). */
   const deleteStudentPhoto = async (photo: StudentPhotoRecord) => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -4470,6 +4567,7 @@ export default function AdminDashboardPage() {
       setStudentPhotosError(error.message);
       return;
     }
+    await removeStudentPhotoFile(supabase, photo.image_path);
     setStudentPhotosSaved(t("admin.studentPhotos.deleted"));
     await loadStudentPhotosOnly();
   };
@@ -4689,9 +4787,20 @@ export default function AdminDashboardPage() {
         setBannerPhotosError(t("admin.studentPhotos.invalidFile"));
         return;
       }
-      const { error } = await supabase.from("student_banner_photos").insert({
-        image_data: dataUrl,
+      // Speed fix (2026-12-12): resize (~1200px WebP) to the
+      // student-photos bucket; base64 fallback as above.
+      const resized = await resizeImageFile(file, BANNER_PHOTO_MAX_WIDTH);
+      const path = resized ? await uploadStudentPhotoFile(supabase, "banner", resized) : null;
+      let { error } = await supabase.from("student_banner_photos").insert({
+        image_data: path ? "" : dataUrl,
+        ...(path ? { image_path: path } : {}),
       });
+      if (error && path) {
+        await removeStudentPhotoFile(supabase, path);
+        ({ error } = await supabase.from("student_banner_photos").insert({
+          image_data: dataUrl,
+        }));
+      }
       setBannerPhotosBusy(false);
       if (error) {
         if (isMissingTableError(error.message)) setBannerPhotosMissing(true);
@@ -4717,9 +4826,9 @@ export default function AdminDashboardPage() {
     reader.readAsDataURL(file);
   };
 
-  /** Delete a banner slideshow photo (owner only) — the row only;
-   *  the photo lives in the row itself (base64 data URL), so there
-   *  is no Storage file to remove. When the last photo is deleted,
+  /** Delete a banner slideshow photo (owner only) — the row, plus
+   *  its Storage file when it has one (speed fix, 2026-12-12).
+   *  When the last photo is deleted,
    *  the homepage falls back to the default group photo. */
   const deleteBannerPhoto = async (photo: StudentBannerPhotoRecord) => {
     const supabase = getSupabase();
@@ -4733,7 +4842,61 @@ export default function AdminDashboardPage() {
       setBannerPhotosError(error.message);
       return;
     }
+    await removeStudentPhotoFile(supabase, photo.image_path);
     setBannerPhotosSaved(t("admin.studentPhotos.bannerDeleted"));
+    await loadBannerPhotosOnly();
+  };
+
+  /** One-click migration of existing base64 photos to Storage
+   *  (speed fix, owner approval 2026-12-12). For every slider and
+   *  banner row without image_path: resize the stored base64,
+   *  upload it, and fill image_path. The original image_data is
+   *  KEPT in the row — no photo can be lost — the homepage just
+   *  stops selecting it. Safe to run again: migrated rows are
+   *  skipped. Needs supabase-student-photos-storage.sql first;
+   *  before it runs, every row fails cleanly and nothing changes. */
+  const migrateStudentPhotos = async () => {
+    if (migratingPhotos) return;
+    const supabase = getSupabase();
+    if (!supabase) return;
+    setStudentPhotosError("");
+    setStudentPhotosSaved("");
+    setMigratingPhotos(true);
+    let done = 0;
+    let failed = 0;
+    const run = async (
+      table: "student_photos" | "student_banner_photos",
+      kind: "slider" | "banner",
+      maxWidth: number,
+      rows: { id: string; image_data: string; image_path?: string | null }[],
+    ) => {
+      for (const row of rows) {
+        if (row.image_path || !row.image_data) continue;
+        const resized = await resizeDataUrl(row.image_data, maxWidth);
+        const path = resized ? await uploadStudentPhotoFile(supabase, kind, resized) : null;
+        if (!path) { failed += 1; continue; }
+        const { data, error } = await supabase
+          .from(table)
+          .update({ image_path: path })
+          .eq("id", row.id)
+          .select("id");
+        if (error || !data || data.length === 0) {
+          await removeStudentPhotoFile(supabase, path);
+          failed += 1;
+        } else {
+          done += 1;
+        }
+      }
+    };
+    await run("student_photos", "slider", SLIDER_PHOTO_MAX_WIDTH, studentPhotos);
+    await run("student_banner_photos", "banner", BANNER_PHOTO_MAX_WIDTH, bannerPhotos);
+    setMigratingPhotos(false);
+    if (failed > 0) {
+      setStudentPhotosError(t("admin.studentPhotos.migrateFailed", { done, failed }));
+    } else {
+      setStudentPhotosSaved(t("admin.studentPhotos.migrateDone", { done }));
+    }
+    await loadStudentPhotosOnly();
     await loadBannerPhotosOnly();
   };
 
@@ -6094,7 +6257,7 @@ export default function AdminDashboardPage() {
       >
         <div className="rotate-[-12deg]">
           <Image
-            src="/team-it-centre-logo.jpg"
+            src="/team-it-centre-logo.webp"
             alt=""
             width={480}
             height={480}
@@ -6134,7 +6297,7 @@ export default function AdminDashboardPage() {
             className="flex min-w-0 items-center gap-2 lg:flex-col lg:gap-1.5"
             aria-label="Team IT Center — admin dashboard"
           >
-            <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full ring-2 ring-white/30" />
+            <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={40} height={40} className="h-10 w-10 shrink-0 rounded-full ring-2 ring-white/30" />
             <span className="min-w-0 text-left leading-tight lg:text-center">
               <span className="block truncate text-sm font-bold text-white">Team IT Center</span>
               <span className="block text-[11px] text-slate-400">{t("nav.admin")}</span>
@@ -6260,6 +6423,35 @@ export default function AdminDashboardPage() {
             </svg>
           </button>
           {activeTab === "overview" && (<>
+            {/* Creator Studio show/hide switch (owner, voice call
+                2026-12-12 ~12:41): one click hides the ENTIRE
+                Studio from customers; institute + blog stay open;
+                the owner still sees the Studio while hidden. */}
+            <div className="mb-8 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.studioToggle.title")}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t("admin.studioToggle.desc")}</p>
+              <p className={`mt-4 inline-block rounded-full px-3 py-1 text-sm font-semibold ${studioOn ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+                {studioOn ? t("admin.studioToggle.on") : t("admin.studioToggle.off")}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={toggleCreatorStudio}
+                  disabled={studioBusy}
+                  className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {studioBusy ? t("admin.common.saving") : studioOn ? t("admin.studioToggle.hide") : t("admin.studioToggle.show")}
+                </button>
+              </div>
+              {studioSeedMissing && (
+                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.studioToggle.setupNeeded")}
+                </p>
+              )}
+              {studioMessage && (
+                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${studioSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{studioMessage}</p>
+              )}
+            </div>
             {/* Daily visitors graph (owner, voice call 2026-12-09
                 ~21:17): one bar per day for the last 30 days, at
                 the top of Overview — above the stat cards. Plain
@@ -7684,6 +7876,24 @@ export default function AdminDashboardPage() {
 
           {activeTab === "studentPhotos" && (<>
             <p className="text-sm text-slate-600">{t("admin.studentPhotos.intro")}</p>
+            {/* Speed fix (2026-12-12): one-click move of old
+                base64 photos to Storage. Shows only while some
+                photo is not migrated yet. */}
+            {(studentPhotos.some((p) => !p.image_path && p.image_data) ||
+              bannerPhotos.some((p) => !p.image_path && p.image_data)) && (
+              <div className="mt-4 rounded-xl border-2 border-cyan bg-white p-4">
+                <p className="text-sm font-semibold text-navy">{t("admin.studentPhotos.migrateTitle")}</p>
+                <p className="mt-1 text-sm text-slate-600">{t("admin.studentPhotos.migrateDesc")}</p>
+                <button
+                  type="button"
+                  onClick={migrateStudentPhotos}
+                  disabled={migratingPhotos}
+                  className="mt-3 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {migratingPhotos ? t("admin.studentPhotos.migrating") : t("admin.studentPhotos.migrateBtn")}
+                </button>
+              </div>
+            )}
             {studentPhotosMissing && (
               <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 {t("admin.studentPhotos.tableMissing")}
@@ -7777,7 +7987,7 @@ export default function AdminDashboardPage() {
                   {bannerPhotos.map((photo, i) => (
                     <div key={photo.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                       <div className="flex items-center gap-3">
-                        <img src={photo.image_data} alt={t("admin.studentPhotos.bannerPhotoLabel", { n: i + 1 })} className="aspect-video w-32 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                        <img src={studentPhotoSrc(photo)} alt={t("admin.studentPhotos.bannerPhotoLabel", { n: i + 1 })} className="aspect-video w-32 shrink-0 rounded-lg border border-slate-200 object-cover" />
                         <div>
                           <p className="font-semibold text-navy">{t("admin.studentPhotos.bannerPhotoLabel", { n: i + 1 })}</p>
                           <p className="text-sm text-slate-600">{t("admin.common.uploaded")} {new Date(photo.created_at).toLocaleDateString("en-GB")}</p>
@@ -7800,7 +8010,7 @@ export default function AdminDashboardPage() {
                 {studentPhotos.map((photo) => (
                   <div key={photo.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                     <div className="flex items-center gap-3">
-                      <img src={photo.image_data} alt={photo.name} className={`aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover ${photo.show_photo === false ? "opacity-40" : ""}`} />
+                      <img src={studentPhotoSrc(photo)} alt={photo.name} className={`aspect-[35/45] w-16 shrink-0 rounded-lg border border-slate-200 object-cover ${photo.show_photo === false ? "opacity-40" : ""}`} />
                       {editingStudentPhotoId === photo.id ? (
                         <div className="flex flex-wrap items-center gap-2">
                           <input
