@@ -3,11 +3,13 @@ import { MetadataToolTabs } from "@/components/ImageToPrompt";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "Metadata Generator", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export. Works in your browser.", keywords: ["CSV", "CSVGen Pro", "CSVGen", "stock metadata generator", "CSV export", "Adobe Stock metadata", "Shutterstock keywords"], alternates: { canonical: "/metadata-generator" }, openGraph: { url: "/metadata-generator", type: "website", siteName: "Team IT Creator Studio", title: "Metadata Generator | Team IT Creator Studio", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Metadata Generator | Team IT Creator Studio", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export.", images: ["/og-image.jpg"] } };
 
 export default function MetadataGeneratorPage() {
   return (
+    <StudioGate>
     <>
       <section className="w-full px-0 py-2">
       {/* Adsterra ads (owner, 2026-12-12): Studio panels carry ads; institute pages never do. */}
@@ -53,5 +55,6 @@ export default function MetadataGeneratorPage() {
         <StudioAdNative className="py-6" />
       </section>
     </>
+    </StudioGate>
   );
 }
