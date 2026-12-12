@@ -567,6 +567,23 @@ export const admin: Dict = {
   "admin.contributors.expired": { en: "Expired", bn: "মেয়াদ শেষ" },
 
   // ---- Plan tab ----
+  // Pricing system toggle (owner, 2026-12-12): OFF = Studio tools
+  // free with ads, pricing hidden; ON = today's plan system back.
+  "admin.pricingToggle.title": { en: "Pricing system", bn: "প্রাইসিং সিস্টেম" },
+  "admin.pricingToggle.desc": {
+    en: "OFF: Creator Studio tools are free for every signed-in user (no plan, no daily limits), pricing/payment/referral pages are hidden, and Adsterra ads run in the Studio panels. ON: the plan system works exactly as before. Admissions, paid classes and certificates are not affected either way. Nothing is deleted — switching ON brings everything back.",
+    bn: "বন্ধ: ক্রিয়েটর স্টুডিওর টুলগুলো সাইন-ইন করা সবার জন্য ফ্রি (কোনো প্ল্যান নেই, দৈনিক সীমা নেই), প্রাইসিং/পেমেন্ট/রেফারাল পৃষ্ঠা লুকানো থাকবে, আর স্টুডিও প্যানেলে Adsterra বিজ্ঞাপন চলবে। চালু: প্ল্যান সিস্টেম আগের মতোই কাজ করবে। ভর্তি, পেইড ক্লাস আর সার্টিফিকেটে কোনো অবস্থাতেই প্রভাব পড়বে না। কিছুই মোছা হয় না — চালু করলেই সব ফিরে আসবে।",
+  },
+  "admin.pricingToggle.on": { en: "ON — plans and payments are live", bn: "চালু — প্ল্যান ও পেমেন্ট লাইভ আছে" },
+  "admin.pricingToggle.off": { en: "OFF — Studio tools are free, ads are running", bn: "বন্ধ — স্টুডিও টুল ফ্রি, বিজ্ঞাপন চলছে" },
+  "admin.pricingToggle.turnOn": { en: "Turn pricing ON", bn: "প্রাইসিং চালু করুন" },
+  "admin.pricingToggle.turnOff": { en: "Turn pricing OFF", bn: "প্রাইসিং বন্ধ করুন" },
+  "admin.pricingToggle.savedOn": { en: "Pricing system is ON — plans, payments and referrals are back exactly as before.", bn: "প্রাইসিং সিস্টেম চালু হয়েছে — প্ল্যান, পেমেন্ট আর রেফারাল আগের মতোই ফিরে এসেছে।" },
+  "admin.pricingToggle.savedOff": { en: "Pricing system is OFF — Studio tools are free for signed-in users and ads carry the revenue.", bn: "প্রাইসিং সিস্টেম বন্ধ হয়েছে — সাইন-ইন করা ব্যবহারকারীদের জন্য স্টুডিও টুল ফ্রি, আয় আসবে বিজ্ঞাপন থেকে।" },
+  "admin.pricingToggle.setupNeeded": {
+    en: "Setup needed: this switch cannot save yet — run supabase-pricing-toggle.sql in the Supabase dashboard (SQL Editor) once, then it will work. Until then the site stays in the OFF state (tools free, pricing hidden).",
+    bn: "সেটআপ দরকার: এই সুইচটি এখনো সংরক্ষণ করা যাচ্ছে না — Supabase ড্যাশবোর্ডে (SQL Editor) একবার supabase-pricing-toggle.sql চালান, তারপর এটি কাজ করবে। ততক্ষণ সাইট বন্ধ অবস্থাতেই থাকবে (টুল ফ্রি, প্রাইসিং লুকানো)।",
+  },
   "admin.plan.recentPayments": { en: "Recent payments", bn: "সাম্প্রতিক পেমেন্ট" },
   "admin.plan.loadingPayments": { en: "Loading payments…", bn: "পেমেন্ট লোড হচ্ছে…" },
   "admin.plan.noPayments": { en: "No payments yet.", bn: "এখনো কোনো পেমেন্ট নেই।" },

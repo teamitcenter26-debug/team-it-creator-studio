@@ -159,6 +159,20 @@ export const common: Dict = {
   "toolgate.noAccount": { en: "No account yet?", bn: "এখনও অ্যাকাউন্ট নেই?" },
   "toolgate.signupFree": { en: "Sign up free →", bn: "ফ্রিতে সাইন আপ করুন →" },
 
+  // Pricing system OFF state + ad label (owner, 2026-12-12)
+  "pricingOff.eyebrow": { en: "Creator Studio", bn: "ক্রিয়েটর স্টুডিও" },
+  "pricingOff.title": { en: "Pricing is not available right now", bn: "এখন প্রাইসিং পাওয়া যাচ্ছে না" },
+  "pricingOff.desc": {
+    en: "There are no paid plans at the moment — Creator Studio tools are free for signed-in users.",
+    bn: "এই মুহূর্তে কোনো পেইড প্ল্যান নেই — সাইন-ইন করা ব্যবহারকারীদের জন্য ক্রিয়েটর স্টুডিওর টুলগুলো ফ্রি।",
+  },
+  "pricingOff.freeNow": {
+    en: "Just sign in and use every Creator Studio tool — no plan, no payment.",
+    bn: "শুধু সাইন-ইন করুন আর ক্রিয়েটর স্টুডিওর সব টুল ব্যবহার করুন — কোনো প্ল্যান নেই, কোনো পেমেন্ট নেই।",
+  },
+  "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
+  "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
+
   // Language toggle
   "lang.switchLabel": { en: "Switch language", bn: "ভাষা বদলান" },
 };
