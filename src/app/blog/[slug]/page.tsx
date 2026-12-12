@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { BLOG_POSTS, getBlogPost, type ArticleBlock } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
-import { AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 
 // Blog articles render per request (same as the homepage): the featured
 // image is controlled from the admin panel (/admin/blog-images) and must
@@ -233,6 +233,13 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   // when set. Nothing when neither exists.
   const featured = (await getFeaturedImage(post.slug)) ?? post.image ?? null;
   const inArticleAds = post.body ? inArticleAdAfterIndexes(post.body) : new Set<number>();
+  // 300x250 placement (2026-12-12): the SECOND in-article slot is
+  // the rectangle (the 728x90 does not fill in Bangladesh); when
+  // an article earns fewer than two in-article slots, the
+  // rectangle sits after the content, before the native unit.
+  // Exactly one rectangle per article either way.
+  const inArticleAdOrder = [...inArticleAds].sort((a, b) => a - b);
+  const rectangleAfterIndex = inArticleAdOrder.length >= 2 ? inArticleAdOrder[1] : null;
   // BlogPosting structured data (SEO 2026-12-09): the post's own
   // title, description and date — nothing new is claimed.
   const articleJsonLd = {
@@ -295,9 +302,14 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
               const rendered = [renderBlock(block, i)];
               if (inArticleAds.has(i)) {
                 rendered.push(
-                  // In-article Adsterra Banner (owner, 2026-12-12) —
-                  // Creator Blog only, labelled, collapses if unfilled.
-                  <AdsterraBanner728 key={`in-article-ad-${i}`} className="my-10" />,
+                  // In-article Adsterra ad (owner, 2026-12-12) —
+                  // Creator Blog only, labelled, collapses if
+                  // unfilled. First slot 728x90, second 300x250.
+                  i === rectangleAfterIndex ? (
+                    <AdsterraBanner300 key={`in-article-ad-${i}`} className="my-10" />
+                  ) : (
+                    <AdsterraBanner728 key={`in-article-ad-${i}`} className="my-10" />
+                  ),
                 );
               }
               return rendered;
@@ -313,6 +325,11 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             </div>
           </>
         )}
+
+        {/* Adsterra 300x250 after the content (2026-12-12) — only
+            when the article did not already earn it as the second
+            in-article slot; one rectangle per article. */}
+        {rectangleAfterIndex === null ? <AdsterraBanner300 className="mt-10" /> : null}
 
         {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraNativeBanner className="mt-10" />
