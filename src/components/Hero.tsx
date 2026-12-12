@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
+import { useStudioSectionsAccess } from "@/lib/studioToggle";
 
 type Props = { title: ReactNode; subtitle: ReactNode; primaryHref?: string; primaryLabel?: ReactNode; secondaryHref?: string; secondaryLabel?: ReactNode };
 
 type SlideButton = { label: ReactNode; href: string; primary: boolean };
-type Slide = { eyebrow: string; title: ReactNode; subtitle: ReactNode; buttons: SlideButton[]; footnote?: string; label: string };
+type Slide = { eyebrow: string; title: ReactNode; subtitle: ReactNode; buttons: SlideButton[]; footnote?: string; label: string; section?: string };
 
 /**
  * Homepage hero slider — Motion Hero style, in OUR brand colours only (navy /
@@ -22,6 +23,9 @@ type Slide = { eyebrow: string; title: ReactNode; subtitle: ReactNode; buttons: 
  * previous/next arrows; keyboard and touch swipe; with
  * prefers-reduced-motion there is no auto-rotation and the canvas draws one
  * static frame. No new dependencies.
+ * Per-section switches (owner, 2026-12-12): slides for hidden
+ * Studio sections (and their names in slide 1's footnote) do
+ * not show; the signed-in owner still sees them all.
  */
 export default function Hero({ title, subtitle, primaryHref = "/pricing", primaryLabel = "See Pricing", secondaryHref = "/features", secondaryLabel = "Explore Features" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -30,12 +34,42 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   // Pricing OFF (owner, 2026-12-12): the primary CTA must not send
   // visitors to a hidden pricing page — tools are free, no sign-in.
   const pricingEnabled = usePricingEnabled();
+  // Per-section switches (owner, 2026-12-12 ~13:04; carousel fix
+  // 2026-12-12): a hidden section's slide — and its name in the
+  // first slide's footnote — must not show here either (live
+  // check found "Video Studio" still rotating while hidden).
+  // Owner bypass comes from the hook, same as everywhere else.
+  // While the read is in flight (null) only the first slide
+  // shows, so a hidden section never flashes.
+  const sectionAccess = useStudioSectionsAccess();
+  const sectionVisible = (slug: string) => sectionAccess !== null && sectionAccess[slug] === true;
   const effectivePrimaryHref =
-    primaryHref === "/pricing" && pricingEnabled === false ? "/metadata-generator" : primaryHref;
+    primaryHref === "/pricing" && pricingEnabled === false
+      ? sectionAccess !== null && sectionAccess["metadata-generator"] === false
+        ? "/creator-studio"
+        : "/metadata-generator"
+      : primaryHref;
   const effectivePrimaryLabel =
     primaryHref === "/pricing" && pricingEnabled === false ? t("pricingOff.openStudio") : primaryLabel;
 
-  const slides: Slide[] = [
+  // First-slide footnote tool names, in display order — filtered
+  // to the sections actually visible (Metadata Remover has no
+  // slide of its own but is named here).
+  const footnoteTools: { name: string; section: string }[] = [
+    { name: "Video Studio", section: "video-studio" },
+    { name: "Image Upscaler", section: "image-upscaler" },
+    { name: "Metadata Generator", section: "metadata-generator" },
+    { name: "Script Collection", section: "vector-scripts" },
+    { name: "Metadata Remover", section: "metadata-remover" },
+    { name: "Event Calendar", section: "event-calendar" },
+    { name: "Prompt Engineering", section: "prompt-engineering" },
+  ];
+  const footnote =
+    sectionAccess === null
+      ? undefined
+      : footnoteTools.filter((tool) => sectionVisible(tool.section)).map((tool) => tool.name).join(" · ") || undefined;
+
+  const allSlides: Slide[] = [
     {
       eyebrow: t("nav.productOf"),
       title,
@@ -44,7 +78,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
         { label: effectivePrimaryLabel, href: effectivePrimaryHref, primary: true },
         { label: secondaryLabel, href: secondaryHref, primary: false },
       ],
-      footnote: "Video Studio · Image Upscaler · Metadata Generator · Script Collection · Metadata Remover · Event Calendar · Prompt Engineering",
+      footnote,
       label: t("home.heroTitle"),
     },
     {
@@ -53,6 +87,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slideVideoSub"),
       buttons: [{ label: t("home.slideVideoBtn"), href: "/video-studio", primary: true }],
       label: "Video Studio",
+      section: "video-studio",
     },
     {
       eyebrow: t("home.slideImageEyebrow"),
@@ -60,6 +95,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slideImageSub"),
       buttons: [{ label: t("home.slideImageBtn"), href: "/image-upscaler", primary: true }],
       label: "Image Upscaler",
+      section: "image-upscaler",
     },
     {
       eyebrow: t("home.slideMetaEyebrow"),
@@ -67,6 +103,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slideMetaSub"),
       buttons: [{ label: t("home.slideMetaBtn"), href: "/metadata-generator", primary: true }],
       label: "Metadata Generator",
+      section: "metadata-generator",
     },
     {
       eyebrow: t("home.slideScriptsEyebrow"),
@@ -74,6 +111,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slideScriptsSub"),
       buttons: [{ label: t("home.slideScriptsBtn"), href: "/vector-scripts", primary: true }],
       label: "Script Collection",
+      section: "vector-scripts",
     },
     {
       eyebrow: t("home.slideCalendarEyebrow"),
@@ -81,6 +119,7 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slideCalendarSub"),
       buttons: [{ label: t("home.slideCalendarBtn"), href: "/event-calendar", primary: true }],
       label: "Event Calendar",
+      section: "event-calendar",
     },
     {
       eyebrow: t("home.slidePromptsEyebrow"),
@@ -88,13 +127,21 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       subtitle: t("home.slidePromptsSub"),
       buttons: [{ label: t("home.slidePromptsBtn"), href: "/prompt-engineering", primary: true }],
       label: "Prompt Engineering",
+      section: "prompt-engineering",
     },
   ];
+  const slides = allSlides.filter((slide) => !slide.section || sectionVisible(slide.section));
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
   const count = slides.length;
+
+  // The visible set can shrink when the section read lands (or
+  // the owner flips a switch) — never point past the last slide.
+  useEffect(() => {
+    if (index >= count) setIndex(0);
+  }, [index, count]);
 
   const goTo = (i: number) => setIndex(((i % count) + count) % count);
   const next = () => goTo(index + 1);
