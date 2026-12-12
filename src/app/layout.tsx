@@ -60,7 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // his G- measurement ID.
   const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   return (
-    <html lang="bn">
+    <html lang="en">
       <body className="flex min-h-screen flex-col bg-bg text-slate">
         {gaId ? (
           <>
