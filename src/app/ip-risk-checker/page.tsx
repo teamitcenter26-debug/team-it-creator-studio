@@ -4,6 +4,7 @@ import ToolGate from "@/components/ToolGate";
 import IpRiskDemo from "@/components/IpRiskDemo";
 import { T } from "@/lib/language";
 import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for IP indicators. A warning aid only.", keywords: ["IP Risk Checker", "Adobe Stock IP checker", "trademark check", "stock IP risk", "brand check"], alternates: { canonical: "/ip-risk-checker" }, openGraph: { url: "/ip-risk-checker", type: "website", siteName: "Team IT Creator Studio", title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for obvious IP indicators. A warning aid only.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for obvious IP indicators. A warning aid only.", images: ["/og-image.jpg"] } };
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: "IP Risk Checker | Team IT Creator St
  */
 export default function IpRiskCheckerPage() {
   return (
+    <StudioGate>
     <>
       <section className="w-full px-0 py-2">
       {/* Adsterra ads (owner, 2026-12-12): Studio panels carry ads; institute pages never do. */}
@@ -49,5 +51,6 @@ export default function IpRiskCheckerPage() {
         <StudioAdNative className="py-6" />
       </section>
     </>
+    </StudioGate>
   );
 }
