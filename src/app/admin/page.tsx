@@ -37,6 +37,15 @@ import {
   uploadHomepageVideo,
 } from "@/lib/homepageVideo";
 import {
+  admissionBannerFileKind,
+  getAdmissionBanner,
+  resetAdmissionBannerImage,
+  setAdmissionBannerEnabled,
+  uploadAdmissionBannerImage,
+  ADMISSION_BANNER_DEFAULT_SRC,
+  ADMISSION_BANNER_MAX_BYTES,
+} from "@/lib/admissionBanner";
+import {
   PAYONEER_LINK_DEFAULT,
   PAYONEER_NAME_DEFAULT,
   getPayoneerLink,
@@ -146,7 +155,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
+type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -202,6 +211,11 @@ const ADMIN_TAB_GROUPS: {
       // here; notices always show on the homepage, newest first,
       // public for everyone; clicking opens the PDF in a new tab.
       { id: "noticeBoard", labelKey: "admin.tabs.noticeBoard" },
+      // Admission Banner (owner, voice call 2026-12-12 ~11:35):
+      // the "ভর্তি চলছে" banner above the homepage Admission
+      // section — show/hide, image and reset, all here. Plain
+      // image only, not clickable (owner correction ~11:36).
+      { id: "admissionBanner", labelKey: "admin.tabs.admissionBanner" },
       // Social media links (owner, voice call 2026-12-10 ~13:02):
       // the owner adds every social profile link here; the footer
       // on the homepage (and every page) shows the ones he set.
@@ -296,6 +310,15 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
       <rect x="3" y="4" width="18" height="14" rx="2" />
       <path d="M7 9h10M7 13h6" />
       <path d="M12 18v3" />
+    </svg>
+  ),
+  // Admission Banner (owner, voice call 2026-12-12 ~11:35):
+  // a wide banner with a megaphone mark.
+  admissionBanner: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M6 15.5l2.2-4.2a1 1 0 0 1 1.8 0L12 15.5" />
+      <path d="M15.5 9.5h3M15.5 13h3" />
     </svg>
   ),
   // Recorded Classes (owner, voice call 2026-12-10 ~12:55).
@@ -1609,6 +1632,20 @@ export default function AdminDashboardPage() {
   const [editNoticeFile, setEditNoticeFile] = useState<File | null>(null);
   const [editNoticeFileName, setEditNoticeFileName] = useState("");
   const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
+  // Admission Banner (owner, voice call 2026-12-12 ~11:35): the
+  // "ভর্তি চলছে" banner above the homepage Admission section.
+  // Empty image path = the supplied default image shows.
+  // admissionBannerSetupMissing = supabase-admission-banner.sql
+  // has not run yet (the default banner still shows meanwhile).
+  const [admissionBannerEnabled, setAdmissionBannerEnabledState] = useState(true);
+  const [admissionBannerImagePath, setAdmissionBannerImagePath] = useState("");
+  const [admissionBannerImageSrc, setAdmissionBannerImageSrc] = useState(ADMISSION_BANNER_DEFAULT_SRC);
+  const [admissionBannerSetupMissing, setAdmissionBannerSetupMissing] = useState(false);
+  const [admissionBannerBusy, setAdmissionBannerBusy] = useState(false);
+  const [admissionBannerError, setAdmissionBannerError] = useState("");
+  const [admissionBannerSaved, setAdmissionBannerSaved] = useState("");
+  const [admissionBannerFile, setAdmissionBannerFile] = useState<File | null>(null);
+  const [admissionBannerFileName, setAdmissionBannerFileName] = useState("");
   // Offline student photos (public.student_photos, owner
   // 2026-12-09 ~19:25) — the owner uploads offline students'
   // passport-size photos (name + photo only; batch removed
@@ -2344,6 +2381,15 @@ export default function AdminDashboardPage() {
     setHomepageVideoPath(homepageVideo.path);
     setHomepageVideoUrl(homepageVideo.url);
     setHomepageVideoSetupMissing(!homepageVideo.seeded);
+    // Admission Banner (owner, voice call 2026-12-12 ~11:35):
+    // missing seed rows leave the supplied default banner
+    // showing — the controls only save once
+    // supabase-admission-banner.sql has run.
+    const admissionBanner = await getAdmissionBanner(supabase);
+    setAdmissionBannerEnabledState(admissionBanner.enabled);
+    setAdmissionBannerImagePath(admissionBanner.imagePath);
+    setAdmissionBannerImageSrc(admissionBanner.imageSrc);
+    setAdmissionBannerSetupMissing(!admissionBanner.seeded);
     // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): a
     // missing row leaves the current name + link in the fields —
     // the editor only saves once supabase-payoneer-link.sql has run.
@@ -3069,6 +3115,124 @@ export default function AdminDashboardPage() {
     setHomepageVideoPath("");
     setHomepageVideoUrl(null);
     setHomepageVideoSaved(t("admin.homepageVideo.removed"));
+  };
+
+  /** Show/hide the admission banner (owner, voice call
+   *  2026-12-12 ~11:35): flips admission_banner_enabled. Only
+   *  saves once the seed rows exist
+   *  (supabase-admission-banner.sql); until then the supplied
+   *  default banner keeps showing and this shows the setup
+   *  notice. */
+  const toggleAdmissionBanner = async () => {
+    const supabase = getSupabase();
+    if (!supabase || admissionBannerBusy) return;
+    const next = !admissionBannerEnabled;
+    setAdmissionBannerError("");
+    setAdmissionBannerSaved("");
+    setAdmissionBannerBusy(true);
+    const result = await setAdmissionBannerEnabled(supabase, next);
+    setAdmissionBannerBusy(false);
+    if (!result.ok) {
+      setAdmissionBannerSetupMissing(result.setupMissing);
+      setAdmissionBannerError(
+        result.setupMissing ? t("admin.admissionBanner.setupNeeded") : result.message,
+      );
+      return;
+    }
+    setAdmissionBannerSetupMissing(false);
+    setAdmissionBannerEnabledState(next);
+    setAdmissionBannerSaved(
+      t(next ? "admin.admissionBanner.shownSaved" : "admin.admissionBanner.hiddenSaved"),
+    );
+  };
+
+  /** Admission banner image pick (owner, 2026-12-12 ~11:35):
+   *  image files only, max 5 MB — refused up front with a clear
+   *  message instead of failing mid-upload. */
+  const pickAdmissionBannerFile = (f: File | undefined | null) => {
+    if (!f) return;
+    setAdmissionBannerSaved("");
+    if (!admissionBannerFileKind(f)) {
+      setAdmissionBannerFile(null);
+      setAdmissionBannerFileName("");
+      setAdmissionBannerError(t("admin.admissionBanner.invalidFile"));
+      return;
+    }
+    if (f.size > ADMISSION_BANNER_MAX_BYTES) {
+      setAdmissionBannerFile(null);
+      setAdmissionBannerFileName("");
+      setAdmissionBannerError(
+        t("admin.admissionBanner.tooBig", { mb: (f.size / 1024 / 1024).toFixed(1) }),
+      );
+      return;
+    }
+    setAdmissionBannerError("");
+    setAdmissionBannerFile(f);
+    setAdmissionBannerFileName(f.name);
+  };
+
+  /** Upload/replace the admission banner image (owner,
+   *  2026-12-12 ~11:35): the new image goes to the
+   *  admission-banner Storage bucket and becomes the banner
+   *  the homepage shows; the previous uploaded file is
+   *  deleted. Before the one-time setup SQL runs this shows
+   *  the setup-needed message and the supplied default banner
+   *  keeps showing — never a silent failure. */
+  const uploadAdmissionBannerFile = async () => {
+    const supabase = getSupabase();
+    if (!supabase || admissionBannerBusy) return;
+    if (!admissionBannerFile) {
+      setAdmissionBannerError(t("admin.admissionBanner.fileFirst"));
+      return;
+    }
+    setAdmissionBannerError("");
+    setAdmissionBannerSaved("");
+    setAdmissionBannerBusy(true);
+    const result = await uploadAdmissionBannerImage(
+      supabase,
+      admissionBannerFile,
+      admissionBannerImagePath,
+    );
+    setAdmissionBannerBusy(false);
+    if (!result.ok) {
+      setAdmissionBannerSetupMissing(result.setupMissing);
+      setAdmissionBannerError(
+        result.setupMissing ? t("admin.admissionBanner.setupNeeded") : result.message,
+      );
+      return;
+    }
+    setAdmissionBannerSetupMissing(false);
+    setAdmissionBannerImagePath(result.path || "");
+    setAdmissionBannerImageSrc(result.src || ADMISSION_BANNER_DEFAULT_SRC);
+    setAdmissionBannerFile(null);
+    setAdmissionBannerFileName("");
+    setAdmissionBannerSaved(t("admin.admissionBanner.uploaded"));
+  };
+
+  /** Reset to the supplied default banner (owner, 2026-12-12
+   *  ~11:35): the bundled "ভর্তি চলছে" image shows again; the
+   *  uploaded file is deleted from Storage. The bundled
+   *  default itself is never touched. */
+  const resetAdmissionBannerFile = async () => {
+    const supabase = getSupabase();
+    if (!supabase || admissionBannerBusy || !admissionBannerImagePath) return;
+    if (!window.confirm(t("admin.admissionBanner.resetConfirm"))) return;
+    setAdmissionBannerError("");
+    setAdmissionBannerSaved("");
+    setAdmissionBannerBusy(true);
+    const result = await resetAdmissionBannerImage(supabase, admissionBannerImagePath);
+    setAdmissionBannerBusy(false);
+    if (!result.ok) {
+      setAdmissionBannerSetupMissing(result.setupMissing);
+      setAdmissionBannerError(
+        result.setupMissing ? t("admin.admissionBanner.setupNeeded") : result.message,
+      );
+      return;
+    }
+    setAdmissionBannerSetupMissing(false);
+    setAdmissionBannerImagePath("");
+    setAdmissionBannerImageSrc(ADMISSION_BANNER_DEFAULT_SRC);
+    setAdmissionBannerSaved(t("admin.admissionBanner.resetDone"));
   };
 
   /** Save the Payoneer Sign Up name + link (owner, 2026-12-09
@@ -7906,6 +8070,90 @@ export default function AdminDashboardPage() {
                 ))}
               </ul>
             )}
+          </>)}
+
+          {activeTab === "admissionBanner" && (<>
+            {/* Admission Banner (owner, voice call 2026-12-12
+                ~11:35): the "ভর্তি চলছে" banner above the
+                homepage Admission section. The owner shows/hides
+                it, replaces the image, or resets back to the
+                supplied default here. Plain image only — not
+                clickable (owner correction ~11:36). One click on
+                the sidebar item opens this section, clicking it
+                again closes it, like every section. */}
+            <p className="text-sm text-slate-600">{t("admin.admissionBanner.intro")}</p>
+            {admissionBannerError && (
+              <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{admissionBannerError}</p>
+            )}
+            {admissionBannerSaved && (
+              <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm font-medium text-green-700">{admissionBannerSaved}</p>
+            )}
+            <div className="mt-6 rounded-xl border-2 border-navy bg-white p-6">
+              <h3 className="text-lg font-bold text-navy">{t("admin.admissionBanner.title")}</h3>
+              <p className={`mt-3 inline-block rounded-full px-3 py-1 text-sm font-semibold ${admissionBannerEnabled ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-700"}`}>
+                {admissionBannerEnabled ? t("admin.admissionBanner.showing") : t("admin.admissionBanner.hidden")}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  onClick={toggleAdmissionBanner}
+                  disabled={admissionBannerBusy}
+                  className="mt-3 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50"
+                >
+                  {admissionBannerBusy
+                    ? t("admin.common.saving")
+                    : admissionBannerEnabled
+                      ? t("admin.admissionBanner.hideBtn")
+                      : t("admin.admissionBanner.showBtn")}
+                </button>
+              </div>
+              <p className="mt-5 text-base font-bold text-navy">
+                {admissionBannerImagePath
+                  ? t("admin.admissionBanner.currentCustom")
+                  : t("admin.admissionBanner.currentDefault")}
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={admissionBannerImageSrc}
+                src={admissionBannerImageSrc}
+                alt="ভর্তি চলছে — ভর্তির জন্য ক্লিক করুন"
+                className="mt-3 h-auto w-full max-w-2xl rounded-xl border border-slate-200"
+              />
+              {admissionBannerSetupMissing && (
+                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
+                  {t("admin.admissionBanner.setupNeeded")}
+                </p>
+              )}
+              <label className="mt-5 block text-sm font-semibold text-navy">{t("admin.admissionBanner.fileLabel")}</label>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg">
+                  {t("admin.admissionBanner.chooseFile")}<input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      pickAdmissionBannerFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                {admissionBannerFileName && <span className="text-xs text-slate-500">{t("admin.common.selected")}: {admissionBannerFileName}</span>}
+              </div>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button type="button" onClick={uploadAdmissionBannerFile} disabled={admissionBannerBusy} className="rounded-lg bg-navy px-6 py-3 text-base font-bold text-white hover:bg-navyDark disabled:opacity-50">
+                  {admissionBannerBusy
+                    ? t("admin.common.uploading")
+                    : admissionBannerImagePath
+                      ? t("admin.admissionBanner.replaceBtn")
+                      : t("admin.admissionBanner.uploadBtn")}
+                </button>
+                {admissionBannerImagePath && (
+                  <button type="button" onClick={resetAdmissionBannerFile} disabled={admissionBannerBusy} className="rounded-lg border border-red-300 px-6 py-3 text-base font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                    {t("admin.admissionBanner.resetBtn")}
+                  </button>
+                )}
+              </div>
+            </div>
           </>)}
 
           {activeTab === "contributors" && (<>
