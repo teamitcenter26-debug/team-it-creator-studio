@@ -3,6 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
+import { PricingGate } from "@/components/PricingGate";
 import { T } from "@/lib/language";
 import { BKASH_PERSONAL_NUMBER, FREE_PLAN, PRICING_PLANS, SITE_URL } from "@/lib/site";
 
@@ -36,6 +37,7 @@ const PRICING_FAQS = [
 
 export default function PricingPage({ searchParams }: { searchParams?: { noplan?: string } }) {
   return (
+    <PricingGate>
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -68,5 +70,6 @@ export default function PricingPage({ searchParams }: { searchParams?: { noplan?
       </section>
       <CtaSection />
     </>
+    </PricingGate>
   );
 }
