@@ -5,11 +5,13 @@ import ScriptLibrary from "@/components/ScriptLibrary";
 import ToolGate from "@/components/ToolGate";
 import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
 import { T } from "@/lib/language";
+import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "Script Collection — Vector & Photoshop Scripts", description: "Script Collection: Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer.", alternates: { canonical: "/vector-scripts" }, openGraph: { url: "/vector-scripts", type: "website", siteName: "Team IT Creator Studio", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Script Collection | Team IT Creator Studio", description: "Vector and Photoshop scripts — download the ZIP, unzip it, and use the .jsx file on your computer.", images: ["/og-image.jpg"] } };
 
 export default function VectorScriptsPage() {
   return (
+    <StudioGate>
     <>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
       {/* Adsterra ads (owner, 2026-12-12): Studio panels carry ads; institute pages never do. */}
@@ -35,5 +37,6 @@ export default function VectorScriptsPage() {
         <StudioAdNative className="py-6" />
       </section>
     </>
+    </StudioGate>
   );
 }
