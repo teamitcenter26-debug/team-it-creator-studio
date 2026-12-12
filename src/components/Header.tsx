@@ -14,6 +14,7 @@ import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/c
 import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
 import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
 import { usePricingEnabled } from "@/lib/pricingToggle";
+import { useStudioAccess } from "@/lib/studioToggle";
 
 /** Sticky site header with mobile menu. */
 export default function Header() {
@@ -142,6 +143,16 @@ export default function Header() {
   // directly. Pricing ON restores the signed-in-only nav exactly.
   const pricingEnabled = usePricingEnabled();
   const toolsOpenToAll = pricingEnabled === false;
+  // Creator Studio show/hide switch (owner, voice call 2026-12-12
+  // ~12:41): while the Studio is hidden from the Admin panel, the
+  // whole Studio side of the header disappears for customers —
+  // the Team IT Creator Studio group (heading + tool links), All
+  // Stock Market, Payoneer Sign Up and CSVGen Pro. Institute
+  // links (Home, Team IT Center group, Creator Blog, About) stay.
+  // The signed-in owner still sees everything (useStudioAccess).
+  // Rendered only once access is confirmed true, so Studio links
+  // never flash while hidden (same pattern as PricingOnly).
+  const studioVisible = useStudioAccess() === true;
   const VISIBLE_LINKS = loggedIn || toolsOpenToAll
     ? TOP_NAV_LINKS
     : TOP_NAV_LINKS.filter((l) => !HIDDEN_WHEN_SIGNED_OUT.includes(l.href));
@@ -153,7 +164,7 @@ export default function Header() {
   // signed out and the route is a tool route: locked links go to
   // /login and never open the tool page.
   type GroupLink = (typeof TOP_NAV_LINKS)[number] & { locked: boolean };
-  const GROUPS = NAV_GROUPS.map((g) => ({
+  const GROUPS = NAV_GROUPS.filter((g) => studioVisible || g.id !== "creator-studio").map((g) => ({
     ...g,
     links: g.hrefs
       .map((href) => TOP_NAV_LINKS.find((l) => l.href === href))
@@ -241,7 +252,7 @@ export default function Header() {
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
-          <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
+          <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-base font-bold text-navy">Team IT Center</span>
           </span>
@@ -315,6 +326,7 @@ export default function Header() {
               a new tab. The open/close handling (outside click,
               Escape, route change) is the shared openGroup logic
               above, so this dropdown behaves like the groups. */}
+          {studioVisible && (
           <div className="relative">
             <button
               type="button"
@@ -352,6 +364,7 @@ export default function Header() {
               </div>
             )}
           </div>
+          )}
           {/* Payoneer Sign Up direct link (owner, voice call
               2026-12-09 ~18:54): between All Stock Market and
               CSVGen Pro, before About. Opens the owner's Payoneer
@@ -359,6 +372,7 @@ export default function Header() {
               open an account. The name + link are admin-editable
               (app_config) and default to "Payoneer Sign Up" /
               his share.payoneer.com referral link. */}
+          {studioVisible && (
           <a
             href={payoneerLink}
             target="_blank"
@@ -367,11 +381,13 @@ export default function Header() {
           >
             {payoneerDisplayName}
           </a>
+          )}
           {/* CSVGen Pro direct link (owner, voice call 2026-12-09
               evening, FINAL): same spot, beside All Stock Market,
               before About. Opens the owner's separate panel in a
               new tab. The name + link are admin-editable (app_config)
               and default to "CSVGen Pro" / csvgen.pro/?ref=DC4BG. */}
+          {studioVisible && (
           <a
             href={csvgenLink}
             target="_blank"
@@ -380,6 +396,7 @@ export default function Header() {
           >
             {csvgenDisplayName}
           </a>
+          )}
           {TOP_LEVEL_LINKS.map((l) => renderNavLink(l))}
           <LanguageToggle />
           {loggedIn ? (
@@ -451,6 +468,7 @@ export default function Header() {
                 same spot as desktop: beside the Team IT Creator
                 Studio group, before About (owner, voice call
                 2026-12-09 evening, FINAL). */}
+            {studioVisible && (
             <li>
               <button
                 type="button"
@@ -486,9 +504,11 @@ export default function Header() {
                 </ul>
               )}
             </li>
+            )}
             {/* Payoneer Sign Up — same spot as desktop: between All
                 Stock Market and CSVGen Pro (owner, voice call
                 2026-12-09 ~18:54). */}
+            {studioVisible && (
             <li>
               <a
                 href={payoneerLink}
@@ -500,6 +520,8 @@ export default function Header() {
                 {payoneerDisplayName}
               </a>
             </li>
+            )}
+            {studioVisible && (
             <li>
               <a
                 href={csvgenLink}
@@ -511,6 +533,7 @@ export default function Header() {
                 {csvgenDisplayName}
               </a>
             </li>
+            )}
             {TOP_LEVEL_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (

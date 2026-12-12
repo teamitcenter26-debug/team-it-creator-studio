@@ -10,6 +10,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
 import { getSupabase } from "@/lib/supabase/client";
+import { useStudioAccess } from "@/lib/studioToggle";
 
 const PANEL_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -65,6 +66,11 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   // (signed-out) until a session is confirmed. Supabase not configured
   // (getSupabase() null) also means signed-out.
   const [signedIn, setSignedIn] = useState(false);
+  // Creator Studio hidden (owner, 2026-12-12): the contributor
+  // panel bar keeps only Dashboard (paid classes live there);
+  // tool links disappear for everyone except the signed-in owner.
+  const studioVisible = useStudioAccess() === true;
+  const panelLinks = studioVisible ? PANEL_LINKS : PANEL_LINKS.filter((l) => l.href === "/dashboard");
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -117,7 +123,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
               className="flex items-center gap-2"
               aria-label="Team IT Center — admin dashboard"
             >
-              <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
+              <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Center</span>
                 <span className="block text-xs text-slate-500">{t("nav.admin")}</span>
@@ -144,14 +150,14 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
         <header className="border-b border-slate-200 bg-white print:hidden">
           <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Team IT Center — contributor dashboard">
-              <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
+              <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
               <span className="leading-tight">
                 <span className="block text-base font-bold text-navy">Team IT Center</span>
                 <span className="block text-xs text-slate-500">{t("nav.contributorPanel")}</span>
               </span>
             </Link>
             <nav aria-label="Contributor panel" className="hidden items-center gap-1 lg:flex">
-              {PANEL_LINKS.map((l) => (
+              {panelLinks.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
@@ -173,7 +179,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
           </div>
           <nav aria-label="Contributor panel" className="border-t border-slate-200 bg-white px-4 py-2 lg:hidden">
             <div className="flex flex-wrap gap-1">
-              {PANEL_LINKS.map((l) => (
+              {panelLinks.map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}

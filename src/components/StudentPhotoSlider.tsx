@@ -9,7 +9,9 @@ import { useLanguage } from "@/lib/language";
  *  column still exists in the database and stores ""). */
 export type StudentPhoto = {
   id: string;
-  image_data: string;
+  /** Storage URL (speed fix, 2026-12-12) or, for rows not yet
+   *  migrated, the old base64 data URL. */
+  src: string;
   name: string;
   batch: string;
   /** Owner's per-student choice (2026-12-11 ~15:40): false hides
@@ -100,7 +102,11 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
                 overlay; the stored photo is untouched. */}
             <div className="relative">
               <img
-                src={photo.image_data}
+                src={photo.src}
+                loading="lazy"
+                decoding="async"
+                width={160}
+                height={205}
                 alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
                 draggable={false}
                 onDragStart={(e) => e.preventDefault()}

@@ -19,12 +19,22 @@ function isMissingTableError(message: string): boolean {
  * the lock badge is shown on every card; unlocking happens per
  * student on the class page after approval.
  */
-export default function PaidClassList({ showEmptyState = false }: { showEmptyState?: boolean }) {
+export default function PaidClassList({
+  showEmptyState = false,
+  initialClasses = null,
+}: {
+  showEmptyState?: boolean;
+  /** Server-fetched classes (speed fix, 2026-12-12): when given,
+   *  cards render immediately — no loading flash, no client
+   *  fetch. Null = fetch client-side exactly as before. */
+  initialClasses?: PaidClass[] | null;
+}) {
   const { t } = useLanguage();
-  const [classes, setClasses] = useState<PaidClass[] | null>(null);
+  const [classes, setClasses] = useState<PaidClass[] | null>(initialClasses);
   const [setupMissing, setSetupMissing] = useState(false);
 
   useEffect(() => {
+    if (initialClasses !== null) return;
     const supabase = getSupabase();
     if (!supabase) return;
     supabase

@@ -722,7 +722,7 @@ export default function OfflineAdmissionApplyForm({
         <div className="sm:px-32">
           <p className="text-center text-lg font-bold text-[#2e75b6]">📄 ভর্তি আবেদন ফরম 📄</p>
           <div className="mt-1 flex justify-center">
-            <Image src="/team-it-centre-logo.jpg" alt="Team IT Center" width={44} height={44} className="h-11 w-11 rounded-lg object-cover" />
+            <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={44} height={44} className="h-11 w-11 rounded-lg object-cover" />
           </div>
           <p className="mt-1 text-center font-serif text-3xl font-bold leading-tight text-[#2f5597]">Team IT Center</p>
           <p className="mt-1 text-center text-sm text-[#7030a0]">সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ</p>

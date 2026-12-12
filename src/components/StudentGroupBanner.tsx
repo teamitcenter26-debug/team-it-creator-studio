@@ -38,7 +38,7 @@ import { useLanguage } from "@/lib/language";
  *  is identical either way. */
 export default function StudentGroupBanner({
   photos,
-  videoSrc = "/team-it-center-logo-animation.mp4",
+  videoSrc = "/team-it-center-logo-animation-720p.mp4",
 }: {
   photos: string[];
   videoSrc?: string;
@@ -99,11 +99,19 @@ export default function StudentGroupBanner({
         key={videoSrc}
         ref={videoRef}
         src={videoSrc}
-        autoPlay={!reducedMotion}
+        // Speed fix (2026-12-12): no autoplay download. The
+        // poster shows instantly; the (re-encoded 720p, ~0.5 MB)
+        // video downloads and plays only when the banner scrolls
+        // into view (effect above). Reduced motion: poster only.
+        poster={
+          videoSrc === "/team-it-center-logo-animation-720p.mp4"
+            ? "/team-it-center-logo-animation-poster.webp"
+            : undefined
+        }
         loop
         muted
         playsInline
-        preload="auto"
+        preload="none"
         controls={false}
         disablePictureInPicture
         aria-label={t("home.studentsGroupPhoto")}
