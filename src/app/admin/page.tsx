@@ -32,6 +32,7 @@ import {
 } from "@/lib/notifications";
 import { AdminNotificationsPanel } from "@/components/Notifications";
 import DesignDownloadsAdmin from "@/components/admin/DesignDownloadsAdmin";
+import AdminDashboardStats from "@/components/admin/AdminDashboardStats";
 import {
   BANNER_PHOTO_MAX_WIDTH,
   SLIDER_PHOTO_MAX_WIDTH,
@@ -6639,6 +6640,13 @@ export default function AdminDashboardPage() {
             </svg>
           </button>
           {activeTab === "overview" && (<>
+            {/* Admissions + design-downloads dashboard (owner,
+                voice call 2026-12-12 ~19:49-19:52): first thing
+                on the Admin home, in graph form — students
+                admitted online + offline and design downloads,
+                today + total, per-design counts, recent list.
+                Display only; every switch below is untouched. */}
+            <AdminDashboardStats />
             {/* Admin notifications (owner, voice call 2026-12-12
                 ~13:36): new online/offline applications appear
                 here immediately; click opens that admission list. */}

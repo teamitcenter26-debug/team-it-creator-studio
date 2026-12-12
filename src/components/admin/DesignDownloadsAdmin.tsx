@@ -15,6 +15,7 @@ import {
   rowIsHidden,
   type DesignRow,
 } from "@/lib/designsDb";
+import { DESIGN_DOWNLOAD_COUNTS_VIEW } from "@/lib/designDownloadEvents";
 
 /**
  * Admin tab for the Free Design Download section (owner, voice
@@ -158,6 +159,11 @@ function fieldsMatchOriginal(
 export default function DesignDownloadsAdmin() {
   const { t } = useLanguage();
   const [rows, setRows] = useState<DesignRow[]>([]);
+  // Per-design download counts (owner, 2026-12-12 ~19:51:
+  // each design shows how many times it was downloaded).
+  // Null until the counts view answers — the badge simply
+  // stays hidden before download tracking is set up.
+  const [downloadCounts, setDownloadCounts] = useState<Map<string, number> | null>(null);
   const [missing, setMissing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -196,6 +202,25 @@ export default function DesignDownloadsAdmin() {
     }
     setMissing(false);
     setRows((data ?? []) as DesignRow[]);
+    // Download counts per design (best-effort; a missing
+    // counts view just leaves the badges hidden).
+    try {
+      const { data: counts, error: countsError } = await supabase
+        .from(DESIGN_DOWNLOAD_COUNTS_VIEW)
+        .select("slug, downloads");
+      if (!countsError && counts) {
+        setDownloadCounts(
+          new Map(
+            (counts as { slug: string; downloads: number | string }[]).map((c) => [
+              c.slug,
+              Number(c.downloads) || 0,
+            ]),
+          ),
+        );
+      }
+    } catch {
+      // Counts are informational only.
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -492,6 +517,20 @@ export default function DesignDownloadsAdmin() {
   const adminRows = rows.filter((r) => !isBuiltInSlug(r.slug));
   const overrideBySlug = new Map(rows.filter((r) => isBuiltInSlug(r.slug)).map((r) => [r.slug, r]));
 
+  // Download-count badge beside each design (owner,
+  // 2026-12-12 ~19:51). Hidden until tracking answers.
+  const downloadsBadge = (slug: string) =>
+    downloadCounts === null ? null : (
+      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-cyan/10 px-2 py-0.5 text-[11px] font-semibold text-navy">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v12" />
+          <path d="m6 11 6 6 6-6" />
+          <path d="M4 21h16" />
+        </svg>
+        {t("admin.designs.downloadsCount", { count: downloadCounts.get(slug) ?? 0 })}
+      </span>
+    );
+
   return (
     <div>
       <h3 className="text-lg font-bold text-navy">{t("admin.designs.title")}</h3>
@@ -568,6 +607,7 @@ export default function DesignDownloadsAdmin() {
                 <p className="truncate text-sm font-bold text-navy">{row.title}</p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {row.category} · {t("admin.designs.addedByAdmin")} · {row.hidden ? t("admin.designs.hidden") : t("admin.designs.visible")}
+                  {downloadsBadge(row.slug)}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -613,6 +653,7 @@ export default function DesignDownloadsAdmin() {
                     {view.category} · {t("admin.designs.builtIn")}
                     {view.edited ? ` · ${t("admin.designs.edited")}` : ""} ·{" "}
                     {view.hidden ? t("admin.designs.hidden") : t("admin.designs.visible")}
+                    {downloadsBadge(builtIn.slug)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

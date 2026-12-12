@@ -120,6 +120,28 @@ export const admin: Dict = {
   "admin.dashboard.visitorsLast30": { en: "Last 30 days", bn: "শেষ ৩০ দিন" },
   "admin.dashboard.visitorsEmpty": { en: "No visits recorded yet — counting starts once this update is live.", bn: "এখনো কোনো ভিজিট রেকর্ড হয়নি — এই আপডেট লাইভ হলে গণনা শুরু হবে।" },
   "admin.dashboard.visitorsMissing": { en: "Visitor stats are not set up yet. Run supabase-visitor-stats.sql in the Supabase dashboard (SQL Editor), then reload this page.", bn: "ভিজিটর পরিসংখ্যান এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-visitor-stats.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
+  // ---- Admissions + downloads dashboard (owner, voice call
+  // 2026-12-12 ~19:49-19:52): first thing on Overview, in graph
+  // form — students admitted online + offline and design
+  // downloads, today + total, per-design counts, recent list.
+  "admin.dashboard.statsTitle": { en: "Admissions & design downloads", bn: "ভর্তি ও ডিজাইন ডাউনলোড" },
+  "admin.dashboard.statsDesc": { en: "Students admitted online and offline, and Free Design Download activity — today and in total.", bn: "অনলাইন ও অফলাইনে ভর্তি হওয়া ছাত্র এবং ফ্রি ডিজাইন ডাউনলোডের হিসাব — আজকের ও মোট।" },
+  "admin.dashboard.statOnlineToday": { en: "Online admissions today", bn: "আজ অনলাইন ভর্তি" },
+  "admin.dashboard.statOnlineTotal": { en: "Online admissions total", bn: "মোট অনলাইন ভর্তি" },
+  "admin.dashboard.statOfflineToday": { en: "Offline admissions today", bn: "আজ অফলাইন ভর্তি" },
+  "admin.dashboard.statOfflineTotal": { en: "Offline admissions total", bn: "মোট অফলাইন ভর্তি" },
+  "admin.dashboard.statDownloadsToday": { en: "Design downloads today", bn: "আজ ডিজাইন ডাউনলোড" },
+  "admin.dashboard.statDownloadsTotal": { en: "Design downloads total", bn: "মোট ডিজাইন ডাউনলোড" },
+  "admin.dashboard.admissionsChartTitle": { en: "Admissions per day", bn: "প্রতিদিনের ভর্তি" },
+  "admin.dashboard.downloadsChartTitle": { en: "Design downloads per day", bn: "প্রতিদিনের ডিজাইন ডাউনলোড" },
+  "admin.dashboard.last14Days": { en: "Last 14 days", bn: "শেষ ১৪ দিন" },
+  "admin.dashboard.legendOnline": { en: "Online", bn: "অনলাইন" },
+  "admin.dashboard.legendOffline": { en: "Offline", bn: "অফলাইন" },
+  "admin.dashboard.recentDownloads": { en: "Recent downloads", bn: "সাম্প্রতিক ডাউনলোড" },
+  "admin.dashboard.topDesigns": { en: "Most downloaded designs", bn: "সবচেয়ে বেশি ডাউনলোড হওয়া ডিজাইন" },
+  "admin.dashboard.downloadsCount": { en: "{count} downloads", bn: "{count} বার ডাউনলোড" },
+  "admin.dashboard.noDownloadsYet": { en: "No downloads recorded yet — counting starts once download tracking is set up and visitors download designs.", bn: "এখনো কোনো ডাউনলোড রেকর্ড হয়নি — ডাউনলোড ট্র্যাকিং সেট আপ হলে এবং ভিজিটররা ডিজাইন ডাউনলোড করলে গণনা শুরু হবে।" },
+  "admin.dashboard.downloadsMissing": { en: "Download tracking is not set up yet. Run supabase-design-download-events.sql in the Supabase dashboard (SQL Editor), then reload this page. Admission figures above already work.", bn: "ডাউনলোড ট্র্যাকিং এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-design-download-events.sql চালান, তারপর পৃষ্ঠাটি আবার লোড করুন। উপরের ভর্তির হিসাব ইতিমধ্যে কাজ করছে।" },
   "admin.dashboard.paymentsReview": { en: "Payments review →", bn: "পেমেন্ট পর্যালোচনা →" },
   "admin.dashboard.referralMgmt": { en: "Referral management →", bn: "রেফারেল ব্যবস্থাপনা →" },
   "admin.dashboard.withdrawalReview": { en: "Withdrawal review →", bn: "উইথড্র পর্যালোচনা →" },

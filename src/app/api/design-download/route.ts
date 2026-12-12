@@ -4,6 +4,7 @@ import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDesign } from "@/lib/designs";
 import { findDesign } from "@/lib/designsDb";
+import { recordDesignDownload } from "@/lib/designDownloadEvents";
 
 /**
  * Free Design Download file gate (owner, voice call 2026-12-12
@@ -17,7 +18,9 @@ import { findDesign } from "@/lib/designsDb";
  * is the only way to it; next.config.js traces the private
  * files into this route's deployment bundle). Admin-added
  * designs redirect to their storage URL. No token / no
- * license → no file.
+ * license → no file. Each successful download is recorded
+ * for the Admin dashboard (owner, 2026-12-12 ~19:49);
+ * recording is best-effort and never blocks the file.
  */
 
 export const runtime = "nodejs";
@@ -76,6 +79,12 @@ export async function GET(request: NextRequest) {
   if (!design || design.hidden) {
     return NextResponse.json({ error: "Design not found." }, { status: 404 });
   }
+
+  // Download tracking (owner, 2026-12-12 ~19:49): a valid
+  // token + confirmed design means this download counts.
+  // recordDesignDownload never throws, so logging can never
+  // block the file; refused requests above never reach here.
+  await recordDesignDownload(slug);
 
   // Admin-added design: the file lives in Supabase Storage.
   if (design.fromAdmin) {

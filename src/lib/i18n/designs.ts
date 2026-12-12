@@ -67,6 +67,7 @@ export const designs: Dict = {
     en: "Free download with commercial license. A short ad supports this free library.",
     bn: "বাণিজ্যিক লাইসেন্সসহ ফ্রি ডাউনলোড। একটি ছোট বিজ্ঞাপন এই ফ্রি লাইব্রেরিকে সমর্থন করে।",
   },
+  "designs.downloadCount": { en: "{count} downloads", bn: "{count} বার ডাউনলোড হয়েছে" },
   "designs.faqTitle": { en: "Frequently asked questions", bn: "সাধারণ জিজ্ঞাসা" },
   "designs.factsTitle": { en: "Design details", bn: "ডিজাইনের বিবরণ" },
   "designs.fileType": { en: "File type", bn: "ফাইলের ধরন" },
@@ -191,6 +192,7 @@ export const designs: Dict = {
   "admin.designs.imageRequired": { en: "Choose the design image first.", bn: "আগে ডিজাইন ছবিটি বেছে নিন।" },
   "admin.designs.loading": { en: "Loading designs…", bn: "ডিজাইন লোড হচ্ছে…" },
   "admin.designs.viewPage": { en: "View page", bn: "পেজ দেখুন" },
+  "admin.designs.downloadsCount": { en: "{count} downloads", bn: "{count} বার ডাউনলোড" },
   "admin.designs.previewNote": {
     en: "A watermarked preview is generated automatically from your image when you add a design.",
     bn: "ডিজাইন যোগ করার সময় আপনার ছবি থেকে ওয়াটারমার্কসহ প্রিভিউ স্বয়ংক্রিয়ভাবে তৈরি হয়।",

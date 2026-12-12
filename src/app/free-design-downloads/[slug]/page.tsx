@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { T } from "@/lib/language";
 import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
+import { getDesignDownloadCount } from "@/lib/designDownloadEvents";
 import { categorySlug, designFaq, getCollection } from "@/lib/designSeo";
 import { BLOG_POSTS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
@@ -115,6 +116,10 @@ export default async function DesignDetailPage({ params }: DetailProps) {
   }
   const design = await findDesign(params.slug);
   if (!design || design.hidden) notFound();
+  // Download count beside the design (owner, 2026-12-12
+  // ~19:51). Null until download tracking is set up — the
+  // count line simply stays hidden; the page never breaks.
+  const downloadCount = await getDesignDownloadCount(design.slug);
   const all = await getAllDesigns();
   const related = relatedDesigns(design, all, 4);
   const guides = relatedGuides(design, 3);
@@ -205,6 +210,16 @@ export default async function DesignDetailPage({ params }: DetailProps) {
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 <T k="designs.honestLine" />
               </p>
+              {downloadCount !== null ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3v12" />
+                    <path d="m6 11 6 6 6-6" />
+                    <path d="M4 21h16" />
+                  </svg>
+                  <T k="designs.downloadCount" vars={{ count: downloadCount }} />
+                </p>
+              ) : null}
             </div>
 
             <div className="mt-4">
