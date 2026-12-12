@@ -173,6 +173,26 @@ export const common: Dict = {
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
 
+  // All Stock Market interstitial (owner, 2026-12-12): clicking a
+  // stock-market link lands on our own page first (ads live there,
+  // inside Creator Studio), then a clear Continue button sends the
+  // visitor to the marketplace. Manual continue only — no forced
+  // wait, no click trap.
+  "stockGo.eyebrow": { en: "All Stock Market", bn: "অল স্টক মার্কেট" },
+  "stockGo.title": { en: "You are leaving Team IT Center", bn: "আপনি Team IT Center থেকে বের হচ্ছেন" },
+  "stockGo.desc": {
+    en: "You are about to open {name}, an external stock marketplace website. Click the button below to continue there.",
+    bn: "আপনি {name} খুলতে যাচ্ছেন — এটি একটি বাইরের স্টক মার্কেটপ্লেস ওয়েবসাইট। সেখানে যেতে নিচের বাটনে ক্লিক করুন।",
+  },
+  "stockGo.continue": { en: "Continue to {name} ↗", bn: "{name}-এ যান ↗" },
+  "stockGo.back": { en: "← Back to Team IT Creator Studio", bn: "← Team IT Creator Studio-তে ফিরুন" },
+  "stockGo.notFoundTitle": { en: "Market not found", bn: "মার্কেটটি পাওয়া যায়নি" },
+  "stockGo.notFoundDesc": {
+    en: "This stock market link is not in our All Stock Market list. Pick a market from the All Stock Market menu instead.",
+    bn: "এই স্টক মার্কেট লিংকটি আমাদের অল স্টক মার্কেট তালিকায় নেই। অল স্টক মার্কেট মেনু থেকে একটি মার্কেট বেছে নিন।",
+  },
+  "stockGo.loading": { en: "Loading…", bn: "লোড হচ্ছে…" },
+
   // Language toggle
   "lang.switchLabel": { en: "Switch language", bn: "ভাষা বদলান" },
 };
