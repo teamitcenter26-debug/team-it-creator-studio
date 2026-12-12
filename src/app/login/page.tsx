@@ -179,7 +179,12 @@ export default function LoginPage() {
         </form>
         <StudioOnly>
         <p className="mt-4 text-center text-sm text-slate-500">
-          {t("auth.toolsNeedLogin")} <a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, <a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> {t("auth.and")} <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a>.
+          {t("auth.toolsNeedLogin")}{" "}
+          {/* Per-section switches (owner, 2026-12-12 ~13:04): a hidden tool's link disappears here too. */}
+          <StudioOnly section="video-studio"><a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, </StudioOnly>
+          <StudioOnly section="image-upscaler"><a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, </StudioOnly>
+          <StudioOnly section="metadata-generator"><a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> </StudioOnly>
+          <StudioOnly section="vector-scripts">{t("auth.and")} <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a></StudioOnly>.
         </p>
         </StudioOnly>
       </div>
