@@ -13,8 +13,9 @@ import { useLanguage } from "@/lib/language";
 import { OWNER_EMAIL } from "@/lib/site";
 import { formatPaidUntil, getEffectivePlan, getPlanTimeLeft, isPaidPlanName, isPlanExpired } from "@/lib/plan";
 import { getPricingEnabled, usePricingEnabled } from "@/lib/pricingToggle";
-import { StudioAdBanner, StudioAdNative } from "@/components/StudioAds";
+import { StudioAdBanner, StudioAdNative, StudioAdRectangle } from "@/components/StudioAds";
 import { StudioOnly } from "@/components/StudioGate";
+import { NotificationPanel } from "@/components/Notifications";
 
 /**
  * Dashboard — only for signed-in contributors WITH an active plan.
@@ -196,6 +197,11 @@ export default function DashboardPage() {
     <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
       <div>
         <SectionHeading align="left" eyebrow={t("dash.eyebrow")} title={profile?.full_name ? t("dash.welcomeName", { name: profile.full_name }) : t("dash.welcome")} description={pricingEnabled ? t("dash.welcomeDesc", { email, plan: planLabel }) : t("pricingOff.desc")} />
+        {/* Notifications (owner, 2026-12-12): a sent-back student
+            sees the correction message right on login. Institute
+            side — shows whether the Studio is open or hidden, and
+            only when the user actually has notifications. */}
+        <NotificationPanel className="mt-6" />
         <StudioOnly><StudioAdBanner className="mt-6" /></StudioOnly>
         {pricingEnabled && (
         <StudioOnly>
@@ -274,6 +280,8 @@ export default function DashboardPage() {
             password later. */}
         <SetPasswordForm email={email} />
         <StudioOnly><StudioAdNative className="mt-8" /></StudioOnly>
+        {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
+        <StudioOnly><StudioAdRectangle className="mt-8" /></StudioOnly>
       </div>
     </section>
   );
