@@ -172,6 +172,7 @@ export const common: Dict = {
   },
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
+  "ads.close": { en: "Close", bn: "বন্ধ করুন" },
 
   // Creator Studio hidden state (owner, voice call 2026-12-12):
   // the whole Studio can be hidden from the Admin panel; direct
