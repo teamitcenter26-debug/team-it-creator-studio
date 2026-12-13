@@ -124,6 +124,7 @@ function injectScriptOnce(
 export function AdsterraNativeBanner({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
+  const [filled, setFilled] = useState(true);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -137,6 +138,35 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
     });
   }, []);
 
+  // Collapse when unfilled (owner, 2026-12-13: no blank gaps). A
+  // real native fill carries an image/iframe or visible ad text;
+  // the loader's empty shell has neither.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const creative = host.querySelector("iframe, img, video");
+      const hasCreative =
+        creative !== null && (creative as HTMLElement).offsetHeight > 0;
+      const text = (host.textContent ?? "").trim();
+      const hasAd = hasCreative || text.length > 10;
+      setFilled(hasAd);
+      return hasAd;
+    };
+    const observer = new MutationObserver(() => {
+      if (check() && timer) clearTimeout(timer);
+    });
+    observer.observe(host, { childList: true, subtree: true });
+    timer = setTimeout(check, 6000);
+    const stop = setTimeout(() => observer.disconnect(), 60000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      clearTimeout(stop);
+    };
+  }, []);
+
   // Pricing gate: ads exist only in the free model (pricing OFF).
   if (pricingEnabled !== false) return null;
 
@@ -145,6 +175,7 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
       ref={hostRef}
       aria-label="Advertisement"
       className={`mx-auto w-full max-w-full overflow-hidden ${className}`}
+      style={filled ? undefined : { display: "none" }}
     >
       <div id={NATIVE_CONTAINER_ID} />
     </div>
@@ -261,11 +292,11 @@ function AdsterraAsyncBanner({
       // boxes) has children but nothing visible, so it must still
       // collapse.
       const creative = container.querySelector("iframe, img, video");
+      // Only a real creative counts: the loader's reserved shell
+      // div has height too, and counting it kept blank boxes
+      // visible (seen live 2026-12-13).
       const hasAd =
-        (creative !== null && (creative as HTMLElement).offsetHeight > 0) ||
-        Array.from(container.children).some(
-          (el) => (el as HTMLElement).offsetHeight > 0,
-          );
+        creative !== null && (creative as HTMLElement).offsetHeight > 0;
       setFilled(hasAd);
       return hasAd;
     };
