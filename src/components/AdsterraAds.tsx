@@ -256,7 +256,16 @@ function AdsterraAsyncBanner({
     if (!container) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
-      const hasAd = container.childElementCount > 0;
+      // A real fill shows a creative element with height; an empty
+      // loader shell (seen 2026-12-13 as blank "Advertisement"
+      // boxes) has children but nothing visible, so it must still
+      // collapse.
+      const creative = container.querySelector("iframe, img, video");
+      const hasAd =
+        (creative !== null && (creative as HTMLElement).offsetHeight > 0) ||
+        Array.from(container.children).some(
+          (el) => (el as HTMLElement).offsetHeight > 0,
+          );
       setFilled(hasAd);
       return hasAd;
     };
