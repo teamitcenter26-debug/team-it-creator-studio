@@ -74,6 +74,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col bg-bg text-slate">
         {gaId ? (
           <>
+            {/* Google AdSense site connection (account created 2026-12-13,
+                pub-6012412669365437). The script alone shows no ads;
+                ad units/Auto ads are enabled separately, and only
+                outside the institute pages. */}
+            <Script
+              async
+              src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6012412669365437"
+              crossOrigin="anonymous"
+              strategy="afterInteractive"
+            />
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
             <Script id="google-analytics" strategy="afterInteractive">
               {`window.dataLayer = window.dataLayer || [];
