@@ -12,7 +12,7 @@ const nextConfig = {
     // explicitly — without this the deployed function would
     // not have the files on disk.
     outputFileTracingIncludes: {
-      "/api/design-download": ["./private/designs/downloads/*.jpg"],
+      "/api/design-download": ["./private/designs/downloads/*.jpg", "./private/designs/downloads-png/*.png"],
     },
   },
   // Canonical-domain redirect (owner, voice call 2026-12-09 ~21:35):

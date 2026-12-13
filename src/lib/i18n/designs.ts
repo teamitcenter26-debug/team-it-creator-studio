@@ -48,6 +48,15 @@ export const designs: Dict = {
     bn: "আমাদের লাইসেন্সে ফ্রি — আগে কয়েকটি ছোট বিজ্ঞাপন, তারপর পরিষ্কার ফাইলটি ডাউনলোড হবে।",
   },
   "designs.pinIt": { en: "Pin it on Pinterest", bn: "Pinterest-এ পিন করুন" },
+  "designs.formatLabel": { en: "Choose format", bn: "ফরম্যাট বেছে নিন" },
+  "designs.formatPng": { en: "PNG — transparent background", bn: "PNG — ট্রান্সপারেন্ট ব্যাকগ্রাউন্ড" },
+  "designs.formatJpg": { en: "JPG — white background", bn: "JPG — সাদা ব্যাকগ্রাউন্ড" },
+  "designs.previewTransparent": { en: "Transparent", bn: "ট্রান্সপারেন্ট" },
+  "designs.previewWhite": { en: "White", bn: "সাদা" },
+  "designs.transparentNote": {
+    en: "This design also downloads as a transparent-background PNG — pick PNG or JPG (white background) at download.",
+    bn: "এই ডিজাইনটি ট্রান্সপারেন্ট ব্যাকগ্রাউন্ডের PNG হিসেবেও ডাউনলোড করা যায় — ডাউনলোডের সময় PNG বা JPG (সাদা ব্যাকগ্রাউন্ড) বেছে নিন।",
+  },
   "designs.keywords": { en: "Keywords", bn: "কিওয়ার্ড" },
   "designs.category": { en: "Category", bn: "ক্যাটাগরি" },
   "designs.license": { en: "License", bn: "লাইসেন্স" },
@@ -153,7 +162,7 @@ export const designs: Dict = {
   "admin.tabs.freeDesignDownload": { en: "Free Design Download", bn: "ফ্রি ডিজাইন ডাউনলোড" },
   "admin.designs.title": { en: "Free Design Download", bn: "ফ্রি ডিজাইন ডাউনলোড" },
   "admin.designs.desc": {
-    en: "Add new designs, edit titles and keywords, and hide or show each design — including the 193 built-in designs shipped with the site. Editing or hiding a built-in saves an override; \"Reset to original\" removes it and restores the built-in exactly. The whole section can be hidden from the Overview tab's section switches.",
+    en: "Add new designs, edit titles and keywords, and hide or show each design — including the 224 built-in designs shipped with the site. Editing or hiding a built-in saves an override; \"Reset to original\" removes it and restores the built-in exactly. The whole section can be hidden from the Overview tab's section switches.",
     bn: "নতুন ডিজাইন যোগ করুন, টাইটেল ও কিওয়ার্ড সম্পাদনা করুন এবং প্রতিটি ডিজাইন লুকান বা দেখান — সাইটের সাথে আসা ১৯৩টি বিল্ট-ইন ডিজাইনসহ। বিল্ট-ইন ডিজাইন সম্পাদনা বা লুকালে একটি ওভাররাইড সংরক্ষিত হয়; \"আসল অবস্থায় ফেরত\" দিলে তা মুছে গিয়ে ডিজাইনটি হুবহু আগের মতো হয়ে যায়। পুরো সেকশনটি Overview ট্যাবের সেকশন সুইচ থেকে লুকানো যায়।",
   },
   "admin.designs.setupNeeded": {

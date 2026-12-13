@@ -11,6 +11,7 @@ import { BLOG_POSTS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { StudioGate } from "@/components/StudioGate";
 import DesignDownloadGate from "@/components/DesignDownloadGate";
+import DesignPreview from "@/components/DesignPreview";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
 import {
@@ -190,29 +191,16 @@ export default async function DesignDetailPage({ params }: DetailProps) {
         {/* Design-panel ads (owner, 2026-12-12): top, side and
             bottom placements on design pages. The download gate
             keeps the Native unit, so this page uses the banner
-            units only (no duplicate native container). Social
-            Bar + Popunder scripts run on design pages only. */}
+            units only (no duplicate native container). */}
         <AdsterraBanner728 className="mt-6" />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-2">
           <div>
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-              {/* Natural aspect ratio (width/height 0 + h-auto):
-                  landscape previews display as landscape, portrait
-                  as portrait — no cropping (owner, 2026-12-12).
-                  max-h caps very tall previews; object-contain
-                  letterboxes instead of cropping when capped. */}
-              <Image
-                src={design.preview}
-                alt={`Preview of ${design.title}`}
-                width={0}
-                height={0}
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="h-auto max-h-[80vh] w-full object-contain"
-                priority
-                unoptimized={design.preview.startsWith("http")}
-              />
-            </div>
+            {/* Natural aspect ratio, never cropped (owner,
+                2026-12-12). Transparent designs preview on a
+                checkerboard with a White mode (owner,
+                2026-12-13). */}
+            <DesignPreview src={design.preview} alt={`Preview of ${design.title}`} transparent={!!design.transparentPng} />
             <p className="mt-2 text-xs text-slate-500">
               <T k="designs.previewNote" />
             </p>
@@ -224,7 +212,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             <p className="mt-4 text-base leading-relaxed text-slate-600">{design.description}</p>
 
             <div className="mt-6">
-              <DesignDownloadGate slug={design.slug} title={design.title} />
+              <DesignDownloadGate slug={design.slug} title={design.title} transparentPng={!!design.transparentPng} />
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 <T k="designs.honestLine" />
               </p>

@@ -8,7 +8,7 @@ import type { Design } from "@/lib/designs";
 export default function DesignCard({ design }: { design: Design }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <Link href={`/free-design-downloads/${design.slug}`} className="block bg-slate-100">
+      <Link href={`/free-design-downloads/${design.slug}`} className={`block ${design.transparentPng ? "bg-white" : "bg-slate-100"}`}>
         {/* Uniform 2:3 frame (matches portrait previews) with
             object-contain so landscape designs show fully,
             letterboxed — never cropped (owner, 2026-12-12). */}

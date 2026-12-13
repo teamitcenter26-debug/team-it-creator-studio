@@ -27,12 +27,13 @@ const UNFILLED_MS = 12000;
 
 type Phase = "idle" | "ads" | "license" | "preparing" | "paid";
 
-export default function DesignDownloadGate({ slug, title }: { slug: string; title: string }) {
+export default function DesignDownloadGate({ slug, title, transparentPng = false }: { slug: string; title: string; transparentPng?: boolean }) {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
   const [phase, setPhase] = useState<Phase>("idle");
   const [step, setStep] = useState(0);
   const [agreed, setAgreed] = useState(false);
+  const [format, setFormat] = useState<"png" | "jpg">(transparentPng ? "png" : "jpg");
   const [error, setError] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -116,13 +117,13 @@ export default function DesignDownloadGate({ slug, title }: { slug: string; titl
       const res = await fetch("/api/design-download", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug, licenseAccepted: true }),
+        body: JSON.stringify({ slug, licenseAccepted: true, format: transparentPng ? format : "jpg" }),
       });
       const data = (await res.json().catch(() => null)) as { url?: string } | null;
       if (!res.ok || !data?.url) throw new Error("no url");
       const a = document.createElement("a");
       a.href = data.url;
-      a.download = `${slug}.jpg`;
+      a.download = `${slug}.${transparentPng ? format : "jpg"}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -224,6 +225,29 @@ export default function DesignDownloadGate({ slug, title }: { slug: string; titl
                       {t("designs.readLicense")}
                     </Link>
                   </p>
+                  {transparentPng ? (
+                    <div className="mt-4">
+                      <p className="text-sm font-semibold text-slate-700">{t("designs.formatLabel")}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setFormat("png")}
+                          aria-pressed={format === "png"}
+                          className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${format === "png" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}
+                        >
+                          {t("designs.formatPng")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFormat("jpg")}
+                          aria-pressed={format === "jpg"}
+                          className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${format === "jpg" ? "border-navy bg-navy text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-bg"}`}
+                        >
+                          {t("designs.formatJpg")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
                     <input
                       type="checkbox"
