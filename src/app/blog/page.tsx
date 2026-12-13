@@ -220,15 +220,12 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
     <div className="bg-bg text-slate">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-widest text-cyan"><T k="blog.eyebrow" /></p>
-          <h1 className="mt-3 text-3xl font-bold leading-tight text-navy sm:text-4xl"><T k="blog.title" /></h1>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-            <T k="blog.desc" />
-          </p>
-        </div>
-
+      <div className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        {/* Hero block removed (owner, 2026-12-13): the post panel
+            starts right at the top. The H1 stays for search engines
+            and screen readers only. */}
+        <h1 className="sr-only"><T k="blog.title" /></h1>
+        
         {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraBanner728 className="mt-8" />
 
