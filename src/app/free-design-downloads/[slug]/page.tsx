@@ -320,7 +320,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             <h2 className="text-2xl font-bold text-navy">
               <T k="designs.related" />
             </h2>
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-5 grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((d) => (
                 <article key={d.slug} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                   <Link
