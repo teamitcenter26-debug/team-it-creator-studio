@@ -91,6 +91,34 @@ const SKYSCRAPER_HEIGHT = 600;
   "https://abscloud.org/1/2449a38d2a235a01e65deedacfd5d7d3";
 
 /**
+ * Does this ad container hold a REAL creative? Adsterra's loader
+ * inserts reserved shells (empty iframes/divs with height) even
+ * when nothing fills, so mere element presence or height is not
+ * proof of an ad (blank boxes seen live 2026-12-13). A real fill
+ * shows a loaded image, a video with data, or an iframe pointing
+ * at an actual ad document.
+ */
+function hasRealCreative(root: HTMLElement): boolean {
+  const imgs = root.querySelectorAll("img");
+  for (const img of Array.from(imgs)) {
+    if (img.complete && img.naturalWidth > 0 && img.offsetHeight > 0) return true;
+  }
+  const videos = root.querySelectorAll("video");
+  for (const video of Array.from(videos)) {
+    if (video.readyState > 0 && video.offsetHeight > 0) return true;
+  }
+  const iframes = root.querySelectorAll("iframe");
+  for (const frame of Array.from(iframes)) {
+    if (frame.offsetHeight <= 0) continue;
+    const src = frame.getAttribute("src") ?? "";
+    const srcdoc = frame.getAttribute("srcdoc") ?? "";
+    if (srcdoc.trim().length > 50) return true;
+    if (src && src !== "about:blank" && !src.startsWith("javascript:")) return true;
+  }
+  return false;
+}
+
+/**
  * Inject a script into `host` exactly once. The dataset flag lives on
  * the DOM node itself, so React strict-mode double-mounting (same node
  * reused) and re-renders never add a second copy.
@@ -124,7 +152,7 @@ function injectScriptOnce(
 export function AdsterraNativeBanner({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
-  const [filled, setFilled] = useState(true);
+  const [filled, setFilled] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -138,31 +166,28 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
     });
   }, []);
 
-  // Collapse when unfilled (owner, 2026-12-13: no blank gaps). A
-  // real native fill carries an image/iframe or visible ad text;
-  // the loader's empty shell has neither.
+  // Stay collapsed until a real creative arrives (owner,
+  // 2026-12-13: no blank gaps). A real native fill carries an
+  // image/iframe or visible ad text; the loader's empty shell
+  // has neither.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
-      const creative = host.querySelector("iframe, img, video");
-      const hasCreative =
-        creative !== null && (creative as HTMLElement).offsetHeight > 0;
       const text = (host.textContent ?? "").trim();
-      const hasAd = hasCreative || text.length > 10;
+      const hasAd = hasRealCreative(host) || text.length > 10;
       setFilled(hasAd);
       return hasAd;
     };
     const observer = new MutationObserver(() => {
-      if (check() && timer) clearTimeout(timer);
+      check();
     });
-    observer.observe(host, { childList: true, subtree: true });
-    timer = setTimeout(check, 6000);
-    const stop = setTimeout(() => observer.disconnect(), 60000);
+    observer.observe(host, { childList: true, subtree: true, attributes: true });
+    const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       clearTimeout(stop);
     };
   }, []);
@@ -175,7 +200,7 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
       ref={hostRef}
       aria-label="Advertisement"
       className={`mx-auto w-full max-w-full overflow-hidden ${className}`}
-      style={filled ? undefined : { display: "none" }}
+      style={filled ? undefined : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0 }}
     >
       <div id={NATIVE_CONTAINER_ID} />
     </div>
@@ -236,7 +261,7 @@ function AdsterraAsyncBanner({
   const wrapRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const [filled, setFilled] = useState(true);
+  const [filled, setFilled] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const containerId = `${containerBase}-${uid}`;
 
@@ -279,36 +304,26 @@ function AdsterraAsyncBanner({
     document.getElementsByTagName("head")[0].appendChild(script);
   }, [containerId, adKey, scriptSrc]);
 
-  // Collapse the block if the placement gets no fill, so a blank
-  // slot never leaves an empty gap (or an orphan "Advertisement"
-  // label) in the page. Reappears if an ad arrives late.
+  // Stay collapsed until a real creative arrives, so a blank slot
+  // never leaves an empty gap (or an orphan "Advertisement"
+  // label) in the page. Expands when an ad actually fills.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
-      // A real fill shows a creative element with height; an empty
-      // loader shell (seen 2026-12-13 as blank "Advertisement"
-      // boxes) has children but nothing visible, so it must still
-      // collapse.
-      const creative = container.querySelector("iframe, img, video");
-      // Only a real creative counts: the loader's reserved shell
-      // div has height too, and counting it kept blank boxes
-      // visible (seen live 2026-12-13).
-      const hasAd =
-        creative !== null && (creative as HTMLElement).offsetHeight > 0;
+      const hasAd = hasRealCreative(container);
       setFilled(hasAd);
       return hasAd;
     };
     const observer = new MutationObserver(() => {
-      if (check() && timer) clearTimeout(timer);
+      check();
     });
-    observer.observe(container, { childList: true, subtree: true });
-    timer = setTimeout(check, 6000);
-    const stop = setTimeout(() => observer.disconnect(), 60000);
+    observer.observe(container, { childList: true, subtree: true, attributes: true });
+    const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       clearTimeout(stop);
     };
   }, []);
@@ -322,7 +337,7 @@ function AdsterraAsyncBanner({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={filled ? { maxWidth: width } : { display: "none", maxWidth: width }}
+      style={filled ? { maxWidth: width } : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0, maxWidth: width }}
     >
       {showLabel ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
@@ -425,7 +440,7 @@ export function AdsterraBanner160x600({
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
-  const [filled, setFilled] = useState(true);
+  const [filled, setFilled] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -458,21 +473,20 @@ export function AdsterraBanner160x600({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
-      const hasAd = host.querySelector("iframe, img") !== null;
+      const hasAd = hasRealCreative(host);
       setFilled(hasAd);
       return hasAd;
     };
     const observer = new MutationObserver(() => {
-      if (check() && timer) clearTimeout(timer);
+      check();
     });
-    observer.observe(host, { childList: true, subtree: true });
-    timer = setTimeout(check, 6000);
-    const stop = setTimeout(() => observer.disconnect(), 60000);
+    observer.observe(host, { childList: true, subtree: true, attributes: true });
+    const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       clearTimeout(stop);
     };
   }, []);
@@ -484,7 +498,7 @@ export function AdsterraBanner160x600({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={filled ? { maxWidth: SKYSCRAPER_WIDTH } : { display: "none", maxWidth: SKYSCRAPER_WIDTH }}
+      style={filled ? { maxWidth: SKYSCRAPER_WIDTH } : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0, maxWidth: SKYSCRAPER_WIDTH }}
     >
       {showLabel ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
