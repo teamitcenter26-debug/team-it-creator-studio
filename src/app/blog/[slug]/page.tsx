@@ -87,6 +87,21 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
+/** Render **bold** spans inside plain text (Admin-written posts use
+    markdown-lite bold; built-in bodies store leads separately). */
+function renderInline(text: string) {
+  const parts = text.split(/\*\*([^*]+)\*\*/g);
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="font-bold text-navy">
+        {part}
+      </strong>
+      ) : (
+      part
+      ),
+    );
+}
+
 function renderBlock(
   block: ArticleBlock,
   key: number,
@@ -96,7 +111,7 @@ function renderBlock(
     case "p":
       return (
         <p key={key} className="mt-6 text-base leading-relaxed text-slate-700">
-          {block.text}
+          {renderInline(block.text)}
         </p>
       );
     case "h2":
@@ -189,7 +204,7 @@ function renderBlock(
           {block.items.map((item) => (
             <div key={item.q}>
               <p className="mt-6 font-bold text-navy">{item.q}</p>
-              <p className="mt-3 text-base leading-relaxed text-slate-700">{item.a}</p>
+              <p className="mt-3 text-base leading-relaxed text-slate-700">{renderInline(item.a)}</p>
             </div>
           ))}
         </div>
