@@ -142,6 +142,10 @@ export const legal: Dict = {
   "blog.pageOf": { en: "Page {page} of {total}", bn: "পেজ {page} / {total}" },
   "blog.freeDownloadsTitle": { en: "Free Design Downloads", bn: "ফ্রি ডিজাইন ডাউনলোড" },
   "blog.newestDesignsTitle": { en: "Newest Free Designs", bn: "সবচেয়ে নতুন ফ্রি ডিজাইন" },
+  "blog.newestDesignsDesc": {
+    en: "Fresh posters and PNG elements added every week — free to download with a commercial license.",
+    bn: "প্রতি সপ্তাহে নতুন পোস্টার আর PNG এলিমেন্ট যোগ হচ্ছে — কমার্শিয়াল লাইসেন্সসহ ফ্রি ডাউনলোড।",
+  },
   "blog.freeDownloadsDesc": { en: "Free posters, backgrounds and PNG elements — free for personal and commercial use with our license.", bn: "ফ্রি পোস্টার, ব্যাকগ্রাউন্ড ও PNG এলিমেন্ট — আমাদের লাইসেন্সে ব্যক্তিগত ও বাণিজ্যিক ব্যবহারের জন্য ফ্রি।" },
   "blog.viewAllDesigns": { en: "View all free designs", bn: "সব ফ্রি ডিজাইন দেখুন" },
   "blog.designFreeDownload": { en: "Free download with commercial license — tap to get this design", bn: "কমার্শিয়াল লাইসেন্সসহ ফ্রি ডাউনলোড — ডিজাইনটি নিতে ট্যাপ করুন" },
