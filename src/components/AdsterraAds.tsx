@@ -99,23 +99,32 @@ const SKYSCRAPER_HEIGHT = 600;
  * moment a real ad fills, the ad replaces it. Not labeled as an
  * advertisement: it is our own content, presented as a promo card.
  */
-function HousePromo({ tall = false }: { tall?: boolean }) {
+function HousePromo({
+  tall = false,
+  variant = "library",
+}: {
+  tall?: boolean;
+  variant?: "library" | "newest";
+}) {
   const { t } = useLanguage();
+  const newest = variant === "newest";
   return (
     <Link
       href="/free-design-downloads"
-      className={`block w-full overflow-hidden rounded-xl bg-gradient-to-br from-[#0a1f44] via-[#0b3d91] to-[#00a8e8] text-white shadow-sm transition hover:brightness-110 ${
-        tall ? "px-4 py-6 text-center" : "px-5 py-4"
-      }`}
+      className={`block w-full overflow-hidden rounded-xl text-white shadow-sm transition hover:brightness-110 ${
+        newest
+          ? "bg-gradient-to-br from-[#1e1b4b] via-[#4338ca] to-[#0891b2]"
+          : "bg-gradient-to-br from-[#0a1f44] via-[#0b3d91] to-[#00a8e8]"
+      } ${tall ? "px-4 py-6 text-center" : "px-5 py-4"}`}
     >
       <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-200">
         Team IT Center
       </span>
       <span className="mt-1 block text-lg font-extrabold leading-snug">
-        {t("blog.freeDownloadsTitle")}
+        {newest ? t("blog.newestDesignsTitle") : t("blog.freeDownloadsTitle")}
       </span>
       <span className="mt-1 block text-sm leading-relaxed text-blue-100">
-        {t("blog.freeDownloadsDesc")}
+        {newest ? t("blog.newestDesignsDesc") : t("blog.freeDownloadsDesc")}
       </span>
       <span className="mt-3 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-bold text-[#0b3d91]">
         {t("blog.viewAllDesigns")} →
@@ -408,7 +417,7 @@ function AdsterraAsyncBanner({
           {t("ads.label")}
         </p>
       ) : null}
-      {!filled && fallback ? <HousePromo /> : null}
+      {!filled && fallback ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
       <div
         ref={wrapRef}
         className="relative w-full overflow-hidden"
