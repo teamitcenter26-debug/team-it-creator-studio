@@ -4,6 +4,7 @@ import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, BLOG_POSTS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import BlogSidebar from "@/components/BlogSidebar";
 
 /** Newest first by date; all 28 dates are 2026-12-02 (our rewrite date), so the array order decides ties. */
 const SORTED_POSTS = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
@@ -219,35 +220,49 @@ export default function BlogPage({ searchParams }: BlogPageProps) {
         {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraBanner728 className="mt-8" />
 
-        <div id="blog-list" className="mt-10 flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: BLOG_POSTS.length }} /></h2>
-          <p className="text-xs text-slate-500"><T k="blog.updated" /></p>
-        </div>
+        {/* Two-column layout (owner, 2026-12-13 — from his blog
+            template): post list + sticky sidebar with the Free
+            Design Downloads box and a side ad. */}
+        <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div>
+            <div id="blog-list" className="flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: BLOG_POSTS.length }} /></h2>
+              <p className="text-xs text-slate-500"><T k="blog.updated" /></p>
+            </div>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
-          {pagePosts.slice(0, 6).map((post) => (
-            <PostCard key={post.slug} post={post} />
-          ))}
-        </div>
+            <div className="mt-6 grid gap-6 md:grid-cols-2">
+              {pagePosts.slice(0, 3).map((post) => (
+                <PostCard key={post.slug} post={post} />
+              ))}
+            </div>
 
-        {/* Mid-list Adsterra 300x250 (owner, 2026-12-12: more ads
-            in the Creator Blog; the 728x90 gets no fill in
-            Bangladesh, so the mid-list slot is the rectangle) —
-            Creator Blog only, labelled, collapses if unfilled. */}
-        {pagePosts.length > 6 ? <AdsterraBanner300 className="mt-10" /> : null}
+            {/* Inline Adsterra 300x250 after the 3rd post (owner,
+                2026-12-13 template layout; moved up from after the
+                6th post) — Creator Blog only, labelled, collapses
+                if unfilled. */}
+            {pagePosts.length > 3 ? <AdsterraBanner300 className="mt-10" /> : null}
 
-        {pagePosts.length > 6 ? (
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
-            {pagePosts.slice(6).map((post) => (
-              <PostCard key={post.slug} post={post} />
-            ))}
+            {pagePosts.length > 3 ? (
+              <div className="mt-10 grid gap-6 md:grid-cols-2">
+                {pagePosts.slice(3).map((post) => (
+                  <PostCard key={post.slug} post={post} />
+                ))}
+              </div>
+            ) : null}
+
+            <Pagination current={page} />
           </div>
-        ) : null}
 
-        <Pagination current={page} />
+          <BlogSidebar />
+        </div>
 
         {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraNativeBanner className="mt-10" />
+
+        {/* Bottom Adsterra 728x90 (owner, 2026-12-13 template
+            layout) — Creator Blog only, labelled, collapses if
+            unfilled. */}
+        <AdsterraBanner728 className="mt-10" />
       </div>
     </div>
   );
