@@ -237,7 +237,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             </p>
           ) : (
             <>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {pageDesigns.slice(0, 8).map((d) => (
                   <DesignCard key={d.slug} design={d} />
                 ))}
@@ -245,7 +245,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
               {pageDesigns.length > 8 ? (
                 <>
                   <AdsterraNativeBanner className="mt-8" />
-                  <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="mt-8 grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {pageDesigns.slice(8).map((d) => (
                       <DesignCard key={d.slug} design={d} />
                     ))}
