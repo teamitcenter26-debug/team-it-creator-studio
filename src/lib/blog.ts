@@ -47,7 +47,12 @@ export type ArticleBlock =
   | { type: "lines"; lines: string[] }
   | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "faq"; items: { q: string; a: string }[] }
-  | { type: "lead"; lead: string; text: string };
+| { type: "lead"; lead: string; text: string }
+  // Clickable design inside the article (owner, 2026-12-13):
+  // shows the design's watermarked preview; clicking opens
+  // its Free Design Download page.
+  | { type: "design"; slug: string }
+  | { type: "image"; src: string; alt: string; href?: string };
 
 /** Full body of "Shutterstock CSV Format Explained (With Template)" —
     REGENERATED 2026-12-02 in fresh wording (owner instruction, copyright); originally transcribed exactly from the owner's screenshot
