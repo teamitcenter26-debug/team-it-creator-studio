@@ -68,8 +68,8 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
       {
         q: { en: "Are these Christmas posters really free?", bn: "এই ক্রিসমাস পোস্টারগুলো কি সত্যিই ফ্রি?" },
         a: {
-          en: "Yes. Every Christmas poster here is free to download. You view a few short ads, accept our license, and the clean, full-quality JPG file downloads — no payment and no account needed.",
-          bn: "হ্যাঁ। এখানকার প্রতিটি ক্রিসমাস পোস্টার ফ্রি ডাউনলোড করা যায়। কয়েকটি ছোট বিজ্ঞাপন দেখুন, লাইসেন্স মেনে নিন — পরিষ্কার, পূর্ণ মানের JPG ফাইল ডাউনলোড হয়ে যাবে। কোনো পেমেন্ট বা অ্যাকাউন্ট লাগবে না।",
+          en: "Yes. Every Christmas design here is free to download. You view a few short ads, accept our license, and the clean, full-quality file downloads — no payment and no account needed. Decoration designs also offer a transparent-background PNG.",
+          bn: "হ্যাঁ। এখানকার প্রতিটি ক্রিসমাস ডিজাইন ফ্রি ডাউনলোড করা যায়। কয়েকটি ছোট বিজ্ঞাপন দেখুন, লাইসেন্স মেনে নিন — পরিষ্কার, পূর্ণ মানের ফাইল ডাউনলোড হয়ে যাবে। কোনো পেমেন্ট বা অ্যাকাউন্ট লাগবে না। সাজসজ্জার ডিজাইনগুলোতে ট্রান্সপারেন্ট ব্যাকগ্রাউন্ডের PNG-ও পাবেন।",
         },
       },
       {
@@ -82,8 +82,8 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
       {
         q: { en: "What file do I get, and can I print it?", bn: "আমি কী ফাইল পাব, ছাপাতে পারব কি?" },
         a: {
-          en: "You get a clean, full-quality JPG without the watermark you see in the preview. It prints well as a poster or greeting card, and works for Facebook, Instagram and Pinterest posts too.",
-          bn: "প্রিভিউতে দেখা ওয়াটারমার্ক ছাড়া পরিষ্কার, পূর্ণ মানের JPG পাবেন। পোস্টার বা শুভেচ্ছা কার্ড হিসেবে ভালো ছাপা হবে, Facebook, Instagram ও Pinterest পোস্টেও চলবে।",
+          en: "You get a clean, full-quality file without the watermark you see in the preview. Posters download as JPG; decoration designs let you choose a transparent-background PNG or a white-background JPG. Both print well and work for Facebook, Instagram and Pinterest posts.",
+          bn: "প্রিভিউতে দেখা ওয়াটারমার্ক ছাড়া পরিষ্কার, পূর্ণ মানের ফাইল পাবেন। পোস্টার JPG হিসেবে ডাউনলোড হয়; সাজসজ্জার ডিজাইনে ট্রান্সপারেন্ট ব্যাকগ্রাউন্ডের PNG বা সাদা ব্যাকগ্রাউন্ডের JPG বেছে নিতে পারবেন। দুটোই ভালো ছাপা হবে এবং Facebook, Instagram ও Pinterest পোস্টে চলবে।",
         },
       },
     ],
@@ -387,10 +387,15 @@ export function designFaq(design: Design): FaqItem[] {
         en: `Is the ${design.title} free to download?`,
         bn: `${design.title} — এই ডিজাইনটি কি ফ্রি ডাউনলোড করা যায়?`,
       },
-      a: {
-        en: `Yes. The ${design.title} is free to download from this page. View the short ads, accept the Team IT Center license, and the clean, full-quality JPG file downloads — no payment and no account needed.`,
-        bn: "হ্যাঁ। এই ডিজাইনটি এই পেজ থেকে ফ্রি ডাউনলোড করা যায়। ছোট বিজ্ঞাপনগুলো দেখুন, টিম আইটি সেন্টারের লাইসেন্স মেনে নিন — পরিষ্কার, পূর্ণ মানের JPG ফাইল ডাউনলোড হবে। কোনো পেমেন্ট বা অ্যাকাউন্ট লাগবে না।",
-      },
+      a: design.transparentPng
+        ? {
+            en: `Yes. The ${design.title} is free to download from this page. View the short ads, accept the Team IT Center license, choose PNG (transparent background) or JPG (white background), and the clean, full-quality file downloads — no payment and no account needed.`,
+            bn: "হ্যাঁ। এই ডিজাইনটি এই পেজ থেকে ফ্রি ডাউনলোড করা যায়। ছোট বিজ্ঞাপনগুলো দেখুন, টিম আইটি সেন্টারের লাইসেন্স মেনে নিন, PNG (ট্রান্সপারেন্ট ব্যাকগ্রাউন্ড) বা JPG (সাদা ব্যাকগ্রাউন্ড) বেছে নিন — পরিষ্কার, পূর্ণ মানের ফাইল ডাউনলোড হবে। কোনো পেমেন্ট বা অ্যাকাউন্ট লাগবে না।",
+          }
+        : {
+            en: `Yes. The ${design.title} is free to download from this page. View the short ads, accept the Team IT Center license, and the clean, full-quality JPG file downloads — no payment and no account needed.`,
+            bn: "হ্যাঁ। এই ডিজাইনটি এই পেজ থেকে ফ্রি ডাউনলোড করা যায়। ছোট বিজ্ঞাপনগুলো দেখুন, টিম আইটি সেন্টারের লাইসেন্স মেনে নিন — পরিষ্কার, পূর্ণ মানের JPG ফাইল ডাউনলোড হবে। কোনো পেমেন্ট বা অ্যাকাউন্ট লাগবে না।",
+          },
     },
     {
       q: {
@@ -407,10 +412,15 @@ export function designFaq(design: Design): FaqItem[] {
         en: "What file do I get — is it watermarked?",
         bn: "আমি কী ফাইল পাব — এতে কি ওয়াটারমার্ক থাকবে?",
       },
-      a: {
-        en: "You get a clean, full-quality JPG with no watermark. The preview on this page is watermarked to protect the design; the downloaded file is ready to print or post as-is.",
-        bn: "ওয়াটারমার্ক ছাড়া পরিষ্কার, পূর্ণ মানের JPG পাবেন। এই পেজের প্রিভিউতে ডিজাইন সুরক্ষার জন্য ওয়াটারমার্ক আছে; ডাউনলোড করা ফাইলটি যেমন আছে তেমনই ছাপানো বা পোস্ট করার উপযোগী।",
-      },
+      a: design.transparentPng
+        ? {
+            en: "You choose at download: a transparent-background PNG for cards, posters and social media designs, or a white-background JPG. Both are clean and full-quality with no watermark; only the preview on this page is watermarked.",
+            bn: "ডাউনলোডের সময় বেছে নিন: কার্ড, পোস্টার ও সোশ্যাল মিডিয়া ডিজাইনের জন্য ট্রান্সপারেন্ট ব্যাকগ্রাউন্ডের PNG, অথবা সাদা ব্যাকগ্রাউন্ডের JPG। দুটোই ওয়াটারমার্ক ছাড়া পরিষ্কার ও পূর্ণ মানের; শুধু এই পেজের প্রিভিউতে ওয়াটারমার্ক আছে।",
+          }
+        : {
+            en: "You get a clean, full-quality JPG with no watermark. The preview on this page is watermarked to protect the design; the downloaded file is ready to print or post as-is.",
+            bn: "ওয়াটারমার্ক ছাড়া পরিষ্কার, পূর্ণ মানের JPG পাবেন। এই পেজের প্রিভিউতে ডিজাইন সুরক্ষার জন্য ওয়াটারমার্ক আছে; ডাউনলোড করা ফাইলটি যেমন আছে তেমনই ছাপানো বা পোস্ট করার উপযোগী।",
+          },
     },
   ];
 }
