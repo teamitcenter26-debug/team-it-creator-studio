@@ -363,9 +363,17 @@ export function AdsterraBanner300({
 /**
  * Banner 160x600 (unit Banner 160x600_1, ID 32819354) — the tall
  * sidebar placement for Free Design Download detail pages
- * (Adsterra offers no 300x600; support Sam, 2026-12-12). Same
- * async queue + unique container + collapse-if-unfilled as the
- * other banners. One placement per page.
+ * (Adsterra offers no 300x600; support Sam, 2026-12-12).
+ *
+ * Unlike the 728/300 units, this unit's dashboard GET CODE offers
+ * ONLY the iframe code (checked 2026-12-13): a global `atOptions`
+ * ({key, format:'iframe', height, width, params}) followed by the
+ * /22/<key> script, which renders the iframe at the script's
+ * position. Queueing it through atAsyncOptions (the earlier
+ * implementation) never produced an impression, so this component
+ * follows the dashboard snippet: set atOptions, inject the script
+ * into the placement host. One placement per page (atOptions is a
+ * single global). Collapses if no iframe arrives.
  */
 export function AdsterraBanner160x600({
   className = "",
@@ -374,15 +382,81 @@ export function AdsterraBanner160x600({
   className?: string;
   showLabel?: boolean;
 }) {
+  const { t } = useLanguage();
+  const pricingEnabled = usePricingEnabled();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [filled, setFilled] = useState(true);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    if (host.dataset.adsterraLoaded === SKYSCRAPER_SCRIPT_SRC) return;
+    host.dataset.adsterraLoaded = SKYSCRAPER_SCRIPT_SRC;
+    const w = window as unknown as {
+      atOptions?: {
+        key: string;
+        format: string;
+        height: number;
+        width: number;
+        params: Record<string, never>;
+      };
+    };
+    w.atOptions = {
+      key: SKYSCRAPER_KEY,
+      format: "iframe",
+      height: SKYSCRAPER_HEIGHT,
+      width: SKYSCRAPER_WIDTH,
+      params: {},
+    };
+    const script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src = SKYSCRAPER_SCRIPT_SRC;
+    script.setAttribute("data-cfasync", "false");
+    host.appendChild(script);
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      const hasAd = host.querySelector("iframe, img") !== null;
+      setFilled(hasAd);
+      return hasAd;
+    };
+    const observer = new MutationObserver(() => {
+      if (check() && timer) clearTimeout(timer);
+    });
+    observer.observe(host, { childList: true, subtree: true });
+    timer = setTimeout(check, 6000);
+    const stop = setTimeout(() => observer.disconnect(), 60000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      clearTimeout(stop);
+    };
+  }, []);
+
+  // Pricing gate: ads exist only in the free model (pricing OFF).
+  if (pricingEnabled !== false) return null;
+
   return (
-    <AdsterraAsyncBanner
-      adKey={SKYSCRAPER_KEY}
-      scriptSrc={SKYSCRAPER_SCRIPT_SRC}
-      containerBase={SKYSCRAPER_CONTAINER_BASE}
-      width={SKYSCRAPER_WIDTH}
-      height={SKYSCRAPER_HEIGHT}
-      className={className}
-      showLabel={showLabel}
-    />
+    <div
+      aria-label="Advertisement"
+      className={`mx-auto w-full ${className}`}
+      style={filled ? { maxWidth: SKYSCRAPER_WIDTH } : { display: "none", maxWidth: SKYSCRAPER_WIDTH }}
+    >
+      {showLabel ? (
+        <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          {t("ads.label")}
+        </p>
+      ) : null}
+      <div
+        id={SKYSCRAPER_CONTAINER_BASE}
+        ref={hostRef}
+        className="mx-auto overflow-hidden"
+        style={{ width: SKYSCRAPER_WIDTH, height: SKYSCRAPER_HEIGHT }}
+      />
+    </div>
   );
 }
