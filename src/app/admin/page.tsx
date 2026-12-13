@@ -2017,6 +2017,7 @@ export default function AdminDashboardPage() {
   const [menuOrder, setMenuOrder] = useState<Record<string, AdminSectionId[]>>({});
   const [menuOrderSaved, setMenuOrderSaved] = useState(false);
   const [dragTab, setDragTab] = useState<{ groupId: string; id: AdminSectionId } | null>(null);
+  const [dropTarget, setDropTarget] = useState<AdminSectionId | null>(null);
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem("itcs_admin_menu_order");
@@ -2042,11 +2043,25 @@ export default function AdminDashboardPage() {
         });
     }
   }, []);
+  // Displayed tabs of a group: the saved order defines membership
+  // AND order (owner, 2026-12-13 fix: an option can be dragged
+  // into the other group too — e.g. Overview up into the first
+  // group). Any tab not present in any saved order stays in its
+  // default group, so old saved orders keep working.
+  const displayedGroupIds = (group: { id: string; tabs: { id: AdminSectionId; labelKey: string }[] }): AdminSectionId[] => {
+    const valid = new Set(ADMIN_TABS.map((x) => x.id));
+    const saved = (menuOrder[group.id] ?? []).filter((id) => valid.has(id));
+    const claimedElsewhere = new Set(
+      ADMIN_TAB_GROUPS.filter((g) => g.id !== group.id).flatMap((g) => menuOrder[g.id] ?? []),
+    );
+    const rest = group.tabs.map((x) => x.id).filter((id) => !saved.includes(id) && !claimedElsewhere.has(id));
+    return [...saved, ...rest];
+  };
   const orderedTabs = (group: { id: string; tabs: { id: AdminSectionId; labelKey: string }[] }) => {
-    const order = menuOrder[group.id];
-    if (!order || order.length === 0) return group.tabs;
-    const rank = new Map(order.map((id, i) => [id, i]));
-    return [...group.tabs].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+    const byId = new Map(ADMIN_TABS.map((x) => [x.id, x]));
+    return displayedGroupIds(group)
+      .map((id) => byId.get(id))
+      .filter((x): x is { id: AdminSectionId; labelKey: string } => Boolean(x));
   };
   const saveMenuOrder = (next: Record<string, AdminSectionId[]>) => {
     setMenuOrder(next);
@@ -2073,12 +2088,45 @@ export default function AdminDashboardPage() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     saveMenuOrder({ ...menuOrder, [groupId]: ids });
   };
-  const dropMenuTab = (groupId: string, tabs: { id: AdminSectionId }[], targetId: AdminSectionId) => {
-    if (!dragTab || dragTab.groupId !== groupId || dragTab.id === targetId) return;
-    const ids = tabs.map((x) => x.id).filter((x) => x !== dragTab.id);
-    ids.splice(ids.indexOf(targetId), 0, dragTab.id);
+  // Drop (owner, 2026-12-13 fix): works within a group AND across
+  // groups, and is direction-aware — dragging down onto the next
+  // option lands after it, dragging up lands before it (the old
+  // insert-before-only drop made a one-step downward drag look
+  // like nothing moved, and cross-group drops were ignored).
+  const dropMenuTab = (targetGroupId: string, targetId: AdminSectionId) => {
+    if (!dragTab || dragTab.id === targetId) {
+      setDragTab(null);
+      setDropTarget(null);
+      return;
+    }
+    const flat = ADMIN_TAB_GROUPS.flatMap((g) => displayedGroupIds(g));
+    const from = flat.indexOf(dragTab.id);
+    const to = flat.indexOf(targetId);
+    const next: Record<string, AdminSectionId[]> = { ...menuOrder };
+    for (const g of ADMIN_TAB_GROUPS) next[g.id] = displayedGroupIds(g).filter((id) => id !== dragTab.id);
+    const targetIds = next[targetGroupId] ?? [];
+    const at = targetIds.indexOf(targetId);
+    targetIds.splice(from >= 0 && from < to ? at + 1 : at, 0, dragTab.id);
+    next[targetGroupId] = targetIds;
     setDragTab(null);
-    saveMenuOrder({ ...menuOrder, [groupId]: ids });
+    setDropTarget(null);
+    saveMenuOrder(next);
+  };
+  // Drop on a group heading: move the option to the top of that group.
+  const dropOnGroupStart = (targetGroupId: string) => {
+    if (!dragTab) return;
+    const next: Record<string, AdminSectionId[]> = { ...menuOrder };
+    for (const g of ADMIN_TAB_GROUPS) next[g.id] = displayedGroupIds(g).filter((id) => id !== dragTab.id);
+    next[targetGroupId] = [dragTab.id, ...(next[targetGroupId] ?? [])];
+    setDragTab(null);
+    setDropTarget(null);
+    saveMenuOrder(next);
+  };
+  const startDragTab = (e: React.DragEvent, groupId: string, id: AdminSectionId) => {
+    // setData is required for the drag to start in some browsers.
+    e.dataTransfer.setData("text/plain", id);
+    e.dataTransfer.effectAllowed = "move";
+    setDragTab({ groupId, id });
   };
   // Profile box (owner, 2026-12-08): the circle at the bottom of the
   // sidebar opens a small box with the Sign Out button.
@@ -2127,18 +2175,30 @@ export default function AdminDashboardPage() {
         // the menu rearranges itself and saves. A plain click
         // still just opens the option.
         draggable
-        onDragStart={() => setDragTab({ groupId, id: tab.id })}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={() => {
-          const group = ADMIN_TAB_GROUPS.find((g) => g.id === groupId);
-          if (group) dropMenuTab(groupId, orderedTabs(group), tab.id);
+        onDragStart={(e) => startDragTab(e, groupId, tab.id)}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          if (dropTarget !== tab.id) setDropTarget(tab.id);
         }}
-        onDragEnd={() => setDragTab(null)}
+        onDragLeave={() => {
+          if (dropTarget === tab.id) setDropTarget(null);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          dropMenuTab(groupId, tab.id);
+        }}
+        onDragEnd={() => {
+          setDragTab(null);
+          setDropTarget(null);
+        }}
         onClick={() => selectSidebarTab(tab.id)}
-        className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors lg:flex-col lg:gap-1.5 lg:px-1 lg:py-3 lg:text-center ${
+        className={`flex w-full cursor-grab items-center gap-3 px-4 py-3 text-left transition-colors active:cursor-grabbing lg:flex-col lg:gap-1.5 lg:px-1 lg:py-3 lg:text-center ${
           active
             ? "bg-[#00ADF1] font-bold text-white"
             : "font-bold text-slate-300 hover:bg-[#00ADF1] hover:text-white"
+        } ${dropTarget === tab.id && dragTab && dragTab.id !== tab.id ? "shadow-[inset_0_0_0_2px_#ffffff]" : ""} ${
+          dragTab?.id === tab.id ? "opacity-50" : ""
         }`}
       >
         <span aria-hidden="true" className="shrink-0">
@@ -6662,7 +6722,19 @@ export default function AdminDashboardPage() {
         <nav className="mt-4 flex-1 overflow-y-auto pb-2" role="tablist" aria-label={t("admin.tabs.ariaSections")}>
           {ADMIN_TAB_GROUPS.map((group) => (
             <div key={group.id} className="mt-2 first:mt-0">
-              <p className="px-4 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center">{t(group.labelKey)}</p>
+              <p
+                className="px-4 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  dropOnGroupStart(group.id);
+                }}
+              >
+                {t(group.labelKey)}
+              </p>
               {orderedTabs(group).map((tab) => renderSidebarItem(tab, group.id))}
             </div>
           ))}
@@ -9209,16 +9281,42 @@ export default function AdminDashboardPage() {
               <p className="mt-2 text-sm text-slate-600">{t("admin.menuOrder.desc")}</p>
               {ADMIN_TAB_GROUPS.map((group) => (
                 <div key={group.id} className="mt-5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.labelKey)}</p>
+                  <p
+                    className="text-xs font-bold uppercase tracking-wider text-slate-500"
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      dropOnGroupStart(group.id);
+                    }}
+                  >
+                    {t(group.labelKey)}
+                  </p>
                   <ul className="mt-2 divide-y divide-slate-100">
                     {orderedTabs(group).map((tab) => (
                       <li
                         key={tab.id}
                         draggable
-                        onDragStart={() => setDragTab({ groupId: group.id, id: tab.id })}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={() => dropMenuTab(group.id, orderedTabs(group), tab.id)}
-                        className="flex items-center gap-3 py-2"
+                        onDragStart={(e) => startDragTab(e, group.id, tab.id)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dropTarget !== tab.id) setDropTarget(tab.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dropTarget === tab.id) setDropTarget(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          dropMenuTab(group.id, tab.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragTab(null);
+                          setDropTarget(null);
+                        }}
+                        className={`flex items-center gap-3 py-2 ${dropTarget === tab.id && dragTab && dragTab.id !== tab.id ? "rounded-md shadow-[inset_0_0_0_2px_#00ADF1]" : ""} ${dragTab?.id === tab.id ? "opacity-50" : ""}`}
                       >
                         <span aria-hidden="true" className="cursor-grab text-slate-400">⠿</span>
                         <span className="min-w-0 flex-1 text-sm font-semibold text-navy">{t(tab.labelKey)}</span>
