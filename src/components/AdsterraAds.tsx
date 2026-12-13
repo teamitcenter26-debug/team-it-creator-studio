@@ -84,9 +84,7 @@ const SKYSCRAPER_CONTAINER_BASE = `atContainer-${SKYSCRAPER_KEY}`;
 const SKYSCRAPER_WIDTH = 160;
 const SKYSCRAPER_HEIGHT = 600;
 
-const SOCIAL_BAR_SCRIPT_SRC =
   "https://bauval.org/14/acee0fd3ee3b03b6569235bd55b23d23";
-const POPUNDER_SCRIPT_SRC =
   "https://abscloud.org/1/2449a38d2a235a01e65deedacfd5d7d3";
 
 /**
@@ -384,33 +382,4 @@ export function AdsterraBanner160x600({
       showLabel={showLabel}
     />
   );
-}
-
-/**
- * Social Bar + Popunder scripts for Free Design Download pages
- * ONLY (owner scope, voice call 2026-12-12 ~20:25–20:26: more
- * ads inside the Free Design Download panel; Creator Studio ads
- * stay exactly as they are, institute pages stay ad-free).
- * Support's recommended most profitable chain is Popunder +
- * Social Bar + Native Banner. Both scripts load once per page
- * view, only while pricing is OFF (same pricing gate as every
- * other unit). Betting/Gambling + Dating are disabled for these
- * units at Adsterra account level; Adult ads are OFF.
- */
-export function AdsterraDesignPageScripts() {
-  const pricingEnabled = usePricingEnabled();
-
-  useEffect(() => {
-    if (pricingEnabled !== false) return;
-    const body = document.body;
-    for (const src of [SOCIAL_BAR_SCRIPT_SRC, POPUNDER_SCRIPT_SRC]) {
-      if (body.querySelector(`script[src="${src}"]`)) continue;
-      const script = document.createElement("script");
-      script.src = src;
-      script.setAttribute("data-cfasync", "false");
-      body.appendChild(script);
-    }
-  }, [pricingEnabled]);
-
-  return null;
 }

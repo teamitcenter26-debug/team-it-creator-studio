@@ -17,7 +17,6 @@ import {
   AdsterraBanner160x600,
   AdsterraBanner300,
   AdsterraBanner728,
-  AdsterraDesignPageScripts,
 } from "@/components/AdsterraAds";
 
 /**
@@ -193,7 +192,6 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             keeps the Native unit, so this page uses the banner
             units only (no duplicate native container). Social
             Bar + Popunder scripts run on design pages only. */}
-        <AdsterraDesignPageScripts />
         <AdsterraBanner728 className="mt-6" />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-2">

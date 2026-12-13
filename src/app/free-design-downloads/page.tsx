@@ -13,7 +13,6 @@ import DesignFaq from "@/components/DesignFaq";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
-  AdsterraDesignPageScripts,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -225,7 +224,6 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             pricing-gated inside AdsterraAds (ads stop when pricing
             is ON) and collapse when unfilled. Social Bar +
             Popunder scripts run on design pages only. */}
-        <AdsterraDesignPageScripts />
         <AdsterraBanner728 className="mt-6" />
 
         <div id="design-list" className="mt-6 scroll-mt-24">

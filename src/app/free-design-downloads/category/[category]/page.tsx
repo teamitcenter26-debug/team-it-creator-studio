@@ -18,7 +18,6 @@ import DesignFaq from "@/components/DesignFaq";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
-  AdsterraDesignPageScripts,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -162,7 +161,6 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
         {/* Design-panel ads (owner, 2026-12-12): top, in-grid and
             bottom placements inside Free Design Download only.
             Social Bar + Popunder scripts run on design pages only. */}
-        <AdsterraDesignPageScripts />
         <AdsterraBanner728 className="mt-6" />
 
         <div id="design-list" className="mt-6 scroll-mt-24">
