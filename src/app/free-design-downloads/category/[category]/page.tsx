@@ -170,7 +170,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
             </p>
           ) : (
             <>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {designs.slice(0, 12).map((d) => (
                   <DesignCard key={d.slug} design={d} />
                 ))}
@@ -178,7 +178,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
               {designs.length > 12 ? (
                 <>
                   <AdsterraNativeBanner className="mt-8" />
-                  <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="mt-8 grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {designs.slice(12).map((d) => (
                       <DesignCard key={d.slug} design={d} />
                     ))}
