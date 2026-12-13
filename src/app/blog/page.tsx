@@ -6,6 +6,10 @@ import { SITE_URL } from "@/lib/site";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
 import { getAllBlogPosts } from "@/lib/blogDb";
+/** Refresh the list regularly so Admin-published posts appear
+    without a rebuild (found 2026-12-13: the static list hid new
+        posts). */
+export const revalidate = 60;
 
 /** Posts per list page (owner, 2026-12-12: separate pages 1, 2, 3, 4…
     so the Back button returns the visitor to the page they were on).
