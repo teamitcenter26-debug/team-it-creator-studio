@@ -2507,7 +2507,7 @@ export default function AdminDashboardPage() {
     }
     const { data: scriptData, error: scriptError } = await supabase
       .from("scripts")
-      .select("id, title, description, code, category, created_at")
+      .select("id, title, description, code, category, is_free, created_at")
       .order("created_at", { ascending: false });
     if (scriptError && /category|column/i.test(scriptError.message)) {
       // category column not set up yet (supabase-scripts-category.sql
@@ -5932,10 +5932,21 @@ export default function AdminDashboardPage() {
     if (!supabase) return;
     setSError("");
     setTogglingFreeId(id);
-    const { error: updateError } = await supabase.from("scripts").update({ is_free: next }).eq("id", id);
+    const { data: updatedRows, error: updateError } = await supabase
+      .from("scripts")
+      .update({ is_free: next })
+      .eq("id", id)
+      .select("id, is_free");
     setTogglingFreeId(null);
     if (updateError) {
       setSError(updateError.message);
+      return;
+    }
+    // RLS can silently match zero rows; only flip the badge when the
+    // database confirms the row actually changed (owner, 2026-12-13:
+    // Make Free looked done but contributors never saw it).
+    if (!updatedRows || updatedRows.length === 0) {
+      setSError(t("admin.scripts.freeToggleNoRow"));
       return;
     }
     setScripts(scripts.map((s) => (s.id === id ? { ...s, is_free: next } : s)));

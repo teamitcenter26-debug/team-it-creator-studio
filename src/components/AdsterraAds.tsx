@@ -134,12 +134,15 @@ function HousePromo({
 }
 
 /**
- * Fallback timing shared by all placements: give the network a
- * grace period to fill; if nothing real arrived, fill the space
- * with the house promo. Late fills still swap in (watchers run
- * 90s), so the promo never blocks a real ad.
+ * Slot visibility (owner, 2026-12-13: real ads were not showing).
+ * The ad stage is NEVER hidden with display:none, visibility or
+ * height:0 — a hidden slot can stop the network from serving
+ * into it at all. Instead the house promo sits in the slot from
+ * the first paint (so the space is never blank) and the ad stage
+ * renders over it at full size with opacity 0; the moment a real
+ * creative is detected the promo unmounts and the ad becomes
+ * visible. Watchers run 90s, so late fills still swap in.
  */
-const FALLBACK_AFTER_MS = 8000;
 
 /**
  * Does this ad container hold a REAL creative? Adsterra's loader
@@ -204,15 +207,6 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
-  const [fallback, setFallback] = useState(false);
-  const filledRef = useRef(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!filledRef.current) setFallback(true);
-    }, FALLBACK_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -237,7 +231,6 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
       const containerEl = host.querySelector(`#${NATIVE_CONTAINER_ID}`);
       const text = (containerEl?.textContent ?? "").trim();
       const hasAd = hasRealCreative(host) || text.length > 10;
-      filledRef.current = hasAd;
       setFilled(hasAd);
       return hasAd;
     };
@@ -261,11 +254,17 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
     <div
       ref={hostRef}
       aria-label="Advertisement"
-      className={`mx-auto w-full max-w-full overflow-hidden ${className}`}
-      style={filled || fallback ? undefined : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0 }}
+      className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
     >
-      <div id={NATIVE_CONTAINER_ID} style={!filled && fallback ? { display: "none" } : undefined} />
-      {!filled && fallback ? <HousePromo /> : null}
+      {!filled ? <HousePromo /> : null}
+      <div
+        id={NATIVE_CONTAINER_ID}
+        style={
+          filled
+            ? undefined
+            : { position: "absolute", inset: 0, opacity: 0, pointerEvents: "none" }
+        }
+      />
     </div>
   );
 }
@@ -325,16 +324,8 @@ function AdsterraAsyncBanner({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [filled, setFilled] = useState(false);
-  const [fallback, setFallback] = useState(false);
-  const filledRef = useRef(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!filledRef.current) setFallback(true);
-    }, FALLBACK_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, []);
   const containerId = `${containerBase}-${uid}`;
 
   useEffect(() => {
@@ -384,7 +375,6 @@ function AdsterraAsyncBanner({
     if (!container) return;
     const check = () => {
       const hasAd = hasRealCreative(container);
-      filledRef.current = hasAd;
       setFilled(hasAd);
       return hasAd;
     };
@@ -410,19 +400,19 @@ function AdsterraAsyncBanner({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={filled || fallback ? { maxWidth: width } : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0, maxWidth: width }}
+      style={{ maxWidth: width }}
     >
       {showLabel && filled ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
           {t("ads.label")}
         </p>
       ) : null}
-      {!filled && fallback ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
       <div
         ref={wrapRef}
         className="relative w-full overflow-hidden"
-        style={{ height: height * scale, display: !filled && fallback ? "none" : undefined }}
+        style={{ height: filled ? height * scale : undefined, minHeight: filled ? undefined : height * scale }}
       >
+        {!filled ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
         <div
           className="absolute left-1/2 top-0"
           style={{
@@ -430,6 +420,8 @@ function AdsterraAsyncBanner({
             height,
             transform: `translateX(-50%) scale(${scale})`,
             transformOrigin: "top center",
+            opacity: filled ? 1 : 0,
+            pointerEvents: filled ? "auto" : "none",
           }}
         >
           <div id={containerId} ref={containerRef} />
@@ -515,15 +507,6 @@ export function AdsterraBanner160x600({
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
-  const [fallback, setFallback] = useState(false);
-  const filledRef = useRef(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!filledRef.current) setFallback(true);
-    }, FALLBACK_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -558,7 +541,6 @@ export function AdsterraBanner160x600({
     if (!host) return;
     const check = () => {
       const hasAd = hasRealCreative(host);
-      filledRef.current = hasAd;
       setFilled(hasAd);
       return hasAd;
     };
@@ -582,20 +564,31 @@ export function AdsterraBanner160x600({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={filled || fallback ? { maxWidth: SKYSCRAPER_WIDTH } : { height: 0, overflow: "hidden", visibility: "hidden", margin: 0, padding: 0, maxWidth: SKYSCRAPER_WIDTH }}
+      style={{ maxWidth: SKYSCRAPER_WIDTH }}
     >
       {showLabel && filled ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
           {t("ads.label")}
         </p>
       ) : null}
-      {!filled && fallback ? <HousePromo tall /> : null}
-      <div
-        id={SKYSCRAPER_CONTAINER_BASE}
-        ref={hostRef}
-        className="mx-auto overflow-hidden"
-        style={{ width: SKYSCRAPER_WIDTH, height: SKYSCRAPER_HEIGHT, display: !filled && fallback ? "none" : undefined }}
-      />
+      <div className="relative mx-auto overflow-hidden" style={{ width: SKYSCRAPER_WIDTH, height: filled ? SKYSCRAPER_HEIGHT : undefined, minHeight: filled ? undefined : SKYSCRAPER_HEIGHT }}>
+        {!filled ? (
+          <div className="absolute inset-0">
+            <HousePromo tall />
+          </div>
+        ) : null}
+        <div
+          id={SKYSCRAPER_CONTAINER_BASE}
+          ref={hostRef}
+          className="relative mx-auto overflow-hidden"
+          style={{
+            width: SKYSCRAPER_WIDTH,
+            height: SKYSCRAPER_HEIGHT,
+            opacity: filled ? 1 : 0,
+            pointerEvents: filled ? "auto" : "none",
+          }}
+        />
+      </div>
     </div>
   );
 }

@@ -840,6 +840,7 @@ export const admin: Dict = {
   "admin.scripts.paidBadge": { en: "Paid", bn: "পেইড" },
   "admin.scripts.makeFree": { en: "Make Free", bn: "ফ্রি করুন" },
   "admin.scripts.makePaid": { en: "Make Paid", bn: "পেইড করুন" },
+  "admin.scripts.freeToggleNoRow": { en: "The change did not save — the database updated no row. Please try again.", bn: "পরিবর্তনটি সেভ হয়নি — ডাটাবেসে কোনো রো আপডেট হয়নি। আবার চেষ্টা করুন।" },
 
   // ---- Prompts & Niches ----
   "admin.prompts.tableMissing": { en: "The Master Prompt / niche PDF tables are not set up yet. Run supabase-master-prompt-pdfs.sql (Master Prompt) and supabase-master-prompts-niches.sql (All Niche) in the Supabase dashboard (SQL Editor), then reload this page.", bn: "Master Prompt / niche PDF টেবিলগুলো এখনো সেট আপ হয়নি। Supabase ড্যাশবোর্ডে (SQL Editor) supabase-master-prompt-pdfs.sql (Master Prompt) এবং supabase-master-prompts-niches.sql (All Niche) চালান, তারপর পৃষ্ঠাটি আবার লোড করুন।" },
