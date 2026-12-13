@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
-import { BLOG_POSTS, getBlogPost, getRelatedPosts, type ArticleBlock, type BlogPost } from "@/lib/blog";
+import { BLOG_POSTS, type ArticleBlock, type BlogPost } from "@/lib/blog";
+import { findBlogPost, getAllBlogPosts, relatedBlogPosts } from "@/lib/blogDb";
+import { getAllDesigns } from "@/lib/designsDb";
+import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
@@ -41,7 +44,9 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const post = getBlogPost(params.slug);
+  // Merged lookup (owner, 2026-12-13): Admin-written posts and
+  // built-in overrides resolve here; hidden posts 404.
+  const post = await findBlogPost(params.slug);
   if (!post) return { title: "Guide not found", robots: { index: false, follow: false } };
   // Owner-supplied SEO title (2026-12-10) is the meta title; the on-page H1 stays the article title.
   // SEO batch 2026-12-12: every post now carries a keyword-led seoTitle
@@ -82,7 +87,11 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-function renderBlock(block: ArticleBlock, key: number) {
+function renderBlock(
+  block: ArticleBlock,
+  key: number,
+  designsBySlug: Map<string, { slug: string; title: string; preview: string; transparentPng?: boolean }>,
+) {
   switch (block.type) {
     case "p":
       return (
@@ -185,6 +194,57 @@ function renderBlock(block: ArticleBlock, key: number) {
           ))}
         </div>
       );
+    case "design": {
+      // Clickable design (owner, 2026-12-13): the reader sees
+      // the design while reading; clicking opens its Free
+      // Design Download page. A hidden/unknown design renders
+      // nothing.
+      const design = designsBySlug.get(block.slug);
+      if (!design) return null;
+      return (
+        <figure key={key} className="mt-6">
+          <Link
+            href={`/free-design-downloads/${design.slug}`}
+            className="block overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-cyan"
+          >
+            <span className="block" style={design.transparentPng ? CHECKERBOARD_STYLE : undefined}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={design.preview} alt={design.title} loading="lazy" className="mx-auto max-h-[420px] w-auto object-contain" />
+            </span>
+            <span className="block px-4 py-3 text-center">
+              <span className="block font-bold text-navy">{design.title}</span>
+              <span className="mt-1 block text-sm font-medium text-cyan">
+                <T k="blog.designFreeDownload" />
+              </span>
+            </span>
+          </Link>
+        </figure>
+      );
+    }
+    case "image": {
+      const img = (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={block.src} alt={block.alt} loading="lazy" className="mx-auto max-h-[480px] w-auto rounded-xl border border-slate-200 object-contain" />
+      );
+      return (
+        <figure key={key} className="mt-6">
+          {block.href ? (
+            block.href.startsWith("/") ? (
+              <Link href={block.href} className="block">
+                {img}
+              </Link>
+            ) : (
+              <a href={block.href} target="_blank" rel="noopener noreferrer" className="block">
+                {img}
+              </a>
+            )
+          ) : (
+            img
+          )}
+          {block.alt ? <figcaption className="mt-2 text-center text-sm text-slate-500">{block.alt}</figcaption> : null}
+        </figure>
+      );
+    }
   }
 }
 
@@ -280,8 +340,21 @@ function exploreLinksFor(post: BlogPost): { href: string; labelKey: string }[] {
  * note until he sends that article.
  */
 export default async function BlogPostPage({ params }: { params: { slug: string } }) {
-  const post = getBlogPost(params.slug);
+  // Merged blog (owner, 2026-12-13): Admin-written posts and
+  // built-in overrides; a hidden post is not in the list, so
+  // its page 404s.
+  const allPosts = await getAllBlogPosts();
+  const post = allPosts.find((p) => p.slug === params.slug);
   if (!post) notFound();
+  // Designs referenced by "design" blocks in the article
+  // (owner, 2026-12-13): preview + title for the clickable
+  // in-article design cards.
+  const designsBySlug = new Map(
+    (await getAllDesigns()).map((d) => [
+      d.slug,
+      { slug: d.slug, title: d.title, preview: d.preview, transparentPng: d.transparentPng },
+    ]),
+  );
   // Featured image: admin-uploaded first, else the post's own image
   // when set. Nothing when neither exists.
   const featured = (await getFeaturedImage(post.slug)) ?? post.image ?? null;
@@ -355,7 +428,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   // Internal links (SEO batch 2026-12-12): related guides by shared
   // tags/category, plus the tools and admission pages this guide
   // genuinely leads to — matched from the post's own category/tags.
-  const relatedPosts = getRelatedPosts(post, 3);
+  const relatedPosts = relatedBlogPosts(allPosts, post, 3);
   const exploreLinks = exploreLinksFor(post);
   return (
     <div className="bg-bg text-slate">
@@ -418,7 +491,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         {post.body ? (
           <div>
             {post.body.flatMap((block, i) => {
-              const rendered = [renderBlock(block, i)];
+              const rendered = [renderBlock(block, i, designsBySlug)];
               if (inArticleAds.has(i)) {
                 rendered.push(
                   // In-article Adsterra ad (owner, 2026-12-12) —
