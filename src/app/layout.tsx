@@ -58,6 +58,10 @@ export const metadata: Metadata = {
   // so the tag ships with the deploy and the claim verifies.
   other: {
     "p:domain_verify": process.env.NEXT_PUBLIC_PINTEREST_VERIFY || "51cbf343a6a09a39d7a64bdd851d079a",
+    // Google AdSense site-ownership meta tag (account created
+    // 2026-12-13, pub-6012412669365437) — server-rendered in
+    // <head> so Google's verification crawler finds it.
+    "google-adsense-account": "ca-pub-6012412669365437",
   },
 };
 
@@ -82,7 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               async
               src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6012412669365437"
               crossOrigin="anonymous"
-              strategy="afterInteractive"
+              strategy="beforeInteractive"
             />
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
             <Script id="google-analytics" strategy="afterInteractive">
