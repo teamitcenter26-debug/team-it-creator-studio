@@ -156,7 +156,7 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  * the three-step sequence runs.
  */
 const ENTRY_AD_TOTAL_STEPS = 3;
-const ENTRY_AD_UNFILLED_MS = 12000;
+const ENTRY_AD_UNFILLED_MS = 20000;
 
 export function StudioEntryAd() {
   const { t } = useLanguage();
