@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { MetadataToolTabs } from "@/components/ImageToPrompt";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
-import { StudioEntryAd } from "@/components/StudioAds";
+import { StudioAdRails, StudioEntryAd } from "@/components/StudioAds";
 import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "Metadata Generator", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export. Works in your browser.", keywords: ["CSV", "CSVGen Pro", "CSVGen", "stock metadata generator", "CSV export", "Adobe Stock metadata", "Shutterstock keywords"], alternates: { canonical: "/metadata-generator" }, openGraph: { url: "/metadata-generator", type: "website", siteName: "Team IT Creator Studio", title: "Metadata Generator | Team IT Creator Studio", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Metadata Generator | Team IT Creator Studio", description: "Metadata Generator for Adobe Stock, Shutterstock, Freepik and Dreamstime, with CSV export.", images: ["/og-image.jpg"] } };
@@ -13,6 +13,7 @@ export default function MetadataGeneratorPage() {
       {/* Entry ad (owner, 2026-12-12): ad shows on tool entry, ✕ closes it. */}
       <StudioEntryAd />
     <>
+      <StudioAdRails>
       <section className="w-full px-0 py-2">
         {/* Brand watermark — interface only (owner, 2026-12-02). Large, faint
             "Team IT Creator Studio" text, fixed so it stays visible while the
@@ -54,6 +55,7 @@ export default function MetadataGeneratorPage() {
         </div>
         {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
       </section>
+      </StudioAdRails>
     </>
     </StudioGate>
   );

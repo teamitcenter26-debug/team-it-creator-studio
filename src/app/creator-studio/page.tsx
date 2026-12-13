@@ -12,6 +12,7 @@ import { PricingOnly } from "@/components/PricingGate";
 import { T } from "@/lib/language";
 import { FAQS, SITE_URL } from "@/lib/site";
 import { StudioGate, StudioOnly } from "@/components/StudioGate";
+import { StudioAdRails } from "@/components/StudioAds";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
 // old homepage moved here — the Team IT Creator Studio page. The
@@ -83,6 +84,7 @@ export default function CreatorStudioPage() {
     <StudioGate>
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(studioJsonLd) }} />
+      <StudioAdRails>
       <Hero
         title={<T k="home.heroTitle" />}
         subtitle={<T k="home.heroSubtitle" />}
@@ -273,6 +275,7 @@ export default function CreatorStudioPage() {
       </section>
 
       <CtaSection />
+          </StudioAdRails>
     </>
     </StudioGate>
   );

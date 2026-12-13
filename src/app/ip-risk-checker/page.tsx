@@ -3,7 +3,7 @@ import PanelWorkspace from "@/components/PanelWorkspace";
 import ToolGate from "@/components/ToolGate";
 import IpRiskDemo from "@/components/IpRiskDemo";
 import { T } from "@/lib/language";
-import { StudioEntryAd } from "@/components/StudioAds";
+import { StudioAdRails, StudioEntryAd } from "@/components/StudioAds";
 import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for IP indicators. A warning aid only.", keywords: ["IP Risk Checker", "Adobe Stock IP checker", "trademark check", "stock IP risk", "brand check"], alternates: { canonical: "/ip-risk-checker" }, openGraph: { url: "/ip-risk-checker", type: "website", siteName: "Team IT Creator Studio", title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for obvious IP indicators. A warning aid only.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "IP Risk Checker | Team IT Creator Studio", description: "Adobe Stock IP Risk Checker — paste your draft title and keywords, or upload an image, and the checker scans them for obvious IP indicators. A warning aid only.", images: ["/og-image.jpg"] } };
@@ -22,6 +22,7 @@ export default function IpRiskCheckerPage() {
       {/* Entry ad (owner, 2026-12-12): ad shows on tool entry, ✕ closes it. */}
       <StudioEntryAd />
     <>
+      <StudioAdRails>
       <section className="w-full px-0 py-2">
         <div>
           <PanelWorkspace
@@ -50,6 +51,7 @@ export default function IpRiskCheckerPage() {
         </div>
         {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
       </section>
+      </StudioAdRails>
     </>
     </StudioGate>
   );

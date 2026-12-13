@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AdsterraBanner160x600, AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
 
@@ -60,6 +60,36 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  * underlying units in AdsterraAds.tsx carry the same gate, so
  * the blog's direct placements are covered too.
  */
+
+/**
+ * Sticky side-rail ads for Creator Studio tool pages (owner,
+ * 2026-12-13: "শুধুমাত্র Team IT Creator Studio প্যানেলে ওদের মতো"
+ * — the removeailabel.com layout: tall sticky ads in reserved
+ * columns on both sides of the tool, visible while scrolling,
+ * tool UI itself untouched). Rails appear only on wide screens
+ * (>=1400px, like the reference site's >=1366px); below that the
+ * page is exactly as before. Left rail: the 160x600 skyscraper
+ * unit. Right rail: the 300x250 rectangle in a 300px column (the
+ * skyscraper's iframe code is single-instance per page; when
+ * AdSense approval lands, both rails swap to AdSense vertical
+ * units in the same columns). Pricing gate applies: pricing ON
+ * renders the children alone, no rail markup.
+ */
+export function StudioAdRails({ children }: { children: ReactNode }) {
+  const pricingEnabled = usePricingEnabled();
+  if (pricingEnabled !== false) return <>{children}</>;
+  return (
+    <div className="mx-auto flex w-full max-w-[1920px] items-start justify-center gap-3 px-2">
+      <aside className="sticky top-24 hidden w-[160px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
+        <AdsterraBanner160x600 />
+      </aside>
+      <div className="min-w-0 flex-1">{children}</div>
+      <aside className="sticky top-24 hidden w-[300px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
+        <AdsterraBanner300 />
+      </aside>
+    </div>
+  );
+}
 
 function AdLabel() {
   const { t } = useLanguage();

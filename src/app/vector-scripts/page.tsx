@@ -3,7 +3,7 @@ import SectionHeading from "@/components/SectionHeading";
 import PanelWorkspace from "@/components/PanelWorkspace";
 import ScriptLibrary from "@/components/ScriptLibrary";
 import ToolGate from "@/components/ToolGate";
-import { StudioEntryAd } from "@/components/StudioAds";
+import { StudioAdRails, StudioEntryAd } from "@/components/StudioAds";
 import { T } from "@/lib/language";
 import { StudioGate } from "@/components/StudioGate";
 
@@ -15,6 +15,7 @@ export default function VectorScriptsPage() {
       {/* Entry ad (owner, 2026-12-12): ad shows on tool entry, ✕ closes it. */}
       <StudioEntryAd />
     <>
+      <StudioAdRails>
       <section className="w-full px-4 py-8 sm:px-6 lg:px-8">
         <SectionHeading align="left" eyebrow={<T k="scripts.pageEyebrow" />} title={<T k="scripts.pageTitle" />} description={<T k="scripts.pageDescription" />} />
         <div className="mt-10">
@@ -36,6 +37,7 @@ export default function VectorScriptsPage() {
         </div>
         {/* 300x250 (2026-12-12): fills in Bangladesh where the 728x90 does not. */}
       </section>
+      </StudioAdRails>
     </>
     </StudioGate>
   );
