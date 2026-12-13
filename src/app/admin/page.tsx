@@ -32,6 +32,7 @@ import {
 } from "@/lib/notifications";
 import { AdminNotificationsPanel } from "@/components/Notifications";
 import DesignDownloadsAdmin from "@/components/admin/DesignDownloadsAdmin";
+import BlogAdmin from "@/components/admin/BlogAdmin";
 import AdminDashboardStats from "@/components/admin/AdminDashboardStats";
 import {
   BANNER_PHOTO_MAX_WIDTH,
@@ -201,7 +202,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "freeDesignDownload";
+type AdminSectionId = "overview" | "admission" | "notifications" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "creatorAllStudio" | "freeDesignDownload" | "blog";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -233,6 +234,10 @@ const ADMIN_TAB_GROUPS: {
     labelKey: "admin.tabs.groupTeamItCenter",
     tabs: [
       { id: "admission", labelKey: "admin.tabs.admission" },
+      // Notifications (owner, 2026-12-13): new-application
+      // notifications live inside Team IT Center; clicking
+      // opens the notifications panel on the right.
+      { id: "notifications", labelKey: "admin.tabs.notifications" },
       // Recorded Classes (owner, voice call 2026-12-10 ~12:55): the
       // owner adds a YouTube Unlisted link + title here; approved
       // students watch them on /recorded-classes.
@@ -284,6 +289,9 @@ const ADMIN_TAB_GROUPS: {
       // add/edit/hide designs here; the section switch is in the
       // Overview section list.
       { id: "freeDesignDownload", labelKey: "admin.tabs.freeDesignDownload" },
+      // Blog (owner, 2026-12-13): write and edit Creator Blog
+      // posts from the Admin panel.
+      { id: "blog", labelKey: "admin.tabs.blog" },
       // CSVGen Pro (owner, voice call 2026-12-09 ~16:10): its own
       // item — the owner edits the About-page box name + link here.
       { id: "csvgen", labelKey: "admin.tabs.csvgen" },
@@ -294,6 +302,11 @@ const ADMIN_TAB_GROUPS: {
       // All Stock Market (owner, voice call 2026-12-09 ~16:19): its
       // own item — the owner edits the About-page referral links here.
       { id: "stockMarket", labelKey: "admin.tabs.stockMarket" },
+      // Creator All Studio (owner, 2026-12-13): the whole-Studio
+      // Show/Hide switch + per-section switches live here, right
+      // below All Stock Market — click on the left, everything
+      // opens on the right.
+      { id: "creatorAllStudio", labelKey: "admin.tabs.creatorAllStudio" },
       { id: "contact", labelKey: "admin.tabs.contact" },
       // Settings opens the owner's own Gemini API key box (the old
       // geminiKey section, content unchanged) — never an OpenAI key.
@@ -373,6 +386,13 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     </svg>
   ),
   // Recorded Classes (owner, voice call 2026-12-10 ~12:55).
+  // Notifications bell (owner, 2026-12-13).
+  notifications: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.2 5.6 2 6.5H4c.8-.9 2-2.5 2-6.5" />
+      <path d="M10 19.5a2.2 2.2 0 0 0 4 0" />
+    </svg>
+  ),
   recordedClasses: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <rect x="2.5" y="5" width="19" height="14" rx="2" />
@@ -458,11 +478,27 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
   ),
   // Free Design Download (owner, voice call 2026-12-12 ~16:52):
   // a poster frame with a download arrow.
+  // Creator All Studio (owner, 2026-12-13): a switch in a frame.
+  creatorAllStudio: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M3 9h18" />
+      <circle cx="15.5" cy="15" r="2.5" />
+      <path d="M6.5 15h3" />
+    </svg>
+  ),
   freeDesignDownload: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <path d="M12 7v7M8.5 11.5L12 15l3.5-3.5" />
       <path d="M7 18.5h10" />
+    </svg>
+  ),
+  // Blog (owner, 2026-12-13): an open book.
+  blog: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M12 6c-1.8-1.5-4.2-2-8-2v14c3.8 0 6.2.5 8 2 1.8-1.5 4.2-2 8-2V4c-3.8 0-6.2.5-8 2z" />
+      <path d="M12 6v14" />
     </svg>
   ),
 };
@@ -1949,6 +1985,9 @@ export default function AdminDashboardPage() {
    *  Clicking the open tab again toggles it closed (see above). */
   const selectTab = (id: AdminSectionId) => {
     if (activeTab === id) {
+      // Overview is permanent (owner, 2026-12-13): clicking
+      // it again never closes or moves the Overview board.
+      if (id === "overview") return;
       setActiveTab(null);
       return;
     }
@@ -1971,6 +2010,76 @@ export default function AdminDashboardPage() {
   // Left sidebar (owner, 2026-12-08): on phones the sidebar is a
   // slide-over drawer; on desktop it is always visible.
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Menu order (owner, 2026-12-13): in Settings he drags /
+  // moves every sidebar option up and down and arranges the
+  // menu himself. The order is kept per group, saved on this
+  // computer (localStorage) and in app_config when available.
+  const [menuOrder, setMenuOrder] = useState<Record<string, AdminSectionId[]>>({});
+  const [menuOrderSaved, setMenuOrderSaved] = useState(false);
+  const [dragTab, setDragTab] = useState<{ groupId: string; id: AdminSectionId } | null>(null);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("itcs_admin_menu_order");
+      if (raw) setMenuOrder(JSON.parse(raw) as Record<string, AdminSectionId[]>);
+    } catch {
+      // keep default order
+    }
+    const supabase = getSupabase();
+    if (supabase) {
+      void supabase
+        .from("app_config")
+        .select("value")
+        .eq("key", "admin_menu_order")
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.value) {
+            try {
+              setMenuOrder(JSON.parse(data.value as string) as Record<string, AdminSectionId[]>);
+            } catch {
+              // keep local/default order
+            }
+          }
+        });
+    }
+  }, []);
+  const orderedTabs = (group: { id: string; tabs: { id: AdminSectionId; labelKey: string }[] }) => {
+    const order = menuOrder[group.id];
+    if (!order || order.length === 0) return group.tabs;
+    const rank = new Map(order.map((id, i) => [id, i]));
+    return [...group.tabs].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+  };
+  const saveMenuOrder = (next: Record<string, AdminSectionId[]>) => {
+    setMenuOrder(next);
+    try {
+      window.localStorage.setItem("itcs_admin_menu_order", JSON.stringify(next));
+    } catch {
+      // storage unavailable — order still applies this session
+    }
+    const supabase = getSupabase();
+    if (supabase) {
+      void supabase
+        .from("app_config")
+        .upsert({ key: "admin_menu_order", value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: "key" })
+        .then(() => setMenuOrderSaved(true));
+    } else {
+      setMenuOrderSaved(true);
+    }
+  };
+  const moveMenuTab = (groupId: string, tabs: { id: AdminSectionId }[], id: AdminSectionId, dir: -1 | 1) => {
+    const ids = tabs.map((x) => x.id);
+    const i = ids.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    saveMenuOrder({ ...menuOrder, [groupId]: ids });
+  };
+  const dropMenuTab = (groupId: string, tabs: { id: AdminSectionId }[], targetId: AdminSectionId) => {
+    if (!dragTab || dragTab.groupId !== groupId || dragTab.id === targetId) return;
+    const ids = tabs.map((x) => x.id).filter((x) => x !== dragTab.id);
+    ids.splice(ids.indexOf(targetId), 0, dragTab.id);
+    setDragTab(null);
+    saveMenuOrder({ ...menuOrder, [groupId]: ids });
+  };
   // Profile box (owner, 2026-12-08): the circle at the bottom of the
   // sidebar opens a small box with the Sign Out button.
   const [profileOpen, setProfileOpen] = useState(false);
@@ -2004,7 +2113,7 @@ export default function AdminDashboardPage() {
    *  never disappears (colour in the background only, contrasting
    *  readable text). Inactive items stay muted slate with a white
    *  icon/label on hover. No per-section colours in the admin. */
-  const renderSidebarItem = (tab: { id: AdminSectionId; labelKey: string }) => {
+  const renderSidebarItem = (tab: { id: AdminSectionId; labelKey: string }, groupId: string) => {
     const active = activeTab === tab.id;
     const badge = tabBadge(tab.id);
     return (
@@ -2013,6 +2122,18 @@ export default function AdminDashboardPage() {
         type="button"
         role="tab"
         aria-selected={active}
+        // Drag to arrange (owner, 2026-12-13): grab any menu
+        // option with the mouse and drop it where he wants it —
+        // the menu rearranges itself and saves. A plain click
+        // still just opens the option.
+        draggable
+        onDragStart={() => setDragTab({ groupId, id: tab.id })}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={() => {
+          const group = ADMIN_TAB_GROUPS.find((g) => g.id === groupId);
+          if (group) dropMenuTab(groupId, orderedTabs(group), tab.id);
+        }}
+        onDragEnd={() => setDragTab(null)}
         onClick={() => selectSidebarTab(tab.id)}
         className={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors lg:flex-col lg:gap-1.5 lg:px-1 lg:py-3 lg:text-center ${
           active
@@ -6386,6 +6507,10 @@ export default function AdminDashboardPage() {
    *  section headers showed. Null = no badge on that tab. */
   const tabBadge = (id: AdminSectionId): string | null => {
     switch (id) {
+      case "notifications": {
+        const unreadAll = adminNotifications.filter((n) => !n.is_read).length;
+        return unreadAll > 0 ? t("admin.notifications.unread", { count: unreadAll }) : null;
+      }
       case "admission": {
         // Unread new-application notifications ride along with the
         // pending count (owner, 2026-12-12 ~13:36).
@@ -6538,7 +6663,7 @@ export default function AdminDashboardPage() {
           {ADMIN_TAB_GROUPS.map((group) => (
             <div key={group.id} className="mt-2 first:mt-0">
               <p className="px-4 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-slate-400 lg:px-1 lg:text-center">{t(group.labelKey)}</p>
-              {group.tabs.map((tab) => renderSidebarItem(tab))}
+              {orderedTabs(group).map((tab) => renderSidebarItem(tab, group.id))}
             </div>
           ))}
         </nav>
@@ -6603,7 +6728,11 @@ export default function AdminDashboardPage() {
 
         <section className="px-4 py-6 sm:px-6 lg:px-8">
           <div>
-            <SectionHeading align="left" eyebrow="Admin" title={t("admin.dashboard.title")} description={t("admin.dashboard.desc")} />
+            {/* No page header here (owner, 2026-12-13): the
+                "Admin / Admin dashboard / Overview of
+                contributors…" heading is not needed in the
+                Admin Panel — the sidebar already shows where
+                he is. */}
             {(setupMissing || profilesBlocked) && (
               <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
                 {t("admin.dashboard.setupContributors")}
@@ -6646,16 +6775,76 @@ export default function AdminDashboardPage() {
                 admitted online + offline and design downloads,
                 today + total, per-design counts, recent list.
                 Display only; every switch below is untouched. */}
-            <AdminDashboardStats />
-            {/* Admin notifications (owner, voice call 2026-12-12
-                ~13:36): new online/offline applications appear
-                here immediately; click opens that admission list. */}
-            <AdminNotificationsPanel
-              notifications={adminNotifications}
-              setupMissing={notificationsSetupMissing}
-              onOpen={openAdminNotification}
-              onMarkAllRead={markAllAdminNotificationsRead}
-            />
+            <AdminDashboardStats>
+            {/* Daily visitors graph (owner, voice call 2026-12-09
+                ~21:17): one bar per day for the last 30 days, at
+                the top of Overview — above the stat cards. Plain
+                CSS/Tailwind bars, no chart package. Today's bar is
+                navy, other days cyan, empty days a faint grey
+                baseline. Counts are distinct visitors per day. */}
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-navy">{t("admin.dashboard.visitorsTitle")}</h3>
+                  <p className="mt-1 text-sm text-slate-600">{t("admin.dashboard.visitorsLast30")}{visitorRangeLabel ? ` · ${visitorRangeLabel}` : ""}</p>
+                </div>
+                <div className="flex gap-6">
+                  <div>
+                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsToday")}</p>
+                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTodayCount : "…"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsLast30")}</p>
+                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTotalCount : "…"}</p>
+                  </div>
+                </div>
+              </div>
+              {visitorStatsMissing ? (
+                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("admin.dashboard.visitorsMissing")}</p>
+              ) : !visitorStatsLoaded ? (
+                <p className="mt-4 text-sm text-slate-600">…</p>
+              ) : visitorTotalCount === 0 ? (
+                <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.dashboard.visitorsEmpty")}</p>
+              ) : (
+                <div className="mt-5 flex items-end gap-1" role="img" aria-label={`${t("admin.dashboard.visitorsTitle")} — ${t("admin.dashboard.visitorsLast30")}`}>
+                  {visitorDays.map((d) => (
+                    <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.count}`}>
+                      <span className="text-[10px] font-semibold leading-none text-navy">{d.count > 0 ? d.count : ""}</span>
+                      <div
+                        className={`w-full rounded-t ${d.count > 0 ? (d.date === visitorTodayKey ? "bg-navy" : "bg-cyan") : "bg-slate-200"}`}
+                        style={{ height: `${Math.max(d.count > 0 ? 6 : 2, (d.count / visitorMaxCount) * 64)}px` }}
+                      />
+                      <span className="text-[10px] leading-none text-slate-500">{Number(d.date.slice(8, 10))}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            </AdminDashboardStats>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {stats.map((s) => (
+                <div key={s.labelKey} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <p className="text-sm font-medium text-slate-600">{t(s.labelKey)}</p>
+                  <p className="mt-2 text-2xl font-bold text-navy">{s.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.paymentsReview")}</Link>
+              <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.referralMgmt")}</Link>
+              <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.withdrawalReview")}</Link>
+            </div>
+            {/* Admin notifications moved to the top of the
+                Online Admission tab (owner, 2026-12-13) so he
+                sees new applications together with the online
+                admission list. */}
+            {/* Creator Studio Show/Hide + section switches
+                moved to the Creator All Studio tab (owner,
+                2026-12-13). */}
+          </>)}
+
+          {activeTab === "creatorAllStudio" && (<>
             {/* Creator Studio show/hide switch (owner, voice call
                 2026-12-12 ~12:41): one click hides the ENTIRE
                 Studio from customers; institute + blog stay open;
@@ -6732,66 +6921,21 @@ export default function AdminDashboardPage() {
                 <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${sectionSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{sectionMessage}</p>
               )}
             </div>
-            {/* Daily visitors graph (owner, voice call 2026-12-09
-                ~21:17): one bar per day for the last 30 days, at
-                the top of Overview — above the stat cards. Plain
-                CSS/Tailwind bars, no chart package. Today's bar is
-                navy, other days cyan, empty days a faint grey
-                baseline. Counts are distinct visitors per day. */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-navy">{t("admin.dashboard.visitorsTitle")}</h3>
-                  <p className="mt-1 text-sm text-slate-600">{t("admin.dashboard.visitorsLast30")}{visitorRangeLabel ? ` · ${visitorRangeLabel}` : ""}</p>
-                </div>
-                <div className="flex gap-6">
-                  <div>
-                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsToday")}</p>
-                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTodayCount : "…"}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-600">{t("admin.dashboard.visitorsLast30")}</p>
-                    <p className="text-2xl font-bold text-navy">{visitorStatsLoaded ? visitorTotalCount : "…"}</p>
-                  </div>
-                </div>
-              </div>
-              {visitorStatsMissing ? (
-                <p className="mt-4 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("admin.dashboard.visitorsMissing")}</p>
-              ) : !visitorStatsLoaded ? (
-                <p className="mt-4 text-sm text-slate-600">…</p>
-              ) : visitorTotalCount === 0 ? (
-                <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.dashboard.visitorsEmpty")}</p>
-              ) : (
-                <div className="mt-5 flex items-end gap-1" role="img" aria-label={`${t("admin.dashboard.visitorsTitle")} — ${t("admin.dashboard.visitorsLast30")}`}>
-                  {visitorDays.map((d) => (
-                    <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.count}`}>
-                      <span className="text-[10px] font-semibold leading-none text-navy">{d.count > 0 ? d.count : ""}</span>
-                      <div
-                        className={`w-full rounded-t ${d.count > 0 ? (d.date === visitorTodayKey ? "bg-navy" : "bg-cyan") : "bg-slate-200"}`}
-                        style={{ height: `${Math.max(d.count > 0 ? 6 : 2, (d.count / visitorMaxCount) * 120)}px` }}
-                      />
-                      <span className="text-[10px] leading-none text-slate-500">{Number(d.date.slice(8, 10))}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {stats.map((s) => (
-                <div key={s.labelKey} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <p className="text-sm font-medium text-slate-600">{t(s.labelKey)}</p>
-                  <p className="mt-2 text-2xl font-bold text-navy">{s.value}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/admin/payments" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.paymentsReview")}</Link>
-              <Link href="/admin/referrals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.referralMgmt")}</Link>
-              <Link href="/admin/withdrawals" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navyDark">{t("admin.dashboard.withdrawalReview")}</Link>
-            </div>
           </>)}
+
+          {activeTab === "notifications" && (
+            /* Admin notifications (owner, 2026-12-13): the
+               Notifications item inside Team IT Center opens
+               this panel on the right — new online/offline
+               applications appear here immediately; click a
+               notification opens that admission list. */
+            <AdminNotificationsPanel
+              notifications={adminNotifications}
+              setupMissing={notificationsSetupMissing}
+              onOpen={openAdminNotification}
+              onMarkAllRead={markAllAdminNotificationsRead}
+            />
+          )}
 
           {activeTab === "admission" && (
             <>
@@ -8690,6 +8834,10 @@ export default function AdminDashboardPage() {
             <DesignDownloadsAdmin />
           )}
 
+              {activeTab === "blog" && (
+            <BlogAdmin />
+          )}
+
           {activeTab === "contributors" && (<>
             <p className="text-sm text-slate-600">{t("admin.contributors.noDeleteNote")}</p>
             {contributorsError && (
@@ -9053,6 +9201,59 @@ export default function AdminDashboardPage() {
               key fails (owner decision 2026-12-03 ~18:06: FALLBACK).
               That use runs on this key — the owner's Google billing. */}
           {activeTab === "geminiKey" && (<>
+            {/* Menu order (owner, 2026-12-13): drag an option, or
+                use the up/down buttons, to arrange the left menu
+                himself. Saved automatically. */}
+            <div className="mb-8 rounded-xl border border-slate-200 bg-white p-6">
+              <h3 className="text-base font-bold text-navy">{t("admin.menuOrder.title")}</h3>
+              <p className="mt-2 text-sm text-slate-600">{t("admin.menuOrder.desc")}</p>
+              {ADMIN_TAB_GROUPS.map((group) => (
+                <div key={group.id} className="mt-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{t(group.labelKey)}</p>
+                  <ul className="mt-2 divide-y divide-slate-100">
+                    {orderedTabs(group).map((tab) => (
+                      <li
+                        key={tab.id}
+                        draggable
+                        onDragStart={() => setDragTab({ groupId: group.id, id: tab.id })}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => dropMenuTab(group.id, orderedTabs(group), tab.id)}
+                        className="flex items-center gap-3 py-2"
+                      >
+                        <span aria-hidden="true" className="cursor-grab text-slate-400">⠿</span>
+                        <span className="min-w-0 flex-1 text-sm font-semibold text-navy">{t(tab.labelKey)}</span>
+                        <button
+                          type="button"
+                          aria-label={t("admin.menuOrder.up")}
+                          onClick={() => moveMenuTab(group.id, orderedTabs(group), tab.id, -1)}
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-bold text-navy hover:border-cyan"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={t("admin.menuOrder.down")}
+                          onClick={() => moveMenuTab(group.id, orderedTabs(group), tab.id, 1)}
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-bold text-navy hover:border-cyan"
+                        >
+                          ↓
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => saveMenuOrder({})}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:border-cyan"
+                >
+                  {t("admin.menuOrder.reset")}
+                </button>
+                {menuOrderSaved ? <span className="text-sm font-medium text-emerald-700">{t("admin.menuOrder.saved")}</span> : null}
+              </div>
+            </div>
             <p className="text-sm text-slate-600">
               {t("admin.gemini.intro")}
             </p>
