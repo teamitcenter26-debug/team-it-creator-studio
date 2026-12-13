@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Image from "next/image";
 import { T } from "@/lib/language";
+import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
+
 
 /**
  * Design detail preview. For transparent-background designs
@@ -21,18 +23,11 @@ export default function DesignPreview({
   transparent?: boolean;
 }) {
   const [mode, setMode] = useState<"checker" | "white">("checker");
-  const checkerboard = {
-    backgroundColor: "#ffffff",
-    backgroundImage:
-      "linear-gradient(45deg, #d8dee9 25%, transparent 25%), linear-gradient(-45deg, #d8dee9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d8dee9 75%), linear-gradient(-45deg, transparent 75%, #d8dee9 75%)",
-    backgroundSize: "20px 20px",
-    backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
-  } as const;
   return (
     <div>
       <div
         className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-        style={transparent ? (mode === "checker" ? checkerboard : { backgroundColor: "#ffffff" }) : undefined}
+        style={transparent ? (mode === "checker" ? CHECKERBOARD_STYLE : { backgroundColor: "#ffffff" }) : undefined}
       >
         <Image
           src={src}

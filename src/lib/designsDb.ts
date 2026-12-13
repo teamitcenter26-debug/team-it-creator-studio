@@ -161,7 +161,11 @@ export function mergeDesigns(rows: DesignRow[]): Design[] {
     }
     // Hidden override: the built-in leaves the public catalog.
   }
-  return [...admin, ...builtIns];
+  // Newest first (owner, 2026-12-13): fresh uploads always
+  // stay at the front. Built-ins are appended batch by batch
+  // in designs.ts, so reversing puts the newest batch first;
+  // admin-added designs are already newest-first above.
+  return [...admin, ...builtIns.reverse()];
 }
 
 /** Server-side client (anon key; RLS allows public read of

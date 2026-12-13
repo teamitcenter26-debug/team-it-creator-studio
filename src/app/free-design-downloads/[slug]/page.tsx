@@ -12,6 +12,7 @@ import { SITE_URL } from "@/lib/site";
 import { StudioGate } from "@/components/StudioGate";
 import DesignDownloadGate from "@/components/DesignDownloadGate";
 import DesignPreview from "@/components/DesignPreview";
+import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
 import {
@@ -321,7 +322,11 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((d) => (
                 <article key={d.slug} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  <Link href={`/free-design-downloads/${d.slug}`} className="block bg-slate-100">
+                  <Link
+                    href={`/free-design-downloads/${d.slug}`}
+                    className="block bg-slate-100"
+                    style={d.transparentPng ? CHECKERBOARD_STYLE : undefined}
+                  >
                     <Image
                       src={d.preview}
                       alt={d.title}

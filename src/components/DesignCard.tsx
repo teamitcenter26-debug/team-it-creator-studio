@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { T } from "@/lib/language";
+import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import type { Design } from "@/lib/designs";
 
 /** One design in the Free Design Download grids (list, category
@@ -8,7 +9,11 @@ import type { Design } from "@/lib/designs";
 export default function DesignCard({ design }: { design: Design }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <Link href={`/free-design-downloads/${design.slug}`} className={`block ${design.transparentPng ? "bg-white" : "bg-slate-100"}`}>
+      <Link
+        href={`/free-design-downloads/${design.slug}`}
+        className="block bg-slate-100"
+        style={design.transparentPng ? CHECKERBOARD_STYLE : undefined}
+      >
         {/* Uniform 2:3 frame (matches portrait previews) with
             object-contain so landscape designs show fully,
             letterboxed — never cropped (owner, 2026-12-12). */}
