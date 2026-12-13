@@ -335,7 +335,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
                       className="w-full object-contain"
                       style={{
                         aspectRatio: String(
-                          Math.min(2, Math.max(0.5, d.aspect ?? (d.transparentPng ? 4 / 3 : 2 / 3))),
+                          Math.min(2.6, Math.max(0.5, d.aspect ?? (d.transparentPng ? 4 / 3 : 2 / 3))),
                         ),
                       }}
                       unoptimized={d.preview.startsWith("http")}

@@ -27,7 +27,7 @@ export default function DesignCard({ design }: { design: Design }) {
           className="w-full object-contain"
           style={{
             aspectRatio: String(
-              Math.min(2, Math.max(0.5, design.aspect ?? (design.transparentPng ? 4 / 3 : 2 / 3))),
+              Math.min(2.6, Math.max(0.5, design.aspect ?? (design.transparentPng ? 4 / 3 : 2 / 3))),
             ),
           }}
           unoptimized={design.preview.startsWith("http")}
