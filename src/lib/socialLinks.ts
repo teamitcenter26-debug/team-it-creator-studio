@@ -41,7 +41,7 @@ export type SocialPlatform = {
 
 export const SOCIAL_PLATFORMS: SocialPlatform[] = [
   { id: "facebook", key: "social_facebook", label: "Facebook", placeholder: "https://www.facebook.com/TeamITCenter" },
-  { id: "youtube", key: "social_youtube", label: "YouTube", placeholder: "https://www.youtube.com/@TeamITCenter" },
+  { id: "youtube", key: "social_youtube", label: "YouTube", placeholder: "https://www.youtube.com/@teamitcenterofficial" },
   { id: "instagram", key: "social_instagram", label: "Instagram", placeholder: "https://www.instagram.com/teamitcenter" },
   { id: "tiktok", key: "social_tiktok", label: "TikTok", placeholder: "https://www.tiktok.com/@teamitcenter" },
   { id: "whatsapp", key: "social_whatsapp", label: "WhatsApp", placeholder: "https://wa.me/8801618422240" },
