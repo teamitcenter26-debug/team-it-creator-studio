@@ -34,7 +34,10 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  * Keys/URLs below are verbatim from Adsterra — do not alter.
  * (2026-12-12 evening: the 300x250 key in code did not match
  * the dashboard GET CODE — corrected to the dashboard key
- * 6b30ef8f…; the old key explains the unit's near-zero fill.)
+ * 6b30ef8f…; the old key explains the unit's near-zero fill.
+ * 2026-12-13: dashboard GET CODE for 300x250_1 (ID 32811814)
+ * shows key 52ced549… — code updated to match; Native, 728x90
+ * and 160x600 keys re-verified against the dashboard same day.)
  *
  * Banner code (owner, 2026-12-12): the original IFRAME SYNC code
  * rendered blank after the Gambling/Betting + Dating filters were
@@ -72,7 +75,7 @@ const BANNER_CONTAINER_BASE = `atContainer-${BANNER_KEY}`;
 const BANNER_WIDTH = 728;
 const BANNER_HEIGHT = 90;
 
-const RECTANGLE_KEY = "6b30ef8f3cc5a9f3a0a6d2b53b8aee0a";
+const RECTANGLE_KEY = "52ced549de66a6216cac588ca2b9fe93";
 const RECTANGLE_SCRIPT_SRC = `https://bauval.org/22/${RECTANGLE_KEY}`;
 const RECTANGLE_CONTAINER_BASE = `atContainer-${RECTANGLE_KEY}`;
 const RECTANGLE_WIDTH = 300;
