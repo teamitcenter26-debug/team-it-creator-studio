@@ -14,6 +14,10 @@ import { AdsterraBanner160x600 } from "@/components/AdsterraAds";
  * Counts come from the built-in catalog (224 designs).
  */
 export default function BlogSidebar() {
+  // Newest designs first (catalog order is oldest → newest), so the
+  // sidebar always carries fresh, clickable designs and never sits
+  // empty beside the articles (owner, 2026-12-13).
+  const newest = [...DESIGNS].slice(-4).reverse();
   return (
     <aside aria-label="Free design downloads" className="lg:sticky lg:top-24 lg:self-start">
       <div className="rounded-xl border border-slate-200 bg-white p-5">
@@ -45,6 +49,31 @@ export default function BlogSidebar() {
         >
           <T k="blog.viewAllDesigns" />
         </Link>
+      </div>
+
+      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-bold text-navy">
+          <T k="blog.newestDesignsTitle" />
+        </h2>
+        <ul className="mt-4 space-y-3">
+          {newest.map((design) => (
+            <li key={design.slug}>
+              <Link
+                href={`/free-design-downloads/${design.slug}`}
+                className="flex items-center gap-3 rounded-md p-1 hover:bg-bg"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={design.preview}
+                  alt={design.title}
+                  loading="lazy"
+                  className="h-14 w-14 shrink-0 rounded-md border border-slate-200 object-cover"
+                />
+                <span className="text-sm font-medium leading-snug text-slate-700">{design.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {/* Sticky side ad (desktop only — a 600px-tall unit would push
