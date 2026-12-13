@@ -8,7 +8,7 @@ import type { Design } from "@/lib/designs";
  *  and collection pages share this card). */
 export default function DesignCard({ design }: { design: Design }) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <article className="mb-5 flex break-inside-avoid flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link
         href={`/free-design-downloads/${design.slug}`}
         className="block bg-slate-100"
