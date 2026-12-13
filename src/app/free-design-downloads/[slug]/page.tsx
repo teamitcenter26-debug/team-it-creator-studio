@@ -7,7 +7,8 @@ import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
 import { getDesignDownloadCount } from "@/lib/designDownloadEvents";
 import { categorySlug, designFaq, getCollection } from "@/lib/designSeo";
-import { BLOG_POSTS, type BlogPost } from "@/lib/blog";
+import type { BlogPost } from "@/lib/blog";
+import { getAllBlogPosts } from "@/lib/blogDb";
 import { SITE_URL } from "@/lib/site";
 import { StudioGate } from "@/components/StudioGate";
 import DesignDownloadGate from "@/components/DesignDownloadGate";
@@ -85,9 +86,9 @@ export async function generateMetadata({ params }: DetailProps): Promise<Metadat
 /** Creator Blog guides related to this design, matched on the
  *  design's keywords/category against post tags, titles and
  *  categories; falls back to the newest guides. */
-function relatedGuides(design: Design, count = 3): BlogPost[] {
+function relatedGuides(posts: BlogPost[], design: Design, count = 3): BlogPost[] {
   const terms = designSearchTerms(design);
-  const scored = BLOG_POSTS.map((post) => {
+  const scored = posts.map((post) => {
     const hay = `${post.category} ${post.title} ${post.tags.join(" ")}`.toLowerCase();
     let score = 0;
     for (const term of terms) {
@@ -98,7 +99,7 @@ function relatedGuides(design: Design, count = 3): BlogPost[] {
     return { post, score };
   }).sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date));
   const matched = scored.filter((s) => s.score > 0).map((s) => s.post);
-  const fallback = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
+  const fallback = [...posts].sort((a, b) => b.date.localeCompare(a.date));
   const out: BlogPost[] = [];
   for (const p of [...matched, ...fallback]) {
     if (!out.some((x) => x.slug === p.slug)) out.push(p);
@@ -114,7 +115,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
     const picks = collection.picks
       .map((p) => ({ design: all.find((d) => d.slug === p.slug), why: p.why }))
       .filter((p): p is { design: Design; why: (typeof collection.picks)[number]["why"] } => Boolean(p.design));
-    const guides = picks.length > 0 ? relatedGuides(picks[0].design, 3) : [];
+    const guides = picks.length > 0 ? relatedGuides(await getAllBlogPosts(), picks[0].design, 3) : [];
     return (
       <StudioGate section="free-design-download">
         <DesignCollectionView collection={collection} picks={picks} guides={guides} />
@@ -129,7 +130,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
   const downloadCount = await getDesignDownloadCount(design.slug);
   const all = await getAllDesigns();
   const related = relatedDesigns(design, all, 4);
-  const guides = relatedGuides(design, 3);
+  const guides = relatedGuides(await getAllBlogPosts(), design, 3);
 
   const pageUrl = `${SITE_URL}/free-design-downloads/${design.slug}`;
   const previewUrl = design.preview.startsWith("http") ? design.preview : `${SITE_URL}${design.preview}`;
