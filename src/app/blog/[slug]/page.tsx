@@ -6,6 +6,7 @@ import { BLOG_POSTS, getBlogPost, getRelatedPosts, type ArticleBlock, type BlogP
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import BlogSidebar from "@/components/BlogSidebar";
 
 // Blog articles render per request (same as the homepage): the featured
 // image is controlled from the admin panel (/admin/blog-images) and must
@@ -363,7 +364,12 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
       {faqJsonLd ? (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       ) : null}
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        {/* Two-column layout (owner, 2026-12-13 — from his blog
+            template): article + sticky sidebar with the Free
+            Design Downloads box and a side ad. */}
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="mx-auto w-full max-w-3xl">
         <nav aria-label="Breadcrumb" className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <ol className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-600">
             <li>
@@ -496,6 +502,10 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             ))}
           </ul>
         </section>
+          </div>
+
+          <BlogSidebar />
+        </div>
       </div>
     </div>
   );
