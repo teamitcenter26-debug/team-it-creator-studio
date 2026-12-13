@@ -66,7 +66,7 @@ function lastDayKeys(): string[] {
   return keys;
 }
 
-export default function AdminDashboardStats() {
+export default function AdminDashboardStats({ children }: { children?: React.ReactNode }) {
   const { t } = useLanguage();
   const [loaded, setLoaded] = useState(false);
   const [onlineToday, setOnlineToday] = useState(0);
@@ -80,6 +80,13 @@ export default function AdminDashboardStats() {
   const [recent, setRecent] = useState<RecentDownload[]>([]);
   const [top, setTop] = useState<TopDesign[]>([]);
   const [downloadsMissing, setDownloadsMissing] = useState(false);
+  // One-click open/close panels (owner, 2026-12-13): the
+  // Recent downloads and Most downloaded boxes stay small
+  // (header only) until clicked; one click opens the full
+  // list, another click closes it — the dashboard box no
+  // longer grows tall as downloads come in.
+  const [recentOpen, setRecentOpen] = useState(false);
+  const [topOpen, setTopOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -346,7 +353,7 @@ export default function AdminDashboardStats() {
                   <span className="text-[10px] font-semibold leading-none text-navy">{d.count > 0 ? d.count : ""}</span>
                   <div
                     className={`w-full rounded-t ${d.count > 0 ? (d.date === todayKey ? "bg-navy" : "bg-cyan") : "bg-slate-200"}`}
-                    style={{ height: `${Math.max(d.count > 0 ? 6 : 2, (d.count / downloadMax) * 110)}px` }}
+                    style={{ height: `${Math.max(d.count > 0 ? 6 : 2, (d.count / downloadMax) * 64)}px` }}
                   />
                   <span className={`text-[10px] leading-none ${d.date === todayKey ? "font-bold text-navy" : "text-slate-500"}`}>
                     {Number(d.date.slice(8, 10))}
@@ -357,48 +364,116 @@ export default function AdminDashboardStats() {
           )}
         </div>
 
-        {/* Recent downloads + most downloaded designs. */}
-        {!downloadsMissing ? (
-          <div className="mt-6 grid gap-6 border-t border-slate-100 pt-5 lg:grid-cols-2">
-            <div>
-              <h4 className="text-sm font-bold text-navy">{t("admin.dashboard.recentDownloads")}</h4>
-              {!loaded ? (
-                <p className="mt-3 text-sm text-slate-600">…</p>
-              ) : recent.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-600">{t("admin.dashboard.noDownloadsYet")}</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-slate-100">
-                  {recent.map((r, i) => (
-                    <li key={`${r.slug}-${r.at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">{r.title}</span>
-                      <span className="text-xs text-slate-500">{fmtTime(r.at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-navy">{t("admin.dashboard.topDesigns")}</h4>
-              {!loaded ? (
-                <p className="mt-3 text-sm text-slate-600">…</p>
-              ) : top.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-600">{t("admin.dashboard.noDownloadsYet")}</p>
-              ) : (
-                <ul className="mt-3 divide-y divide-slate-100">
-                  {top.map((r) => (
-                    <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">{r.title}</span>
-                      <span className="text-xs font-semibold text-cyan">
-                        {t("admin.dashboard.downloadsCount", { count: r.downloads })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        ) : null}
+        {/* Daily visitors graph lives inside this board
+            (owner, 2026-12-13): everything together in the
+            Admissions & design downloads panel. */}
+        {children}
+
       </div>
+
+      {/* Recent downloads + most downloaded designs — OUTSIDE
+          the Overview board (owner, 2026-12-13): the Overview
+          board above is permanent; these two panels sit
+          below it as their own boxes. One-click open/close:
+          closed shows only the header row, so the panel
+          stays small; one click opens the full list, one
+          more click closes it. */}
+      {!downloadsMissing ? (
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setRecentOpen((v) => !v)}
+                aria-expanded={recentOpen}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-left transition hover:bg-bg"
+              >
+                <span className="text-sm font-bold text-navy">{t("admin.dashboard.recentDownloads")}</span>
+                <span className="flex items-center gap-2">
+                  {loaded && recent.length > 0 ? (
+                    <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-navy">{recent.length}</span>
+                  ) : null}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`h-4 w-4 text-slate-500 transition-transform ${recentOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              {recentOpen ? (
+                <div className="border-t border-slate-100 px-4 pb-3">
+                  {!loaded ? (
+                    <p className="mt-3 text-sm text-slate-600">…</p>
+                  ) : recent.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-600">{t("admin.dashboard.noDownloadsYet")}</p>
+                  ) : (
+                    <ul className="divide-y divide-slate-100">
+                      {recent.map((r, i) => (
+                        <li key={`${r.slug}-${r.at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">{r.title}</span>
+                          <span className="text-xs text-slate-500">{fmtTime(r.at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setTopOpen((v) => !v)}
+                aria-expanded={topOpen}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-left transition hover:bg-bg"
+              >
+                <span className="text-sm font-bold text-navy">{t("admin.dashboard.topDesigns")}</span>
+                <span className="flex items-center gap-2">
+                  {loaded && top.length > 0 ? (
+                    <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-navy">{top.length}</span>
+                  ) : null}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`h-4 w-4 text-slate-500 transition-transform ${topOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              {topOpen ? (
+                <div className="border-t border-slate-100 px-4 pb-3">
+                  {!loaded ? (
+                    <p className="mt-3 text-sm text-slate-600">…</p>
+                  ) : top.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-600">{t("admin.dashboard.noDownloadsYet")}</p>
+                  ) : (
+                    <ul className="divide-y divide-slate-100">
+                      {top.map((r) => (
+                        <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">{r.title}</span>
+                          <span className="text-xs font-semibold text-cyan">
+                            {t("admin.dashboard.downloadsCount", { count: r.downloads })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
