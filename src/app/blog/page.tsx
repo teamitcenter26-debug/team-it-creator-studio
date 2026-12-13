@@ -1,26 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { T } from "@/lib/language";
-import { BLOG_KEYWORDS, BLOG_POSTS, type BlogPost } from "@/lib/blog";
+import { BLOG_KEYWORDS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
-
-/** Newest first by date; all 28 dates are 2026-12-02 (our rewrite date), so the array order decides ties. */
-const SORTED_POSTS = [...BLOG_POSTS].sort((a, b) => b.date.localeCompare(a.date));
+import { getAllBlogPosts } from "@/lib/blogDb";
 
 /** Posts per list page (owner, 2026-12-12: separate pages 1, 2, 3, 4…
-    so the Back button returns the visitor to the page they were on). */
+    so the Back button returns the visitor to the page they were on).
+    Posts come from getAllBlogPosts (owner, 2026-12-13): the 28
+    built-ins merged with Admin-written posts and overrides,
+    newest first; before the blog_posts SQL runs it is exactly
+    the built-in list. */
 const POSTS_PER_PAGE = 9;
-const TOTAL_PAGES = Math.max(1, Math.ceil(SORTED_POSTS.length / POSTS_PER_PAGE));
+function totalPagesFor(postCount: number): number {
+  return Math.max(1, Math.ceil(postCount / POSTS_PER_PAGE));
+}
 
 /** Parse ?page=N defensively: non-numeric / <1 → page 1; beyond the
     last page → the last page. Never an empty list. */
-function parsePage(raw: string | string[] | undefined): number {
+function parsePage(raw: string | string[] | undefined, totalPages: number): number {
   const value = Array.isArray(raw) ? raw[0] : raw;
   const parsed = Number.parseInt(value ?? "", 10);
   if (!Number.isFinite(parsed) || parsed < 1) return 1;
-  return Math.min(parsed, TOTAL_PAGES);
+  return Math.min(parsed, totalPages);
 }
 
 /** Page 1 lives at the canonical /blog; later pages carry ?page=N.
@@ -35,8 +39,10 @@ function pageUrl(page: number): string {
 
 type BlogPageProps = { searchParams?: { page?: string | string[] } };
 
-export function generateMetadata({ searchParams }: BlogPageProps): Metadata {
-  const page = parsePage(searchParams?.page);
+export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
+  const posts = await getAllBlogPosts();
+  const page = parsePage(searchParams?.page, totalPagesFor(posts.length));
+  const allTags = Array.from(new Set([...BLOG_KEYWORDS, ...posts.flatMap((p) => p.tags)]));
   const title =
     page > 1
       ? `Creator Blog — Microstock & Graphic Design Guides (Page ${page})`
@@ -47,7 +53,7 @@ export function generateMetadata({ searchParams }: BlogPageProps): Metadata {
     title,
     description,
     keywords: [
-      ...BLOG_KEYWORDS,
+      ...allTags,
       "microstock contributor training Bangladesh",
       "Adobe Stock contributor Bangladesh",
       "freelancing training Bangladesh",
@@ -118,8 +124,8 @@ function pageWindow(current: number, total: number): (number | "…")[] {
   return out;
 }
 
-function Pagination({ current }: { current: number }) {
-  if (TOTAL_PAGES <= 1) return null;
+function Pagination({ current, totalPages }: { current: number; totalPages: number }) {
+  if (totalPages <= 1) return null;
   const linkBase =
     "rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors";
   const idle = "border-slate-300 bg-white text-navy hover:border-cyan hover:text-cyan";
@@ -136,7 +142,7 @@ function Pagination({ current }: { current: number }) {
             ← <T k="blog.pagePrev" />
           </span>
         )}
-        {pageWindow(current, TOTAL_PAGES).map((item, i) =>
+        {pageWindow(current, totalPages).map((item, i) =>
           item === "…" ? (
             <span key={`gap-${i}`} className="px-1 text-sm text-slate-400">
               …
@@ -155,7 +161,7 @@ function Pagination({ current }: { current: number }) {
             </Link>
           ),
         )}
-        {current < TOTAL_PAGES ? (
+        {current < totalPages ? (
           <Link href={pageHref(current + 1)} rel="next" className={`${linkBase} ${idle}`}>
             <T k="blog.pageNext" /> →
           </Link>
@@ -166,17 +172,19 @@ function Pagination({ current }: { current: number }) {
         )}
       </div>
       <p className="text-xs text-slate-500">
-        <T k="blog.pageOf" vars={{ page: current, total: TOTAL_PAGES }} />
+        <T k="blog.pageOf" vars={{ page: current, total: totalPages }} />
       </p>
     </nav>
   );
 }
 
 /** Blog index — layout copied from the reference blog page the owner supplied (2026-12-01); branding is Team IT Creator Studio throughout. */
-export default function BlogPage({ searchParams }: BlogPageProps) {
-  const page = parsePage(searchParams?.page);
+export default async function BlogPage({ searchParams }: BlogPageProps) {
+  const posts = await getAllBlogPosts();
+  const totalPages = totalPagesFor(posts.length);
+  const page = parsePage(searchParams?.page, totalPages);
   const start = (page - 1) * POSTS_PER_PAGE;
-  const pagePosts = SORTED_POSTS.slice(start, start + POSTS_PER_PAGE);
+  const pagePosts = posts.slice(start, start + POSTS_PER_PAGE);
 
   // Blog + breadcrumb structured data (SEO batch 2026-12-12): each
   // paginated index lists the guides on that page.
@@ -226,7 +234,7 @@ export default function BlogPage({ searchParams }: BlogPageProps) {
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div>
             <div id="blog-list" className="flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: BLOG_POSTS.length }} /></h2>
+              <h2 className="text-xl font-bold text-navy"><T k="blog.latest" vars={{ count: posts.length }} /></h2>
               <p className="text-xs text-slate-500"><T k="blog.updated" /></p>
             </div>
 
@@ -250,7 +258,7 @@ export default function BlogPage({ searchParams }: BlogPageProps) {
               </div>
             ) : null}
 
-            <Pagination current={page} />
+            <Pagination current={page} totalPages={totalPages} />
           </div>
 
           <BlogSidebar />
