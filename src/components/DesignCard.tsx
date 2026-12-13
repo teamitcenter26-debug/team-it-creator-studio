@@ -33,14 +33,14 @@ export default function DesignCard({ design }: { design: Design }) {
           unoptimized={design.preview.startsWith("http")}
         />
       </Link>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="p-4">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{design.category}</p>
         <h3 className="mt-1.5 text-base font-bold leading-snug text-navy">
           <Link href={`/free-design-downloads/${design.slug}`} className="hover:text-cyan">
             {design.title}
           </Link>
         </h3>
-        <div className="mt-auto pt-4">
+        <div className="mt-3">
           <Link
             href={`/free-design-downloads/${design.slug}`}
             className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
