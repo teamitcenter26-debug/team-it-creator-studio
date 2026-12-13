@@ -386,7 +386,7 @@ const centreJsonLd = {
   sameAs: [
     "https://teamitcenter.com",
     "https://www.facebook.com/TeamITCenter",
-    "https://www.youtube.com/@TeamITCenter",
+    "https://www.youtube.com/@teamitcenterofficial",
   ],
   subOrganization: {
     "@type": "Organization",
