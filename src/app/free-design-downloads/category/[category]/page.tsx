@@ -18,6 +18,7 @@ import DesignFaq from "@/components/DesignFaq";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
+  AdsterraBottomAnchor,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -161,7 +162,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
         {/* Design-panel ads (owner, 2026-12-12): top, in-grid and
             bottom placements inside Free Design Download only.
             Social Bar + Popunder scripts run on design pages only. */}
-        <AdsterraBanner728 className="mt-6" />
+        <AdsterraBanner728 className="mt-6" promo={false} />
 
         <div id="design-list" className="mt-6 scroll-mt-24">
           {designs.length === 0 ? (
@@ -177,7 +178,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
               </div>
               {designs.length > 12 ? (
                 <>
-                  <AdsterraNativeBanner className="mt-8" />
+                  <AdsterraNativeBanner className="mt-8" promo={false} />
                   <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
                     {designs.slice(12).map((d) => (
                       <DesignCard key={d.slug} design={d} />
@@ -189,11 +190,13 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
           )}
         </div>
 
-        <AdsterraBanner300 className="mt-10" />
+        <AdsterraBanner300 className="mt-10" promo={false} />
 
         <DesignFaq faq={seo.faq} />
 
-        <AdsterraBanner728 className="mt-12" />
+        <AdsterraBanner300 className="mt-10" promo={false} />
+
+        <AdsterraBanner728 className="mt-12" promo={false} />
 
         <section className="mt-12 rounded-xl border border-cyan/30 bg-white p-6">
           <h2 className="text-xl font-bold text-navy">
@@ -207,6 +210,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
           </Link>
         </section>
       </section>
+      <AdsterraBottomAnchor />
     </StudioGate>
   );
 }

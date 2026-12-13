@@ -195,11 +195,11 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                       </p>
                     </div>
                     {step === 0 ? (
-                      <AdsterraNativeBanner />
+                      <AdsterraNativeBanner promo={false} />
                     ) : step === 1 ? (
-                      <AdsterraBanner728 showLabel={false} />
+                      <AdsterraBanner728 showLabel={false} promo={false} />
                     ) : (
-                      <AdsterraBanner300 showLabel={false} />
+                      <AdsterraBanner300 showLabel={false} promo={false} />
                     )}
                     <p className="mt-3 text-center text-xs text-slate-500">{t("designs.gateAdsNote")}</p>
                   </div>

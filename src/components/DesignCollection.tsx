@@ -93,7 +93,7 @@ export default function DesignCollectionView({
 
       {/* Design-panel ads (owner, 2026-12-12): top + bottom.
           Social Bar + Popunder scripts run on design pages only. */}
-      <AdsterraBanner728 className="mt-8" />
+      <AdsterraBanner728 className="mt-8" promo={false} />
 
       <div className="mt-10 space-y-6">
         {picks.map(({ design, why }, i) => (
@@ -149,7 +149,7 @@ export default function DesignCollectionView({
         </Link>
       </p>
 
-      <AdsterraNativeBanner className="mt-10" />
+      <AdsterraNativeBanner className="mt-10" promo={false} />
 
       <DesignFaq faq={collection.faq} />
 

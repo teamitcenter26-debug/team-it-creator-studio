@@ -13,6 +13,7 @@ import DesignFaq from "@/components/DesignFaq";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
+  AdsterraBottomAnchor,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -228,7 +229,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             pricing-gated inside AdsterraAds (ads stop when pricing
             is ON) and collapse when unfilled. Social Bar +
             Popunder scripts run on design pages only. */}
-        <AdsterraBanner728 className="mt-6" />
+        <AdsterraBanner728 className="mt-6" promo={false} />
 
         <div id="design-list" className="mt-6 scroll-mt-24">
           {pageDesigns.length === 0 ? (
@@ -244,7 +245,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
               </div>
               {pageDesigns.length > 8 ? (
                 <>
-                  <AdsterraNativeBanner className="mt-8" />
+                  <AdsterraNativeBanner className="mt-8" promo={false} />
                   <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
                     {pageDesigns.slice(8).map((d) => (
                       <DesignCard key={d.slug} design={d} />
@@ -256,7 +257,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           )}
         </div>
 
-        <AdsterraBanner300 className="mt-10" />
+        <AdsterraBanner300 className="mt-10" promo={false} />
 
         {totalPages > 1 ? (
           <nav aria-label="Design pages" className="mt-10 flex flex-wrap items-center justify-center gap-2">
@@ -298,6 +299,8 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           </nav>
         ) : null}
 
+        <AdsterraBanner728 className="mt-10" promo={false} />
+
         {catSeo ? <DesignFaq faq={catSeo.faq} /> : null}
 
         <section className="mt-12">
@@ -327,7 +330,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           </div>
         </section>
 
-        <AdsterraBanner728 className="mt-12" />
+        <AdsterraBanner728 className="mt-12" promo={false} />
 
         <section className="mt-12 rounded-xl border border-cyan/30 bg-white p-6">
           <h2 className="text-xl font-bold text-navy">
@@ -341,6 +344,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           </Link>
         </section>
       </section>
+      <AdsterraBottomAnchor />
     </StudioGate>
   );
 }

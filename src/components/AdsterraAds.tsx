@@ -203,10 +203,17 @@ function injectScriptOnce(
  * The native container id is a singleton, so this unit still appears
  * at most ONCE per page.
  */
-export function AdsterraNativeBanner({ className = "" }: { className?: string }) {
+export function AdsterraNativeBanner({
+  className = "",
+  promo = true,
+}: {
+  className?: string;
+  promo?: boolean;
+}) {
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -239,10 +246,14 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const collapseTimer = setTimeout(() => {
+      if (!check()) setCollapsed(true);
+    }, 25000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
       timers.forEach(clearTimeout);
+      clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
   }, []);
@@ -255,8 +266,9 @@ export function AdsterraNativeBanner({ className = "" }: { className?: string })
       ref={hostRef}
       aria-label="Advertisement"
       className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
+      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : 120, height: collapsed && !promo ? 0 : undefined }}
     >
-      {!filled ? <HousePromo /> : null}
+      {!filled && promo ? <HousePromo /> : null}
       <div
         id={NATIVE_CONTAINER_ID}
         style={
@@ -309,6 +321,7 @@ function AdsterraAsyncBanner({
   height,
   className = "",
   showLabel = true,
+  promo = true,
 }: {
   adKey: string;
   scriptSrc: string;
@@ -317,6 +330,7 @@ function AdsterraAsyncBanner({
   height: number;
   className?: string;
   showLabel?: boolean;
+  promo?: boolean;
 }) {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
@@ -324,6 +338,7 @@ function AdsterraAsyncBanner({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [filled, setFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
 
   const containerId = `${containerBase}-${uid}`;
@@ -383,10 +398,14 @@ function AdsterraAsyncBanner({
     });
     observer.observe(container, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const collapseTimer = setTimeout(() => {
+      if (!check()) setCollapsed(true);
+    }, 25000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
       timers.forEach(clearTimeout);
+      clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
   }, []);
@@ -410,9 +429,12 @@ function AdsterraAsyncBanner({
       <div
         ref={wrapRef}
         className="relative w-full overflow-hidden"
-        style={{ height: filled ? height * scale : undefined, minHeight: filled ? undefined : height * scale }}
+        style={{
+          height: filled ? height * scale : collapsed && !promo ? 0 : undefined,
+          minHeight: filled ? undefined : collapsed && !promo ? 0 : height * scale,
+        }}
       >
-        {!filled ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
+        {!filled && promo ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
         <div
           className="absolute left-1/2 top-0"
           style={{
@@ -435,9 +457,11 @@ function AdsterraAsyncBanner({
 export function AdsterraBanner728({
   className = "",
   showLabel = true,
+  promo = true,
 }: {
   className?: string;
   showLabel?: boolean;
+  promo?: boolean;
 }) {
   return (
     <AdsterraAsyncBanner
@@ -448,6 +472,7 @@ export function AdsterraBanner728({
       height={BANNER_HEIGHT}
       className={className}
       showLabel={showLabel}
+      promo={promo}
     />
   );
 }
@@ -464,9 +489,11 @@ export function AdsterraBanner728({
 export function AdsterraBanner300({
   className = "",
   showLabel = true,
+  promo = true,
 }: {
   className?: string;
   showLabel?: boolean;
+  promo?: boolean;
 }) {
   return (
     <AdsterraAsyncBanner
@@ -477,6 +504,7 @@ export function AdsterraBanner300({
       height={RECTANGLE_HEIGHT}
       className={className}
       showLabel={showLabel}
+      promo={promo}
     />
   );
 }
@@ -499,14 +527,17 @@ export function AdsterraBanner300({
 export function AdsterraBanner160x600({
   className = "",
   showLabel = true,
+  promo = true,
 }: {
   className?: string;
   showLabel?: boolean;
+  promo?: boolean;
 }) {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
   const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -549,10 +580,14 @@ export function AdsterraBanner160x600({
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const collapseTimer = setTimeout(() => {
+      if (!check()) setCollapsed(true);
+    }, 25000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
       timers.forEach(clearTimeout);
+      clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
   }, []);
@@ -571,8 +606,8 @@ export function AdsterraBanner160x600({
           {t("ads.label")}
         </p>
       ) : null}
-      <div className="relative mx-auto overflow-hidden" style={{ width: SKYSCRAPER_WIDTH, height: filled ? SKYSCRAPER_HEIGHT : undefined, minHeight: filled ? undefined : SKYSCRAPER_HEIGHT }}>
-        {!filled ? (
+      <div className="relative mx-auto overflow-hidden" style={{ width: SKYSCRAPER_WIDTH, height: filled ? SKYSCRAPER_HEIGHT : collapsed && !promo ? 0 : undefined, minHeight: filled ? undefined : collapsed && !promo ? 0 : SKYSCRAPER_HEIGHT }}>
+        {!filled && promo ? (
           <div className="absolute inset-0">
             <HousePromo tall />
           </div>
@@ -588,6 +623,69 @@ export function AdsterraBanner160x600({
             pointerEvents: filled ? "auto" : "none",
           }}
         />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bottom sticky anchor ad (owner, 2026-12-13: ads in every
+ * place, mirroring the reference site's bottom leaderboard).
+ * A 728x90 unit fixed to the viewport bottom on Free Design
+ * Download pages. The bar stays invisible until a real creative
+ * fills (no empty bar, no house promo), and the visitor can
+ * close it for the session. Pricing gate applies through the
+ * banner component.
+ */
+export function AdsterraBottomAnchor() {
+  const pricingEnabled = usePricingEnabled();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [filled, setFilled] = useState(false);
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const check = () => {
+      const hasAd = hasRealCreative(host);
+      setFilled(hasAd);
+      return hasAd;
+    };
+    const observer = new MutationObserver(() => {
+      check();
+    });
+    observer.observe(host, { childList: true, subtree: true, attributes: true });
+    const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    const stop = setTimeout(() => observer.disconnect(), 90000);
+    return () => {
+      observer.disconnect();
+      timers.forEach(clearTimeout);
+      clearTimeout(stop);
+    };
+  }, []);
+
+  if (pricingEnabled !== false || closed) return null;
+
+  return (
+    <div
+      ref={hostRef}
+      className="fixed inset-x-0 bottom-0 z-40 flex justify-center"
+      style={{
+        opacity: filled ? 1 : 0,
+        pointerEvents: filled ? "auto" : "none",
+      }}
+      aria-hidden={!filled}
+    >
+      <div className="relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]">
+        <button
+          type="button"
+          onClick={() => setClosed(true)}
+          aria-label="Close advertisement"
+          className="absolute -top-3 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white shadow"
+        >
+          ✕
+        </button>
+        <AdsterraBanner728 showLabel={false} promo={false} />
       </div>
     </div>
   );

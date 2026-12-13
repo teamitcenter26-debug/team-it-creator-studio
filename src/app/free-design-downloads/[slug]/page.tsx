@@ -20,6 +20,7 @@ import {
   AdsterraBanner160x600,
   AdsterraBanner300,
   AdsterraBanner728,
+  AdsterraBottomAnchor,
 } from "@/components/AdsterraAds";
 
 /**
@@ -194,7 +195,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
             bottom placements on design pages. The download gate
             keeps the Native unit, so this page uses the banner
             units only (no duplicate native container). */}
-        <AdsterraBanner728 className="mt-6" />
+        <AdsterraBanner728 className="mt-6" promo={false} />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-2">
           <div>
@@ -307,13 +308,15 @@ export default async function DesignDetailPage({ params }: DetailProps) {
               </p>
             </div>
 
-            <AdsterraBanner300 className="mt-8" />
+            <AdsterraBanner300 className="mt-8" promo={false} />
 
-            <AdsterraBanner160x600 className="mt-8 lg:sticky lg:top-24" />
+            <AdsterraBanner160x600 className="mt-8 lg:sticky lg:top-24" promo={false} />
           </div>
         </div>
 
         <DesignFaq faq={designFaq(design)} />
+
+        <AdsterraBanner728 className="mt-10" promo={false} />
 
         {related.length > 0 ? (
           <section className="mt-14">
@@ -356,7 +359,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
           </section>
         ) : null}
 
-        <AdsterraBanner728 className="mt-12" />
+        <AdsterraBanner728 className="mt-12" promo={false} />
 
         {guides.length > 0 ? (
           <section className="mt-12">
@@ -382,12 +385,15 @@ export default async function DesignDetailPage({ params }: DetailProps) {
           </section>
         ) : null}
 
+        <AdsterraBanner300 className="mt-10" promo={false} />
+
         <p className="mt-10">
           <Link href="/free-design-downloads" className="text-sm font-medium text-cyan hover:underline">
             ← <T k="designs.backToList" />
           </Link>
         </p>
       </section>
+      <AdsterraBottomAnchor />
     </StudioGate>
   );
 }
