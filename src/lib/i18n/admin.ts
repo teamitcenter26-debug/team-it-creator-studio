@@ -72,6 +72,7 @@ export const admin: Dict = {
   "admin.tabs.groupTeamItCenter": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
   "admin.tabs.groupCreatorStudio": { en: "Team IT Creator Studio", bn: "টিম আইটি ক্রিয়েটর স্টুডিও" },
   "admin.tabs.admission": { en: "অনলাইন ভর্তি / Online Admission", bn: "অনলাইন ভর্তি" },
+  "admin.tabs.notifications": { en: "Notifications", bn: "নোটিফিকেশন" },
   "admin.tabs.paidClasses": { en: "পেইড ক্লাস / Paid Classes", bn: "পেইড ক্লাস" },
   "admin.tabs.certificates": { en: "সার্টিফিকেট ও আইডি কার্ড / Certificates & ID Cards", bn: "সার্টিফিকেট ও আইডি কার্ড" },
   "admin.tabs.contributors": { en: "Contributor", bn: "কন্ট্রিবিউটর" },
@@ -87,6 +88,13 @@ export const admin: Dict = {
   "admin.tabs.payoneer": { en: "Payoneer Sign Up", bn: "Payoneer Sign Up" },
   "admin.tabs.stockMarket": { en: "All Stock Market", bn: "অল স্টক মার্কেট" },
   "admin.tabs.blog": { en: "Blog", bn: "ব্লগ" },
+  "admin.tabs.creatorAllStudio": { en: "Creator All Studio", bn: "Creator All Studio" },
+  "admin.menuOrder.title": { en: "Menu order", bn: "মেনুর সাজানো" },
+  "admin.menuOrder.desc": { en: "Drag an option up or down, or use the arrow buttons, to arrange the left menu your way. The order saves automatically.", bn: "অপশন ধরে উপরে-নিচে টেনে নিন, অথবা তীর বোতাম ব্যবহার করে বাম পাশের মেনু নিজের মতো সাজান। সাজানোটা নিজে নিজেই সেভ হয়ে যাবে।" },
+  "admin.menuOrder.up": { en: "Move up", bn: "উপরে নিন" },
+  "admin.menuOrder.down": { en: "Move down", bn: "নিচে নিন" },
+  "admin.menuOrder.reset": { en: "Reset to default order", bn: "আগের সাজানোয় ফেরান" },
+  "admin.menuOrder.saved": { en: "Saved.", bn: "সেভ হয়েছে।" },
   // ---- Left sidebar (owner, 2026-12-08 ~18:29-18:30) ----
   // Settings holds the owner's own Gemini API key box (the old
   // "Gemini key" tab, shown as Settings).
