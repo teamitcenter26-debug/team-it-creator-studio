@@ -153,7 +153,7 @@ function renderBlock(
       // Bold lead-in followed by regular text, exactly as in the reference.
       return (
         <p key={key} className="mt-6 text-base leading-relaxed text-slate-700">
-          <strong className="font-bold text-navy">{block.lead}</strong> {block.text}
+          <strong className="font-bold text-navy">{block.lead}</strong> {renderInline(block.text)}
         </p>
       );
     case "lines":
