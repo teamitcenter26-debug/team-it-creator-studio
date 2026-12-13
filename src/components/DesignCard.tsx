@@ -14,15 +14,17 @@ export default function DesignCard({ design }: { design: Design }) {
         className="block bg-slate-100"
         style={design.transparentPng ? CHECKERBOARD_STYLE : undefined}
       >
-        {/* Uniform 2:3 frame (matches portrait previews) with
-            object-contain so landscape designs show fully,
-            letterboxed — never cropped (owner, 2026-12-12). */}
+        {/* Portrait designs keep the uniform 2:3 frame;
+            transparent PNG designs are landscape elements, so
+            they get a landscape 4:3 frame and fill the card
+            (owner, 2026-12-13). object-contain always —
+            never cropped (owner, 2026-12-12). */}
         <Image
           src={design.preview}
           alt={`Preview of ${design.title}`}
           width={600}
           height={900}
-          className="aspect-[2/3] w-full object-contain"
+          className={`${design.transparentPng ? "aspect-[4/3]" : "aspect-[2/3]"} w-full object-contain`}
           unoptimized={design.preview.startsWith("http")}
         />
       </Link>

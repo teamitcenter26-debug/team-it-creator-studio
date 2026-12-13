@@ -332,7 +332,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
                       alt={d.title}
                       width={600}
                       height={900}
-                      className="aspect-[2/3] w-full object-contain"
+                      className={`${d.transparentPng ? "aspect-[4/3]" : "aspect-[2/3]"} w-full object-contain`}
                       unoptimized={d.preview.startsWith("http")}
                     />
                   </Link>
