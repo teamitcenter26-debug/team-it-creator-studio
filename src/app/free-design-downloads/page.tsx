@@ -39,7 +39,11 @@ function filterDesigns(all: Design[], category: string, q: string): Design[] {
   return all.filter((d) => {
     if (category && d.category !== category) return false;
     if (!needle) return true;
-    const hay = `${d.title} ${d.description} ${d.category} ${d.keywords.join(" ")}`.toLowerCase();
+    // Format terms join the search text so "PNG" / "transparent"
+    // finds the transparent PNG designs (owner, 2026-12-13);
+    // every design downloads as JPG too.
+    const formats = d.transparentPng ? "png transparent jpg" : "jpg";
+    const hay = `${d.title} ${d.description} ${d.category} ${d.keywords.join(" ")} ${formats}`.toLowerCase();
     return needle.split(/\s+/).every((w) => hay.includes(w));
   });
 }
