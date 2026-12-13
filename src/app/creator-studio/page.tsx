@@ -60,7 +60,7 @@ const studioJsonLd = {
     // Facebook page + YouTube channel.
     sameAs: [
       "https://www.facebook.com/TeamITCenter",
-      "https://www.youtube.com/@TeamITCenter",
+      "https://www.youtube.com/@teamitcenterofficial",
     ],
   },
 };
