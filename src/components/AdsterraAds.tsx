@@ -155,19 +155,35 @@ function HousePromo({
 function hasRealCreative(root: HTMLElement): boolean {
   const imgs = root.querySelectorAll("img");
   for (const img of Array.from(imgs)) {
-    if (img.complete && img.naturalWidth > 0 && img.offsetHeight > 0) return true;
+    // Real creatives are banner-sized; 1x1 tracking pixels the
+    // loader inserts must not count (they caused blank slots to
+    // read as "filled" live on 2026-12-13).
+    if (
+      img.complete &&
+      img.naturalWidth >= 50 &&
+      img.naturalHeight >= 20 &&
+      img.offsetHeight >= 20
+    )
+      return true;
   }
   const videos = root.querySelectorAll("video");
   for (const video of Array.from(videos)) {
-    if (video.readyState > 0 && video.offsetHeight > 0) return true;
+    if (video.readyState > 0 && video.offsetHeight >= 20) return true;
   }
   const iframes = root.querySelectorAll("iframe");
   for (const frame of Array.from(iframes)) {
-    if (frame.offsetHeight <= 0) continue;
+    if (frame.offsetHeight < 50) continue;
     const src = frame.getAttribute("src") ?? "";
     const srcdoc = frame.getAttribute("srcdoc") ?? "";
-    if (srcdoc.trim().length > 50) return true;
-    if (src && src !== "about:blank" && !src.startsWith("javascript:")) return true;
+    // A srcdoc shell holding only the loader script is not an ad;
+    // a real fill's document carries media or a click link.
+    if (/<(img|video)[\s>]|<a\s[^>]*href=["']https?:/i.test(srcdoc)) return true;
+    if (
+      src.startsWith("http") &&
+      !src.startsWith("javascript:") &&
+      frame.offsetWidth >= 100
+    )
+      return true;
   }
   return false;
 }
@@ -248,7 +264,7 @@ export function AdsterraNativeBanner({
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, 25000);
+    }, promo ? 25000 : 12000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
@@ -400,7 +416,7 @@ function AdsterraAsyncBanner({
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, 25000);
+    }, promo ? 25000 : 12000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
@@ -582,7 +598,7 @@ export function AdsterraBanner160x600({
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, 25000);
+    }, promo ? 25000 : 12000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
