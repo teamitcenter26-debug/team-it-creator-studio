@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { BLOG_POSTS } from "@/lib/blog";
+import { getAllBlogPosts } from "@/lib/blogDb";
 import { ALL_ROUTES, SITE_URL } from "@/lib/site";
 import { DESIGNS } from "@/lib/designs";
 import { getAllDesigns } from "@/lib/designsDb";
@@ -66,7 +67,13 @@ async function paidClassRoutes(): Promise<{ route: string; lastModified: string 
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const blogDates = new Map(BLOG_POSTS.map((p) => [`blog/${p.slug}`, p.updated ?? p.date]));
+  // Blog routes follow the merged blog (owner, 2026-12-13):
+  // Admin-written posts join the sitemap, hidden posts leave
+  // it, and lastmod uses each post's own dates.
+  const blogPosts = await getAllBlogPosts();
+  const blogDates = new Map(blogPosts.map((p) => [`blog/${p.slug}`, p.updated ?? p.date]));
+  const visibleBlogSlugs = new Set(blogPosts.map((p) => p.slug));
+  const builtInBlogSlugs = new Set(BLOG_POSTS.map((p) => p.slug));
   const paidClasses = await paidClassRoutes();
   const paidDates = new Map(paidClasses.map((p) => [p.route, p.lastModified]));
   // Design detail routes follow the live catalog: a design the
@@ -79,13 +86,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const builtInSlugs = new Set(DESIGNS.map((d) => d.slug));
   const staticRoutes = ALL_ROUTES.filter((route) => {
     const match = route.match(/^free-design-downloads\/(.+)$/);
-    if (!match) return true;
-    return builtInSlugs.has(match[1]) ? visibleSlugs.has(match[1]) : true;
+    if (match) {
+      return builtInSlugs.has(match[1]) ? visibleSlugs.has(match[1]) : true;
+    }
+    const blogMatch = route.match(/^blog\/(.+)$/);
+    if (blogMatch) {
+      return builtInBlogSlugs.has(blogMatch[1]) ? visibleBlogSlugs.has(blogMatch[1]) : true;
+    }
+    return true;
   });
   const adminDesignRoutes = visibleDesigns
     .filter((d) => d.fromAdmin)
     .map((d) => `free-design-downloads/${d.slug}`);
-  const routes = [...staticRoutes, ...adminDesignRoutes, ...paidClasses.map((p) => p.route)];
+  const adminBlogRoutes = blogPosts
+    .filter((p) => !builtInBlogSlugs.has(p.slug))
+    .map((p) => `blog/${p.slug}`);
+  const routes = [...staticRoutes, ...adminDesignRoutes, ...adminBlogRoutes, ...paidClasses.map((p) => p.route)];
   return routes.map((route) => ({
     url: route ? `${SITE_URL}/${route}` : SITE_URL,
     lastModified: new Date(blogDates.get(route) ?? paidDates.get(route) ?? "2026-12-12"),
