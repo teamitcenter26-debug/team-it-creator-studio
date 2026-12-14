@@ -152,7 +152,7 @@ function HousePromo({
  * shows a loaded image, a video with data, or an iframe pointing
  * at an actual ad document.
  */
-function hasRealCreative(root: HTMLElement): boolean {
+function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
   const imgs = root.querySelectorAll("img");
   for (const img of Array.from(imgs)) {
     // Real creatives are banner-sized; 1x1 tracking pixels the
@@ -178,12 +178,42 @@ function hasRealCreative(root: HTMLElement): boolean {
     // A srcdoc shell holding only the loader script is not an ad;
     // a real fill's document carries media or a click link.
     if (/<(img|video)[\s>]|<a\s[^>]*href=["']https?:/i.test(srcdoc)) return true;
-    if (
-      src.startsWith("http") &&
-      !src.startsWith("javascript:") &&
-      frame.offsetWidth >= 100
-    )
-      return true;
+    if (!src.startsWith("http") || frame.offsetWidth < 100) continue;
+    // Adsterra also creates a full-size iframe with an http src on
+    // NO-fill (blank slots still read as filled live 2026-12-13),
+    // so an http src alone proves nothing. If the frame document
+    // is readable, require real media or a click link inside it.
+    let readable = false;
+    try {
+      const doc = frame.contentDocument;
+      if (doc && doc.body) {
+        readable = true;
+        if (doc.querySelector("img, video, a[href^='http']")) return true;
+      }
+    } catch {
+      readable = false;
+    }
+    if (readable) continue;
+    // Cross-origin frame: judge by what actually loaded. A real
+    // creative pulls a sizable image/video (or a sizable ad
+    // document); a no-fill shell pulls only small scripts/docs.
+    try {
+      const resources = performance.getEntriesByType(
+        "resource",
+      ) as PerformanceResourceTiming[];
+      for (const entry of resources) {
+        if (entry.startTime < sinceMs) continue;
+        if (entry.decodedBodySize < 4000) continue;
+        if (
+          entry.initiatorType === "img" ||
+          entry.initiatorType === "iframe" ||
+          /\.(jpg|jpeg|png|gif|webp|mp4)(\?|$)/i.test(entry.name)
+        )
+          return true;
+      }
+    } catch {
+      // Performance API unavailable — fall through as unfilled.
+    }
   }
   return false;
 }
@@ -250,10 +280,11 @@ export function AdsterraNativeBanner({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const mountedAt = performance.now();
     const check = () => {
       const containerEl = host.querySelector(`#${NATIVE_CONTAINER_ID}`);
       const text = (containerEl?.textContent ?? "").trim();
-      const hasAd = hasRealCreative(host) || text.length > 10;
+      const hasAd = hasRealCreative(host, mountedAt) || text.length > 10;
       setFilled(hasAd);
       return hasAd;
     };
@@ -404,8 +435,9 @@ function AdsterraAsyncBanner({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const mountedAt = performance.now();
     const check = () => {
-      const hasAd = hasRealCreative(container);
+      const hasAd = hasRealCreative(container, mountedAt);
       setFilled(hasAd);
       return hasAd;
     };
@@ -586,8 +618,9 @@ export function AdsterraBanner160x600({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const mountedAt = performance.now();
     const check = () => {
-      const hasAd = hasRealCreative(host);
+      const hasAd = hasRealCreative(host, mountedAt);
       setFilled(hasAd);
       return hasAd;
     };
@@ -662,8 +695,9 @@ export function AdsterraBottomAnchor() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const mountedAt = performance.now();
     const check = () => {
-      const hasAd = hasRealCreative(host);
+      const hasAd = hasRealCreative(host, mountedAt);
       setFilled(hasAd);
       return hasAd;
     };
