@@ -184,6 +184,19 @@ function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
   for (const video of Array.from(root.querySelectorAll("video"))) {
     if (videoCounts(video)) return true;
   }
+  // v7 (2026-12-14): Native tiles can fill with text and small
+  // thumbs that miss the banner-media bar (seen live: tile titles
+  // in the markup, slot stayed collapsed/invisible). A rendered
+  // tile — a sizable visible box carrying real text and a link —
+  // counts. Loader shells are zero-height or textless, so they
+  // still fail this bar.
+  for (const el of Array.from(root.querySelectorAll("a, div"))) {
+    const box = el as HTMLElement;
+    if (box.offsetWidth < 120 || box.offsetHeight < 40) continue;
+    const text = (box.textContent || "").trim();
+    if (text.length < 15) continue;
+    if (box.tagName === "A" || box.querySelector("a")) return true;
+  }
   const iframes = root.querySelectorAll("iframe");
   let hasAdFrame = false;
   for (const frame of Array.from(iframes)) {
@@ -335,7 +348,7 @@ export function AdsterraNativeBanner({
       ref={hostRef}
       aria-label="Advertisement"
       className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
-      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : 120, height: collapsed && !promo ? 0 : undefined }}
+      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : 120, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
       {!filled && promo ? <HousePromo /> : null}
       <div
@@ -494,7 +507,7 @@ function AdsterraAsyncBanner({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={{ maxWidth: width }}
+      style={{ maxWidth: width, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
       {showLabel && filled ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
@@ -677,7 +690,7 @@ export function AdsterraBanner160x600({
     <div
       aria-label="Advertisement"
       className={`mx-auto w-full ${className}`}
-      style={{ maxWidth: SKYSCRAPER_WIDTH }}
+      style={{ maxWidth: SKYSCRAPER_WIDTH, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
       {showLabel && filled ? (
         <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">

@@ -80,11 +80,11 @@ export function StudioAdRails({ children }: { children: ReactNode }) {
   if (pricingEnabled !== false) return <>{children}</>;
   return (
     <div className="mx-auto flex w-full max-w-[1920px] items-start justify-center gap-3 px-2">
-      <aside className="sticky top-24 hidden w-[160px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
+      <aside className="sticky top-32 hidden w-[160px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
         <AdsterraBanner160x600 />
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
-      <aside className="sticky top-24 hidden w-[300px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
+      <aside className="sticky top-32 hidden w-[300px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
         <AdsterraBanner300 />
       </aside>
     </div>
@@ -166,8 +166,9 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  *  * every step is clearly labelled "Advertisement" with its
  *    step indicator ("Ad 1 of 3" …), so the visitor always
  *    knows where they are in the sequence;
- *  * clicking the backdrop or pressing Escape advances one
- *    step, exactly like the ✕ — the visitor is never trapped;
+ *  * clicking the backdrop or pressing Escape dismisses the
+ *    whole overlay at once, exactly like the ✕ (owner,
+ *    2026-12-14: one click closes) — never trapped;
  *  * if a step's ad does not fill within a few seconds the
  *    sequence auto-advances to the next step, and if no step
  *    fills the overlay dismisses itself entirely — an unfilled
@@ -197,8 +198,8 @@ export function StudioEntryAd() {
   const closeRef = useRef<HTMLButtonElement>(null);
   const show = open && pricingEnabled === false;
 
-  // ✕ / backdrop / Escape: move to the next ad; after the last
-  // ad the overlay closes and the tool is usable.
+  // Auto-advance (unfilled step only): move to the next ad;
+  // after the last ad the overlay closes and the tool is usable.
   const advance = () => {
     if (step >= ENTRY_AD_TOTAL_STEPS - 1) {
       setOpen(false);
@@ -206,6 +207,10 @@ export function StudioEntryAd() {
       setStep(step + 1);
     }
   };
+
+  // ✕ / backdrop / Escape (owner, 2026-12-14): one click
+  // dismisses the whole overlay immediately — never step by step.
+  const dismiss = () => setOpen(false);
 
   // Lock page scroll while the overlay is up; focus the close
   // button on every step so keyboard users can advance at once.
@@ -215,7 +220,7 @@ export function StudioEntryAd() {
     document.body.style.overflow = "hidden";
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") advance();
+      if (e.key === "Escape") dismiss();
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -264,7 +269,7 @@ export function StudioEntryAd() {
       aria-modal="true"
       aria-label={t("ads.label")}
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/70 px-3 py-6 sm:items-center"
-      onClick={advance}
+      onClick={dismiss}
     >
       <div
         className="relative w-full max-w-[860px]"
@@ -273,7 +278,7 @@ export function StudioEntryAd() {
         <button
           ref={closeRef}
           type="button"
-          onClick={advance}
+          onClick={dismiss}
           aria-label={t("ads.close")}
           className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
         >
