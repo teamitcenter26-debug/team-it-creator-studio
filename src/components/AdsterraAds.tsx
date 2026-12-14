@@ -153,93 +153,79 @@ function HousePromo({
  * at an actual ad document.
  */
 function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
-  const imgs = root.querySelectorAll("img");
-  for (const img of Array.from(imgs)) {
-    // Real creatives are banner-sized; 1x1 tracking pixels the
-    // loader inserts must not count (they caused blank slots to
-    // read as "filled" live on 2026-12-13).
-    if (
-      img.complete &&
-      img.naturalWidth >= 50 &&
-      img.naturalHeight >= 20 &&
-      img.offsetHeight >= 20
-    )
-      return true;
+  // v5 (2026-12-14): evidence bar raised after v3/v4 still read
+  // blank slots as filled live. Only three things count now, all
+  // requiring media that actually loaded from the ad network:
+  //  (1) a banner-sized rendered <img> whose src is cross-origin,
+  //  (2) a <video> with data rendered at banner size,
+  //  (3) a sizable cross-origin image/video resource load.
+  // Shell artefacts — srcdoc markup, bare links, tracking pixels,
+  // the iframe's own document, the site's own images — never count.
+  const siteOrigin = window.location.origin;
+  const isCrossOrigin = (url: string): boolean => {
+    try {
+      return new URL(url, window.location.href).origin !== siteOrigin;
+    } catch {
+      return false;
+    }
+  };
+  const imgCounts = (img: HTMLImageElement): boolean =>
+    img.complete &&
+    img.naturalWidth >= 100 &&
+    img.naturalHeight >= 30 &&
+    img.offsetHeight >= 30 &&
+    isCrossOrigin(img.currentSrc || img.src);
+  const videoCounts = (video: HTMLVideoElement): boolean =>
+    video.readyState > 0 && video.offsetHeight >= 30;
+
+  for (const img of Array.from(root.querySelectorAll("img"))) {
+    if (imgCounts(img)) return true;
   }
-  const videos = root.querySelectorAll("video");
-  for (const video of Array.from(videos)) {
-    if (video.readyState > 0 && video.offsetHeight >= 20) return true;
+  for (const video of Array.from(root.querySelectorAll("video"))) {
+    if (videoCounts(video)) return true;
   }
   const iframes = root.querySelectorAll("iframe");
+  let hasAdFrame = false;
   for (const frame of Array.from(iframes)) {
-    if (frame.offsetHeight < 50) continue;
-    const src = frame.getAttribute("src") ?? "";
-    const srcdoc = frame.getAttribute("srcdoc") ?? "";
-    // A srcdoc shell holding only the loader script is not an ad;
-    // a real fill's document carries media or a click link.
-    if (/<img\s[^>]*src=["']https?:|<video[\s>]/i.test(srcdoc)) return true;
-    if (!src.startsWith("http") || frame.offsetWidth < 100) continue;
-    // Adsterra also creates a full-size iframe with an http src on
-    // NO-fill (blank slots still read as filled live 2026-12-13),
-    // so an http src alone proves nothing. If the frame document
-    // is readable, require real media or a click link inside it.
-    let readable = false;
+    if (frame.offsetHeight < 50 || frame.offsetWidth < 100) continue;
+    hasAdFrame = true;
+    // Readable frame (same-origin/srcdoc): apply the same media
+    // bar inside its document.
     try {
       const doc = frame.contentDocument;
       if (doc && doc.body) {
-        readable = true;
-        // v4 (2026-12-14): a bare <img>/<a> inside the frame is
-        // not proof — the no-fill shell carries tracking pixels
-        // and links, which kept blank slots "filled" live. Require
-        // banner-sized rendered media, same bar as the top-level
-        // img check.
         for (const img of Array.from(doc.querySelectorAll("img"))) {
-          if (
-            img.complete &&
-            img.naturalWidth >= 50 &&
-            img.naturalHeight >= 20 &&
-            img.offsetHeight >= 20
-          )
-            return true;
+          if (imgCounts(img)) return true;
         }
         for (const video of Array.from(doc.querySelectorAll("video"))) {
-          if (video.readyState > 0 && video.offsetHeight >= 20) return true;
+          if (videoCounts(video)) return true;
         }
       }
     } catch {
-      readable = false;
+      // Cross-origin frame — judged by resource evidence below.
     }
-    if (readable) continue;
-    // Cross-origin frame: judge by what actually loaded. A real
-    // creative pulls a sizable image/video from the ad network; a
-    // no-fill shell pulls only scripts and its own small document.
-    // v4 (2026-12-14): resource entries are page-global, so the
-    // site's OWN images (design previews, same origin) and the
-    // ad iframe's own HTML document (initiatorType "iframe")
-    // must not count — both made blank slots read as filled live.
-    try {
-      const resources = performance.getEntriesByType(
-        "resource",
-      ) as PerformanceResourceTiming[];
-      for (const entry of resources) {
-        if (entry.startTime < sinceMs) continue;
-        if (entry.decodedBodySize < 4000) continue;
-        let entryOrigin = "";
-        try {
-          entryOrigin = new URL(entry.name).origin;
-        } catch {
-          continue;
-        }
-        if (entryOrigin === window.location.origin) continue;
-        if (
-          entry.initiatorType === "img" ||
-          /\.(jpg|jpeg|png|gif|webp|mp4)(\?|$)/i.test(entry.name)
-        )
-          return true;
-      }
-    } catch {
-      // Performance API unavailable — fall through as unfilled.
+  }
+  if (!hasAdFrame) return false;
+  // Cross-origin frame: a real creative pulls a sizable image or
+  // video from the ad network; a no-fill shell pulls only scripts
+  // and its own small document. Resource entries are page-global,
+  // so the site's own images (same origin) never count.
+  try {
+    const resources = performance.getEntriesByType(
+      "resource",
+    ) as PerformanceResourceTiming[];
+    for (const entry of resources) {
+      if (entry.startTime < sinceMs) continue;
+      if (entry.decodedBodySize < 6000) continue;
+      if (!isCrossOrigin(entry.name)) continue;
+      if (
+        entry.initiatorType === "img" ||
+        /\.(jpg|jpeg|png|gif|webp|mp4)(\?|$)/i.test(entry.name)
+      )
+        return true;
     }
+  } catch {
+    // Performance API unavailable — fall through as unfilled.
   }
   return false;
 }
