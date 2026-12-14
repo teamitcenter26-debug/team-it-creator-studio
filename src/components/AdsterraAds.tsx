@@ -177,7 +177,7 @@ function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
     const srcdoc = frame.getAttribute("srcdoc") ?? "";
     // A srcdoc shell holding only the loader script is not an ad;
     // a real fill's document carries media or a click link.
-    if (/<(img|video)[\s>]|<a\s[^>]*href=["']https?:/i.test(srcdoc)) return true;
+    if (/<img\s[^>]*src=["']https?:|<video[\s>]/i.test(srcdoc)) return true;
     if (!src.startsWith("http") || frame.offsetWidth < 100) continue;
     // Adsterra also creates a full-size iframe with an http src on
     // NO-fill (blank slots still read as filled live 2026-12-13),
@@ -188,15 +188,35 @@ function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
       const doc = frame.contentDocument;
       if (doc && doc.body) {
         readable = true;
-        if (doc.querySelector("img, video, a[href^='http']")) return true;
+        // v4 (2026-12-14): a bare <img>/<a> inside the frame is
+        // not proof — the no-fill shell carries tracking pixels
+        // and links, which kept blank slots "filled" live. Require
+        // banner-sized rendered media, same bar as the top-level
+        // img check.
+        for (const img of Array.from(doc.querySelectorAll("img"))) {
+          if (
+            img.complete &&
+            img.naturalWidth >= 50 &&
+            img.naturalHeight >= 20 &&
+            img.offsetHeight >= 20
+          )
+            return true;
+        }
+        for (const video of Array.from(doc.querySelectorAll("video"))) {
+          if (video.readyState > 0 && video.offsetHeight >= 20) return true;
+        }
       }
     } catch {
       readable = false;
     }
     if (readable) continue;
     // Cross-origin frame: judge by what actually loaded. A real
-    // creative pulls a sizable image/video (or a sizable ad
-    // document); a no-fill shell pulls only small scripts/docs.
+    // creative pulls a sizable image/video from the ad network; a
+    // no-fill shell pulls only scripts and its own small document.
+    // v4 (2026-12-14): resource entries are page-global, so the
+    // site's OWN images (design previews, same origin) and the
+    // ad iframe's own HTML document (initiatorType "iframe")
+    // must not count — both made blank slots read as filled live.
     try {
       const resources = performance.getEntriesByType(
         "resource",
@@ -204,9 +224,15 @@ function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
       for (const entry of resources) {
         if (entry.startTime < sinceMs) continue;
         if (entry.decodedBodySize < 4000) continue;
+        let entryOrigin = "";
+        try {
+          entryOrigin = new URL(entry.name).origin;
+        } catch {
+          continue;
+        }
+        if (entryOrigin === window.location.origin) continue;
         if (
           entry.initiatorType === "img" ||
-          entry.initiatorType === "iframe" ||
           /\.(jpg|jpeg|png|gif|webp|mp4)(\?|$)/i.test(entry.name)
         )
           return true;
@@ -282,9 +308,11 @@ export function AdsterraNativeBanner({
     if (!host) return;
     const mountedAt = performance.now();
     const check = () => {
-      const containerEl = host.querySelector(`#${NATIVE_CONTAINER_ID}`);
-      const text = (containerEl?.textContent ?? "").trim();
-      const hasAd = hasRealCreative(host, mountedAt) || text.length > 10;
+      // v4 (2026-12-14): text alone no longer counts — the
+      // no-fill native shell can carry placeholder text, which
+      // kept the blank native slot open live. A real native fill
+      // carries a banner-sized image, which hasRealCreative sees.
+      const hasAd = hasRealCreative(host, mountedAt);
       setFilled(hasAd);
       return hasAd;
     };
