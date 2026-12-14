@@ -273,7 +273,14 @@ export function AdsterraNativeBanner({
   const [filled, setFilled] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
+  // v6 (2026-12-14): effects must wait for the pricing read.
+  // usePricingEnabled() starts null and the component renders
+  // null until it resolves, so mount-only effects saw a null ref
+  // and never re-ran — the collapse watcher never armed and
+  // blank slots kept their height live. Depend on pricingEnabled
+  // so the effects run once the slot actually renders.
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     // Container div is already in the DOM (rendered below) before the
@@ -283,13 +290,14 @@ export function AdsterraNativeBanner({
       fetchpriority: "high",
       "data-cfasync": "false",
     });
-  }, []);
+  }, [pricingEnabled]);
 
   // Stay collapsed until a real creative arrives (owner,
   // 2026-12-13: no blank gaps). A real native fill carries an
   // image/iframe or visible ad text; the loader's empty shell
   // has neither.
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     const mountedAt = performance.now();
@@ -317,7 +325,7 @@ export function AdsterraNativeBanner({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, []);
+  }, [pricingEnabled]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   if (pricingEnabled !== false) return null;
@@ -405,6 +413,7 @@ function AdsterraAsyncBanner({
   const containerId = `${containerBase}-${uid}`;
 
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const wrap = wrapRef.current;
     if (!wrap) return;
     const update = () => {
@@ -415,9 +424,12 @@ function AdsterraAsyncBanner({
     const observer = new ResizeObserver(update);
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, []);
+  }, [pricingEnabled, width]);
 
   useEffect(() => {
+    // v6: wait for the pricing read (see Native note) — on first
+    // render the component returns null and refs are empty.
+    if (pricingEnabled !== false) return;
     const container = containerRef.current;
     if (!container) return;
     if (container.dataset.adsterraQueued === containerId) return;
@@ -441,12 +453,13 @@ function AdsterraAsyncBanner({
     script.fetchPriority = "high";
     script.setAttribute("data-cfasync", "false");
     document.getElementsByTagName("head")[0].appendChild(script);
-  }, [containerId, adKey, scriptSrc]);
+  }, [containerId, adKey, scriptSrc, pricingEnabled]);
 
   // Stay collapsed until a real creative arrives, so a blank slot
   // never leaves an empty gap (or an orphan "Advertisement"
   // label) in the page. Expands when an ad actually fills.
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const container = containerRef.current;
     if (!container) return;
     const mountedAt = performance.now();
@@ -470,7 +483,7 @@ function AdsterraAsyncBanner({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, []);
+  }, [pricingEnabled]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   // While gated off nothing renders, so the effects above see no
@@ -602,6 +615,7 @@ export function AdsterraBanner160x600({
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     if (host.dataset.adsterraLoaded === SKYSCRAPER_SCRIPT_SRC) return;
@@ -627,9 +641,10 @@ export function AdsterraBanner160x600({
     script.src = SKYSCRAPER_SCRIPT_SRC;
     script.setAttribute("data-cfasync", "false");
     host.appendChild(script);
-  }, []);
+  }, [pricingEnabled]);
 
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     const mountedAt = performance.now();
@@ -653,7 +668,7 @@ export function AdsterraBanner160x600({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, []);
+  }, [pricingEnabled]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   if (pricingEnabled !== false) return null;
@@ -707,6 +722,7 @@ export function AdsterraBottomAnchor() {
   const [closed, setClosed] = useState(false);
 
   useEffect(() => {
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     const mountedAt = performance.now();
@@ -726,7 +742,7 @@ export function AdsterraBottomAnchor() {
       timers.forEach(clearTimeout);
       clearTimeout(stop);
     };
-  }, []);
+  }, [pricingEnabled]);
 
   if (pricingEnabled !== false || closed) return null;
 
