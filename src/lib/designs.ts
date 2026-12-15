@@ -5,7 +5,7 @@
  * previews and link here; the visitor downloads the clean file
  * after the ad steps + the owner's own license.
  *
- * These 292 designs ship with the site (static catalog; batches
+ * These 299 designs ship with the site (static catalog; batches
  * 3+4+5+6+7 added 2026-12-12/13, owner anatomy batches added
  * 2026-12-15). Designs
  * the owner adds later in the Admin panel live in
@@ -366,6 +366,13 @@ const ASPECTS: Record<string, number> = {
   "female-skeleton-back-view-anatomy-illustration": 1.679,
   "female-ribcage-skeleton-upper-torso-3d-render": 1.689,
   "female-skeleton-anterior-posterior-anatomy-chart": 1.692,
+  "half-muscle-half-skeleton-three-views-anatomy": 1.692,
+  "human-muscles-skeleton-vessels-front-back-anatomy": 1.692,
+  "human-skeleton-xray-front-view-anatomy-3d": 0.441,
+  "human-skull-brain-nerves-anatomy-3d-render": 1.679,
+  "human-heart-anatomy-3d-render": 1.679,
+  "heart-lungs-inside-ribcage-anatomy-illustration": 1.692,
+  "heart-inside-ribcage-blood-vessels-anatomy-3d": 1.692,
 };
 
 function d(
@@ -3053,6 +3060,69 @@ export const DESIGNS: Design[] = [
     "Medical & Anatomy",
     "Female Skeleton Anterior and Posterior Anatomy Chart | Free Download",
     "Full front and back views of a female skeleton inside a translucent blue body outline are labeled Anterior and Posterior on white. This complete chart suits skeletal-system lessons, anatomy posters and classroom teaching. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "half-muscle-half-skeleton-three-views-anatomy",
+    "Half Muscle Half Skeleton Side Front and Back Anatomy",
+    "Three full-body panels show a standing figure from the side, front and back, each split between red muscles on one half and the bare skeleton on the other, on a clean white background. This complete comparison chart suits muscular and skeletal system lessons, classroom posters and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+    ["half", "muscle", "skeleton", "side", "front", "back", "anatomy", "medical", "muscular", "skeletal", "bones", "skull", "spine", "ribcage", "pelvis", "views", "chart", "body", "health", "biology", "science", "education", "diagram", "illustration", "poster", "human anatomy", "muscular system", "skeletal system", "three views", "medical illustration"],
+    "Medical & Anatomy",
+    "Half Muscle Half Skeleton Side Front and Back Anatomy | Free Download",
+    "Three full-body panels show a standing figure from the side, front and back, each split between red muscles on one half and the bare skeleton on the other, on a clean white background. This complete comparison chart suits muscular and skeletal system lessons, classroom posters and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "human-muscles-skeleton-vessels-front-back-anatomy",
+    "Human Muscles Skeleton and Blood Vessels Front and Back Anatomy",
+    "Front and back full-body views show the skull, ribcage and pelvis with red muscles, blue veins and red arteries running through the arms, torso and legs on a light studio background. This detailed anatomy render suits body-systems lessons, circulatory-system teaching and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+    ["human", "muscles", "skeleton", "vessels", "front", "back", "anatomy", "medical", "skull", "ribcage", "pelvis", "arteries", "veins", "blood", "circulatory", "muscular", "skeletal", "body", "health", "biology", "science", "education", "diagram", "illustration", "render", "human anatomy", "blood vessels", "front back", "body systems", "medical render"],
+    "Medical & Anatomy",
+    "Human Muscles Skeleton and Blood Vessels Front and Back Anatomy | Free Download",
+    "Front and back full-body views show the skull, ribcage and pelvis with red muscles, blue veins and red arteries running through the arms, torso and legs on a light studio background. This detailed anatomy render suits body-systems lessons, circulatory-system teaching and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "human-skeleton-xray-front-view-anatomy-3d",
+    "Human Skeleton X-Ray Front View Anatomy 3D",
+    "A full human skeleton stands in front view inside a translucent blue body outline on a dark background, showing the skull, ribcage, spine, pelvis and leg bones like an X-ray scan. This striking render suits skeletal-system lessons, radiology themes and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+    ["human", "skeleton", "xray", "front", "view", "anatomy", "medical", "skull", "ribcage", "spine", "pelvis", "bones", "skeletal", "translucent", "blue", "scan", "radiology", "body", "health", "biology", "science", "education", "diagram", "illustration", "render", "human skeleton", "front view", "skeletal system", "xray anatomy", "medical render"],
+    "Medical & Anatomy",
+    "Human Skeleton X-Ray Front View Anatomy 3D | Free Download",
+    "A full human skeleton stands in front view inside a translucent blue body outline on a dark background, showing the skull, ribcage, spine, pelvis and leg bones like an X-ray scan. This striking render suits skeletal-system lessons, radiology themes and medical presentations. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "human-skull-brain-nerves-anatomy-3d-render",
+    "Human Skull with Brain and Nerves Anatomy 3D Render",
+    "A front view of the human skull shows the brain glowing purple inside the cranium, the eye sockets, teeth and cervical spine, with violet nerves spreading through the neck and shoulders on black. This detailed render suits neuroscience, neurology and head-anatomy education. Download it free with a commercial license at teamitcenter.com.",
+    ["human", "skull", "brain", "nerves", "anatomy", "medical", "cranium", "teeth", "spine", "cervical", "neurology", "neuroscience", "head", "neck", "shoulders", "nervous", "system", "body", "health", "biology", "science", "education", "diagram", "illustration", "render", "human skull", "brain anatomy", "nervous system", "head anatomy", "medical render"],
+    "Medical & Anatomy",
+    "Human Skull with Brain and Nerves Anatomy 3D Render | Free Download",
+    "A front view of the human skull shows the brain glowing purple inside the cranium, the eye sockets, teeth and cervical spine, with violet nerves spreading through the neck and shoulders on black. This detailed render suits neuroscience, neurology and head-anatomy education. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "human-heart-anatomy-3d-render",
+    "Human Heart Anatomy 3D Render on Blue Background",
+    "A realistic 3D human heart shows the aorta arch with its branches, the pulmonary artery, vena cava and red and blue coronary vessels over the heart muscle on a bright blue background. This clean medical render suits cardiology, circulatory-system lessons and health presentations. Download it free with a commercial license at teamitcenter.com.",
+    ["human", "heart", "anatomy", "medical", "aorta", "pulmonary", "artery", "coronary", "vessels", "cardiac", "cardiology", "circulatory", "muscle", "organ", "blue", "background", "body", "health", "biology", "science", "education", "diagram", "illustration", "render", "poster", "human heart", "heart anatomy", "coronary vessels", "3d render", "medical illustration"],
+    "Medical & Anatomy",
+    "Human Heart Anatomy 3D Render on Blue Background | Free Download",
+    "A realistic 3D human heart shows the aorta arch with its branches, the pulmonary artery, vena cava and red and blue coronary vessels over the heart muscle on a bright blue background. This clean medical render suits cardiology, circulatory-system lessons and health presentations. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "heart-lungs-inside-ribcage-anatomy-illustration",
+    "Heart and Lungs Inside the Ribcage Anatomy Illustration",
+    "A front view of the chest shows both lungs and the heart inside a translucent ribcage, with the trachea, aorta and great vessels running through the thorax on white. This clear illustration suits respiratory-system, cardiology and thoracic-anatomy teaching. Download it free with a commercial license at teamitcenter.com.",
+    ["heart", "lungs", "ribcage", "anatomy", "medical", "chest", "thorax", "trachea", "aorta", "vessels", "respiratory", "cardiology", "thoracic", "ribs", "organs", "breathing", "body", "health", "biology", "science", "education", "diagram", "illustration", "poster", "classroom", "heart lungs", "ribcage anatomy", "respiratory system", "chest anatomy", "medical illustration"],
+    "Medical & Anatomy",
+    "Heart and Lungs Inside the Ribcage Anatomy Illustration | Free Download",
+    "A front view of the chest shows both lungs and the heart inside a translucent ribcage, with the trachea, aorta and great vessels running through the thorax on white. This clear illustration suits respiratory-system, cardiology and thoracic-anatomy teaching. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "heart-inside-ribcage-blood-vessels-anatomy-3d",
+    "Heart Inside Ribcage with Blood Vessels Anatomy 3D",
+    "A close front view of the ribcage and clavicles shows the heart with red arteries and blue veins behind the translucent sternum and costal cartilages on white. This detailed 3D render suits cardiology, thoracic anatomy and circulatory-system education. Download it free with a commercial license at teamitcenter.com.",
+    ["heart", "ribcage", "blood", "vessels", "anatomy", "medical", "sternum", "clavicles", "ribs", "arteries", "veins", "cardiology", "circulatory", "thoracic", "chest", "cardiac", "body", "health", "biology", "science", "education", "diagram", "illustration", "render", "poster", "human heart", "ribcage anatomy", "blood vessels", "chest anatomy", "medical render"],
+    "Medical & Anatomy",
+    "Heart Inside Ribcage with Blood Vessels Anatomy 3D | Free Download",
+    "A close front view of the ribcage and clavicles shows the heart with red arteries and blue veins behind the translucent sternum and costal cartilages on white. This detailed 3D render suits cardiology, thoracic anatomy and circulatory-system education. Download it free with a commercial license at teamitcenter.com.",
   ),
 ];
 
