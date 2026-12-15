@@ -18,10 +18,10 @@ import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
 import {
-  AdsterraBanner160x600,
   AdsterraBanner300,
   AdsterraBanner728,
   AdsterraBottomAnchor,
+  AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
 /**
@@ -194,8 +194,10 @@ export default async function DesignDetailPage({ params }: DetailProps) {
 
         {/* Design-panel ads (owner, 2026-12-12): top, side and
             bottom placements on design pages. The download gate
-            keeps the Native unit, so this page uses the banner
-            units only (no duplicate native container). */}
+            owns the Native unit while it is open — gate
+            arbitration (2026-12-15) unmounts the page Native
+            below for exactly that window, so the singleton
+            container never clashes. */}
         <AdsterraBanner728 className="mt-6" promo={false} />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-2">
@@ -308,7 +310,16 @@ export default async function DesignDetailPage({ params }: DetailProps) {
 
             <AdsterraBanner300 className="mt-8" promo={false} />
 
-            <AdsterraBanner160x600 className="mt-8 lg:sticky lg:top-24" promo={false} />
+            {/* Pre-FAQ slot (2026-12-15 click-test fix): this
+                was the 160x600 skyscraper, which never painted
+                on detail pages — Adsterra recorded no
+                impressions for that unit on this site (Dec 12–14
+                checks) and its iframe-only code gives the fill
+                watcher no reliable evidence. The Native unit
+                fills on this site (listing/category pages paint
+                it), so it carries this slot now; gate arbitration
+                suppresses it while the download gate is open. */}
+            <AdsterraNativeBanner className="mt-8" promo={false} />
           </div>
         </div>
 

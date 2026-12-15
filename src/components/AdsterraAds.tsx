@@ -198,10 +198,24 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
     if (box.tagName === "A" || box.querySelector("a")) return true;
   }
   const iframes = root.querySelectorAll("iframe");
-  let hasAdFrame = false;
+  const frameSrcs: string[] = [];
   for (const frame of Array.from(iframes)) {
     if (frame.offsetHeight < 50 || frame.offsetWidth < 100) continue;
-    hasAdFrame = true;
+    if (frame.src) frameSrcs.push(frame.src);
+    // Scoped iframe evidence (2026-12-15 click-test fix): a
+    // cross-origin ad iframe inside THIS container that has
+    // actually loaded its document. The previous page-global
+    // resource fallback counted other slots' creatives as this
+    // slot's fill — it opened the sticky bottom bar as a blank
+    // white strip (its own banner still collapsed) and could
+    // mark any shell iframe as filled. Evidence must belong to
+    // this container's own frame now.
+    if (
+      frame.src &&
+      frame.dataset.adsterraFrameLoaded === frame.src &&
+      isCrossOrigin(frame.src)
+    )
+      return true;
     // Readable frame (same-origin/srcdoc): apply the same media
     // bar inside its document.
     try {
@@ -215,25 +229,25 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
         }
       }
     } catch {
-      // Cross-origin frame — judged by resource evidence below.
+      // Cross-origin frame — judged by scoped evidence below.
     }
   }
-  if (!hasAdFrame) return false;
-  // Cross-origin frame: a real creative pulls a sizable image or
-  // video from the ad network; a no-fill shell pulls only scripts
-  // and its own small document. Resource entries are page-global,
-  // so the site's own images (same origin) never count.
+  if (frameSrcs.length === 0) return false;
+  // Scoped resource evidence: only resource entries for THIS
+  // container's own iframe documents count (an ad document of
+  // real size loaded into this slot's frame). Other slots'
+  // creatives, scripts and tracking pixels never count.
   try {
     const resources = performance.getEntriesByType(
       "resource",
     ) as PerformanceResourceTiming[];
     for (const entry of resources) {
       if (entry.startTime < sinceMs) continue;
-      if (entry.decodedBodySize < 6000) continue;
-      if (!isCrossOrigin(entry.name)) continue;
+      if (entry.decodedBodySize < 1000) continue;
       if (
-        entry.initiatorType === "img" ||
-        /\.(jpg|jpeg|png|gif|webp|mp4)(\?|$)/i.test(entry.name)
+        frameSrcs.some(
+          (src) => entry.name === src || entry.name.startsWith(src.split("?")[0]),
+        )
       )
         return true;
     }
@@ -244,54 +258,21 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
 }
 
 /**
- * Is a real creative not just present but actually PAINTED on
- * screen? (2026-12-15 round-2 fix.) Every ad stage here keeps
- * its creative at opacity 0 until its own fill watcher flips
- * it visible, and that watcher can lag the resource-load
- * evidence hasRealCreative sees — so a consumer polling
- * hasRealCreative alone (the download gate) declared "filled"
- * while the stage was still invisible, leaving a blank white
- * box with no loading placeholder for a few seconds (seen
- * live on gate step 3). Painted = hasRealCreative AND a
- * banner-sized creative element whose whole ancestor chain
- * up to `root` is visibly rendered (no opacity 0, no
- * display:none, no visibility:hidden). Callers should still
- * wait one painted frame (double requestAnimationFrame)
- * after this first turns true before treating the step as
- * shown.
+ * Attach one-time load listeners to ad iframes inside `root` so
+ * hasRealCreative can tell a loaded cross-origin ad document
+ * from an unloaded shell. Safe to call on every mutation: each
+ * frame is armed once, and the load handler stamps the frame's
+ * current src before re-running the fill check.
  */
-export function hasPaintedCreative(root: HTMLElement, sinceMs = 0): boolean {
-  if (!hasRealCreative(root, sinceMs)) return false;
-  const chainVisible = (el: HTMLElement): boolean => {
-    let node: HTMLElement | null = el;
-    while (node && node !== root.parentElement) {
-      const style = window.getComputedStyle(node);
-      if (style.opacity === "0" || style.display === "none" || style.visibility === "hidden") {
-        return false;
-      }
-      if (node === root) break;
-      node = node.parentElement;
-    }
-    return true;
-  };
-  const candidates: HTMLElement[] = [
-    ...Array.from(root.querySelectorAll("img")),
-    ...Array.from(root.querySelectorAll("video")),
-    ...Array.from(root.querySelectorAll("iframe")),
-    ...Array.from(root.querySelectorAll("a")),
-  ] as HTMLElement[];
-  for (const el of candidates) {
-    if (el.offsetWidth < 100 || el.offsetHeight < 30) continue;
-    if (el.tagName === "IMG") {
-      const img = el as HTMLImageElement;
-      if (!img.complete || img.naturalWidth < 100) continue;
-    }
-    if (el.tagName === "VIDEO") {
-      if ((el as HTMLVideoElement).readyState === 0) continue;
-    }
-    if (chainVisible(el)) return true;
+function armIframeLoadWatchers(root: HTMLElement, onLoad: () => void) {
+  for (const frame of Array.from(root.querySelectorAll("iframe"))) {
+    if (frame.dataset.adsterraFrameArmed === "1") continue;
+    frame.dataset.adsterraFrameArmed = "1";
+    frame.addEventListener("load", () => {
+      frame.dataset.adsterraFrameLoaded = frame.src;
+      onLoad();
+    });
   }
-  return false;
 }
 
 /**
@@ -405,20 +386,14 @@ export function AdsterraNativeBanner({
       // carries a banner-sized image, which hasRealCreative sees.
       const hasAd = hasRealCreative(host, mountedAt);
       setFilled(hasAd);
-      if (hasAd) clearInterval(poll);
       return hasAd;
     };
+    armIframeLoadWatchers(host, check);
     const observer = new MutationObserver(() => {
+      armIframeLoadWatchers(host, check);
       check();
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
-    // 2026-12-15 round-2 fix: resource-load fills produce no
-    // DOM mutation, so observer+timers alone could leave the
-    // stage at opacity 0 for seconds after the creative had
-    // loaded (the download gate saw a blank white box). Poll
-    // twice a second until filled so visibility flips the
-    // moment the creative is really there.
-    const poll = setInterval(check, 500);
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     // 2026-12-15 click-test fix: design pages (promo=false) showed
     // a large blank area while waiting out the old 12s collapse.
@@ -430,7 +405,6 @@ export function AdsterraNativeBanner({
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
-      clearInterval(poll);
       timers.forEach(clearTimeout);
       clearTimeout(collapseTimer);
       clearTimeout(stop);
@@ -502,6 +476,7 @@ function AdsterraAsyncBanner({
   className = "",
   showLabel = true,
   promo = true,
+  onFilledChange,
 }: {
   adKey: string;
   scriptSrc: string;
@@ -511,6 +486,7 @@ function AdsterraAsyncBanner({
   className?: string;
   showLabel?: boolean;
   promo?: boolean;
+  onFilledChange?: (filled: boolean) => void;
 }) {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
@@ -520,6 +496,15 @@ function AdsterraAsyncBanner({
   const [filled, setFilled] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+
+  // Report fill state to a parent that gates its own chrome on
+  // a real creative (the bottom anchor bar). Ref-held so the
+  // watcher effects below never re-arm on parent re-renders.
+  const onFilledRef = useRef(onFilledChange);
+  onFilledRef.current = onFilledChange;
+  useEffect(() => {
+    onFilledRef.current?.(filled);
+  }, [filled]);
 
   const containerId = `${containerBase}-${uid}`;
 
@@ -577,19 +562,14 @@ function AdsterraAsyncBanner({
     const check = () => {
       const hasAd = hasRealCreative(container, mountedAt);
       setFilled(hasAd);
-      if (hasAd) clearInterval(poll);
       return hasAd;
     };
+    armIframeLoadWatchers(container, check);
     const observer = new MutationObserver(() => {
+      armIframeLoadWatchers(container, check);
       check();
     });
     observer.observe(container, { childList: true, subtree: true, attributes: true });
-    // 2026-12-15 round-2 fix: poll until filled (see the
-    // Native watcher) so a resource-load fill flips the stage
-    // visible immediately instead of waiting for the next
-    // timer — the lag left a blank white box in the download
-    // gate after its own fill check had already fired.
-    const poll = setInterval(check, 500);
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     // 2026-12-15 click-test fix: no-promo design slots collapse
     // at 6s instead of 12s so the listing/detail pages do not
@@ -600,7 +580,6 @@ function AdsterraAsyncBanner({
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
-      clearInterval(poll);
       timers.forEach(clearTimeout);
       clearTimeout(collapseTimer);
       clearTimeout(stop);
@@ -660,10 +639,12 @@ export function AdsterraBanner728({
   className = "",
   showLabel = true,
   promo = true,
+  onFilledChange,
 }: {
   className?: string;
   showLabel?: boolean;
   promo?: boolean;
+  onFilledChange?: (filled: boolean) => void;
 }) {
   return (
     <AdsterraAsyncBanner
@@ -675,6 +656,7 @@ export function AdsterraBanner728({
       className={className}
       showLabel={showLabel}
       promo={promo}
+      onFilledChange={onFilledChange}
     />
   );
 }
@@ -780,7 +762,9 @@ export function AdsterraBanner160x600({
       setFilled(hasAd);
       return hasAd;
     };
+    armIframeLoadWatchers(host, check);
     const observer = new MutationObserver(() => {
+      armIframeLoadWatchers(host, check);
       check();
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
@@ -844,32 +828,8 @@ export function AdsterraBanner160x600({
  */
 export function AdsterraBottomAnchor() {
   const pricingEnabled = usePricingEnabled();
-  const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
   const [closed, setClosed] = useState(false);
-
-  useEffect(() => {
-    if (pricingEnabled !== false) return;
-    const host = hostRef.current;
-    if (!host) return;
-    const mountedAt = performance.now();
-    const check = () => {
-      const hasAd = hasRealCreative(host, mountedAt);
-      setFilled(hasAd);
-      return hasAd;
-    };
-    const observer = new MutationObserver(() => {
-      check();
-    });
-    observer.observe(host, { childList: true, subtree: true, attributes: true });
-    const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
-    const stop = setTimeout(() => observer.disconnect(), 90000);
-    return () => {
-      observer.disconnect();
-      timers.forEach(clearTimeout);
-      clearTimeout(stop);
-    };
-  }, [pricingEnabled]);
 
   if (pricingEnabled !== false || closed) return null;
 
@@ -883,25 +843,41 @@ export function AdsterraBottomAnchor() {
           scrolled clear of the bar. */}
       {filled ? <div aria-hidden="true" className="h-[118px] w-full" /> : null}
       <div
-        ref={hostRef}
         className="fixed inset-x-0 bottom-0 z-40 flex justify-center"
         style={{
           opacity: filled ? 1 : 0,
           pointerEvents: filled ? "auto" : "none",
-          paddingBottom: "env(safe-area-inset-bottom)",
+          paddingBottom: filled ? "env(safe-area-inset-bottom)" : undefined,
         }}
         aria-hidden={!filled}
       >
-        <div className="relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]">
-          <button
-            type="button"
-            onClick={() => setClosed(true)}
-            aria-label="Close advertisement"
-            className="absolute -top-3 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white shadow"
-          >
-            ✕
-          </button>
-          <AdsterraBanner728 showLabel={false} promo={false} />
+        {/* Bar chrome (white background, padding, shadow, close
+            button) exists ONLY while the inner banner reports a
+            real creative (2026-12-15 click-test fix). The anchor
+            used to run its own fill check over the whole bar;
+            page-global resource evidence from other slots marked
+            it filled while its own banner sat collapsed, leaving
+            a thin blank white strip with a close button. Fill
+            state now comes from the banner itself, so no creative
+            means no strip, no button, no spacer. */}
+        <div
+          className={
+            filled
+              ? "relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]"
+              : "relative"
+          }
+        >
+          {filled ? (
+            <button
+              type="button"
+              onClick={() => setClosed(true)}
+              aria-label="Close advertisement"
+              className="absolute -top-3 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white shadow"
+            >
+              ✕
+            </button>
+          ) : null}
+          <AdsterraBanner728 showLabel={false} promo={false} onFilledChange={setFilled} />
         </div>
       </div>
     </>
