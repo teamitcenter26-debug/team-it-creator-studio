@@ -339,6 +339,8 @@ const ASPECTS: Record<string, number> = {
   "back-skeleton-triceps-scapula-labeled-anatomy": 1.689,
   "human-torso-muscles-organs-ecorche-anatomy": 1.692,
   "human-body-systems-t-pose-anatomy-3d": 1.692,
+  "large-intestine-pelvis-vintage-anatomy-engraving": 0.913,
+  "male-female-xray-torso-anatomy-illustration": 2.283,
 };
 
 function d(
@@ -2783,6 +2785,24 @@ export const DESIGNS: Design[] = [
     "Medical & Anatomy",
     "Human Body Systems T-Pose Anatomy 3D | Free Download",
     "A translucent human figure stands in a T-pose with arms outstretched, revealing the skeleton, heart, lungs, blood vessels and yellow nerves throughout the body on black. This complete systems view suits full-body anatomy lessons and health presentations. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "large-intestine-pelvis-vintage-anatomy-engraving",
+    "Large Intestine and Pelvis Vintage Anatomy Engraving",
+    "A vintage engraved plate shows the large intestine framing the pelvis with the bladder labeled at the base, captioned Fig. 2: Large Intestine & Pelvis. The classic black-and-white style suits digestive-system and urology lessons, anatomy posters and medical editorial design. Download it free with a commercial license at teamitcenter.com.",
+    ["large", "intestine", "pelvis", "bladder", "vintage", "anatomy", "engraving", "medical", "colon", "digestive", "abdomen", "organs", "diagram", "illustration", "antique", "biology", "science", "education", "poster", "chart", "classroom", "health", "body", "plate", "urology", "large intestine", "vintage anatomy", "anatomy engraving", "digestive system", "medical illustration"],
+    "Medical & Anatomy",
+    "Large Intestine and Pelvis Vintage Anatomy Engraving | Free Download",
+    "A vintage engraved plate shows the large intestine framing the pelvis with the bladder labeled at the base, captioned Fig. 2: Large Intestine & Pelvis. The classic black-and-white style suits digestive-system and urology lessons, anatomy posters and medical editorial design. Download it free with a commercial license at teamitcenter.com.",
+  ),
+  d(
+    "male-female-xray-torso-anatomy-illustration",
+    "Male and Female X-Ray Torso Anatomy Illustration",
+    "Blue X-ray style illustrations show the male and female upper body from head to waist, with the skeleton, ribcage, spine and internal organs visible on a black background. The comparison view suits human-body lessons, health presentations and medical posters. Download it free with a commercial license at teamitcenter.com.",
+    ["male", "female", "xray", "torso", "anatomy", "illustration", "skeleton", "medical", "body", "bones", "ribcage", "spine", "organs", "health", "biology", "science", "education", "diagram", "poster", "classroom", "digital", "blue", "human", "comparison", "healthcare", "human anatomy", "xray illustration", "male female", "skeletal system", "medical illustration"],
+    "Medical & Anatomy",
+    "Male and Female X-Ray Torso Anatomy Illustration | Free Download",
+    "Blue X-ray style illustrations show the male and female upper body from head to waist, with the skeleton, ribcage, spine and internal organs visible on a black background. The comparison view suits human-body lessons, health presentations and medical posters. Download it free with a commercial license at teamitcenter.com.",
   ),
 ];
 
