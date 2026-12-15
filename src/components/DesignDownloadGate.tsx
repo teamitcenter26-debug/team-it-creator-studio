@@ -6,7 +6,7 @@ import {
   AdsterraBanner300,
   AdsterraBanner728,
   AdsterraNativeBanner,
-  hasRealCreative,
+  hasPaintedCreative,
   setDesignGateOpen,
 } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
@@ -108,28 +108,57 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phase, step]);
 
-  // Per-step countdown + fill watch (2026-12-15 click-test fix).
-  // Before, an unfilled step showed a blank white box with no
-  // timer, and its silent auto-advance made one ✕ click look
-  // like it skipped a step. Now every step shows its own
-  // countdown and progress bar while loading; the countdown
-  // stops the moment a real creative fills (the shared
-  // hasRealCreative bar, so loader shells never count), and an
-  // unfilled step advances visibly when its countdown ends —
-  // the step indicator, countdown and progress all reset for
-  // the next step, so each of the 3 steps is clearly presented
-  // in order.
+  // Per-step countdown + fill watch (2026-12-15 click-test fix,
+  // paint confirmation added in the round-2 fix the same
+  // evening). Before, an unfilled step showed a blank white
+  // box with no timer, and its silent auto-advance made one ✕
+  // click look like it skipped a step. Now every step shows
+  // its own countdown and progress bar while loading; the
+  // countdown stops only when a creative has actually PAINTED
+  // (hasPaintedCreative: real creative + visibly rendered
+  // stage, so loader shells never count), and an unfilled
+  // step advances visibly when its countdown ends — the step
+  // indicator, countdown and progress all reset for the next
+  // step, so each of the 3 steps is clearly presented in
+  // order.
+  //
+  // Round-2: hasRealCreative alone fired on resource-load
+  // evidence while the ad stage was still at opacity 0
+  // waiting for its own watcher, so step 3 briefly showed a
+  // blank white box with the "close it" header already up and
+  // no spinner. The step now counts as filled only after the
+  // creative is visibly painted AND two animation frames
+  // have passed, so the "Loading ad…" placeholder covers the
+  // stage until the visitor can actually see the ad. The
+  // countdown keeps running until that moment, so a creative
+  // that never paints still auto-advances at 12s.
   useEffect(() => {
     if (phase !== "ads") return;
     const startedAt = performance.now();
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
     let filledNow = false;
+    let paintConfirming = false;
+    let rafOuter = 0;
+    let rafInner = 0;
     const tick = () => {
       const el = contentRef.current;
-      if (!filledNow && el && hasRealCreative(el, startedAt)) {
-        filledNow = true;
-        setStepFilled(true);
+      if (!filledNow && !paintConfirming && el && hasPaintedCreative(el, startedAt)) {
+        paintConfirming = true;
+        rafOuter = requestAnimationFrame(() => {
+          rafInner = requestAnimationFrame(() => {
+            // Re-check at paint time: only confirm if the
+            // creative is still visibly painted; otherwise
+            // keep the placeholder and let the countdown run.
+            const elNow = contentRef.current;
+            if (elNow && hasPaintedCreative(elNow, startedAt)) {
+              filledNow = true;
+              setStepFilled(true);
+            } else {
+              paintConfirming = false;
+            }
+          });
+        });
       }
       if (!filledNow) {
         const remaining = UNFILLED_MS - (performance.now() - startedAt);
@@ -142,7 +171,11 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     };
     const interval = setInterval(tick, 250);
     tick();
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      cancelAnimationFrame(rafOuter);
+      cancelAnimationFrame(rafInner);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, step]);
 

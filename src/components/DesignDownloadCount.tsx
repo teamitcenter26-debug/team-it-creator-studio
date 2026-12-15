@@ -26,23 +26,47 @@ export default function DesignDownloadCount({
     const onDownloaded = (e: Event) => {
       const detail = (e as CustomEvent).detail as { slug?: string } | undefined;
       if (detail?.slug !== slug) return;
-      setCount((c) => c + 1);
-      // The download event row lands when the file streams;
-      // give it a moment, then confirm with the server count.
-      const timer = setTimeout(() => {
+      // Bump immediately so the visitor sees their download
+      // counted the moment it completes.
+      let optimistic = 0;
+      setCount((c) => {
+        optimistic = c + 1;
+        return optimistic;
+      });
+      // Confirm with the server count, retrying a few times
+      // while the download-event row lands — but NEVER let a
+      // stale or lagging server reply pull the number back
+      // down (2026-12-15 round-2 fix: the single 1.5s refetch
+      // overwrote the optimistic +1 with a stale server 0, so
+      // the counter looked stuck at "0 downloads" after a
+      // successful download). The displayed count is the max
+      // of the optimistic bump and any server total seen.
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      const confirm = (attempt: number) => {
         fetch(`/api/design-download-count?slug=${encodeURIComponent(slug)}`, {
           cache: "no-store",
         })
           .then((r) => (r.ok ? r.json() : null))
           .then((data: { count?: number | null } | null) => {
-            if (data && typeof data.count === "number") setCount(data.count);
+            if (data && typeof data.count === "number") {
+              const serverCount = data.count;
+              setCount((c) => Math.max(c, serverCount));
+              if (serverCount >= optimistic) return;
+            }
+            if (attempt < 3) {
+              timers.push(setTimeout(() => confirm(attempt + 1), 2500));
+            }
           })
           .catch(() => {
             // Keep the optimistic number; the next page load
             // re-reads the server count anyway.
+            if (attempt < 3) {
+              timers.push(setTimeout(() => confirm(attempt + 1), 2500));
+            }
           });
-      }, 1500);
-      return () => clearTimeout(timer);
+      };
+      timers.push(setTimeout(() => confirm(1), 1500));
+      return () => timers.forEach(clearTimeout);
     };
     window.addEventListener("design-downloaded", onDownloaded);
     return () => window.removeEventListener("design-downloaded", onDownloaded);

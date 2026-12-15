@@ -22,12 +22,27 @@ export const DESIGN_DOWNLOAD_COUNTS_VIEW = "design_download_counts";
 /** Server-side client (anon key; the events table's insert
  *  policy allows the download route to record, and the
  *  counts view is publicly readable). Null when Supabase
- *  env vars are absent. */
+ *  env vars are absent.
+ *
+ *  The fetch wrapper forces cache: "no-store" on every
+ *  request (2026-12-15 round-2 fix): Next.js 14's Data Cache
+ *  otherwise caches supabase-js GETs — the counts-view read
+ *  was served a stale empty response cached before the first
+ *  download ever landed, so every design page and the count
+ *  API showed "0 downloads" while the view itself already
+ *  held the real totals (proven live: direct REST read
+ *  returned the true count, the site API returned 0 for the
+ *  same slug). Download counts must always be live. */
 function serverClient(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  return createClient(url, key);
+  return createClient(url, key, {
+    global: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
 }
 
 /**

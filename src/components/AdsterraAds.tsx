@@ -244,6 +244,57 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
 }
 
 /**
+ * Is a real creative not just present but actually PAINTED on
+ * screen? (2026-12-15 round-2 fix.) Every ad stage here keeps
+ * its creative at opacity 0 until its own fill watcher flips
+ * it visible, and that watcher can lag the resource-load
+ * evidence hasRealCreative sees — so a consumer polling
+ * hasRealCreative alone (the download gate) declared "filled"
+ * while the stage was still invisible, leaving a blank white
+ * box with no loading placeholder for a few seconds (seen
+ * live on gate step 3). Painted = hasRealCreative AND a
+ * banner-sized creative element whose whole ancestor chain
+ * up to `root` is visibly rendered (no opacity 0, no
+ * display:none, no visibility:hidden). Callers should still
+ * wait one painted frame (double requestAnimationFrame)
+ * after this first turns true before treating the step as
+ * shown.
+ */
+export function hasPaintedCreative(root: HTMLElement, sinceMs = 0): boolean {
+  if (!hasRealCreative(root, sinceMs)) return false;
+  const chainVisible = (el: HTMLElement): boolean => {
+    let node: HTMLElement | null = el;
+    while (node && node !== root.parentElement) {
+      const style = window.getComputedStyle(node);
+      if (style.opacity === "0" || style.display === "none" || style.visibility === "hidden") {
+        return false;
+      }
+      if (node === root) break;
+      node = node.parentElement;
+    }
+    return true;
+  };
+  const candidates: HTMLElement[] = [
+    ...Array.from(root.querySelectorAll("img")),
+    ...Array.from(root.querySelectorAll("video")),
+    ...Array.from(root.querySelectorAll("iframe")),
+    ...Array.from(root.querySelectorAll("a")),
+  ] as HTMLElement[];
+  for (const el of candidates) {
+    if (el.offsetWidth < 100 || el.offsetHeight < 30) continue;
+    if (el.tagName === "IMG") {
+      const img = el as HTMLImageElement;
+      if (!img.complete || img.naturalWidth < 100) continue;
+    }
+    if (el.tagName === "VIDEO") {
+      if ((el as HTMLVideoElement).readyState === 0) continue;
+    }
+    if (chainVisible(el)) return true;
+  }
+  return false;
+}
+
+/**
  * Inject a script into `host` exactly once. The dataset flag lives on
  * the DOM node itself, so React strict-mode double-mounting (same node
  * reused) and re-renders never add a second copy.
@@ -354,12 +405,20 @@ export function AdsterraNativeBanner({
       // carries a banner-sized image, which hasRealCreative sees.
       const hasAd = hasRealCreative(host, mountedAt);
       setFilled(hasAd);
+      if (hasAd) clearInterval(poll);
       return hasAd;
     };
     const observer = new MutationObserver(() => {
       check();
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
+    // 2026-12-15 round-2 fix: resource-load fills produce no
+    // DOM mutation, so observer+timers alone could leave the
+    // stage at opacity 0 for seconds after the creative had
+    // loaded (the download gate saw a blank white box). Poll
+    // twice a second until filled so visibility flips the
+    // moment the creative is really there.
+    const poll = setInterval(check, 500);
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     // 2026-12-15 click-test fix: design pages (promo=false) showed
     // a large blank area while waiting out the old 12s collapse.
@@ -371,6 +430,7 @@ export function AdsterraNativeBanner({
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
+      clearInterval(poll);
       timers.forEach(clearTimeout);
       clearTimeout(collapseTimer);
       clearTimeout(stop);
@@ -517,12 +577,19 @@ function AdsterraAsyncBanner({
     const check = () => {
       const hasAd = hasRealCreative(container, mountedAt);
       setFilled(hasAd);
+      if (hasAd) clearInterval(poll);
       return hasAd;
     };
     const observer = new MutationObserver(() => {
       check();
     });
     observer.observe(container, { childList: true, subtree: true, attributes: true });
+    // 2026-12-15 round-2 fix: poll until filled (see the
+    // Native watcher) so a resource-load fill flips the stage
+    // visible immediately instead of waiting for the next
+    // timer — the lag left a blank white box in the download
+    // gate after its own fill check had already fired.
+    const poll = setInterval(check, 500);
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     // 2026-12-15 click-test fix: no-promo design slots collapse
     // at 6s instead of 12s so the listing/detail pages do not
@@ -533,6 +600,7 @@ function AdsterraAsyncBanner({
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
+      clearInterval(poll);
       timers.forEach(clearTimeout);
       clearTimeout(collapseTimer);
       clearTimeout(stop);
