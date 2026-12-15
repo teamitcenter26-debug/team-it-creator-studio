@@ -169,14 +169,35 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
       return false;
     }
   };
-  const imgCounts = (img: HTMLImageElement): boolean =>
-    img.complete &&
-    img.naturalWidth >= 100 &&
-    img.naturalHeight >= 30 &&
-    img.offsetHeight >= 30 &&
-    isCrossOrigin(img.currentSrc || img.src);
-  const videoCounts = (video: HTMLVideoElement): boolean =>
-    video.readyState > 0 && video.offsetHeight >= 30;
+  // Round-2 sticky-bar fix (2026-12-15): judge size by the
+  // RENDERED box (getBoundingClientRect), never offsetWidth/
+  // offsetHeight. offset* ignore CSS transforms, and every
+  // banner stage here is transform-scaled to its wrapper — a
+  // stage squeezed by a mis-measured wrapper still reported
+  // 728x90 via offset*, so the sticky bar declared itself
+  // filled and showed its chrome around a ~15px-wide white
+  // strip with no readable creative (signed-out click-test
+  // 2026-12-15 21:52–21:57). The rect is what the visitor
+  // actually sees.
+  const renderedSize = (el: HTMLElement): { width: number; height: number } => {
+    const rect = el.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  };
+  const imgCounts = (img: HTMLImageElement): boolean => {
+    const size = renderedSize(img);
+    return (
+      img.complete &&
+      img.naturalWidth >= 100 &&
+      img.naturalHeight >= 30 &&
+      size.width >= 100 &&
+      size.height >= 30 &&
+      isCrossOrigin(img.currentSrc || img.src)
+    );
+  };
+  const videoCounts = (video: HTMLVideoElement): boolean => {
+    const size = renderedSize(video);
+    return video.readyState > 0 && size.width >= 100 && size.height >= 30;
+  };
 
   for (const img of Array.from(root.querySelectorAll("img"))) {
     if (imgCounts(img)) return true;
@@ -192,28 +213,53 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
   // still fail this bar.
   for (const el of Array.from(root.querySelectorAll("a, div"))) {
     const box = el as HTMLElement;
-    if (box.offsetWidth < 120 || box.offsetHeight < 40) continue;
+    const size = renderedSize(box);
+    if (size.width < 120 || size.height < 40) continue;
     const text = (box.textContent || "").trim();
     if (text.length < 15) continue;
     if (box.tagName === "A" || box.querySelector("a")) return true;
   }
   const iframes = root.querySelectorAll("iframe");
   const frameSrcs: string[] = [];
+  // Scoped resource evidence, gathered once: a resource entry
+  // for one of THIS container's own iframe documents, of real
+  // size, loaded since mount. Other slots' creatives, scripts
+  // and tracking pixels never count.
+  const frameHasSizedResource = (src: string): boolean => {
+    try {
+      const resources = performance.getEntriesByType(
+        "resource",
+      ) as PerformanceResourceTiming[];
+      return resources.some(
+        (entry) =>
+          entry.startTime >= sinceMs &&
+          entry.decodedBodySize >= 1000 &&
+          (entry.name === src || entry.name.startsWith(src.split("?")[0])),
+      );
+    } catch {
+      return false;
+    }
+  };
   for (const frame of Array.from(iframes)) {
-    if (frame.offsetHeight < 50 || frame.offsetWidth < 100) continue;
+    // Rendered size bar (round-2): the frame must be visibly
+    // banner-sized on screen — a transform-squeezed or
+    // collapsed frame never counts, however big offset* says
+    // its layout box is.
+    const size = renderedSize(frame);
+    if (size.height < 40 || size.width < 120) continue;
     if (frame.src) frameSrcs.push(frame.src);
-    // Scoped iframe evidence (2026-12-15 click-test fix): a
-    // cross-origin ad iframe inside THIS container that has
-    // actually loaded its document. The previous page-global
-    // resource fallback counted other slots' creatives as this
-    // slot's fill — it opened the sticky bottom bar as a blank
-    // white strip (its own banner still collapsed) and could
-    // mark any shell iframe as filled. Evidence must belong to
-    // this container's own frame now.
+    // Scoped iframe evidence (2026-12-15 click-test fix,
+    // tightened round-2): a cross-origin ad iframe inside THIS
+    // container that has actually loaded its document AND
+    // whose document arrived with real bytes. A bare load
+    // event also fires for blank/no-fill documents, which is
+    // how the sticky bar could open around an empty white
+    // frame; load alone is no longer enough.
     if (
       frame.src &&
       frame.dataset.adsterraFrameLoaded === frame.src &&
-      isCrossOrigin(frame.src)
+      isCrossOrigin(frame.src) &&
+      frameHasSizedResource(frame.src)
     )
       return true;
     // Readable frame (same-origin/srcdoc): apply the same media
@@ -233,28 +279,10 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
     }
   }
   if (frameSrcs.length === 0) return false;
-  // Scoped resource evidence: only resource entries for THIS
-  // container's own iframe documents count (an ad document of
-  // real size loaded into this slot's frame). Other slots'
-  // creatives, scripts and tracking pixels never count.
-  try {
-    const resources = performance.getEntriesByType(
-      "resource",
-    ) as PerformanceResourceTiming[];
-    for (const entry of resources) {
-      if (entry.startTime < sinceMs) continue;
-      if (entry.decodedBodySize < 1000) continue;
-      if (
-        frameSrcs.some(
-          (src) => entry.name === src || entry.name.startsWith(src.split("?")[0]),
-        )
-      )
-        return true;
-    }
-  } catch {
-    // Performance API unavailable — fall through as unfilled.
-  }
-  return false;
+  // Fallback scoped resource evidence (frame loaded before its
+  // watcher was armed): a sized resource entry for one of this
+  // container's own visibly banner-sized frames still counts.
+  return frameSrcs.some((src) => frameHasSizedResource(src));
 }
 
 /**
@@ -295,7 +323,11 @@ export function hasPaintedCreative(root: HTMLElement, sinceMs = 0): boolean {
     ...Array.from(root.querySelectorAll("a")),
   ] as HTMLElement[];
   for (const el of candidates) {
-    if (el.offsetWidth < 100 || el.offsetHeight < 30) continue;
+    // Rendered (post-transform) size, matching hasRealCreative:
+    // a transform-squeezed stage is not painted at banner size
+    // even when its layout box is 728x90.
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 100 || rect.height < 30) continue;
     if (el.tagName === "IMG") {
       const img = el as HTMLImageElement;
       if (!img.complete || img.naturalWidth < 100) continue;
@@ -880,7 +912,24 @@ export function AdsterraBanner160x600({
 export function AdsterraBottomAnchor() {
   const pricingEnabled = usePricingEnabled();
   const [filled, setFilled] = useState(false);
+  const [shown, setShown] = useState(false);
   const [closed, setClosed] = useState(false);
+
+  // Round-2 (2026-12-15): the chrome appears only after the
+  // banner's fill report has held continuously for 700ms.
+  // hasRealCreative now demands a visibly banner-sized
+  // rendered frame with real bytes behind it, and this sustain
+  // window keeps a transient mid-load state from flashing the
+  // bar open around a not-yet-painted frame. Losing fill hides
+  // the bar immediately.
+  useEffect(() => {
+    if (!filled) {
+      setShown(false);
+      return;
+    }
+    const timer = setTimeout(() => setShown(true), 700);
+    return () => clearTimeout(timer);
+  }, [filled]);
 
   if (pricingEnabled !== false || closed) return null;
 
@@ -889,36 +938,43 @@ export function AdsterraBottomAnchor() {
       {/* In-flow spacer (2026-12-15 click-test fix): the fixed
           bar used to cover page content at the bottom of design
           pages (it overlapped the DESIGN DETAILS section). While
-          the bar is filled, this spacer reserves the same height
+          the bar is shown, this spacer reserves the same height
           in the document flow so every part of the page can be
           scrolled clear of the bar. */}
-      {filled ? <div aria-hidden="true" className="h-[118px] w-full" /> : null}
+      {shown ? <div aria-hidden="true" className="h-[118px] w-full" /> : null}
       <div
         className="fixed inset-x-0 bottom-0 z-40 flex justify-center"
         style={{
-          opacity: filled ? 1 : 0,
-          pointerEvents: filled ? "auto" : "none",
-          paddingBottom: filled ? "env(safe-area-inset-bottom)" : undefined,
+          opacity: shown ? 1 : 0,
+          pointerEvents: shown ? "auto" : "none",
+          paddingBottom: shown ? "env(safe-area-inset-bottom)" : undefined,
         }}
-        aria-hidden={!filled}
+        aria-hidden={!shown}
       >
         {/* Bar chrome (white background, padding, shadow, close
-            button) exists ONLY while the inner banner reports a
-            real creative (2026-12-15 click-test fix). The anchor
-            used to run its own fill check over the whole bar;
-            page-global resource evidence from other slots marked
-            it filled while its own banner sat collapsed, leaving
-            a thin blank white strip with a close button. Fill
-            state now comes from the banner itself, so no creative
-            means no strip, no button, no spacer. */}
+            button) exists ONLY while a real creative is painted
+            at banner size (2026-12-15 click-test fixes, rounds
+            1–2). Round 2 root cause: this bar shrink-wrapped to
+            its content, and the banner inside measures its
+            wrapper to compute the stage scale — inside a
+            shrink-to-fit bar the wrapper measured a few pixels,
+            so the 728x90 stage was scaled to a ~15px-wide strip
+            while offset-based fill checks still reported
+            728x90. The bar now carries an explicit width
+            (viewport-capped 744px = 728 + padding) at all times,
+            so the banner always measures a true banner width;
+            fill evidence is rendered-size based (see
+            hasRealCreative), and the chrome waits for a
+            sustained fill (above). No painted creative means no
+            strip, no button, no spacer. */}
         <div
           className={
-            filled
-              ? "relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]"
-              : "relative"
+            shown
+              ? "relative w-[min(100vw,744px)] bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]"
+              : "relative w-[min(100vw,744px)] px-2"
           }
         >
-          {filled ? (
+          {shown ? (
             <button
               type="button"
               onClick={() => setClosed(true)}
