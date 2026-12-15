@@ -54,8 +54,12 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   // Step 1 shows the PAGE slot's Native container, portaled
   // into the gate stage (see AdsterraAds arbitration note):
   // a gate-owned second Native mount never received tiles
-  // from Adsterra's invoke script. Only when the page has no
-  // Native slot does the gate mount its own.
+  // from Adsterra's invoke script. Only when pricing is
+  // confirmed OFF and the page has no Native slot does the
+  // gate mount its own; while the pricing read is in flight
+  // the stage is the (empty) portal target, registered
+  // unconditionally below so the page container moves in
+  // the moment its slot mounts.
   const hasPageNative = useNativePageInstance();
 
   const open = phase === "ads" || phase === "license" || phase === "preparing" || phase === "paid";
@@ -120,12 +124,26 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   // Register the step-1 stage as the portal target for the
   // page Native container while step 1 is showing; clearing
   // it (step advance, license, close) returns the container
-  // to its page slot.
+  // to its page slot. Registration is UNCONDITIONAL while
+  // step 1 shows (2026-12-15 audit fix): gating it on
+  // hasPageNative left a window where the gate opened before
+  // the page slot's pricing read resolved and its instance
+  // registered — the container then stayed in the page slot
+  // during step 1 and the dialog held no ad container
+  // (signed-out cloud click-test 22:23–22:35, pages 2–4;
+  // page 1, opened after registration, portaled correctly).
+  // Registering the stage immediately means the page
+  // container portals in the same commit the slot mounts,
+  // filled or not, so a late fill paints inside the gate
+  // instead of in the page slot behind the modal. The
+  // hasPageNative/pricingEnabled deps re-run this when the
+  // stage swaps between the portal target and the fallback
+  // instance below.
   useEffect(() => {
-    if (phase !== "ads" || step !== 0 || !hasPageNative) return;
-    setNativeGateTarget(nativeTargetRef.current);
+    if (phase !== "ads" || step !== 0) return;
+    if (nativeTargetRef.current) setNativeGateTarget(nativeTargetRef.current);
     return () => setNativeGateTarget(null);
-  }, [phase, step, hasPageNative]);
+  }, [phase, step, hasPageNative, pricingEnabled]);
 
   // Per-step countdown + fill watch (2026-12-15 click-test fix,
   // paint confirmation added in the round-2 fix the same
@@ -305,10 +323,19 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                     </p>
                     <div className="relative" style={{ minHeight: STEP_MIN_HEIGHT[step] }}>
                       {step === 0 ? (
-                        hasPageNative ? (
-                          <div ref={nativeTargetRef} className="w-full" />
-                        ) : (
+                        // Fallback gate-owned Native only once
+                        // pricing is confirmed OFF and no page
+                        // slot exists. While the pricing read is
+                        // still in flight, render the (empty)
+                        // portal target instead: the fallback
+                        // would render null anyway, and mounting
+                        // it on resolution could race the page
+                        // slot's own container (same singleton
+                        // id) for the invoke script's binding.
+                        pricingEnabled === false && !hasPageNative ? (
                           <AdsterraNativeBanner promo={false} inGate />
+                        ) : (
+                          <div ref={nativeTargetRef} className="w-full" />
                         )
                       ) : step === 1 ? (
                         <AdsterraBanner728 showLabel={false} promo={false} />
