@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
@@ -384,32 +385,67 @@ function injectScriptOnce(
 }
 
 /**
- * Download-gate Native arbitration (2026-12-15 click-test fix):
- * the Native container id is a singleton. While the design
- * download gate is open, its step-1 Native must be the only
- * Native on the page — a second container with the same id
- * would take the fill and leave the gate's step 1 blank. The
- * gate flips this flag synchronously in its start handler
- * (before the ads phase renders); page Natives listen and
- * unmount their container, the gate's Native (inGate) stays.
+ * Download-gate Native arbitration (2026-12-15 click-test fix,
+ * reworked the same evening for the gate step-1 paint failure):
+ * the Native container id is a singleton, and Adsterra's invoke
+ * script processes the container it finds at first execution —
+ * a second container mounted later (the gate's own step-1
+ * Native, after the page slot's container was unmounted) never
+ * received tiles: signed-out click-tests showed gate step 1
+ * stuck on the "Loading ad…" spinner for the whole 12s step
+ * while the page slot painted its 4-tile creative fine. The
+ * gate therefore no longer mounts its own Native. Instead the
+ * PAGE slot's container node — the one the script already
+ * processed, possibly already filled — is portaled into the
+ * gate's step-1 stage while the gate is open and returns to
+ * its page slot when the gate closes or advances past step 1.
+ * Node identity is preserved across the move, so the script's
+ * bindings and any rendered tiles travel with it. Pages with
+ * no page-level Native fall back to a gate-owned instance
+ * (inGate), which is then the first and only Native mount.
  */
 let designGateOpen = false;
+let nativeGateTarget: HTMLElement | null = null;
+let nativePageInstances = 0;
 const GATE_EVENT = "design-download-gate";
-export function setDesignGateOpen(open: boolean) {
-  designGateOpen = open;
+function emitGateState() {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(GATE_EVENT, { detail: open }));
+    window.dispatchEvent(new CustomEvent(GATE_EVENT));
   }
 }
-function useDesignGateOpen(): boolean {
-  const [open, setOpen] = useState(designGateOpen);
+export function setDesignGateOpen(open: boolean) {
+  designGateOpen = open;
+  if (!open) nativeGateTarget = null;
+  emitGateState();
+}
+/** The gate registers its step-1 stage element here while
+ *  step 1 is showing; the page Native portals its container
+ *  into it. Null returns the container to its page slot. */
+export function setNativeGateTarget(el: HTMLElement | null) {
+  nativeGateTarget = el;
+  emitGateState();
+}
+function useNativeGateState(): {
+  gateOpen: boolean;
+  target: HTMLElement | null;
+  pageInstances: number;
+} {
+  const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    const on = (e: Event) => setOpen(Boolean((e as CustomEvent).detail));
+    const on = () => force();
     window.addEventListener(GATE_EVENT, on);
-    setOpen(designGateOpen);
     return () => window.removeEventListener(GATE_EVENT, on);
   }, []);
-  return open;
+  return {
+    gateOpen: designGateOpen,
+    target: nativeGateTarget,
+    pageInstances: nativePageInstances,
+  };
+}
+/** True while a page-level Native slot is mounted, so the
+ *  gate can portal its container instead of mounting its own. */
+export function useNativePageInstance(): boolean {
+  return useNativeGateState().pageInstances > 0;
 }
 
 /**
@@ -428,11 +464,29 @@ export function AdsterraNativeBanner({
   inGate?: boolean;
 }) {
   const pricingEnabled = usePricingEnabled();
-  const gateOpen = useDesignGateOpen();
+  const { gateOpen, target } = useNativeGateState();
   const hostRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mountedAtRef = useRef(0);
   const [filled, setFilled] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const suppressed = gateOpen && !inGate;
+  // While the download gate shows step 1, this page slot's
+  // container portals into the gate stage (see arbitration
+  // note above); the host stays behind the modal, collapsed.
+  const portaled = !inGate && gateOpen && target !== null;
+
+  // Register as the page-level Native instance the gate can
+  // portal (only once pricing is confirmed OFF and the slot
+  // actually renders its container).
+  useEffect(() => {
+    if (inGate || pricingEnabled !== false) return;
+    nativePageInstances += 1;
+    emitGateState();
+    return () => {
+      nativePageInstances -= 1;
+      emitGateState();
+    };
+  }, [inGate, pricingEnabled]);
 
   // v6 (2026-12-14): effects must wait for the pricing read.
   // usePricingEnabled() starts null and the component renders
@@ -441,79 +495,104 @@ export function AdsterraNativeBanner({
   // blank slots kept their height live. Depend on pricingEnabled
   // so the effects run once the slot actually renders.
   useEffect(() => {
-    if (pricingEnabled !== false || suppressed) return;
+    if (pricingEnabled !== false) return;
     const host = hostRef.current;
     if (!host) return;
     // Container div is already in the DOM (rendered below) before the
-    // script loads, as Adsterra's code expects.
+    // script loads, as Adsterra's code expects. The script stays
+    // in the host; it finds the container by id wherever the
+    // portal has placed it.
     injectScriptOnce(host, NATIVE_SCRIPT_SRC, {
       async: "",
       fetchpriority: "high",
       "data-cfasync": "false",
     });
-  }, [pricingEnabled, suppressed]);
+  }, [pricingEnabled]);
 
   // Stay collapsed until a real creative arrives (owner,
   // 2026-12-13: no blank gaps). A real native fill carries an
   // image/iframe or visible ad text; the loader's empty shell
-  // has neither.
+  // has neither. The watcher observes the CONTAINER node
+  // itself — its identity survives portal moves between the
+  // page slot and the gate stage, so fill detection keeps
+  // working in both places.
   useEffect(() => {
-    if (pricingEnabled !== false || suppressed) return;
-    const host = hostRef.current;
-    if (!host) return;
-    const mountedAt = performance.now();
+    if (pricingEnabled !== false) return;
+    const container = containerRef.current;
+    if (!container) return;
+    if (!mountedAtRef.current) mountedAtRef.current = performance.now();
+    const mountedAt = mountedAtRef.current;
     const check = () => {
       // v4 (2026-12-14): text alone no longer counts — the
       // no-fill native shell can carry placeholder text, which
       // kept the blank native slot open live. A real native fill
       // carries a banner-sized image, which hasRealCreative sees.
-      const hasAd = hasRealCreative(host, mountedAt);
+      const hasAd = hasRealCreative(container, mountedAt);
       setFilled(hasAd);
       return hasAd;
     };
-    armIframeLoadWatchers(host, check);
+    check();
+    armIframeLoadWatchers(container, check);
     const observer = new MutationObserver(() => {
-      armIframeLoadWatchers(host, check);
+      armIframeLoadWatchers(container, check);
       check();
     });
-    observer.observe(host, { childList: true, subtree: true, attributes: true });
+    observer.observe(container, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     // 2026-12-15 click-test fix: design pages (promo=false) showed
     // a large blank area while waiting out the old 12s collapse.
     // Collapse unfilled no-promo slots at 6s and reserve less
     // height meanwhile; a late fill still expands the slot.
-    const collapseTimer = setTimeout(() => {
-      if (!check()) setCollapsed(true);
-    }, promo ? 25000 : 6000);
+    // Never collapse while the container is serving the gate
+    // (portaled or gate-owned): the gate step reserves its own
+    // stage height and runs its own 12s countdown, and a
+    // mid-step collapse would shrink the creative's rendered
+    // box below the fill-detection bar.
+    const collapseTimer =
+      inGate || portaled
+        ? undefined
+        : setTimeout(() => {
+            if (!check()) setCollapsed(true);
+          }, promo ? 25000 : 6000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
       timers.forEach(clearTimeout);
-      clearTimeout(collapseTimer);
+      if (collapseTimer) clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, [pricingEnabled, suppressed, promo]);
+  }, [pricingEnabled, promo, inGate, portaled]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
-  // Suppressed while the download gate owns the Native singleton.
-  if (pricingEnabled !== false || suppressed) return null;
+  if (pricingEnabled !== false) return null;
+
+  const container = (
+    <div
+      ref={containerRef}
+      id={NATIVE_CONTAINER_ID}
+      style={
+        filled
+          ? undefined
+          : { position: "absolute", inset: 0, opacity: 0, pointerEvents: "none" }
+      }
+    />
+  );
 
   return (
     <div
       ref={hostRef}
       aria-label="Advertisement"
       className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
-      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : promo ? 120 : 60, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
-    >
-      {!filled && promo ? <HousePromo /> : null}
-      <div
-        id={NATIVE_CONTAINER_ID}
-        style={
-          filled
+      style={
+        portaled
+          ? { minHeight: 0, height: 0, marginTop: 0, marginBottom: 0 }
+          : filled
             ? undefined
-            : { position: "absolute", inset: 0, opacity: 0, pointerEvents: "none" }
-        }
-      />
+            : { minHeight: collapsed && !promo ? 0 : promo ? 120 : 60, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }
+      }
+    >
+      {!filled && promo && !portaled ? <HousePromo /> : null}
+      {portaled && target ? createPortal(container, target) : container}
     </div>
   );
 }

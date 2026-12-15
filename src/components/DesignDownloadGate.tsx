@@ -8,6 +8,8 @@ import {
   AdsterraNativeBanner,
   hasPaintedCreative,
   setDesignGateOpen,
+  setNativeGateTarget,
+  useNativePageInstance,
 } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
@@ -48,6 +50,13 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   const [error, setError] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const nativeTargetRef = useRef<HTMLDivElement>(null);
+  // Step 1 shows the PAGE slot's Native container, portaled
+  // into the gate stage (see AdsterraAds arbitration note):
+  // a gate-owned second Native mount never received tiles
+  // from Adsterra's invoke script. Only when the page has no
+  // Native slot does the gate mount its own.
+  const hasPageNative = useNativePageInstance();
 
   const open = phase === "ads" || phase === "license" || phase === "preparing" || phase === "paid";
 
@@ -61,9 +70,9 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
       setPhase("paid");
       return;
     }
-    // Claim the Native singleton before the ads phase renders,
-    // so any page Native unmounts its container and the gate's
-    // step-1 Native is the one that can fill.
+    // Claim the Native singleton before the ads phase renders:
+    // the page slot's container will portal into the gate's
+    // step-1 stage (registered by the effect below).
     setDesignGateOpen(true);
     setPhase("ads");
   };
@@ -107,6 +116,16 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phase, step]);
+
+  // Register the step-1 stage as the portal target for the
+  // page Native container while step 1 is showing; clearing
+  // it (step advance, license, close) returns the container
+  // to its page slot.
+  useEffect(() => {
+    if (phase !== "ads" || step !== 0 || !hasPageNative) return;
+    setNativeGateTarget(nativeTargetRef.current);
+    return () => setNativeGateTarget(null);
+  }, [phase, step, hasPageNative]);
 
   // Per-step countdown + fill watch (2026-12-15 click-test fix,
   // paint confirmation added in the round-2 fix the same
@@ -286,7 +305,11 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                     </p>
                     <div className="relative" style={{ minHeight: STEP_MIN_HEIGHT[step] }}>
                       {step === 0 ? (
-                        <AdsterraNativeBanner promo={false} inGate />
+                        hasPageNative ? (
+                          <div ref={nativeTargetRef} className="w-full" />
+                        ) : (
+                          <AdsterraNativeBanner promo={false} inGate />
+                        )
                       ) : step === 1 ? (
                         <AdsterraBanner728 showLabel={false} promo={false} />
                       ) : (
