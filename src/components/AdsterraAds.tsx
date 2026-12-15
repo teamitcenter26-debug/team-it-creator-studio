@@ -258,6 +258,57 @@ export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
 }
 
 /**
+ * Is a real creative not just present but actually PAINTED on
+ * screen? (2026-12-15 round-2 fix.) Every ad stage here keeps
+ * its creative at opacity 0 until its own fill watcher flips
+ * it visible, and that watcher can lag the resource-load
+ * evidence hasRealCreative sees — so a consumer polling
+ * hasRealCreative alone (the download gate) declared "filled"
+ * while the stage was still invisible, leaving a blank white
+ * box with no loading placeholder for a few seconds (seen
+ * live on gate step 3). Painted = hasRealCreative AND a
+ * banner-sized creative element whose whole ancestor chain
+ * up to `root` is visibly rendered (no opacity 0, no
+ * display:none, no visibility:hidden). Callers should still
+ * wait one painted frame (double requestAnimationFrame)
+ * after this first turns true before treating the step as
+ * shown.
+ */
+export function hasPaintedCreative(root: HTMLElement, sinceMs = 0): boolean {
+  if (!hasRealCreative(root, sinceMs)) return false;
+  const chainVisible = (el: HTMLElement): boolean => {
+    let node: HTMLElement | null = el;
+    while (node && node !== root.parentElement) {
+      const style = window.getComputedStyle(node);
+      if (style.opacity === "0" || style.display === "none" || style.visibility === "hidden") {
+        return false;
+      }
+      if (node === root) break;
+      node = node.parentElement;
+    }
+    return true;
+  };
+  const candidates: HTMLElement[] = [
+    ...Array.from(root.querySelectorAll("img")),
+    ...Array.from(root.querySelectorAll("video")),
+    ...Array.from(root.querySelectorAll("iframe")),
+    ...Array.from(root.querySelectorAll("a")),
+  ] as HTMLElement[];
+  for (const el of candidates) {
+    if (el.offsetWidth < 100 || el.offsetHeight < 30) continue;
+    if (el.tagName === "IMG") {
+      const img = el as HTMLImageElement;
+      if (!img.complete || img.naturalWidth < 100) continue;
+    }
+    if (el.tagName === "VIDEO") {
+      if ((el as HTMLVideoElement).readyState === 0) continue;
+    }
+    if (chainVisible(el)) return true;
+  }
+  return false;
+}
+
+/**
  * Attach one-time load listeners to ad iframes inside `root` so
  * hasRealCreative can tell a loaded cross-origin ad document
  * from an unloaded shell. Safe to call on every mutation: each

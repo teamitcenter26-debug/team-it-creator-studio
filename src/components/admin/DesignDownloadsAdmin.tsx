@@ -23,8 +23,9 @@ import { DESIGN_DOWNLOAD_COUNTS_VIEW } from "@/lib/designDownloadEvents";
  * নিয়ন্ত্রণের ব্যবস্থা রাখবে পাশাপাশি" + "হ্যাঁ, ৩৪টাও
  * অ্যাডমিন থেকে নিয়ন্ত্রণযোগ্য করো"). The owner adds designs
  * (image upload with an auto-generated watermarked preview),
- * edits title / description / keywords / category, and hides
- * or shows each design — including the 34 built-in designs.
+ * edits title / description / keywords / category, deletes
+ * designs added here, and hides or shows each design —
+ * including the built-in designs.
  * Editing or hiding a built-in upserts an override row with
  * the same slug (see src/lib/designsDb.ts for the merge and
  * the hidden-state marker); "Reset to original" deletes the
@@ -48,6 +49,22 @@ function slugify(title: string): string {
 
 function isMissingSetup(message: string): boolean {
   return /does not exist|not found|bucket|schema cache|relation/i.test(message);
+}
+
+/** Bucket-relative storage path from a public design URL, or
+ *  null when the URL is not one of this bucket's objects. */
+function storagePathFromPublicUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const marker = `/${DESIGN_DOWNLOADS_BUCKET}/`;
+  const at = url.indexOf(marker);
+  if (at < 0) return null;
+  const raw = url.slice(at + marker.length).split(/[?#]/)[0];
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 /** Watermarked preview from the uploaded image, drawn in the
@@ -182,6 +199,9 @@ export default function DesignDownloadsAdmin() {
   const [editCategory, setEditCategory] = useState<DesignCategory>("Christmas");
   const [editDescription, setEditDescription] = useState("");
   const [editKeywords, setEditKeywords] = useState("");
+  const [confirmAction, setConfirmAction] = useState<
+    { kind: "delete"; row: DesignRow } | { kind: "reset"; view: BuiltInView } | null
+  >(null);
 
   const load = useCallback(async () => {
     const supabase = getSupabase();
@@ -320,6 +340,62 @@ export default function DesignDownloadsAdmin() {
     await load();
   };
 
+  const requestDelete = (row: DesignRow) => {
+    if (isBuiltInSlug(row.slug)) return;
+    setError("");
+    setSaved("");
+    setConfirmAction({ kind: "delete", row });
+  };
+
+  /** Permanently delete an admin-added design. Built-in slugs
+   *  are refused here: their DB row is only an override, and
+   *  "Reset to original" is the delete path for that row. The
+   *  DB row is deleted first (the source of truth); storage
+   *  cleanup is best-effort afterwards and never runs when the
+   *  row deletion fails. */
+  const performDelete = async (row: DesignRow) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    if (isBuiltInSlug(row.slug)) return;
+    setError("");
+    setSaved("");
+    setBusy(true);
+    try {
+      const { error: delErr } = await supabase
+        .from(DESIGN_DOWNLOADS_TABLE)
+        .delete()
+        .eq("id", row.id);
+      if (delErr) throw delErr;
+
+      const storagePaths = [
+        storagePathFromPublicUrl(row.preview_url),
+        storagePathFromPublicUrl(row.download_url),
+      ].filter((p): p is string => Boolean(p));
+      let storageWarning = "";
+      if (storagePaths.length) {
+        const { error: storageErr } = await supabase.storage
+          .from(DESIGN_DOWNLOADS_BUCKET)
+          .remove([...new Set(storagePaths)]);
+        if (storageErr) storageWarning = storageErr.message;
+      }
+
+      if (editKey === row.id) setEditKey(null);
+      await load();
+      setSaved(t("admin.designs.deleted", { title: row.title }));
+      if (storageWarning) setError(t("admin.designs.error", { message: storageWarning }));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (isMissingSetup(message)) {
+        setMissing(true);
+        setError(t("admin.designs.setupNeeded"));
+      } else {
+        setError(t("admin.designs.error", { message }));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startEdit = (row: DesignRow) => {
     setEditKey(row.id);
     setEditTitle(row.title);
@@ -445,10 +521,16 @@ export default function DesignDownloadsAdmin() {
     if (ok) setEditKey(null);
   };
 
-  const resetBuiltIn = async (view: BuiltInView) => {
+  const requestReset = (view: BuiltInView) => {
+    if (!view.row) return;
+    setError("");
+    setSaved("");
+    setConfirmAction({ kind: "reset", view });
+  };
+
+  const performReset = async (view: BuiltInView) => {
     const supabase = getSupabase();
     if (!supabase || !view.row) return;
-    if (!window.confirm(t("admin.designs.resetConfirm", { title: view.title }))) return;
     setError("");
     setSaved("");
     setBusy(true);
@@ -466,11 +548,21 @@ export default function DesignDownloadsAdmin() {
     await load();
   };
 
+  const handleConfirmAction = () => {
+    const action = confirmAction;
+    if (!action) return;
+    setConfirmAction(null);
+    if (action.kind === "delete") void performDelete(action.row);
+    else void performReset(action.view);
+  };
+
   const inputCls =
     "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-cyan focus:outline-none";
   const labelCls = "block text-sm font-semibold text-navy";
   const btnCls =
     "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-bg disabled:cursor-not-allowed disabled:opacity-40";
+  const deleteBtnCls =
+    "rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40";
 
   const renderEditForm = (onSave: () => void) => (
     <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2">
@@ -634,6 +726,14 @@ export default function DesignDownloadsAdmin() {
                 >
                   {t("admin.designs.edit")}
                 </button>
+                <button
+                  type="button"
+                  disabled={busy || missing}
+                  onClick={() => requestDelete(row)}
+                  className={deleteBtnCls}
+                >
+                  {t("admin.designs.delete")}
+                </button>
               </div>
             </div>
             {editKey === row.id ? renderEditForm(() => void saveEdit(row)) : null}
@@ -684,7 +784,7 @@ export default function DesignDownloadsAdmin() {
                     <button
                       type="button"
                       disabled={busy || missing}
-                      onClick={() => void resetBuiltIn(view)}
+                      onClick={() => requestReset(view)}
                       className={btnCls}
                     >
                       {t("admin.designs.reset")}
@@ -697,6 +797,57 @@ export default function DesignDownloadsAdmin() {
           );
         })}
       </ul>
+
+      {confirmAction ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="presentation"
+          onClick={() => setConfirmAction(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="design-confirm-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 id="design-confirm-title" className="text-base font-bold text-navy">
+              {confirmAction.kind === "delete"
+                ? t("admin.designs.deleteModalTitle")
+                : t("admin.designs.resetModalTitle")}
+            </h4>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              {confirmAction.kind === "delete"
+                ? t("admin.designs.deleteConfirm", { title: confirmAction.row.title })
+                : t("admin.designs.resetConfirm", { title: confirmAction.view.title })}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmAction(null)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-bg disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t("admin.designs.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleConfirmAction}
+                className={
+                  confirmAction.kind === "delete"
+                    ? "rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition enabled:hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    : "rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white transition enabled:hover:bg-navyDark disabled:cursor-not-allowed disabled:opacity-40"
+                }
+              >
+                {confirmAction.kind === "delete"
+                  ? t("admin.designs.delete")
+                  : t("admin.designs.resetButton")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
