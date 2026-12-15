@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import {
+  AdsterraBanner300,
+  AdsterraBanner728,
+  AdsterraNativeBanner,
+  hasRealCreative,
+  setDesignGateOpen,
+} from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
 
@@ -24,6 +30,9 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
 
 const TOTAL_STEPS = 3;
 const UNFILLED_MS = 12000;
+/** Reserved stage height per step while its ad loads, so the
+ *  step box never shows as an unexplained blank white area. */
+const STEP_MIN_HEIGHT = [140, 110, 270];
 
 type Phase = "idle" | "ads" | "license" | "preparing" | "paid";
 
@@ -32,6 +41,8 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   const pricingEnabled = usePricingEnabled();
   const [phase, setPhase] = useState<Phase>("idle");
   const [step, setStep] = useState(0);
+  const [stepFilled, setStepFilled] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(Math.ceil(UNFILLED_MS / 1000));
   const [agreed, setAgreed] = useState(false);
   const [format, setFormat] = useState<"png" | "jpg">(transparentPng ? "png" : "jpg");
   const [error, setError] = useState<string | null>(null);
@@ -44,22 +55,33 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     setError(null);
     setAgreed(false);
     setStep(0);
+    setStepFilled(false);
+    setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
     if (pricingEnabled === true) {
       setPhase("paid");
       return;
     }
+    // Claim the Native singleton before the ads phase renders,
+    // so any page Native unmounts its container and the gate's
+    // step-1 Native is the one that can fill.
+    setDesignGateOpen(true);
     setPhase("ads");
   };
 
   const close = () => {
+    setDesignGateOpen(false);
     setPhase("idle");
     setStep(0);
+    setStepFilled(false);
     setAgreed(false);
     setError(null);
   };
 
   const advance = () => {
+    setStepFilled(false);
+    setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
     if (step >= TOTAL_STEPS - 1) {
+      setDesignGateOpen(false);
       setPhase("license");
     } else {
       setStep(step + 1);
@@ -86,26 +108,41 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phase, step]);
 
-  // Unfilled ad step → auto-advance (same rule as StudioEntryAd:
-  // an empty box never blocks the visitor).
+  // Per-step countdown + fill watch (2026-12-15 click-test fix).
+  // Before, an unfilled step showed a blank white box with no
+  // timer, and its silent auto-advance made one ✕ click look
+  // like it skipped a step. Now every step shows its own
+  // countdown and progress bar while loading; the countdown
+  // stops the moment a real creative fills (the shared
+  // hasRealCreative bar, so loader shells never count), and an
+  // unfilled step advances visibly when its countdown ends —
+  // the step indicator, countdown and progress all reset for
+  // the next step, so each of the 3 steps is clearly presented
+  // in order.
   useEffect(() => {
     if (phase !== "ads") return;
-    const hasFill = () => {
+    const startedAt = performance.now();
+    setStepFilled(false);
+    setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
+    let filledNow = false;
+    const tick = () => {
       const el = contentRef.current;
-      if (!el) return false;
-      if (el.querySelector("iframe, img, video, canvas")) return true;
-      const containers = el.querySelectorAll('[id^="atContainer-"], [id^="container-"]');
-      for (const container of Array.from(containers)) {
-        for (const child of Array.from(container.children)) {
-          if (child.tagName !== "SCRIPT") return true;
+      if (!filledNow && el && hasRealCreative(el, startedAt)) {
+        filledNow = true;
+        setStepFilled(true);
+      }
+      if (!filledNow) {
+        const remaining = UNFILLED_MS - (performance.now() - startedAt);
+        setSecondsLeft(Math.max(0, Math.ceil(remaining / 1000)));
+        if (remaining <= 0) {
+          advance();
+          return;
         }
       }
-      return false;
     };
-    const timer = setTimeout(() => {
-      if (!hasFill()) advance();
-    }, UNFILLED_MS);
-    return () => clearTimeout(timer);
+    const interval = setInterval(tick, 250);
+    tick();
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, step]);
 
@@ -127,6 +164,10 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
       document.body.appendChild(a);
       a.click();
       a.remove();
+      // Tell the detail page's download counter a download just
+      // completed so it can refresh instead of showing the old
+      // number (2026-12-15 click-test fix).
+      window.dispatchEvent(new CustomEvent("design-downloaded", { detail: { slug } }));
       close();
     } catch {
       setError(t("designs.gateError"));
@@ -194,13 +235,43 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                         {t("ads.step", { step: step + 1, total: TOTAL_STEPS })}
                       </p>
                     </div>
-                    {step === 0 ? (
-                      <AdsterraNativeBanner promo={false} />
-                    ) : step === 1 ? (
-                      <AdsterraBanner728 showLabel={false} promo={false} />
-                    ) : (
-                      <AdsterraBanner300 showLabel={false} promo={false} />
-                    )}
+                    {/* Step progress: overall position plus this
+                        step's loading countdown, so no step ever
+                        reads as a blank or skipped box. */}
+                    <div aria-hidden="true" className="mb-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-cyan transition-[width] duration-300"
+                        style={{
+                          width: `${Math.min(100, ((step + (stepFilled ? 1 : 1 - secondsLeft / Math.ceil(UNFILLED_MS / 1000))) / TOTAL_STEPS) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mb-2 text-center text-xs font-medium text-slate-500" role="status">
+                      {stepFilled
+                        ? t("designs.gateAdReady", { step: step + 1, total: TOTAL_STEPS })
+                        : t("designs.gateAdWait", { step: step + 1, total: TOTAL_STEPS, seconds: secondsLeft })}
+                    </p>
+                    <div className="relative" style={{ minHeight: STEP_MIN_HEIGHT[step] }}>
+                      {step === 0 ? (
+                        <AdsterraNativeBanner promo={false} inGate />
+                      ) : step === 1 ? (
+                        <AdsterraBanner728 showLabel={false} promo={false} />
+                      ) : (
+                        <AdsterraBanner300 showLabel={false} promo={false} />
+                      )}
+                      {!stepFilled ? (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-slate-50 text-slate-400"
+                        >
+                          <svg className="h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                            <path d="M22 12a10 10 0 0 0-10-10v3a7 7 0 0 1 7 7h3z" fill="currentColor" />
+                          </svg>
+                          <span className="text-xs font-medium">{t("designs.gateAdLoading")}</span>
+                        </div>
+                      ) : null}
+                    </div>
                     <p className="mt-3 text-center text-xs text-slate-500">{t("designs.gateAdsNote")}</p>
                   </div>
                 </div>

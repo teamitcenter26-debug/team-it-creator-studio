@@ -152,7 +152,7 @@ function HousePromo({
  * shows a loaded image, a video with data, or an iframe pointing
  * at an actual ad document.
  */
-function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
+export function hasRealCreative(root: HTMLElement, sinceMs = 0): boolean {
   // v5 (2026-12-14): evidence bar raised after v3/v4 still read
   // blank slots as filled live. Only three things count now, all
   // requiring media that actually loaded from the ad network:
@@ -269,6 +269,35 @@ function injectScriptOnce(
 }
 
 /**
+ * Download-gate Native arbitration (2026-12-15 click-test fix):
+ * the Native container id is a singleton. While the design
+ * download gate is open, its step-1 Native must be the only
+ * Native on the page — a second container with the same id
+ * would take the fill and leave the gate's step 1 blank. The
+ * gate flips this flag synchronously in its start handler
+ * (before the ads phase renders); page Natives listen and
+ * unmount their container, the gate's Native (inGate) stays.
+ */
+let designGateOpen = false;
+const GATE_EVENT = "design-download-gate";
+export function setDesignGateOpen(open: boolean) {
+  designGateOpen = open;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(GATE_EVENT, { detail: open }));
+  }
+}
+function useDesignGateOpen(): boolean {
+  const [open, setOpen] = useState(designGateOpen);
+  useEffect(() => {
+    const on = (e: Event) => setOpen(Boolean((e as CustomEvent).detail));
+    window.addEventListener(GATE_EVENT, on);
+    setOpen(designGateOpen);
+    return () => window.removeEventListener(GATE_EVENT, on);
+  }, []);
+  return open;
+}
+
+/**
  * Native Banner — the script fills the container div (exact Adsterra
  * id) that is rendered alongside it. Full width of the blog column.
  * The native container id is a singleton, so this unit still appears
@@ -277,14 +306,18 @@ function injectScriptOnce(
 export function AdsterraNativeBanner({
   className = "",
   promo = true,
+  inGate = false,
 }: {
   className?: string;
   promo?: boolean;
+  inGate?: boolean;
 }) {
   const pricingEnabled = usePricingEnabled();
+  const gateOpen = useDesignGateOpen();
   const hostRef = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const suppressed = gateOpen && !inGate;
 
   // v6 (2026-12-14): effects must wait for the pricing read.
   // usePricingEnabled() starts null and the component renders
@@ -293,7 +326,7 @@ export function AdsterraNativeBanner({
   // blank slots kept their height live. Depend on pricingEnabled
   // so the effects run once the slot actually renders.
   useEffect(() => {
-    if (pricingEnabled !== false) return;
+    if (pricingEnabled !== false || suppressed) return;
     const host = hostRef.current;
     if (!host) return;
     // Container div is already in the DOM (rendered below) before the
@@ -303,14 +336,14 @@ export function AdsterraNativeBanner({
       fetchpriority: "high",
       "data-cfasync": "false",
     });
-  }, [pricingEnabled]);
+  }, [pricingEnabled, suppressed]);
 
   // Stay collapsed until a real creative arrives (owner,
   // 2026-12-13: no blank gaps). A real native fill carries an
   // image/iframe or visible ad text; the loader's empty shell
   // has neither.
   useEffect(() => {
-    if (pricingEnabled !== false) return;
+    if (pricingEnabled !== false || suppressed) return;
     const host = hostRef.current;
     if (!host) return;
     const mountedAt = performance.now();
@@ -328,9 +361,13 @@ export function AdsterraNativeBanner({
     });
     observer.observe(host, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    // 2026-12-15 click-test fix: design pages (promo=false) showed
+    // a large blank area while waiting out the old 12s collapse.
+    // Collapse unfilled no-promo slots at 6s and reserve less
+    // height meanwhile; a late fill still expands the slot.
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, promo ? 25000 : 12000);
+    }, promo ? 25000 : 6000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
@@ -338,17 +375,18 @@ export function AdsterraNativeBanner({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, [pricingEnabled]);
+  }, [pricingEnabled, suppressed, promo]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
-  if (pricingEnabled !== false) return null;
+  // Suppressed while the download gate owns the Native singleton.
+  if (pricingEnabled !== false || suppressed) return null;
 
   return (
     <div
       ref={hostRef}
       aria-label="Advertisement"
       className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
-      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : 120, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
+      style={filled ? undefined : { minHeight: collapsed && !promo ? 0 : promo ? 120 : 60, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
       {!filled && promo ? <HousePromo /> : null}
       <div
@@ -486,9 +524,12 @@ function AdsterraAsyncBanner({
     });
     observer.observe(container, { childList: true, subtree: true, attributes: true });
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
+    // 2026-12-15 click-test fix: no-promo design slots collapse
+    // at 6s instead of 12s so the listing/detail pages do not
+    // hold a large blank area while an unfilled slot waits.
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, promo ? 25000 : 12000);
+    }, promo ? 25000 : 6000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
@@ -496,7 +537,7 @@ function AdsterraAsyncBanner({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, [pricingEnabled]);
+  }, [pricingEnabled, promo]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   // While gated off nothing renders, so the effects above see no
@@ -519,7 +560,12 @@ function AdsterraAsyncBanner({
         className="relative w-full overflow-hidden"
         style={{
           height: filled ? height * scale : collapsed && !promo ? 0 : undefined,
-          minHeight: filled ? undefined : collapsed && !promo ? 0 : height * scale,
+          // Reserve only half the slot height while a no-promo
+          // slot waits for fill (2026-12-15): the ad stage keeps
+          // its full size for serving, the page just holds less
+          // blank space, and the slot expands when a creative
+          // actually arrives.
+          minHeight: filled ? undefined : collapsed && !promo ? 0 : promo ? height * scale : Math.round(height * scale * 0.5),
         }}
       >
         {!filled && promo ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
@@ -673,7 +719,7 @@ export function AdsterraBanner160x600({
     const timers = [2000, 5000, 10000, 20000].map((ms) => setTimeout(check, ms));
     const collapseTimer = setTimeout(() => {
       if (!check()) setCollapsed(true);
-    }, promo ? 25000 : 12000);
+    }, promo ? 25000 : 6000);
     const stop = setTimeout(() => observer.disconnect(), 90000);
     return () => {
       observer.disconnect();
@@ -681,7 +727,7 @@ export function AdsterraBanner160x600({
       clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, [pricingEnabled]);
+  }, [pricingEnabled, promo]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   if (pricingEnabled !== false) return null;
@@ -760,26 +806,36 @@ export function AdsterraBottomAnchor() {
   if (pricingEnabled !== false || closed) return null;
 
   return (
-    <div
-      ref={hostRef}
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center"
-      style={{
-        opacity: filled ? 1 : 0,
-        pointerEvents: filled ? "auto" : "none",
-      }}
-      aria-hidden={!filled}
-    >
-      <div className="relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]">
-        <button
-          type="button"
-          onClick={() => setClosed(true)}
-          aria-label="Close advertisement"
-          className="absolute -top-3 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white shadow"
-        >
-          ✕
-        </button>
-        <AdsterraBanner728 showLabel={false} promo={false} />
+    <>
+      {/* In-flow spacer (2026-12-15 click-test fix): the fixed
+          bar used to cover page content at the bottom of design
+          pages (it overlapped the DESIGN DETAILS section). While
+          the bar is filled, this spacer reserves the same height
+          in the document flow so every part of the page can be
+          scrolled clear of the bar. */}
+      {filled ? <div aria-hidden="true" className="h-[118px] w-full" /> : null}
+      <div
+        ref={hostRef}
+        className="fixed inset-x-0 bottom-0 z-40 flex justify-center"
+        style={{
+          opacity: filled ? 1 : 0,
+          pointerEvents: filled ? "auto" : "none",
+          paddingBottom: "env(safe-area-inset-bottom)",
+        }}
+        aria-hidden={!filled}
+      >
+        <div className="relative bg-white/95 px-2 pb-1 pt-2 shadow-[0_-4px_18px_rgba(0,0,0,0.12)]">
+          <button
+            type="button"
+            onClick={() => setClosed(true)}
+            aria-label="Close advertisement"
+            className="absolute -top-3 right-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white shadow"
+          >
+            ✕
+          </button>
+          <AdsterraBanner728 showLabel={false} promo={false} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

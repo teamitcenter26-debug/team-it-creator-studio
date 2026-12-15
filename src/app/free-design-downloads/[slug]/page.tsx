@@ -12,6 +12,7 @@ import { getAllBlogPosts } from "@/lib/blogDb";
 import { SITE_URL } from "@/lib/site";
 import { StudioGate } from "@/components/StudioGate";
 import DesignDownloadGate from "@/components/DesignDownloadGate";
+import DesignDownloadCount from "@/components/DesignDownloadCount";
 import DesignPreview from "@/components/DesignPreview";
 import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import DesignCollectionView from "@/components/DesignCollection";
@@ -220,14 +221,7 @@ export default async function DesignDetailPage({ params }: DetailProps) {
                 <T k="designs.honestLine" />
               </p>
               {downloadCount !== null ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 3v12" />
-                    <path d="m6 11 6 6 6-6" />
-                    <path d="M4 21h16" />
-                  </svg>
-                  <T k="designs.downloadCount" vars={{ count: downloadCount }} />
-                </p>
+                <DesignDownloadCount slug={design.slug} initialCount={downloadCount} />
               ) : null}
             </div>
 
@@ -269,7 +263,11 @@ export default async function DesignDetailPage({ params }: DetailProps) {
                       <T k="designs.fileType" />
                     </th>
                     <td className="px-4 py-2.5 text-slate-700">
-                      <T k="designs.fileTypeValue" />
+                      {/* Match the formats the download step
+                          actually offers (2026-12-15 click-test
+                          fix: transparent designs default to PNG
+                          there, so the details must say so). */}
+                      <T k={design.transparentPng ? "designs.fileTypeValuePng" : "designs.fileTypeValue"} />
                     </td>
                   </tr>
                   <tr className="border-b border-slate-200">

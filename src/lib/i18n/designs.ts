@@ -81,6 +81,10 @@ export const designs: Dict = {
   "designs.factsTitle": { en: "Design details", bn: "ডিজাইনের বিবরণ" },
   "designs.fileType": { en: "File type", bn: "ফাইলের ধরন" },
   "designs.fileTypeValue": { en: "JPG (clean, full quality, no watermark)", bn: "JPG (পরিষ্কার, পূর্ণ মান, ওয়াটারমার্ক ছাড়া)" },
+  "designs.fileTypeValuePng": {
+    en: "PNG (transparent background) / JPG (white background) — clean, full quality, no watermark",
+    bn: "PNG (ট্রান্সপারেন্ট ব্যাকগ্রাউন্ড) / JPG (সাদা ব্যাকগ্রাউন্ড) — পরিষ্কার, পূর্ণ মান, ওয়াটারমার্ক ছাড়া",
+  },
   "designs.downloadFact": { en: "Download", bn: "ডাউনলোড" },
   "designs.downloadFactValue": { en: "Free, ad-supported", bn: "ফ্রি, বিজ্ঞাপন-সমর্থিত" },
   "designs.collectionsTitle": { en: "Best of the library", bn: "লাইব্রেরির সেরা সংগ্রহ" },
@@ -98,6 +102,19 @@ export const designs: Dict = {
   "designs.gateAdsNote": {
     en: "Please view the ads — they keep these designs free. Close each ad with the ✕ button.",
     bn: "বিজ্ঞাপনগুলো দেখুন — এগুলোই ডিজাইনগুলো ফ্রি রাখে। প্রতিটি বিজ্ঞাপন ✕ বোতামে বন্ধ করুন।",
+  },
+  "designs.gateAdWait": {
+    en: "Ad {step} of {total} — please wait {seconds}s",
+    bn: "বিজ্ঞাপন {step} / {total} — অনুগ্রহ করে {seconds} সেকেন্ড অপেক্ষা করুন",
+  },
+  "designs.gateAdReady": {
+    en: "Ad {step} of {total} — close it with the ✕ button to continue",
+    bn: "বিজ্ঞাপন {step} / {total} — এগিয়ে যেতে ✕ বোতামে বন্ধ করুন",
+  },
+  "designs.gateAdLoading": { en: "Loading ad…", bn: "বিজ্ঞাপন লোড হচ্ছে…" },
+  "designs.gateAdSkipped": {
+    en: "No ad loaded for this step — moving to the next one.",
+    bn: "এই ধাপে কোনো বিজ্ঞাপন আসেনি — পরের ধাপে যাচ্ছি।",
   },
   "designs.gateLicenseTitle": { en: "Accept the license to download", bn: "ডাউনলোডের জন্য লাইসেন্স মেনে নিন" },
   "designs.gateLicenseText": {

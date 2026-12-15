@@ -229,9 +229,9 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             pricing-gated inside AdsterraAds (ads stop when pricing
             is ON) and collapse when unfilled. Social Bar +
             Popunder scripts run on design pages only. */}
-        <AdsterraBanner728 className="mt-6" promo={false} />
+        <AdsterraBanner728 className="mt-4" promo={false} />
 
-        <div id="design-list" className="mt-6 scroll-mt-24">
+        <div id="design-list" className="mt-4 scroll-mt-24">
           {pageDesigns.length === 0 ? (
             <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
               <T k="designs.none" />
