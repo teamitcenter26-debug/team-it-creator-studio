@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   // the account's claim value below (same pattern as the GA ID)
   // so the tag ships with the deploy and the claim verifies.
   other: {
-    "p:domain_verify": process.env.NEXT_PUBLIC_PINTEREST_VERIFY || "51cbf343a6a09a39d7a64bdd851d079a",
+    "p:domain_verify": process.env.NEXT_PUBLIC_PINTEREST_VERIFY || "e7903dce0c86a57d232dd1ccb5e73f91",
     // Google AdSense site-ownership meta tag (account created
     // 2026-12-13, pub-6012412669365437) — server-rendered in
     // <head> so Google's verification crawler finds it.
