@@ -1,1 +1,28 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","regions":["sin1"]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "src/app/free-design-downloads/**/page.tsx": {
+      "regions": [
+        "iad1"
+      ]
+    },
+    "src/app/api/design-download/route.ts": {
+      "regions": [
+        "iad1"
+      ]
+    },
+    "src/app/api/design-download-count/route.ts": {
+      "regions": [
+        "iad1"
+      ]
+    },
+    "src/app/blog/**/page.tsx": {
+      "regions": [
+        "iad1"
+      ]
+    }
+  }
+}
