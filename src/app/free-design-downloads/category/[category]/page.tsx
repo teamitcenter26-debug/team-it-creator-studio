@@ -19,6 +19,7 @@ import {
   AdsterraBanner300,
   AdsterraBanner728,
   AdsterraBottomAnchor,
+  AdsterraSocialBar,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -211,6 +212,7 @@ export default async function DesignCategoryPage({ params }: CategoryProps) {
         </section>
       </section>
       <AdsterraBottomAnchor />
+      <AdsterraSocialBar />
     </StudioGate>
   );
 }

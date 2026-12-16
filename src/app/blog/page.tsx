@@ -3,7 +3,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, type BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
-import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, AdsterraSocialBar } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
 import { getAllBlogPosts } from "@/lib/blogDb";
 /** Refresh the list regularly so Admin-published posts appear
@@ -267,6 +267,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
         {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraNativeBanner className="mt-10" />
+        <AdsterraSocialBar />
 
         {/* Bottom Adsterra 728x90 (owner, 2026-12-13 template
             layout) — Creator Blog only, labelled, collapses if

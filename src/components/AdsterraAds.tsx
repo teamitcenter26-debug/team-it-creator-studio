@@ -988,6 +988,31 @@ export function AdsterraBanner160x600({
  * close it for the session. Pricing gate applies through the
  * banner component.
  */
+/**
+ * Social Bar (owner re-approved 2026-12-16 for CPM; unit
+ * "SocialBar_1" ID 32819373, code verbatim from Adsterra
+ * GET CODE 2026-12-16). Runs on Free Design Download and
+ * blog pages only (international ad surfaces). The script
+ * renders its own closable bar; inject once per page.
+ */
+const SOCIAL_BAR_SRC =
+  "https://bauval.org/14/acee0fd3ee3b03b6569235bd55b23d23";
+
+export function AdsterraSocialBar() {
+  const pricingEnabled = usePricingEnabled();
+  const hostRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (pricingEnabled !== false) return;
+    const host = hostRef.current;
+    if (!host) return;
+    injectScriptOnce(host, SOCIAL_BAR_SRC, { "data-cfasync": "false" });
+  }, [pricingEnabled]);
+
+  if (pricingEnabled !== false) return null;
+  return <div ref={hostRef} aria-hidden="true" className="hidden" />;
+}
+
 export function AdsterraBottomAnchor() {
   const pricingEnabled = usePricingEnabled();
   const [filled, setFilled] = useState(false);

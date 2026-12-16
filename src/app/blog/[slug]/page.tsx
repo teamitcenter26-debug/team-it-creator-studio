@@ -8,7 +8,7 @@ import { getAllDesigns } from "@/lib/designsDb";
 import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
-import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, AdsterraSocialBar } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
 
 // Blog articles render per request (same as the homepage): the featured
@@ -540,6 +540,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
 
         {/* Adsterra Native Banner (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraNativeBanner className="mt-10" />
+        <AdsterraSocialBar />
 
         <div className="mt-10 flex flex-wrap gap-2">
           {post.tags.map((tag) => (

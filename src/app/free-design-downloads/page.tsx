@@ -14,6 +14,7 @@ import {
   AdsterraBanner300,
   AdsterraBanner728,
   AdsterraBottomAnchor,
+  AdsterraSocialBar,
   AdsterraNativeBanner,
 } from "@/components/AdsterraAds";
 
@@ -355,6 +356,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
         </section>
       </section>
       <AdsterraBottomAnchor />
+      <AdsterraSocialBar />
     </StudioGate>
   );
 }
