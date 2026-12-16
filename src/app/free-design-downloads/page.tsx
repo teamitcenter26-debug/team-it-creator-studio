@@ -204,7 +204,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
           </button>
         </form>
           </div>
-          <div className="mt-8 shrink-0 lg:mt-2">
+          <div className="mt-8 w-[300px] max-w-full shrink-0 lg:mt-2">
             <AdsterraBanner300 promo={false} />
           </div>
         </div>
