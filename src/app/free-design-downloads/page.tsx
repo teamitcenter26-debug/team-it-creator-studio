@@ -163,6 +163,11 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
     <StudioGate section="free-design-download">
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        {/* Header row (owner screenshot 2026-12-16): the wide empty
+            space beside the heading now carries a 300x250 ad on
+            desktop; on smaller screens it stacks under the search. */}
+        <div className="lg:flex lg:items-start lg:gap-8">
+          <div className="min-w-0 flex-1">
         {catSeo ? (
           <>
             <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-cyan">
@@ -198,6 +203,11 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             <T k="designs.searchButton" />
           </button>
         </form>
+          </div>
+          <div className="mt-8 shrink-0 lg:mt-2">
+            <AdsterraBanner300 promo={false} />
+          </div>
+        </div>
 
         <nav aria-label="Design categories" className="mt-5 flex flex-wrap gap-2">
           <Link
