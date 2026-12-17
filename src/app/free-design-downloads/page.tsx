@@ -31,7 +31,7 @@ import {
 const PER_PAGE = 12;
 
 type ListProps = {
-  searchParams?: { page?: string | string[]; category?: string | string[]; q?: string | string[] };
+  searchParams?: Promise<{ page?: string | string[]; category?: string | string[]; q?: string | string[] }>;
 };
 
 function first(v: string | string[] | undefined): string {
@@ -61,7 +61,8 @@ function listHref(page: number, category: string, q: string): string {
   return `/free-design-downloads${qs ? `?${qs}` : ""}#design-list`;
 }
 
-export function generateMetadata({ searchParams }: ListProps): Metadata {
+export async function generateMetadata(props: ListProps): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const page = Math.max(1, Number.parseInt(first(searchParams?.page), 10) || 1);
   const category = first(searchParams?.category);
   const catSeo = DESIGN_CATEGORIES.includes(category as (typeof DESIGN_CATEGORIES)[number])
@@ -129,7 +130,8 @@ function pageWindow(current: number, total: number): (number | "…")[] {
   return out;
 }
 
-export default async function FreeDesignDownloadsPage({ searchParams }: ListProps) {
+export default async function FreeDesignDownloadsPage(props: ListProps) {
+  const searchParams = await props.searchParams;
   const category = first(searchParams?.category);
   const q = first(searchParams?.q);
   const catSeo = DESIGN_CATEGORIES.includes(category as (typeof DESIGN_CATEGORIES)[number])

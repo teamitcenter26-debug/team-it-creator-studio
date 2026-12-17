@@ -3,7 +3,7 @@ import { safeJsonLd } from "@/lib/jsonLd";
 import { createClient } from "@supabase/supabase-js";
 import PaidClassWatch from "@/components/PaidClassWatch";
 
-type Props = { params: { id: string } };
+type Props = { params: Promise<{ id: string }> };
 
 const GENERIC_TITLE = "Paid Class | Team IT Creator Studio";
 const GENERIC_DESCRIPTION =
@@ -17,7 +17,8 @@ const GENERIC_DESCRIPTION =
  * invented. The page itself is the client PaidClassWatch component
  * (sign-in check, bKash payment form, video players).
  */
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const canonical = `/paid-classes/${params.id}`;
   let title = GENERIC_TITLE;
   let description = GENERIC_DESCRIPTION;
@@ -62,7 +63,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function PaidClassWatchPage({ params }: Props) {
+export default async function PaidClassWatchPage(props: Props) {
+  const params = await props.params;
   // Course structured data (SEO batch 2026-12-12): the class's own
   // title, description and price from the database — nothing is
   // invented; when the class cannot be read, no schema is emitted.

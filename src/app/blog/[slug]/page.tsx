@@ -44,7 +44,8 @@ export function generateStaticParams() {
   return BLOG_POSTS.map((post) => ({ slug: post.slug }));
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const params = await props.params;
   // Merged lookup (owner, 2026-12-13): Admin-written posts and
   // built-in overrides resolve here; hidden posts 404.
   const post = await findBlogPost(params.slug);
@@ -355,7 +356,8 @@ function exploreLinksFor(post: BlogPost): { href: string; labelKey: string }[] {
  * Posts without a body yet show the supplied description and a "coming soon"
  * note until he sends that article.
  */
-export default async function BlogPostPage({ params }: { params: { slug: string } }) {
+export default async function BlogPostPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   // Merged blog (owner, 2026-12-13): Admin-written posts and
   // built-in overrides; a hidden post is not in the list, so
   // its page 404s.

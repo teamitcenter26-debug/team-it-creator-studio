@@ -35,9 +35,10 @@ import {
  * section's SEO is joined with the blog's — no separate blog).
  */
 
-type DetailProps = { params: { slug: string } };
+type DetailProps = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: DetailProps): Promise<Metadata> {
+export async function generateMetadata(props: DetailProps): Promise<Metadata> {
+  const params = await props.params;
   const collection = getCollection(params.slug);
   if (collection) {
     const url = `${SITE_URL}/free-design-downloads/${collection.slug}`;
@@ -112,7 +113,8 @@ function relatedGuides(posts: BlogPost[], design: Design, count = 3): BlogPost[]
   return out;
 }
 
-export default async function DesignDetailPage({ params }: DetailProps) {
+export default async function DesignDetailPage(props: DetailProps) {
+  const params = await props.params;
   const collection = getCollection(params.slug);
   if (collection) {
     const all = await getAllDesigns();

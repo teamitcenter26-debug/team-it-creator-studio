@@ -31,13 +31,14 @@ import {
  * — never a bare grid. The list page's filter chips link here.
  */
 
-type CategoryProps = { params: { category: string } };
+type CategoryProps = { params: Promise<{ category: string }> };
 
 export function generateStaticParams() {
   return DESIGN_CATEGORIES.map((c) => ({ category: categorySlug(c) }));
 }
 
-export function generateMetadata({ params }: CategoryProps): Metadata {
+export async function generateMetadata(props: CategoryProps): Promise<Metadata> {
+  const params = await props.params;
   const category = categoryFromSlug(params.category);
   if (!category) return { title: "Category not found" };
   const seo = CATEGORY_SEO[category];
@@ -62,7 +63,8 @@ export function generateMetadata({ params }: CategoryProps): Metadata {
   };
 }
 
-export default async function DesignCategoryPage({ params }: CategoryProps) {
+export default async function DesignCategoryPage(props: CategoryProps) {
+  const params = await props.params;
   const category = categoryFromSlug(params.category);
   if (!category) notFound();
   const seo = CATEGORY_SEO[category];
