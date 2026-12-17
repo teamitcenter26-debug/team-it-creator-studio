@@ -97,15 +97,24 @@ async function getStudentPhotos(): Promise<{ id: string; src: string; name: stri
     // (2026-12-12) exist only after their setup SQL runs; before
     // that the select errors and we retry the old shape — every
     // photo and name shows, exactly as before.
-    const first = await supabase
-      .from("student_photos")
-      .select("id, image_path, name, batch, show_name, show_photo")
-      // Security fix 2026-12-11: hidden photos are filtered in the
-      // query (and by RLS after the security SQL), and a hidden
-      // name/batch is stripped below so it never reaches the page.
-      .eq("show_photo", true)
+    // Security fix 2026-12-17 (L7): read the public view, which
+    // only exposes show_photo rows and nulls the name when
+    // show_name=false — the base table's anon read exposed raw
+    // names/images for hidden rows too. Falls back to the base
+    // table only until the view's SQL has run.
+    const view = await supabase
+      .from("student_photos_public")
+      .select("id, image_path, name, batch")
       .order("created_at", { ascending: false })
       .limit(20);
+    const first = view.error
+      ? await supabase
+          .from("student_photos")
+          .select("id, image_path, name, batch, show_name, show_photo")
+          .eq("show_photo", true)
+          .order("created_at", { ascending: false })
+          .limit(20)
+      : view;
     if (first.error) {
       const retry = await supabase
         .from("student_photos")
@@ -118,7 +127,7 @@ async function getStudentPhotos(): Promise<{ id: string; src: string; name: stri
         .map((p) => ({ id: p.id, src: p.image_data, name: p.name, batch: p.batch, show_name: true }));
     }
     const rows = (first.data ?? []) as {
-      id: string; image_path: string | null; name: string; batch: string;
+      id: string; image_path: string | null; name: string | null; batch: string;
       show_name?: boolean; show_photo?: boolean;
     }[];
     // Unmigrated rows only: fetch their base64 fallback by id.
@@ -126,7 +135,7 @@ async function getStudentPhotos(): Promise<{ id: string; src: string; name: stri
     const fallback = new Map<string, string>();
     if (missingIds.length > 0) {
       const { data } = await supabase
-        .from("student_photos")
+        .from(view.error ? "student_photos" : "student_photos_public")
         .select("id, image_data")
         .in("id", missingIds);
       for (const r of (data ?? []) as { id: string; image_data: string }[]) {
@@ -137,10 +146,11 @@ async function getStudentPhotos(): Promise<{ id: string; src: string; name: stri
       .map((p) => ({
         id: p.id,
         src: p.image_path ? studentPhotoUrl(supabase, p.image_path) : (fallback.get(p.id) ?? ""),
-        // Hidden name/batch never leave the server.
-        name: p.show_name === false ? "" : p.name,
-        batch: p.show_name === false ? "" : p.batch,
-        show_name: p.show_name !== false,
+        // Hidden name/batch never leave the server (the public
+        // view already nulls the name when show_name=false).
+        name: p.show_name === false || !p.name ? "" : p.name,
+        batch: p.show_name === false || !p.name ? "" : p.batch,
+        show_name: p.show_name !== false && !!p.name,
         show_photo: p.show_photo,
       }))
       .filter((p) => p.src.length > 0 && p.show_photo !== false)
