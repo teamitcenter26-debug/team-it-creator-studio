@@ -251,19 +251,28 @@ export default function ReferralSection({
         setFormError(t("dash.balanceChanged"));
         return;
       }
-      // Exactly ONE row, status 'pending', for the signed-in user's
-      // own id. The client never writes approved/paid (admin-only).
+      // The database recomputes the balance and refuses
+      // over-amount requests (audit 2026-12-17, M3): the RPC is
+      // the only way in; direct inserts are revoked.
+      const { data: rpcData, error: rpcError } = await supabase.rpc("request_withdrawal", {
+        p_amount_bdt: amount,
+        p_bkash_number: savedBkash,
+      });
+      const result = rpcData as { ok?: boolean; id?: string; reason?: string } | null;
+      if (rpcError || !result?.ok || !result.id) {
+        setFormError(
+          result?.reason === "insufficient_balance"
+            ? t("dash.balanceChanged")
+            : rpcError?.message || t("dash.withdrawalSubmitFailed"),
+        );
+        return;
+      }
       const { data, error } = await supabase
         .from("withdrawal_requests")
-        .insert({
-          user_id: userId,
-          amount_bdt: amount,
-          bkash_number: savedBkash,
-          status: "pending",
-        })
         .select(
           "id, user_id, amount_bdt, bkash_number, status, admin_trx_id, requested_at, decided_at, paid_at, admin_note",
         )
+        .eq("id", result.id)
         .single();
       if (error || !data) {
         setFormError(error?.message || t("dash.withdrawalSubmitFailed"));
