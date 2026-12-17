@@ -115,7 +115,7 @@ grant execute on function public.setup_offline_student_login(text, text, uuid) t
 
 -- Audit existing links made by never-confirmed accounts:
 -- (read-only; review output with the owner before unlinking)
-select a.id, a.full_name, a.email, u.email_confirmed_at
+select a.id, a.name, a.email, u.email_confirmed_at
 from public.offline_admission_applications a
 join auth.users u on u.id = a.student_user_id
 where u.email_confirmed_at is null;
@@ -244,9 +244,9 @@ grant execute on function public.lookup_offline_admission(text, text) to anon, a
 -- The website no longer calls these from the browser (client
 -- fallback removed 2026-12-17). The certificate-download Edge
 -- Function uses the service role, which bypasses grants.
-revoke execute on function public.lookup_certificate(text, text) from anon, authenticated;
-revoke execute on function public.lookup_id_card(text, text) from anon, authenticated;
-revoke execute on function public.lookup_registration_card(text, text) from anon, authenticated;
+revoke execute on function public.lookup_certificate(text, text) from public, anon, authenticated;
+revoke execute on function public.lookup_id_card(text, text) from public, anon, authenticated;
+revoke execute on function public.lookup_registration_card(text, text) from public, anon, authenticated;
 
 -- ============================================================
 -- 4. M1 — pricing-OFF branches fail closed on a missing row
@@ -356,6 +356,7 @@ revoke select on public.student_photos from anon;
 alter table public.blog_posts enable row level security;
 
 drop policy if exists "Anyone can view blog posts" on public.blog_posts;
+drop policy if exists "Anyone can view visible blog posts" on public.blog_posts;
 drop policy if exists "Public can view published blog posts" on public.blog_posts;
 create policy "Public can view published blog posts"
   on public.blog_posts for select
@@ -387,3 +388,4 @@ create policy "Owner can view all blog posts"
 
 grant select on public.blog_posts to anon, authenticated;
 grant insert, update, delete on public.blog_posts to authenticated;
+revoke truncate, references, trigger on public.blog_posts from anon, authenticated;
