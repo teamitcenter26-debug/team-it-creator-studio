@@ -836,7 +836,7 @@ export const auth: Dict = {
   "offlineAdmission.contents1": { en: "Computer Basics (MS Word, MS Excel)", bn: "কম্পিউটার বেসিক (MS Word, MS Excel)" },
   "offlineAdmission.contents2": { en: "Basic Graphic Design (Adobe Photoshop, Adobe Illustrator, T-Shirt)", bn: "বেসিক গ্রাফিক ডিজাইন (Adobe Photoshop, Adobe Illustrator, T-Shirt)" },
   "offlineAdmission.contents3": { en: "Stock Market accounts (Adobe Stock, Shutterstock, Dreamstime)", bn: "স্টক মার্কেট অ্যাকাউন্ট (Adobe Stock, Shutterstock, Dreamstime)" },
-  "offlineAdmission.contents4": { en: "AI Tools (ChatGPT, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)", bn: "AI Tools (ChatGPT, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)" },
+  "offlineAdmission.contents4": { en: "AI Tools (Gemini, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)", bn: "AI Tools (Gemini, Leonardo, Ideogram, Google Flow, Master Prompt Engineering)" },
   "offlineAdmission.contents5": { en: "Digital Marketing (Behance, Dribbble, Facebook, Instagram, Pinterest)", bn: "ডিজিটাল মার্কেটিং (Behance, Dribbble, Facebook, Instagram, Pinterest)" },
   "offlineAdmission.contents6": { en: "Fiverr.com / Freelancer.com marketplace introduction and work guidelines", bn: "Fiverr.com / Freelancer.com মার্কেটপ্লেস পরিচিতি ও কাজের গাইড লাইন" },
   "offlineAdmission.termsTitle": { en: "Our Terms", bn: "আমাদের শর্তাবলী" },
