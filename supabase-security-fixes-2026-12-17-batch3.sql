@@ -134,3 +134,15 @@ drop trigger if exists download_nonces_cleanup on public.download_nonces;
 create trigger download_nonces_cleanup
   after insert on public.download_nonces
   for each statement execute function public.cleanup_download_nonces();
+
+-- ============================================================
+-- 7. Fix for section 4 (found 2026-12-17 verification):
+--    a column-level REVOKE does not bite while anon holds a
+--    table-level SELECT grant. Replace it with explicit
+--    column grants for every column EXCEPT download_url.
+-- ============================================================
+revoke select on public.design_downloads from anon;
+grant select (
+  id, slug, title, description, keywords, category,
+  preview_url, hidden, created_at, updated_at
+) on public.design_downloads to anon;
