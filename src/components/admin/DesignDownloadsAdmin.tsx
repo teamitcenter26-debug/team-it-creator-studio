@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { DESIGNS, DESIGN_CATEGORIES, type Design, type DesignCategory } from "@/lib/designs";
 import {
   DESIGN_DOWNLOADS_BUCKET,
+  DESIGN_ORIGINALS_BUCKET,
   DESIGN_DOWNLOADS_TABLE,
   OVERRIDE_HIDDEN_MARKER,
   effectiveKeywords,
@@ -276,17 +277,19 @@ export default function DesignDownloadsAdmin() {
       const preview = await makePreview(file);
       const previewPath = `previews/${id}.${preview.type === "image/webp" ? "webp" : "jpg"}`;
 
-      const up1 = await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).upload(downloadPath, file, { upsert: false });
+      const up1 = await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).upload(downloadPath, file, { upsert: false });
       if (up1.error) throw up1.error;
       const up2 = await supabase.storage
         .from(DESIGN_DOWNLOADS_BUCKET)
         .upload(previewPath, preview, { contentType: preview.type, upsert: false });
       if (up2.error) {
-        await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).remove([downloadPath]);
+        await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
         throw up2.error;
       }
 
-      const downloadUrl = supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).getPublicUrl(downloadPath).data.publicUrl;
+      // Originals are private: store only the storage path; the
+      // download gate mints a signed URL server-side (M11).
+      const downloadUrl = downloadPath;
       const previewUrl = supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).getPublicUrl(previewPath).data.publicUrl;
       const kw = keywords.split(",").map((k) => k.trim()).filter(Boolean).slice(0, 49);
 
@@ -301,7 +304,8 @@ export default function DesignDownloadsAdmin() {
         hidden: false,
       });
       if (insErr) {
-        await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).remove([downloadPath, previewPath]);
+        await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
+        await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).remove([previewPath]);
         throw insErr;
       }
       setTitle("");
@@ -367,15 +371,21 @@ export default function DesignDownloadsAdmin() {
         .eq("id", row.id);
       if (delErr) throw delErr;
 
-      const storagePaths = [
-        storagePathFromPublicUrl(row.preview_url),
-        storagePathFromPublicUrl(row.download_url),
-      ].filter((p): p is string => Boolean(p));
       let storageWarning = "";
-      if (storagePaths.length) {
+      const previewPathToRemove = storagePathFromPublicUrl(row.preview_url);
+      if (previewPathToRemove) {
         const { error: storageErr } = await supabase.storage
           .from(DESIGN_DOWNLOADS_BUCKET)
-          .remove([...new Set(storagePaths)]);
+          .remove([previewPathToRemove]);
+        if (storageErr) storageWarning = storageErr.message;
+      }
+      const originalPath =
+        storagePathFromPublicUrl(row.download_url) ??
+        (row.download_url && !row.download_url.startsWith("http") ? row.download_url : null);
+      if (originalPath) {
+        const { error: storageErr } = await supabase.storage
+          .from(DESIGN_ORIGINALS_BUCKET)
+          .remove([originalPath]);
         if (storageErr) storageWarning = storageErr.message;
       }
 

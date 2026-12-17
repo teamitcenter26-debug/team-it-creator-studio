@@ -38,6 +38,8 @@ import { DESIGNS, type Design, type DesignCategory } from "@/lib/designs";
 
 export const DESIGN_DOWNLOADS_TABLE = "design_downloads";
 export const DESIGN_DOWNLOADS_BUCKET = "design-downloads";
+/** Private bucket for panel-design originals (audit 2026-12-17, M11). */
+export const DESIGN_ORIGINALS_BUCKET = "design-originals";
 
 /** Marker keyword encoding "this built-in is hidden" on an
  *  override row (see the header note). Never shown publicly:
@@ -52,7 +54,7 @@ export type DesignRow = {
   keywords: string[];
   category: string;
   preview_url: string;
-  download_url: string;
+  download_url?: string;
   hidden: boolean;
   created_at: string;
 };
@@ -98,7 +100,10 @@ function rowToDesign(row: DesignRow): Design {
     keywords: effectiveKeywords(row),
     category: row.category as DesignCategory,
     preview: row.preview_url,
-    download: row.download_url,
+    // The original lives in the private design-originals bucket;
+    // the download gate resolves a signed URL server-side by
+    // slug, so the public catalog never carries a file URL.
+    download: "",
     pinterestTitle: `${row.title} | Free Download`,
     pinterestDescription: `${row.description ?? ""} Visit teamitcenter.com to download this design with a commercial license.`.trim(),
     fromAdmin: true,
@@ -186,7 +191,7 @@ export async function getDesignRows(): Promise<DesignRow[]> {
   try {
     const { data, error } = await supabase
       .from(DESIGN_DOWNLOADS_TABLE)
-      .select("id, slug, title, description, keywords, category, preview_url, download_url, hidden, created_at")
+      .select("id, slug, title, description, keywords, category, preview_url, hidden, created_at")
       .order("created_at", { ascending: false });
     if (error || !data) return [];
     return data as DesignRow[];

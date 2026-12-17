@@ -1,4 +1,5 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * Supabase browser client for Team IT Creator Studio accounts.
@@ -14,7 +15,12 @@ export function getSupabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  if (!client) client = createClient(url, key);
+  // @supabase/ssr browser client (audit 2026-12-17, M9): the
+  // session lives in SameSite=Lax cookies instead of
+  // localStorage, and the middleware can refresh/validate it.
+  // The ti_session mirror cookie keeps working for the Edge
+  // pricing gate exactly as before.
+  if (!client) client = createBrowserClient(url, key) as unknown as SupabaseClient;
   return client;
 }
 

@@ -164,9 +164,37 @@ export async function GET(request: NextRequest) {
   // block the file; refused requests above never reach here.
   await recordDesignDownload(slug);
 
-  // Admin-added design: the file lives in Supabase Storage.
+  // Admin-added design: the original lives in the PRIVATE
+  // design-originals bucket (audit 2026-12-17, M11). The token
+  // above is already verified; mint a short-lived signed URL
+  // through the panel-design-download Edge Function, which
+  // only answers calls carrying the shared internal secret.
   if (design.fromAdmin) {
-    return NextResponse.redirect(design.download);
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const panelSecret = process.env.PANEL_DESIGN_SECRET;
+    if (!supabaseUrl || !anonKey || !panelSecret) {
+      return NextResponse.json({ error: "Downloads are temporarily unavailable." }, { status: 500 });
+    }
+    try {
+      const res = await fetch(`${supabaseUrl}/functions/v1/panel-design-download`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+          "x-panel-design-secret": panelSecret,
+        },
+        body: JSON.stringify({ slug }),
+      });
+      const data = (await res.json()) as { ok?: boolean; url?: string };
+      if (!res.ok || !data.ok || !data.url) {
+        return NextResponse.json({ error: "The design file could not be read." }, { status: 404 });
+      }
+      return NextResponse.redirect(data.url);
+    } catch {
+      return NextResponse.json({ error: "The design file could not be read." }, { status: 502 });
+    }
   }
 
   // Built-in design: stream the shipped file from the private
