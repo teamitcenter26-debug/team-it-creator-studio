@@ -105,6 +105,15 @@ export const common: Dict = {
   "footer.legal": { en: "Legal", bn: "আইনি" },
   "footer.rights": { en: "All rights reserved.", bn: "সর্বস্বত্ব সংরক্ষিত।" },
   "footer.followUs": { en: "Follow us", bn: "ফলো করুন" },
+  "footer.groups": { en: "Facebook Groups", bn: "ফেসবুক গ্রুপ" },
+
+  // Facebook groups section (owner, 2026-12-17)
+  "groups.title": { en: "Join our Facebook groups", bn: "আমাদের ফেসবুক গ্রুপে যোগ দিন" },
+  "groups.desc": {
+    en: "Our communities on Facebook — join a group to share, learn and talk with people who love the same things.",
+    bn: "ফেসবুকে আমাদের কমিউনিটি — গ্রুপে যোগ দিয়ে একই আগ্রহের মানুষের সঙ্গে শেয়ার করুন, শিখুন আর আড্ডা দিন।",
+  },
+  "groups.join": { en: "Join group", bn: "গ্রুপে যোগ দিন" },
 
   // Generic buttons / words used across the site
   "common.save": { en: "Save", bn: "সংরক্ষণ করুন" },

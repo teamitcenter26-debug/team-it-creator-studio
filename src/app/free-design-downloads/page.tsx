@@ -10,6 +10,7 @@ import SectionHeading from "@/components/SectionHeading";
 import BiText from "@/components/BiText";
 import DesignCard from "@/components/DesignCard";
 import DesignFaq from "@/components/DesignFaq";
+import FacebookGroupsSection from "@/components/FacebookGroupsSection";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
@@ -354,6 +355,8 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
             <T k="designs.blogLinkCta" />
           </Link>
         </section>
+
+        <FacebookGroupsSection className="mt-12" />
       </section>
       <AdsterraBottomAnchor />
       <AdsterraSocialBar />

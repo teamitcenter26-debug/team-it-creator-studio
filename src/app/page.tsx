@@ -4,6 +4,7 @@ import Link from "next/link";
 import Script from "next/script";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
+import FacebookGroupsSection from "@/components/FacebookGroupsSection";
 import StudentGroupBanner from "@/components/StudentGroupBanner";
 import StudentPhotoSlider from "@/components/StudentPhotoSlider";
 import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
@@ -781,6 +782,12 @@ export default async function HomePage() {
           </div>
           <p className="home-step home-step-5 mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
+      </section>
+
+      {/* Facebook groups (owner, voice call 2026-12-17): our
+          Facebook communities live on the website too. */}
+      <section className="home-stage mx-auto max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8" aria-label="Facebook groups">
+        <FacebookGroupsSection />
       </section>
 
       {/* Scroll-in reveal driver (owner, voice call 2026-12-09
