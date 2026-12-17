@@ -346,7 +346,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       .maybeSingle();
     const pricingOn =
       !!pricingRow &&
-      String((pricingRow as { value?: unknown }).value).trim().toLowerCase() === "true";
+      ["true", "1", "on", "yes"].includes(
+        String((pricingRow as { value?: unknown }).value ?? "").trim().toLowerCase(),
+      );
     if (!pricingOn) return fail(origin, 403, "plan_not_active");
   }
 
