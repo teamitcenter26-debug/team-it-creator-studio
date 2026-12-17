@@ -61,6 +61,7 @@ const SESSION_COOKIE_NAME = "ti_session";
 
 export const config = {
   matcher: [
+    "/admin/:path*",
     "/video-studio/:path*",
     "/ip-risk-checker/:path*",
     "/metadata-remover/:path*",
@@ -162,6 +163,20 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !anonKey) return NextResponse.next();
+
+  // Admin gate (audit 2026-12-17, M8): /admin requires a
+  // server-validated owner session at the edge, before any
+  // admin HTML ships. The client-side getUser() gate stays as
+  // a second layer. Pricing state does not affect this.
+  if (req.nextUrl.pathname === "/admin" || req.nextUrl.pathname.startsWith("/admin/")) {
+    const adminToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    if (!adminToken) return redirectToLogin(req);
+    const adminUser = await fetchAuthUser(supabaseUrl, anonKey, adminToken);
+    if (!adminUser || !adminUser.email || adminUser.email.toLowerCase() !== OWNER_EMAIL) {
+      return redirectToLogin(req);
+    }
+    return NextResponse.next();
+  }
 
   // Pricing OFF (owner, 2026-12-12): Studio tools are free with no
   // sign-in at all — no session or plan check. Pricing ON restores
