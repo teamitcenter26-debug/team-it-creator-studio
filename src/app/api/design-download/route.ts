@@ -26,24 +26,76 @@ import { recordDesignDownload } from "@/lib/designDownloadEvents";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TOKEN_TTL_MS = 10 * 60 * 1000;
+const TOKEN_TTL_MS = 2 * 60 * 1000;
 
-function secret(): string {
-  return process.env.DESIGN_DOWNLOAD_SECRET || "team-it-design-download-dev-secret";
+// Security fix (2026-12-16 audit, finding C1): the signing
+// secret must come from the environment. Fail closed when it
+// is missing — never sign with a known fallback value.
+function secret(): string | null {
+  const value = process.env.DESIGN_DOWNLOAD_SECRET;
+  return value && value.length >= 32 ? value : null;
 }
 
-function sign(slug: string, format: string, expires: number): string {
-  return createHmac("sha256", secret()).update(`${slug}.${format}.${expires}`).digest("hex");
+// Tokens are bound to the requesting IP so a leaked or
+// scripted URL cannot be replayed from elsewhere, and each
+// nonce is single-use (best-effort per instance; the short
+// TTL + IP binding bound the replay window regardless).
+const usedNonces = new Map<string, number>();
+
+function clientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return request.headers.get("x-real-ip") ?? "unknown";
 }
 
-function tokenValid(slug: string, format: string, expiresRaw: string | null, token: string | null): boolean {
-  if (!expiresRaw || !token) return false;
+function sign(slug: string, format: string, expires: number, nonce: string, ip: string): string | null {
+  const key = secret();
+  if (!key) return null;
+  return createHmac("sha256", key).update(`${slug}.${format}.${expires}.${nonce}.${ip}`).digest("hex");
+}
+
+function tokenValid(
+  slug: string,
+  format: string,
+  expiresRaw: string | null,
+  token: string | null,
+  nonce: string | null,
+  ip: string,
+): boolean {
+  if (!expiresRaw || !token || !nonce) return false;
   const expires = Number(expiresRaw);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
-  const expected = sign(slug, format, expires);
+  const expected = sign(slug, format, expires, nonce, ip);
+  if (!expected) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!(a.length === b.length && timingSafeEqual(a, b))) return false;
+  if (usedNonces.has(nonce)) return false;
+  usedNonces.set(nonce, expires);
+  if (usedNonces.size > 5000) {
+    const now = Date.now();
+    for (const [key, exp] of usedNonces) if (exp < now) usedNonces.delete(key);
+  }
+  return true;
+}
+
+// Per-IP token-issuance throttle (audit finding H1): a
+// script harvesting the library hits this quickly, while a
+// human downloading designs one by one never does.
+const issueLog = new Map<string, number[]>();
+const ISSUE_LIMIT = 30;
+const ISSUE_WINDOW_MS = 10 * 60 * 1000;
+
+function issueAllowed(ip: string): boolean {
+  const now = Date.now();
+  const recent = (issueLog.get(ip) ?? []).filter((t) => now - t < ISSUE_WINDOW_MS);
+  if (recent.length >= ISSUE_LIMIT) {
+    issueLog.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  issueLog.set(ip, recent);
+  return true;
 }
 
 export async function POST(request: NextRequest) {
@@ -65,10 +117,21 @@ export async function POST(request: NextRequest) {
   // "png" only for designs that carry a transparent version;
   // everything else serves the JPG exactly as before.
   const format = body?.format === "png" && design.transparentPng ? "png" : "jpg";
+  const ip = clientIp(request);
+  if (!issueAllowed(ip)) {
+    return NextResponse.json(
+      { error: "Too many downloads requested. Please wait a few minutes and try again." },
+      { status: 429 },
+    );
+  }
   const expires = Date.now() + TOKEN_TTL_MS;
-  const token = sign(slug, format, expires);
+  const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const token = sign(slug, format, expires, nonce, ip);
+  if (!token) {
+    return NextResponse.json({ error: "Downloads are temporarily unavailable." }, { status: 500 });
+  }
   return NextResponse.json({
-    url: `/api/design-download?slug=${encodeURIComponent(slug)}&format=${format}&expires=${expires}&token=${token}`,
+    url: `/api/design-download?slug=${encodeURIComponent(slug)}&format=${format}&expires=${expires}&nonce=${nonce}&token=${token}`,
   });
 }
 
@@ -77,7 +140,8 @@ export async function GET(request: NextRequest) {
   const format = request.nextUrl.searchParams.get("format") === "png" ? "png" : "jpg";
   const expires = request.nextUrl.searchParams.get("expires");
   const token = request.nextUrl.searchParams.get("token");
-  if (!slug || !tokenValid(slug, format, expires, token)) {
+  const nonce = request.nextUrl.searchParams.get("nonce");
+  if (!slug || !tokenValid(slug, format, expires, token, nonce, clientIp(request))) {
     return NextResponse.json({ error: "This download link has expired. Please start the download again from the design page." }, { status: 403 });
   }
   const design = await findDesign(slug);
