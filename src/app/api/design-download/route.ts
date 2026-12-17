@@ -36,10 +36,12 @@ function secret(): string | null {
   return value && value.length >= 32 ? value : null;
 }
 
-// Tokens are bound to the requesting IP so a leaked or
-// scripted URL cannot be replayed from elsewhere, and each
-// nonce is single-use (best-effort per instance; the short
-// TTL + IP binding bound the replay window regardless).
+// Each token carries a single-use nonce (best-effort per
+// instance) and a 2-minute TTL, so a leaked URL dies fast
+// and cannot be replayed. IP binding was tried and removed:
+// the address seen by the server can change between the
+// token request and the download, which broke real
+// downloads (verified live 2026-12-17).
 const usedNonces = new Map<string, number>();
 
 function clientIp(request: NextRequest): string {
@@ -48,10 +50,10 @@ function clientIp(request: NextRequest): string {
   return request.headers.get("x-real-ip") ?? "unknown";
 }
 
-function sign(slug: string, format: string, expires: number, nonce: string, ip: string): string | null {
+function sign(slug: string, format: string, expires: number, nonce: string): string | null {
   const key = secret();
   if (!key) return null;
-  return createHmac("sha256", key).update(`${slug}.${format}.${expires}.${nonce}.${ip}`).digest("hex");
+  return createHmac("sha256", key).update(`${slug}.${format}.${expires}.${nonce}`).digest("hex");
 }
 
 function tokenValid(
@@ -60,12 +62,11 @@ function tokenValid(
   expiresRaw: string | null,
   token: string | null,
   nonce: string | null,
-  ip: string,
 ): boolean {
   if (!expiresRaw || !token || !nonce) return false;
   const expires = Number(expiresRaw);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
-  const expected = sign(slug, format, expires, nonce, ip);
+  const expected = sign(slug, format, expires, nonce);
   if (!expected) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(token);
@@ -126,7 +127,7 @@ export async function POST(request: NextRequest) {
   }
   const expires = Date.now() + TOKEN_TTL_MS;
   const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  const token = sign(slug, format, expires, nonce, ip);
+  const token = sign(slug, format, expires, nonce);
   if (!token) {
     return NextResponse.json({ error: "Downloads are temporarily unavailable." }, { status: 500 });
   }
@@ -141,7 +142,7 @@ export async function GET(request: NextRequest) {
   const expires = request.nextUrl.searchParams.get("expires");
   const token = request.nextUrl.searchParams.get("token");
   const nonce = request.nextUrl.searchParams.get("nonce");
-  if (!slug || !tokenValid(slug, format, expires, token, nonce, clientIp(request))) {
+  if (!slug || !tokenValid(slug, format, expires, token, nonce)) {
     return NextResponse.json({ error: "This download link has expired. Please start the download again from the design page." }, { status: 403 });
   }
   const design = await findDesign(slug);
