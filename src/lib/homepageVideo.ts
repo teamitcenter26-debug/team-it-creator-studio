@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { uploadViaSignedUrl } from "@/lib/supabase/upload";
 
 /**
  * Homepage video banner control (owner, voice call 2026-12-11
@@ -172,9 +173,7 @@ export async function uploadHomepageVideo(
   }
   const path = `${crypto.randomUUID()}.${kind.ext}`;
   try {
-    const { error: uploadError } = await supabase.storage
-      .from(HOMEPAGE_VIDEO_BUCKET)
-      .upload(path, file, { contentType: kind.contentType, upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, HOMEPAGE_VIDEO_BUCKET, path, file, { contentType: kind.contentType, upsert: false });
     if (uploadError) {
       if (/not found|bucket/i.test(uploadError.message)) {
         return { ok: false, setupMissing: true, message: SETUP_MESSAGE };

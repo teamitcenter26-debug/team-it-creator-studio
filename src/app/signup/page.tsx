@@ -120,7 +120,13 @@ export default function SignupPage() {
       // exactly as typed — passwords are never trimmed.
       email: email.trim(),
       password,
-      options: { data: { full_name: name.trim() } },
+      options: {
+        data: { full_name: name.trim() },
+        // Confirmation links land on /auth/callback, which
+        // exchanges the code server-side (HttpOnly session, M9)
+        // and routes the new contributor on.
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
     });
     setBusy(false);
     if (signUpError) {

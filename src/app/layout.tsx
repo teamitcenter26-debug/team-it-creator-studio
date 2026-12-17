@@ -3,7 +3,6 @@ import Script from "next/script";
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import ReferralCapture from "@/components/ReferralCapture";
-import SessionCookieSync from "@/components/SessionCookieSync";
 import VisitRecorder from "@/components/VisitRecorder";
 import ImageProtector from "@/components/ImageProtector";
 import { LanguageProvider } from "@/lib/language";
@@ -98,7 +97,6 @@ gtag('config', '${gaId}');`}
           </>
         ) : null}
         <ReferralCapture />
-        <SessionCookieSync />
         <VisitRecorder />
         <ImageProtector />
         <LanguageProvider>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { uploadViaSignedUrl } from "@/lib/supabase/upload";
 
 /**
  * Student photos in Supabase Storage (speed fix, owner approval
@@ -103,9 +104,7 @@ export async function uploadStudentPhotoFile(
 ): Promise<string | null> {
   try {
     const path = `${kind}/${crypto.randomUUID()}.${resized.ext}`;
-    const { error } = await supabase.storage
-      .from(STUDENT_PHOTOS_BUCKET)
-      .upload(path, resized.blob, { contentType: resized.contentType, upsert: false });
+    const { error } = await uploadViaSignedUrl(supabase, STUDENT_PHOTOS_BUCKET, path, resized.blob, { contentType: resized.contentType, upsert: false });
     if (error) return null;
     return path;
   } catch {

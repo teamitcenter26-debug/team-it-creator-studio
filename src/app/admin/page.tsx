@@ -8,6 +8,7 @@ import SectionHeading from "@/components/SectionHeading";
 import LanguageToggle from "@/components/LanguageToggle";
 import OfflineAdmissionPrintSheet, { FEE_TERM } from "@/components/OfflineAdmissionPrintSheet";
 import { getSupabase, type CertificateRecord, type ClassAccess, type ClassPayment, type IdCardRecord, type MasterPromptPdf, type NichePdf, type NoticeRecord, type PaidClass, type PaidClassVideo, type Payment, type RegistrationCardRecord, type Script, type StudentBannerPhotoRecord, type StudentPhotoRecord } from "@/lib/supabase/client";
+import { uploadViaSignedUrl } from "@/lib/supabase/upload";
 import {
   ADMISSION_CLASS_START_DEFAULT,
   ADMISSION_DATES_DEFAULT,
@@ -3887,9 +3888,7 @@ export default function AdminDashboardPage() {
     setNoticesSaved("");
     setNoticeBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from("notice-pdfs")
-      .upload(path, noticeFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "notice-pdfs", path, noticeFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setNoticeBusy(false);
       if (/not found|bucket/i.test(uploadError.message)) {
@@ -3943,9 +3942,7 @@ export default function AdminDashboardPage() {
     let newPath: string | null = null;
     if (editNoticeFile) {
       newPath = `${crypto.randomUUID()}.pdf`;
-      const { error: uploadError } = await supabase.storage
-        .from("notice-pdfs")
-        .upload(newPath, editNoticeFile, { contentType: "application/pdf", upsert: false });
+      const { error: uploadError } = await uploadViaSignedUrl(supabase, "notice-pdfs", newPath, editNoticeFile, { contentType: "application/pdf", upsert: false });
       if (uploadError) {
         setNoticeBusy(false);
         if (/not found|bucket/i.test(uploadError.message)) {
@@ -4309,9 +4306,7 @@ export default function AdminDashboardPage() {
     setPaidClassesError("");
     setBusy(true);
     const path = `${classId}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
-    const { error: uploadError } = await supabase.storage
-      .from("paid-class-videos")
-      .upload(path, file, { contentType: file.type || "video/mp4", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "paid-class-videos", path, file, { contentType: file.type || "video/mp4", upsert: false });
     if (uploadError) {
       setBusy(false);
       setPaidClassesError(
@@ -4526,9 +4521,7 @@ export default function AdminDashboardPage() {
     let newPath: string | null = null;
     if (replaceVideoFile) {
       newPath = `${video.class_id}/${crypto.randomUUID()}-${sanitizeFileName(replaceVideoFile.name)}`;
-      const { error: uploadError } = await supabase.storage
-        .from("paid-class-videos")
-        .upload(newPath, replaceVideoFile, { contentType: replaceVideoFile.type || "video/mp4", upsert: false });
+      const { error: uploadError } = await uploadViaSignedUrl(supabase, "paid-class-videos", newPath, replaceVideoFile, { contentType: replaceVideoFile.type || "video/mp4", upsert: false });
       if (uploadError) {
         setReplaceVideoBusy(false);
         setPaidClassesError(
@@ -4704,18 +4697,21 @@ export default function AdminDashboardPage() {
     bucket: string,
     path: string,
   ): Promise<{ ok: true } | { ok: false; reason: string }> => {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!url || !key) return { ok: false, reason: "Supabase is not configured" };
+    if (!key) return { ok: false, reason: "Supabase is not configured" };
     try {
+      // Through the same-origin BFF proxy with x-sb-force-anon:
+      // the proxy must NOT inject the owner's session here — the
+      // whole point is proving a signed-out student can sign.
       const res = await fetch(
-        `${url}/storage/v1/object/sign/${bucket}/${encodeURIComponent(path)}`,
+        `/api/sb/storage/v1/object/sign/${bucket}/${encodeURIComponent(path)}`,
         {
           method: "POST",
           headers: {
             apikey: key,
             Authorization: `Bearer ${key}`,
             "Content-Type": "application/json",
+            "x-sb-force-anon": "1",
           },
           body: JSON.stringify({ expiresIn: 300 }),
         },
@@ -4754,9 +4750,7 @@ export default function AdminDashboardPage() {
     setCertBusy(true);
     const ext = certFile.name.includes(".") ? certFile.name.split(".").pop()!.toLowerCase() : "pdf";
     const path = `${crypto.randomUUID()}.${ext}`;
-    const { error: uploadError } = await supabase.storage
-      .from("certificates")
-      .upload(path, certFile, { contentType: certFile.type || "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "certificates", path, certFile, { contentType: certFile.type || "application/pdf", upsert: false });
     if (uploadError) {
       setCertBusy(false);
       setCertificatesError(
@@ -5314,9 +5308,7 @@ export default function AdminDashboardPage() {
     setIdCardSaved("");
     setIdCardBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from("id-cards")
-      .upload(path, idCardFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "id-cards", path, idCardFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setIdCardBusy(false);
       setCertificatesError(
@@ -5442,9 +5434,7 @@ export default function AdminDashboardPage() {
     setRegCardSaved("");
     setRegCardBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from("registration-cards")
-      .upload(path, regCardFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "registration-cards", path, regCardFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setRegCardBusy(false);
       setCertificatesError(
@@ -6042,9 +6032,7 @@ export default function AdminDashboardPage() {
     setPnSaved("");
     setPnBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from("master-prompt-pdfs")
-      .upload(path, pnFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "master-prompt-pdfs", path, pnFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setPnBusy(false);
       setPnError(
@@ -6110,9 +6098,7 @@ export default function AdminDashboardPage() {
     setPnSaved("");
     setPnBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from("niche-pdfs")
-      .upload(path, pnFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, "niche-pdfs", path, pnFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setPnBusy(false);
       setPnError(
@@ -6206,9 +6192,7 @@ export default function AdminDashboardPage() {
     setPnSaved("");
     setPnReplaceBusy(true);
     const path = `${crypto.randomUUID()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from(bucket)
-      .upload(path, pnReplaceFile, { contentType: "application/pdf", upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, bucket, path, pnReplaceFile, { contentType: "application/pdf", upsert: false });
     if (uploadError) {
       setPnReplaceBusy(false);
       setPnError(

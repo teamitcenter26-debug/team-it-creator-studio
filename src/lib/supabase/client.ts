@@ -1,26 +1,203 @@
-import { createBrowserClient } from "@supabase/ssr";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Supabase browser client for Team IT Creator Studio accounts.
- * Uses only the public anon key (safe to expose in the browser;
- * row-level security on the profiles table protects user data).
- * Returns null until the project keys are set in Vercel env vars
- * (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY),
+ * Supabase client for Team IT Creator Studio accounts.
+ *
+ * HttpOnly BFF (audit 2026-12-17, M9 completion): in the
+ * browser the client points at the same-origin proxy
+ * ({origin}/api/sb). The REAL session tokens live only in
+ * HttpOnly cookies managed server-side; this client holds a
+ * redacted session (synthetic-claims JWT + inert refresh
+ * token) supplied by /api/auth/session through the custom
+ * storage adapter below. The proxy ignores whatever
+ * Authorization header this client sends and injects the real
+ * token server-side, so nothing usable by an attacker ever
+ * reaches JavaScript.
+ *
+ * Server-side (server components / route handlers) there is no
+ * browser session to mirror — exactly as before, the client is
+ * an anonymous read client against the real project URL.
+ *
+ * Returns null until the project keys are set in Vercel env
+ * vars (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY),
  * so the site keeps working while setup is in progress.
  */
+
+function storageKeyFor(url: string): string {
+  let ref = "supabase";
+  try {
+    ref = new URL(url).hostname.split(".")[0] || ref;
+  } catch { /* keep default */ }
+  return `sb-${ref}-auth-token`;
+}
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) return decodeURIComponent(trimmed.slice(prefix.length));
+  }
+  return null;
+}
+
+function writeCookie(name: string, value: string): void {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=3600; SameSite=Lax${secure}`;
+}
+
+function expireCookie(name: string): void {
+  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
+/**
+ * Storage adapter for supabase-js auth.
+ * - Session key: served from /api/auth/session (redacted
+ *   session; the server refreshes the real token when needed)
+ *   and cached in memory until expiry. setItem only updates
+ *   the cache — the proxy already persisted the real session
+ *   in HttpOnly cookies when it issued the redacted one.
+ *   removeItem clears the cache and asks the server to clear
+ *   the cookies (covers local-scope sign-outs).
+ * - PKCE code-verifier key: a plain cookie, so the server
+ *   /auth/callback handler can read it for the code exchange
+ *   (the verifier alone grants nothing without the code).
+ * - Anything else: in-memory only.
+ */
+function createProxyStorage(storageKey: string) {
+  const memory = new Map<string, string>();
+  let sessionCache: string | null | undefined; // undefined = not loaded yet
+
+  const cacheIsFresh = (): boolean => {
+    if (!sessionCache) return false;
+    try {
+      const parsed = JSON.parse(sessionCache) as { expires_at?: number };
+      return typeof parsed.expires_at === "number" && parsed.expires_at * 1000 > Date.now() + 5000;
+    } catch {
+      return false;
+    }
+  };
+
+  const fetchSession = async (): Promise<string | null> => {
+    try {
+      const res = await fetch("/api/auth/session", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { session?: unknown };
+      return body.session ? JSON.stringify(body.session) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    async getItem(key: string): Promise<string | null> {
+      if (key === storageKey) {
+        if (cacheIsFresh()) return sessionCache ?? null;
+        sessionCache = await fetchSession();
+        return sessionCache;
+      }
+      if (key.endsWith("-code-verifier")) return readCookie(key);
+      return memory.get(key) ?? null;
+    },
+    async setItem(key: string, value: string): Promise<void> {
+      if (key === storageKey) {
+        sessionCache = value;
+        return;
+      }
+      if (key.endsWith("-code-verifier")) {
+        writeCookie(key, value);
+        return;
+      }
+      memory.set(key, value);
+    },
+    async removeItem(key: string): Promise<void> {
+      if (key === storageKey) {
+        sessionCache = null;
+        void fetch("/api/auth/session", { method: "DELETE", credentials: "same-origin" }).catch(() => {});
+        return;
+      }
+      if (key.endsWith("-code-verifier")) {
+        expireCookie(key);
+        return;
+      }
+      memory.delete(key);
+    },
+  };
+}
+
+/**
+ * Point storage URL builders at the real Supabase origin.
+ * getPublicUrl/createSignedUrl results are stored in the
+ * database (panel-design preview_url) and used as download
+ * links; canonical direct URLs keep stored data independent
+ * of the proxy path and keep large downloads off the Vercel
+ * function. The signing/public calls themselves still go
+ * through the proxy with the real token injected server-side.
+ */
+function canonicaliseStorageUrls(client: SupabaseClient, proxyBase: string, realBase: string): void {
+  const rewrite = (url: string): string => (url.startsWith(proxyBase) ? realBase + url.slice(proxyBase.length) : url);
+  const storage = client.storage;
+  const originalFrom = storage.from.bind(storage);
+  storage.from = ((bucket: string) => {
+    const api = originalFrom(bucket);
+    const originalGetPublicUrl = api.getPublicUrl.bind(api);
+    api.getPublicUrl = ((path: string, options?: Parameters<typeof originalGetPublicUrl>[1]) => {
+      const result = originalGetPublicUrl(path, options);
+      return { data: { publicUrl: rewrite(result.data.publicUrl) } };
+    }) as typeof api.getPublicUrl;
+    const originalCreateSignedUrl = api.createSignedUrl.bind(api);
+    api.createSignedUrl = (async (path: string, expiresIn: number, options?: Parameters<typeof originalCreateSignedUrl>[2]) => {
+      const result = await originalCreateSignedUrl(path, expiresIn, options);
+      if (result.data) result.data.signedUrl = rewrite(result.data.signedUrl);
+      return result;
+    }) as typeof api.createSignedUrl;
+    const originalCreateSignedUrls = api.createSignedUrls.bind(api);
+    api.createSignedUrls = (async (paths: string[], expiresIn: number, options?: Parameters<typeof originalCreateSignedUrls>[2]) => {
+      const result = await originalCreateSignedUrls(paths, expiresIn, options);
+      if (result.data) {
+        for (const entry of result.data) {
+          if (entry.signedUrl) entry.signedUrl = rewrite(entry.signedUrl);
+        }
+      }
+      return result;
+    }) as typeof api.createSignedUrls;
+    return api;
+  }) as typeof storage.from;
+}
+
 let client: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  // @supabase/ssr browser client (audit 2026-12-17, M9): the
-  // session lives in SameSite=Lax cookies instead of
-  // localStorage, and the middleware can refresh/validate it.
-  // The ti_session mirror cookie keeps working for the Edge
-  // pricing gate exactly as before.
-  if (!client) client = createBrowserClient(url, key) as unknown as SupabaseClient;
+  if (client) return client;
+  if (typeof window === "undefined") {
+    // Server render: anonymous reads only (no session exists
+    // server-side in this client, same as before the BFF).
+    client = createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    return client;
+  }
+  const proxyBase = `${window.location.origin}/api/sb`;
+  client = createClient(proxyBase, key, {
+    auth: {
+      storage: createProxyStorage(storageKeyFor(url)),
+      storageKey: storageKeyFor(url),
+      // persistSession stays true so supabase-js uses the
+      // custom storage adapter above; what it persists is the
+      // redacted session only. The server owns refresh, and
+      // /auth/callback owns URL code exchange.
+      persistSession: true,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      flowType: "pkce",
+    },
+  });
+  canonicaliseStorageUrls(client, proxyBase, url);
   return client;
 }
 

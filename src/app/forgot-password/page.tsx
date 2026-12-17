@@ -36,8 +36,11 @@ export default function ForgotPasswordPage() {
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       // Same-origin reset link (audit 2026-12-17, L11): the old
       // hardcoded vercel.app host sent reset tokens to the preview
-      // domain instead of the site the user asked from.
-      redirectTo: `${window.location.origin}/reset-password`,
+      // domain instead of the site the user asked from. The link
+      // lands on /auth/callback, which exchanges the recovery
+      // code server-side (HttpOnly session, M9) and forwards to
+      // /reset-password with the recovery window marked.
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
     setBusy(false);
     if (resetError) {

@@ -1,63 +1,43 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 /**
- * Paid-only tool gate, server-side (M1, 2026-12-07 audit).
- * /vector-scripts is the exception: any signed-in user with an
- * active plan opens it, Free included (owner, 2026-12-10 — some
- * scripts moved to the Free plan). Free users only ever receive
- * free rows because the scripts SELECT policy
- * (supabase-scripts-free.sql) only lets plan_active users read
- * is_free rows; paid rows stay owner-or-paid-only.
+ * Paid-only tool gate + admin gate, server-side (M1/M8/M10).
  *
- * The client-side ToolGate alone can be bypassed (it runs in the
- * browser), so this middleware re-checks the plan on the server
- * before a paid-only tool page is served. The client ToolGate stays
- * as well — defence in depth.
+ * HttpOnly BFF (audit 2026-12-17, M9 completion): the session
+ * now lives in HttpOnly cookies written by the @supabase/ssr
+ * server client (src/lib/supabase/server.ts). This middleware
+ * reads that session directly — the old ti_session mirror
+ * cookie (a JS-readable copy of the access token) is gone.
+ * getUser() validates the token against Supabase Auth on every
+ * gated request, exactly as the previous fetchAuthUser check
+ * did; refreshed session cookies are written back on the
+ * response.
  *
- * HOW IT SEES THE SESSION: the browser Supabase client keeps its
- * session in localStorage, which Edge middleware cannot read. The
- * app therefore mirrors the current access token into a plain
- * `ti_session` cookie (src/lib/sessionCookie.ts, kept in step by
- * SessionCookieSync in the root layout + written directly on
- * sign-in). This middleware validates that token against Supabase
- * Auth and reads the profile plan through PostgREST with the
- * caller's own JWT (RLS applies — the caller can only ever read
- * their own profile row). The cookie itself grants nothing: a
- * forged value fails the Auth check and is redirected to /login.
- *
- * SCOPE (matcher below): the three paid-only tools —
- * /video-studio, /ip-risk-checker, /metadata-remover — plus
+ * SCOPE (matcher below): /admin plus the paid-only tools —
+ * /video-studio, /ip-risk-checker, /metadata-remover — and
  * /vector-scripts, which opens for any signed-in user with an
- * active plan (Free included; owner, 2026-12-10). Everything else
- * is untouched: public pages, /login, /signup, /pricing, /pay,
- * /admission/apply, /certificate, /auth/callback, API routes and
- * static assets never reach this code.
+ * active plan (Free included; owner, 2026-12-10). Everything
+ * else is untouched.
  *
  * DECISIONS (fail closed, mirroring ToolGate paidOnly):
- * - No session cookie, or the token fails the Auth check → /login?next=<path>
- *   (the login page sends a signed-in user straight on to the
- *   destination, so a refreshed session self-heals this redirect).
- * - Owner (teamitcenter26@gmail.com) → through (same exemption as ToolGate).
- * - Profile row unreadable / missing → /pricing (no provable paid plan).
- * - Effective plan Free (including a paid plan past its expiry, which
- *   reads as Free — same rule as getEffectivePlan in src/lib/plan.ts)
- *   → /pricing. Exception: /vector-scripts opens for any
- *   plan_active user, Free included — Free users only ever
- *   receive free rows because the scripts SELECT policy only lets
- *   plan_active users read is_free rows (supabase-scripts-free.sql).
+ * - /admin: no valid session, non-owner email, or (when
+ *   OWNER_MFA_REQUIRED=1) a session below aal2 → /login?next=/admin.
+ * - Pricing OFF: Studio tools are free with no sign-in — the
+ *   tool gate is skipped (the admin gate always applies).
+ * - No session / invalid token → /login?next=<path>.
+ * - Owner (teamitcenter26@gmail.com) → through.
+ * - Profile row unreadable / missing → /pricing.
+ * - Effective plan Free (including a paid plan past its expiry)
+ *   → /pricing; /vector-scripts opens for any plan_active user.
  * - Paid plan, active, not expired → through.
- * - Supabase env vars unset → through (the site is not configured yet;
- *   same fail-open-during-setup as getSupabase() returning null).
+ * - Supabase env vars unset → through (site not configured yet).
  *
- * Kept dependency-free (raw fetch only) so the Edge bundle has no
- * Node-only imports. OWNER_EMAIL and SESSION_COOKIE_NAME are inlined
- * here — keep them in sync with src/lib/site.ts and
- * src/lib/sessionCookie.ts.
+ * OWNER_EMAIL is inlined here — keep in sync with src/lib/site.ts.
  */
 
 const OWNER_EMAIL = "teamitcenter26@gmail.com";
-const SESSION_COOKIE_NAME = "ti_session";
 
 export const config = {
   matcher: [
@@ -75,56 +55,12 @@ type ProfileRow = {
   plan_expires_at: string | null;
 };
 
-/** Validate the access token with Supabase Auth; null when invalid/unreachable. */
-async function fetchAuthUser(
-  supabaseUrl: string,
-  anonKey: string,
-  token: string,
-): Promise<{ id: string; email?: string | null } | null> {
-  try {
-    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-    });
-    if (!res.ok) return null;
-    const user = (await res.json()) as { id?: unknown; email?: unknown };
-    if (typeof user.id !== "string" || !user.id) return null;
-    return { id: user.id, email: typeof user.email === "string" ? user.email : null };
-  } catch {
-    return null;
-  }
-}
-
-/** Read the caller's own profile plan columns via PostgREST (RLS: own row only). */
-async function fetchProfile(
-  supabaseUrl: string,
-  anonKey: string,
-  token: string,
-  userId: string,
-): Promise<ProfileRow | null> {
-  try {
-    const res = await fetch(
-      `${supabaseUrl}/rest/v1/profiles?select=plan,plan_active,plan_expires_at&id=eq.${encodeURIComponent(userId)}`,
-      {
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      },
-    );
-    if (!res.ok) return null;
-    const rows = (await res.json()) as ProfileRow[];
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    return rows[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function redirectToLogin(req: NextRequest): NextResponse {
+function redirectToLogin(req: NextRequest, pending: { name: string; value: string; options: CookieOptions }[]): NextResponse {
   const login = new URL("/login", req.url);
   login.searchParams.set("next", req.nextUrl.pathname);
-  return NextResponse.redirect(login);
+  const res = NextResponse.redirect(login);
+  for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+  return res;
 }
 
 /** Pricing toggle cache (owner, 2026-12-12): one app_config read
@@ -164,56 +100,89 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !anonKey) return NextResponse.next();
 
+  const pending: { name: string; value: string; options: CookieOptions }[] = [];
+  const cookieOptions: CookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  };
+  const supabase = createServerClient(supabaseUrl, anonKey, {
+    cookieOptions,
+    cookies: {
+      getAll: () => req.cookies.getAll(),
+      setAll(cookiesToSet) {
+        for (const c of cookiesToSet) {
+          pending.push({ name: c.name, value: c.value, options: { ...cookieOptions, ...c.options, httpOnly: true } });
+        }
+      },
+    },
+  });
+  const through = (): NextResponse => {
+    const res = NextResponse.next();
+    for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+    return res;
+  };
+
   // Admin gate (audit 2026-12-17, M8): /admin requires a
-  // server-validated owner session at the edge, before any
-  // admin HTML ships. The client-side getUser() gate stays as
-  // a second layer. Pricing state does not affect this.
+  // server-validated owner session before any admin HTML
+  // ships. The client-side getUser() gate stays as a second
+  // layer. Pricing state does not affect this.
   if (req.nextUrl.pathname === "/admin" || req.nextUrl.pathname.startsWith("/admin/")) {
-    const adminToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-    if (!adminToken) return redirectToLogin(req);
-    const adminUser = await fetchAuthUser(supabaseUrl, anonKey, adminToken);
-    if (!adminUser || !adminUser.email || adminUser.email.toLowerCase() !== OWNER_EMAIL) {
-      return redirectToLogin(req);
+    const { data: userData } = await supabase.auth.getUser();
+    const user = userData.user;
+    if (!user || !user.email || user.email.toLowerCase() !== OWNER_EMAIL) {
+      return redirectToLogin(req, pending);
     }
     // Owner MFA (audit 2026-12-17, M10): once the owner has
     // enrolled an authenticator and OWNER_MFA_REQUIRED=1 is set
     // in Vercel env, /admin also requires an aal2 session (the
     // second factor was completed at sign-in). The aal claim
-    // rides in the access token the Auth API just validated.
+    // is read from the real access token in the HttpOnly
+    // session cookie — getUser() above already validated it.
     if (process.env.OWNER_MFA_REQUIRED === "1") {
+      const { data: sessionData } = await supabase.auth.getSession();
       let aal = "";
-      try {
-        const payload = JSON.parse(
-          atob(adminToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
-        ) as { aal?: unknown };
-        aal = typeof payload.aal === "string" ? payload.aal : "";
-      } catch { aal = ""; }
-      if (aal !== "aal2") return redirectToLogin(req);
+      const token = sessionData.session?.access_token;
+      if (token) {
+        try {
+          const payload = JSON.parse(
+            atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+          ) as { aal?: unknown };
+          aal = typeof payload.aal === "string" ? payload.aal : "";
+        } catch { aal = ""; }
+      }
+      if (aal !== "aal2") return redirectToLogin(req, pending);
     }
-    return NextResponse.next();
+    return through();
   }
 
   // Pricing OFF (owner, 2026-12-12): Studio tools are free with no
   // sign-in at all — no session or plan check. Pricing ON restores
   // the paid-only gate below exactly as before.
   if (!(await pricingEnabled(supabaseUrl, anonKey))) {
-    return NextResponse.next();
+    return through();
   }
 
-  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) return redirectToLogin(req);
-
-  const user = await fetchAuthUser(supabaseUrl, anonKey, token);
-  if (!user) return redirectToLogin(req);
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData.user;
+  if (!user) return redirectToLogin(req, pending);
 
   // Owner bypass (same exemption as ToolGate and the quota hooks).
   if (user.email && user.email.toLowerCase() === OWNER_EMAIL) {
-    return NextResponse.next();
+    return through();
   }
 
-  const profile = await fetchProfile(supabaseUrl, anonKey, token, user.id);
+  // Read the caller's own profile plan columns (RLS: own row only).
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("plan,plan_active,plan_expires_at")
+    .eq("id", user.id)
+    .maybeSingle<ProfileRow>();
   if (!profile) {
-    return NextResponse.redirect(new URL("/pricing", req.url));
+    const res = NextResponse.redirect(new URL("/pricing", req.url));
+    for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+    return res;
   }
 
   // Script Collection (owner, 2026-12-10): /vector-scripts opens
@@ -226,8 +195,10 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     req.nextUrl.pathname === "/vector-scripts" ||
     req.nextUrl.pathname.startsWith("/vector-scripts/")
   ) {
-    if (profile.plan_active === true) return NextResponse.next();
-    return NextResponse.redirect(new URL("/pricing", req.url));
+    if (profile.plan_active === true) return through();
+    const res = NextResponse.redirect(new URL("/pricing", req.url));
+    for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+    return res;
   }
 
   // Paid plan, active, not expired — mirrors getEffectivePlan()
@@ -239,8 +210,10 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     profile.plan_active === true &&
     (!profile.plan_expires_at || new Date(profile.plan_expires_at).getTime() > Date.now());
   if (!paid) {
-    return NextResponse.redirect(new URL("/pricing", req.url));
+    const res = NextResponse.redirect(new URL("/pricing", req.url));
+    for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+    return res;
   }
 
-  return NextResponse.next();
+  return through();
 }

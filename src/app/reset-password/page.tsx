@@ -9,11 +9,13 @@ import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL, RECOVERY_EMAIL } from "@/lib/site";
 
 /**
- * Reset password — where the Supabase recovery email link lands.
- * Supabase JS detects the recovery token from the URL hash and opens
- * a recovery session. Only a recovery session (PASSWORD_RECOVERY event
- * or a session with a `type=recovery` hash) makes this page valid —
- * a plain signed-in visit or an expired link shows the invalid message.
+ * Reset password — where the Supabase recovery email link lands
+ * (via /auth/callback, which exchanges the recovery code
+ * server-side and marks the recovery window with the ti_recovery
+ * HttpOnly cookie). Only a recovery session makes this page
+ * valid — a plain signed-in visit or an expired link shows the
+ * invalid message. The recovery flag is read from
+ * /api/auth/session (the cookie itself is HttpOnly).
  *
  * Second step (owner, 2026-11-29): when the account being reset is
  * the OWNER account (teamitcenter26@gmail.com), the user must also
@@ -38,15 +40,15 @@ export default function ResetPasswordPage() {
       setStatus("invalid");
       return;
     }
-    // Read the hash BEFORE the client processes it: a recovery link
-    // carries type=recovery in the URL fragment.
-    const isRecoveryLink =
+    let isRecoveryLink =
       typeof window !== "undefined" && window.location.hash.includes("type=recovery");
     let resolved = false;
     const resolve = (session: { user?: { email?: string } } | null, fromRecoveryEvent: boolean) => {
       if (resolved) return;
-      // Accept only a real recovery session: either the recovery event
-      // fired, or a session exists and the link was a recovery link.
+      // Accept only a real recovery session: either the recovery
+      // event fired, or the server marked this session as coming
+      // from a recovery link (ti_recovery cookie, read through
+      // /api/auth/session).
       if (!fromRecoveryEvent && !isRecoveryLink) return;
       resolved = true;
       if (session?.user?.email) {
@@ -56,20 +58,35 @@ export default function ResetPasswordPage() {
         setStatus("invalid");
       }
     };
+    const checkRecoverySession = async () => {
+      try {
+        const res = await fetch("/api/auth/session", {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) return;
+        const body = (await res.json()) as {
+          session?: { user?: { email?: string } } | null;
+          recovery?: boolean;
+        };
+        if (body.recovery) isRecoveryLink = true;
+        if (body.session) resolve(body.session, false);
+      } catch { /* fall through to the invalid timer below */ }
+    };
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") resolve(session, true);
       else if (event === "SIGNED_IN" && session) resolve(session, false);
     });
+    void checkRecoverySession();
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) resolve(data.session, false);
     });
     // If no recovery session arrives, the link is expired or invalid.
     const timer = setTimeout(() => {
-      supabase.auth.getSession().then(({ data }) => {
-        if (data.session) resolve(data.session, false);
-        else resolve(null, false);
+      void checkRecoverySession().then(() => {
+        if (!resolved) resolve(null, true);
       });
     }, 5000);
     return () => {
