@@ -336,6 +336,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       p.plan_active === true &&
       (!p.plan_expires_at || new Date(p.plan_expires_at).getTime() > Date.now());
     if (!paid) return fail(origin, 403, "plan_not_active");
+    // Owner rule (2026-12-12, audit 2026-12-17 M13): while the
+    // pricing system is OFF, the owner's paid-key fallback is
+    // OFF too — enforced here server-side, not only in the UI.
+    const { data: pricingRow } = await serviceClient
+      .from("app_config")
+      .select("value")
+      .eq("key", "pricing_system_enabled")
+      .maybeSingle();
+    const pricingOn =
+      !!pricingRow &&
+      String((pricingRow as { value?: unknown }).value).trim().toLowerCase() === "true";
+    if (!pricingOn) return fail(origin, 403, "plan_not_active");
   }
 
   // 4. Read the admin key with the service-role key (bypasses RLS).
