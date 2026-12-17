@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
-import { FACEBOOK_GROUPS } from "@/lib/facebookGroups";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
 import FooterSocialLinks from "@/components/FooterSocialLinks";
@@ -45,7 +44,7 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
   const brandName = centre ? SITE_PARENT : SITE_NAME;
   return (
     <footer className="bg-navy text-white print:hidden">
-      <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
+      <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
         <div>
           <div className="flex items-center gap-2">
             <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
@@ -81,14 +80,6 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
               <li><Link className="text-white/90 hover:underline" href="/pricing"><T k="nav.pricing" /></Link></li>
             </PricingOnly>
             )}
-          </ul>
-        </nav>
-        <nav aria-label="Facebook Groups">
-          <p className="text-sm font-semibold uppercase tracking-wide text-white/70"><T k="footer.groups" /></p>
-          <ul className="mt-3 space-y-2 text-sm">
-            {FACEBOOK_GROUPS.map((g) => (
-              <li key={g.url}><a className="text-white/90 hover:underline" href={g.url} target="_blank" rel="noopener noreferrer">{g.name}</a></li>
-            ))}
           </ul>
         </nav>
         <nav aria-label="Legal">

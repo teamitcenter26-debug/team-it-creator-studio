@@ -61,7 +61,7 @@ const studioJsonLd = {
     // Social-profile SEO (owner, 2026-12-11 ~15:16): his confirmed
     // Facebook page + YouTube channel.
     sameAs: [
-      "https://www.facebook.com/TeamITCenter",
+      "https://www.facebook.com/TeamITCenterOfficial",
       "https://www.youtube.com/@teamitcenterofficial",
     ],
   },

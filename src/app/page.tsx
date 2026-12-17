@@ -5,7 +5,6 @@ import Link from "next/link";
 import Script from "next/script";
 import SectionHeading from "@/components/SectionHeading";
 import PaidClassList from "@/components/PaidClassList";
-import FacebookGroupsSection from "@/components/FacebookGroupsSection";
 import StudentGroupBanner from "@/components/StudentGroupBanner";
 import StudentPhotoSlider from "@/components/StudentPhotoSlider";
 import { getStudentBanner, STUDENT_BANNER_DEFAULT_SRC } from "@/lib/studentBanner";
@@ -397,7 +396,7 @@ const centreJsonLd = {
   // with both profiles as the same institution.
   sameAs: [
     "https://teamitcenter.com",
-    "https://www.facebook.com/TeamITCenter",
+    "https://www.facebook.com/TeamITCenterOfficial",
     "https://www.youtube.com/@teamitcenterofficial",
   ],
   subOrganization: {
@@ -406,6 +405,18 @@ const centreJsonLd = {
     url: `${SITE_URL}/creator-studio`,
     description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, IP Risk Checker, Prompt Engineering, Event Calendar and Creator Blog.",
   },
+};
+
+// WebSite schema (brand-search SEO, owner 2026-12-17): tells Google
+// the site's name is "Team IT Center" so a bare "Team IT Center"
+// search connects to this homepage, not only to "teamitcenter.com".
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Team IT Center",
+  alternateName: ["teamitcenter.com", "Team IT Center Bangladesh"],
+  url: SITE_URL,
+  publisher: { "@type": "EducationalOrganization", name: "Team IT Center", url: SITE_URL },
 };
 
 export default async function HomePage() {
@@ -437,6 +448,7 @@ export default async function HomePage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(centreJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }} />
       {/* Centre hero — logo, name and motto only (same hero pattern
           as the admission pages). No Studio content here. */}
       <section id="centre-hero" className="bg-gradient-to-br from-navy via-navy to-indigo text-white">
@@ -795,11 +807,9 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Facebook groups (owner, voice call 2026-12-17): our
-          Facebook communities live on the website too. */}
-      <section className="home-stage mx-auto max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8" aria-label="Facebook groups">
-        <FacebookGroupsSection />
-      </section>
+      {/* Facebook groups live ONLY on the Free Design page
+          (owner, voice call 2026-12-17 21:29): not on the
+          homepage, not in the footer, nowhere else. */}
 
       {/* Scroll-in reveal driver (owner, voice call 2026-12-09
           ~20:53, per-element staging ~21:04): watches every
