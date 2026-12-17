@@ -175,6 +175,21 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     if (!adminUser || !adminUser.email || adminUser.email.toLowerCase() !== OWNER_EMAIL) {
       return redirectToLogin(req);
     }
+    // Owner MFA (audit 2026-12-17, M10): once the owner has
+    // enrolled an authenticator and OWNER_MFA_REQUIRED=1 is set
+    // in Vercel env, /admin also requires an aal2 session (the
+    // second factor was completed at sign-in). The aal claim
+    // rides in the access token the Auth API just validated.
+    if (process.env.OWNER_MFA_REQUIRED === "1") {
+      let aal = "";
+      try {
+        const payload = JSON.parse(
+          atob(adminToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+        ) as { aal?: unknown };
+        aal = typeof payload.aal === "string" ? payload.aal : "";
+      } catch { aal = ""; }
+      if (aal !== "aal2") return redirectToLogin(req);
+    }
     return NextResponse.next();
   }
 

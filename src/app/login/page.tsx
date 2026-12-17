@@ -69,6 +69,12 @@ export default function LoginPage() {
   // just the raw error. It is only a hint ("may have been"): the same
   // error also appears for a mistyped password.
   const [showNoPasswordHint, setShowNoPasswordHint] = useState(false);
+  // Owner MFA (audit 2026-12-17, M10): when the account has a
+  // verified authenticator factor, password sign-in lands at
+  // aal1 and this step collects the 6-digit code before routing.
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [pendingUser, setPendingUser] = useState<{ id: string; email?: string | null } | null>(null);
 
   useEffect(() => {
     const rawNext = safeNext(new URLSearchParams(window.location.search).get("next"));
@@ -78,7 +84,7 @@ export default function LoginPage() {
     // showing the login form again.
     const supabase = getSupabase();
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       // Mirror the session into the ti_session cookie BEFORE
       // redirecting (M1 race fix, 2026-12-08): the middleware that
       // sent the user here did so because the cookie was missing,
@@ -86,7 +92,18 @@ export default function LoginPage() {
       // just loops back to /login. Writing it here guarantees the
       // next request to the paid tool passes the gate.
       if (data.session?.access_token) writeSessionCookie(data.session.access_token);
-      if (data.session?.user) router.replace(rawNext || "/dashboard");
+      if (!data.session?.user) return;
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel === "aal1") {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const totp = factors?.totp?.find((f) => f.status === "verified");
+        if (totp) {
+          setMfaFactorId(totp.id);
+          setPendingUser({ id: data.session.user.id, email: data.session.user.email });
+          return;
+        }
+      }
+      router.replace(rawNext || "/dashboard");
     });
   }, [router]);
 
@@ -122,16 +139,35 @@ export default function LoginPage() {
     // paid-only tools, and a redirect straight to one of them (via
     // ?next=) must not race the SessionCookieSync listener.
     if (data.session?.access_token) writeSessionCookie(data.session.access_token);
+    // MFA step (M10): a verified authenticator factor means this
+    // aal1 session must be raised to aal2 before routing.
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel === "aal1") {
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const totp = factors?.totp?.find((f) => f.status === "verified");
+      if (totp) {
+        setMfaFactorId(totp.id);
+        setPendingUser({ id: data.user.id, email: data.user.email });
+        setBusy(false);
+        return;
+      }
+    }
+    await finishLogin(data.user.id, data.user.email);
+  };
+
+  const finishLogin = async (userId: string, userEmail?: string | null) => {
+    const supabase = getSupabase();
+    if (!supabase) return;
     // Owner bypass: the owner has no bought plan and must still reach
     // /admin, so the plan check is skipped for OWNER_EMAIL.
-    if (data.user.email && data.user.email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
+    if (userEmail && userEmail.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
       router.push(next || "/admin");
       return;
     }
     const { data: profile } = await supabase
       .from("profiles")
       .select("plan_active")
-      .eq("id", data.user.id)
+      .eq("id", userId)
       .single();
     // Pricing OFF (owner, 2026-12-12): no plan needed at all —
     // straight to the destination/dashboard, never to Pricing.
@@ -140,12 +176,37 @@ export default function LoginPage() {
         router.push(next);
         return;
       }
-      // No active plan yet: stay signed in and send them to Pricing,
-      // where the Free Plan (৳0) is one click away — or a paid plan.
       router.push("/pricing?noplan=1");
       return;
     }
     router.push(next || "/dashboard");
+  };
+
+  const submitMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const supabase = getSupabase();
+    if (!supabase || !mfaFactorId || !pendingUser) return;
+    setBusy(true);
+    setError("");
+    const challenge = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+    if (challenge.error || !challenge.data) {
+      setError(challenge.error?.message || t("auth.loginFailed"));
+      setBusy(false);
+      return;
+    }
+    const { data: verified, error: verifyError } = await supabase.auth.mfa.verify({
+      factorId: mfaFactorId,
+      challengeId: challenge.data.id,
+      code: mfaCode.trim(),
+    });
+    if (verifyError || !verified) {
+      setError(verifyError?.message || t("auth.loginFailed"));
+      setBusy(false);
+      return;
+    }
+    if (verified.access_token) writeSessionCookie(verified.access_token);
+    setMfaFactorId("");
+    await finishLogin(pendingUser.id, pendingUser.email);
   };
 
   return (
@@ -155,6 +216,17 @@ export default function LoginPage() {
         {!isSupabaseConfigured() && (
           <p className="mt-6 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">{t("auth.setupLogin")}</p>
         )}
+        {mfaFactorId ? (
+          <form onSubmit={submitMfa} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <label className="block text-sm font-semibold text-navy" htmlFor="login-mfa">Authenticator code</label>
+            <p className="mt-1 text-sm text-slate-600">Enter the 6-digit code from your authenticator app.</p>
+            <input id="login-mfa" inputMode="numeric" required value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} placeholder="123456" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
+            {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+            <button type="submit" disabled={busy || mfaCode.trim().length < 6} className="mt-4 w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Verify
+            </button>
+          </form>
+        ) : (
         <form onSubmit={submit} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <label className="block text-sm font-semibold text-navy" htmlFor="login-email">{t("auth.emailLabel")}</label>
           <input id="login-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
@@ -185,6 +257,7 @@ export default function LoginPage() {
           </p>
           <GoogleSignIn next={next} showOneTap />
         </form>
+        )}
         <StudioOnly>
         <p className="mt-4 text-center text-sm text-slate-500">
           {t("auth.toolsNeedLogin")}{" "}
