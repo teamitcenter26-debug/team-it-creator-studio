@@ -64,13 +64,43 @@ function sign(slug: string, format: string, expires: number, nonce: string): str
   return createHmac("sha256", key).update(`${slug}.${format}.${expires}.${nonce}`).digest("hex");
 }
 
-function tokenValid(
+async function claimNonceDb(nonce: string, expires: number): Promise<boolean | null> {
+  // Shared single-use store (audit 2026-12-17, M12): the
+  // in-memory set below is per server instance, so a replay
+  // landing on another instance slipped through (verified
+  // live 2026-12-17). The download_nonces table's primary
+  // key makes the claim atomic across instances: first
+  // insert wins, a duplicate is a replay. Returns null when
+  // the store is unreachable (caller falls back to memory).
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/download_nonces`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ nonce, expires_at: new Date(expires).toISOString() }),
+    });
+    if (res.status === 201) return true;
+    if (res.status === 409) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function tokenValid(
   slug: string,
   format: string,
   expiresRaw: string | null,
   token: string | null,
   nonce: string | null,
-): boolean {
+): Promise<boolean> {
   if (!expiresRaw || !token || !nonce) return false;
   const expires = Number(expiresRaw);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
@@ -80,6 +110,8 @@ function tokenValid(
   const b = Buffer.from(token);
   if (!(a.length === b.length && timingSafeEqual(a, b))) return false;
   if (usedNonces.has(nonce)) return false;
+  const claimed = await claimNonceDb(nonce, expires);
+  if (claimed === false) return false;
   usedNonces.set(nonce, expires);
   if (usedNonces.size > 5000) {
     const now = Date.now();
@@ -150,7 +182,7 @@ export async function GET(request: NextRequest) {
   const expires = request.nextUrl.searchParams.get("expires");
   const token = request.nextUrl.searchParams.get("token");
   const nonce = request.nextUrl.searchParams.get("nonce");
-  if (!slug || !tokenValid(slug, format, expires, token, nonce)) {
+  if (!slug || !(await tokenValid(slug, format, expires, token, nonce))) {
     return NextResponse.json({ error: "This download link has expired. Please start the download again from the design page." }, { status: 403 });
   }
   const design = await findDesign(slug);

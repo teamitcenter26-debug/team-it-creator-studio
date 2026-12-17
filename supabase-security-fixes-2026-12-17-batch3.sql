@@ -93,3 +93,44 @@ grant execute on function public.cert_guard(text, text) to service_role;
 grant execute on function public.cert_record(text, text, boolean) to service_role;
 
 select public.cert_guard('203.0.113.1', 'TEST-REG') as guard_allows_fresh_pair;
+
+-- ============================================================
+-- 6. M12: shared single-use nonce store for the download gate.
+--    The in-memory nonce set is per server instance; a replay
+--    landing on another instance slipped through (verified
+--    live 2026-12-17). Primary key = atomic claim.
+-- ============================================================
+create table if not exists public.download_nonces (
+  nonce text primary key,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists download_nonces_expires_idx
+  on public.download_nonces (expires_at);
+alter table public.download_nonces enable row level security;
+drop policy if exists "claim nonce" on public.download_nonces;
+create policy "claim nonce" on public.download_nonces
+  for insert to anon, authenticated
+  with check (
+    length(nonce) between 8 and 64
+    and expires_at > now()
+    and expires_at < now() + interval '5 minutes'
+  );
+revoke select, update, delete on public.download_nonces from anon, authenticated;
+grant insert on public.download_nonces to anon, authenticated;
+
+create or replace function public.cleanup_download_nonces()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.download_nonces where expires_at < now() - interval '1 hour';
+  return new;
+end;
+$$;
+drop trigger if exists download_nonces_cleanup on public.download_nonces;
+create trigger download_nonces_cleanup
+  after insert on public.download_nonces
+  for each statement execute function public.cleanup_download_nonces();
