@@ -5,6 +5,10 @@ import { getAllBlogPosts } from "@/lib/blogDb";
 import { ALL_ROUTES, SITE_URL } from "@/lib/site";
 import { DESIGNS } from "@/lib/designs";
 import { getAllDesigns } from "@/lib/designsDb";
+import {
+  STUDIO_SECTIONS,
+  studioSectionConfigKey,
+} from "@/lib/studioSections";
 
 // Sitemap (SEO batch 2026-12-12): real lastmod dates per page
 // (blog posts use their own publish/update dates), tiered
@@ -14,6 +18,12 @@ import { getAllDesigns } from "@/lib/designsDb";
 // static routes still ship. Rendered per request so a class the
 // owner adds in admin appears in the sitemap without a redeploy.
 export const dynamic = "force-dynamic";
+// The Supabase reads below must never come from Next's fetch
+// Data Cache: without this, a blog post published today stayed
+// out of the sitemap until the next deploy (found 2026-12-17,
+// when the day's 3 posts were live on /blog but missing here).
+// Same opt-out the blog post page already uses.
+export const fetchCache = "force-no-store";
 
 const HIGH_PRIORITY = new Set([
   "admission",
@@ -66,6 +76,49 @@ async function paidClassRoutes(): Promise<{ route: string; lastModified: string 
   }
 }
 
+/** Studio section routes the owner has hidden in Admin
+ *  (app_config switches, same semantics as studioToggle.ts:
+ *  only an explicit false/0/off/no hides; a missing row or a
+ *  failed read keeps the route, exactly as today). A hidden
+ *  section leaves the sitemap so Google is not invited to
+ *  index a page visitors cannot reach; reopening the switch
+ *  puts it back with no code change. */
+async function hiddenStudioRoutes(): Promise<Set<string>> {
+  const hidden = new Set<string>();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return hidden;
+  try {
+    const supabase = createClient(url, key);
+    const keys = [
+      "creator_studio_enabled",
+      ...STUDIO_SECTIONS.map((s) => studioSectionConfigKey(s.slug)),
+    ];
+    const { data, error } = await supabase
+      .from("app_config")
+      .select("key, value")
+      .in("key", keys);
+    if (error || !data) return hidden;
+    const values = new Map(
+      data.map((row) => [row.key as string, row.value as unknown]),
+    );
+    const isOff = (v: unknown) =>
+      ["false", "0", "off", "no"].includes(
+        String(v ?? "").trim().toLowerCase(),
+      );
+    const masterOff = isOff(values.get("creator_studio_enabled"));
+    for (const section of STUDIO_SECTIONS) {
+      if (!section.href) continue;
+      if (masterOff || isOff(values.get(studioSectionConfigKey(section.slug)))) {
+        hidden.add(section.href.replace(/^\//, ""));
+      }
+    }
+    return hidden;
+  } catch {
+    return hidden;
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Blog routes follow the merged blog (owner, 2026-12-13):
   // Admin-written posts join the sitemap, hidden posts leave
@@ -84,7 +137,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const visibleDesigns = await getAllDesigns();
   const visibleSlugs = new Set(visibleDesigns.map((d) => d.slug));
   const builtInSlugs = new Set(DESIGNS.map((d) => d.slug));
+  const hiddenStudio = await hiddenStudioRoutes();
   const staticRoutes = ALL_ROUTES.filter((route) => {
+    if (hiddenStudio.has(route)) return false;
+    if (
+      hiddenStudio.has("free-design-downloads") &&
+      route.startsWith("free-design-downloads/")
+    ) {
+      return false;
+    }
     const match = route.match(/^free-design-downloads\/(.+)$/);
     if (match) {
       return builtInSlugs.has(match[1]) ? visibleSlugs.has(match[1]) : true;
@@ -95,9 +156,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
     return true;
   });
-  const adminDesignRoutes = visibleDesigns
-    .filter((d) => d.fromAdmin)
-    .map((d) => `free-design-downloads/${d.slug}`);
+  const adminDesignRoutes = hiddenStudio.has("free-design-downloads")
+    ? []
+    : visibleDesigns
+        .filter((d) => d.fromAdmin)
+        .map((d) => `free-design-downloads/${d.slug}`);
   const adminBlogRoutes = blogPosts
     .filter((p) => !builtInBlogSlugs.has(p.slug))
     .map((p) => `blog/${p.slug}`);
