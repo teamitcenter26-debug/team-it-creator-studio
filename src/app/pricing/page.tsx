@@ -37,7 +37,8 @@ const PRICING_FAQS = [
   { q: "Which plan is best value?", a: "The 6 Months plan at BDT 999 works out to BDT 167 per month — the lowest monthly cost of the paid plans." },
 ];
 
-export default function PricingPage({ searchParams }: { searchParams?: { noplan?: string } }) {
+export default async function PricingPage(props: { searchParams?: Promise<{ noplan?: string }> }) {
+  const searchParams = await props.searchParams;
   return (
     <StudioGate>
     <PricingGate>

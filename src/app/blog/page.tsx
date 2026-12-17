@@ -42,9 +42,10 @@ function pageUrl(page: number): string {
   return page <= 1 ? `${SITE_URL}/blog` : `${SITE_URL}/blog?page=${page}`;
 }
 
-type BlogPageProps = { searchParams?: { page?: string | string[] } };
+type BlogPageProps = { searchParams?: Promise<{ page?: string | string[] }> };
 
-export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
+export async function generateMetadata(props: BlogPageProps): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const posts = await getAllBlogPosts();
   const page = parsePage(searchParams?.page, totalPagesFor(posts.length));
   const allTags = Array.from(new Set([...BLOG_KEYWORDS, ...posts.flatMap((p) => p.tags)]));
@@ -184,7 +185,8 @@ function Pagination({ current, totalPages }: { current: number; totalPages: numb
 }
 
 /** Blog index — layout copied from the reference blog page the owner supplied (2026-12-01); branding is Team IT Creator Studio throughout. */
-export default async function BlogPage({ searchParams }: BlogPageProps) {
+export default async function BlogPage(props: BlogPageProps) {
+  const searchParams = await props.searchParams;
   const posts = await getAllBlogPosts();
   const totalPages = totalPagesFor(posts.length);
   const page = parsePage(searchParams?.page, totalPages);
