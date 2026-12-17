@@ -32,6 +32,7 @@ import {
 } from "@/lib/notifications";
 import { AdminNotificationsPanel } from "@/components/Notifications";
 import DesignDownloadsAdmin from "@/components/admin/DesignDownloadsAdmin";
+import OwnerMfa from "@/components/admin/OwnerMfa";
 import BlogAdmin from "@/components/admin/BlogAdmin";
 import AdminDashboardStats from "@/components/admin/AdminDashboardStats";
 import {
@@ -6860,6 +6861,7 @@ export default function AdminDashboardPage() {
             </svg>
           </button>
           {activeTab === "overview" && (<>
+            <OwnerMfa />
             {/* Admissions + design-downloads dashboard (owner,
                 voice call 2026-12-12 ~19:49-19:52): first thing
                 on the Admin home, in graph form — students

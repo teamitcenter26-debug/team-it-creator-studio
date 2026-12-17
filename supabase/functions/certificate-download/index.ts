@@ -48,7 +48,11 @@ const KINDS: Record<string, { table: string; bucket: string; fallbackName: strin
   },
 };
 
-// Best-effort per-IP throttle (per warm instance): 30 lookups/min.
+// Throttling (audit 2026-12-17, M4): DB-backed counters keyed by
+// IP + registration number (cert_guard / cert_record RPCs), so
+// the limit holds across instances: 10 failures per IP+reg per
+// hour locks that pair for an hour; 60 failures per IP per hour
+// locks the IP. The in-memory map stays as a cheap first line.
 const hits = new Map<string, number[]>();
 function rateLimited(ip: string): boolean {
   const now = Date.now();
@@ -56,6 +60,17 @@ function rateLimited(ip: string): boolean {
   recent.push(now);
   hits.set(ip, recent);
   return recent.length > 30;
+}
+
+function clientIp(req: Request): string {
+  const real = req.headers.get("x-real-ip");
+  if (real) return real.trim();
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {
@@ -75,7 +90,12 @@ function json(origin: string | null, body: unknown, status = 200): Response {
   });
 }
 
-const normMobile = (v: string) => v.replace(/[\s-]/g, "");
+const normMobile = (v: string) => {
+  let d = v.replace(/\D/g, "");
+  if (d.startsWith("880")) d = d.slice(3);
+  if (d.startsWith("0")) d = d.slice(1);
+  return d;
+};
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -85,8 +105,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return json(origin, { ok: false, error: "method_not_allowed" }, 405);
   }
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(req);
   if (rateLimited(ip)) {
     return json(origin, { ok: false, error: "rate_limited" }, 429);
   }
@@ -113,6 +132,19 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // DB-backed lockout check (fails open only if the guard RPC
+  // itself is unavailable — the in-memory limit above and the
+  // two-number gate still apply; the failure is logged).
+  const { data: guardOk, error: guardError } = await service.rpc("cert_guard", {
+    p_ip: ip,
+    p_reg: reg,
+  });
+  if (guardError) {
+    console.error("certificate-download guard failed", guardError.message);
+  } else if (guardOk === false) {
+    return json(origin, { ok: false, error: "rate_limited" }, 429);
+  }
+
   const { data: rows, error } = await service
     .from(kind.table)
     .select("file_path, file_name, mobile_number")
@@ -126,8 +158,10 @@ Deno.serve(async (req: Request) => {
     (r) => normMobile(String(r.mobile_number ?? "")) === mobile,
   ) as { file_path?: string; file_name?: string | null } | undefined;
   if (!row?.file_path) {
+    await service.rpc("cert_record", { p_ip: ip, p_reg: reg, p_success: false });
     return json(origin, { ok: true, found: false });
   }
+  await service.rpc("cert_record", { p_ip: ip, p_reg: reg, p_success: true });
 
   const fileName = row.file_name || kind.fallbackName;
   const { data: signed, error: signError } = await service.storage

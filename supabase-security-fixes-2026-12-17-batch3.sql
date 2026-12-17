@@ -37,3 +37,59 @@ revoke select (download_url) on public.design_downloads from anon;
 -- Verification
 select id, public from storage.buckets where id = 'design-originals';
 select has_column_privilege('anon', 'public.design_downloads', 'download_url', 'SELECT') as anon_can_read_download_url;
+
+-- 5. M4 — DB-backed certificate lookup throttling.
+create table if not exists public.cert_lookup_attempts (
+  id bigint generated always as identity primary key,
+  ip text not null,
+  reg text not null,
+  success boolean not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists cert_lookup_attempts_ip_reg_idx
+  on public.cert_lookup_attempts (ip, reg, created_at desc);
+create index if not exists cert_lookup_attempts_ip_idx
+  on public.cert_lookup_attempts (ip, created_at desc);
+alter table public.cert_lookup_attempts enable row level security;
+revoke all on public.cert_lookup_attempts from anon, authenticated;
+
+create or replace function public.cert_guard(p_ip text, p_reg text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_pair_fails int;
+  v_ip_fails int;
+begin
+  delete from public.cert_lookup_attempts where created_at < now() - interval '2 hours';
+  select count(*) into v_pair_fails from public.cert_lookup_attempts
+  where ip = p_ip and reg = p_reg and success = false
+    and created_at > now() - interval '1 hour';
+  if v_pair_fails >= 10 then return false; end if;
+  select count(*) into v_ip_fails from public.cert_lookup_attempts
+  where ip = p_ip and success = false
+    and created_at > now() - interval '1 hour';
+  if v_ip_fails >= 60 then return false; end if;
+  return true;
+end;
+$$;
+
+create or replace function public.cert_record(p_ip text, p_reg text, p_success boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.cert_lookup_attempts (ip, reg, success) values (p_ip, p_reg, p_success);
+end;
+$$;
+
+revoke all on function public.cert_guard(text, text) from public, anon, authenticated;
+revoke all on function public.cert_record(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.cert_guard(text, text) to service_role;
+grant execute on function public.cert_record(text, text, boolean) to service_role;
+
+select public.cert_guard('203.0.113.1', 'TEST-REG') as guard_allows_fresh_pair;
