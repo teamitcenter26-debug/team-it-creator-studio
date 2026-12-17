@@ -303,8 +303,8 @@ export const dashboard: Dict = {
   // ---- API key settings ----
   "dash.apiKeysTitle": { en: "API Key Settings — your own keys", bn: "API Key সেটিংস — আপনার নিজের কী" },
   "dash.apiKeysSubtitle": {
-    en: "{count} of 3 services connected. Each contributor uses only their own key — the owner's key is never shared.",
-    bn: "3টি সার্ভিসের মধ্যে {count}টি সংযুক্ত। প্রত্যেক কন্ট্রিবিউটর শুধু নিজের কী ব্যবহার করেন — মালিকের কী কখনও শেয়ার করা হয় না।",
+    en: "One Gemini key powers every tool. Each contributor uses only their own key — the owner's key is never shared.",
+    bn: "একটাই Gemini কী সব টুল চালায়। প্রত্যেক কন্ট্রিবিউটর শুধু নিজের কী ব্যবহার করেন — মালিকের কী কখনও শেয়ার করা হয় না।",
   },
   "dash.apiKeysOpenTitle": { en: "Click to open the API key box", bn: "API Key বাক্সটি খুলতে ক্লিক করুন" },
   "dash.apiKeysCloseTitle": { en: "Click to close the API key box", bn: "API Key বাক্সটি বন্ধ করতে ক্লিক করুন" },
@@ -325,17 +325,9 @@ export const dashboard: Dict = {
   "dash.keyNotTested": { en: "Not tested", bn: "পরীক্ষা করা হয়নি" },
   "dash.maskedKeyTitle": { en: "Masked key — only the last 4 characters are shown", bn: "মাস্ক করা কী — শুধু শেষ 4টি অক্ষর দেখানো হচ্ছে" },
   "dash.lastTested": { en: "Last tested {date}", bn: "সর্বশেষ পরীক্ষা: {date}" },
-  "dash.noteOpenai": {
-    en: "ChatGPT/OpenAI API access is not free — your OpenAI account needs API credits (billing). A free ChatGPT account alone does not include API access.",
-    bn: "ChatGPT/OpenAI API ব্যবহার ফ্রি নয় — আপনার OpenAI অ্যাকাউন্টে API ক্রেডিট (বিলিং) থাকতে হবে। শুধু ফ্রি ChatGPT অ্যাকাউন্টে API ব্যবহারের সুযোগ নেই।",
-  },
   "dash.noteGemini": {
     en: "Gemini keys are free from Google AI Studio. Add a second key so generation can switch keys if one hits its quota.",
     bn: "Gemini কী Google AI Studio থেকে ফ্রিতে পাওয়া যায়। একটি দ্বিতীয় কী যোগ করুন, যাতে কোনো কী কোটা শেষ হলে জেনারেশন অন্য কীতে যেতে পারে।",
-  },
-  "dash.noteMistral": {
-    en: "Mistral keys come from Mistral Console. Add a second key so generation can switch keys if one hits its quota.",
-    bn: "Mistral কী Mistral Console থেকে পাওয়া যায়। একটি দ্বিতীয় কী যোগ করুন, যাতে কোনো কী কোটা শেষ হলে জেনারেশন অন্য কীতে যেতে পারে।",
   },
   "dash.makeActiveTitle": { en: "Click to make this key Active", bn: "এই কীটি Active করতে ক্লিক করুন" },
   "dash.activeBadge": { en: "✓ Active", bn: "✓ সক্রিয়" },
@@ -344,8 +336,6 @@ export const dashboard: Dict = {
   "dash.removeKeyTitle": { en: "Remove key", bn: "কী মুছুন" },
   "dash.noKeySaved": { en: "No {provider} key saved yet.", bn: "এখনও কোনো {provider} কী সংরক্ষিত হয়নি।" },
   "dash.keyPlaceholderGemini": { en: "AIza… or AQ.… — paste a Gemini API key", bn: "AIza… বা AQ.… — একটি Gemini API key পেস্ট করুন" },
-  "dash.keyPlaceholderMistral": { en: "Paste a Mistral API key", bn: "একটি Mistral API key পেস্ট করুন" },
-  "dash.keyPlaceholderOpenai": { en: "sk-… — paste your OpenAI API key", bn: "sk-… — আপনার OpenAI API key পেস্ট করুন" },
   "dash.addKeyAria": { en: "Add a {provider} API key", bn: "{provider} API key যোগ করুন" },
   "dash.updateKey": { en: "Update key", bn: "কী আপডেট করুন" },
   "dash.saveKey": { en: "Save key", bn: "কী সংরক্ষণ করুন" },
@@ -359,11 +349,7 @@ export const dashboard: Dict = {
     bn: "আমার {provider} কীটি সংরক্ষণ করবেন না — শুধু এই সেশনের জন্য রাখুন",
   },
   "dash.getKeyGemini": { en: "Get a free Gemini key — Google AI Studio", bn: "ফ্রি Gemini কী নিন — Google AI Studio" },
-  "dash.getKeyMistral": { en: "Get a Mistral key — Mistral Console", bn: "Mistral কী নিন — Mistral Console" },
-  "dash.getKeyOpenai": { en: "Get an OpenAI key — platform.openai.com", bn: "OpenAI কী নিন — platform.openai.com" },
   "dash.usageGemini": { en: "Usage & quotas — Google Cloud Console", bn: "ব্যবহার ও কোটা — Google Cloud Console" },
-  "dash.usageMistral": { en: "Usage & billing — Mistral Console", bn: "ব্যবহার ও বিলিং — Mistral Console" },
-  "dash.usageOpenai": { en: "Usage & billing — OpenAI", bn: "ব্যবহার ও বিলিং — OpenAI" },
   "dash.importKeys": { en: "⭳ Import keys from .txt file", bn: "⭳ .txt ফাইল থেকে কী ইমপোর্ট করুন" },
   "dash.importKeysAria": { en: "Import Gemini API keys from a .txt file", bn: ".txt ফাইল থেকে Gemini API key ইমপোর্ট করুন" },
   "dash.importNote": {

@@ -10,15 +10,11 @@ import {
   saveKey,
   setActiveKey,
   setKeyStatus,
-  type ApiProvider,
   type KeyStatus,
 } from "@/lib/apiKeyStore";
 import { bulkImportGeminiKeys, type KeyImportResult } from "@/lib/keyImport";
 import { callGeminiWithPool } from "@/lib/gemini";
-import { callMistralWithPool } from "@/lib/mistral";
-import { callOpenAiWithRetry } from "@/lib/openai";
 import { sanitizeProviderError } from "@/lib/providerProxy";
-import { PROVIDER_STORAGE, type AiProvider } from "@/lib/mistral";
 import { PLATFORMS, getPlatform, type Platform, type PlatformId } from "@/lib/platforms";
 import { useLanguage } from "@/lib/language";
 
@@ -29,7 +25,7 @@ const TEST_INSTRUCTION = "Reply with the single word OK and nothing else.";
 
 export type GeminiKey = { id: string; key: string };
 
-/** The shared key-pool shape. Both providers have it; only Gemini adds bulk import. */
+/** The shared key-pool shape (Gemini is the only provider — owner, 2026-12-17). */
 export type KeyPoolState = {
   keys: GeminiKey[];
   activeId: string | null;
@@ -48,22 +44,23 @@ export type GeminiKeyState = KeyPoolState & {
 };
 
 /**
- * CH-38 (Gate 1 / P5): both key pools now read through apiKeyStore —
- * the single source of truth. The hooks keep exactly the same return
+ * CH-38 (Gate 1 / P5): the key pool reads through apiKeyStore — the
+ * single source of truth. The hook keeps exactly the same return
  * shape as before, so every caller (MotionStudio, ImageToPrompt,
- * ImageToMotionStudio, IpRiskDemo) works unchanged; only the storage
- * behind them moved. No hook here touches localStorage directly any
- * more, and no key value is ever logged.
+ * ImageToMotionStudio, IpRiskDemo) works unchanged. No hook here
+ * touches localStorage directly, and no key value is ever logged.
+ * Gemini is the only provider (owner, 2026-12-17 — the Mistral and
+ * OpenAI/ChatGPT providers were deleted entirely).
  */
-function useProviderPool(provider: "gemini" | "mistral"): KeyPoolState {
+function useGeminiPool(): KeyPoolState {
   const [keys, setKeys] = useState<GeminiKey[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const reload = useCallback(() => {
-    const pool = readKeyPool(provider);
+    const pool = readKeyPool("gemini");
     setKeys(pool.keys);
     setActiveId(pool.activeId);
-  }, [provider]);
+  }, []);
 
   useEffect(() => {
     reload();
@@ -71,28 +68,28 @@ function useProviderPool(provider: "gemini" | "mistral"): KeyPoolState {
 
   const addKey = useCallback(
     (raw: string): string | null => {
-      const result = saveKey(provider, raw);
+      const result = saveKey("gemini", raw);
       if (!result.ok) return result.error;
       reload();
       return null;
     },
-    [provider, reload],
+    [reload],
   );
 
   const removeKeyEntry = useCallback(
     (id: string) => {
-      removeKey(provider, id);
+      removeKey("gemini", id);
       reload();
     },
-    [provider, reload],
+    [reload],
   );
 
   const setActiveEntry = useCallback(
     (id: string) => {
-      setActiveKey(provider, id);
+      setActiveKey("gemini", id);
       reload();
     },
-    [provider, reload],
+    [reload],
   );
 
   const activeKey = keys.find((k) => k.id === activeId)?.key ?? null;
@@ -100,7 +97,7 @@ function useProviderPool(provider: "gemini" | "mistral"): KeyPoolState {
 }
 
 export function useGeminiKey(): GeminiKeyState {
-  const pool = useProviderPool("gemini");
+  const pool = useGeminiPool();
 
   /** Bulk-adds keys from a .txt file's contents (one key per line).
    * The bulk-add UI itself lives in the Dashboard API Key Settings
@@ -113,43 +110,6 @@ export function useGeminiKey(): GeminiKeyState {
   );
 
   return { ...pool, addKeys };
-}
-
-/** The Mistral key pool has exactly the same shape as the Gemini pool. */
-export type MistralKeyState = KeyPoolState;
-
-export function useMistralKey(): MistralKeyState {
-  return useProviderPool("mistral");
-}
-
-/**
- * The selected AI provider (Gemini / Mistral), persisted in the
- * browser. The key-setup modal's tabs are the selector: clicking a
- * tab selects that provider for generation in Metadata + Prompts.
- * Defaults to Gemini, so existing Gemini users see no change.
- */
-export function useActiveProvider(): {
-  provider: AiProvider;
-  setProvider: (p: AiProvider) => void;
-} {
-  const [provider, setProviderState] = useState<AiProvider>(() => {
-    try {
-      const raw = window.localStorage.getItem(PROVIDER_STORAGE);
-      if (raw === "mistral" || raw === "gemini") return raw;
-    } catch {
-      // Storage unavailable — default to Gemini.
-    }
-    return "gemini";
-  });
-  const setProvider = (p: AiProvider) => {
-    setProviderState(p);
-    try {
-      window.localStorage.setItem(PROVIDER_STORAGE, p);
-    } catch {
-      // Storage unavailable — the choice still works for this session.
-    }
-  };
-  return { provider, setProvider };
 }
 
 /* ---- Gemini API setup popup (opens from the badge) ---- */
@@ -165,140 +125,84 @@ export function useActiveProvider(): {
  */
 export function GeminiKeyModal({
   gemini,
-  mistral,
-  provider,
-  onProviderChange,
   open,
   onClose,
 }: {
   gemini: GeminiKeyState;
-  mistral: MistralKeyState;
-  provider: AiProvider;
-  onProviderChange: (p: AiProvider) => void;
   open: boolean;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
-  const [openAiStatus, setOpenAiStatus] = useState<KeyStatus | null>(null);
-  const [openAiLast4, setOpenAiLast4] = useState<string | null>(null);
-  const [inputs, setInputs] = useState<Record<ApiProvider, string>>({ gemini: "", mistral: "", openai: "" });
-  const [errors, setErrors] = useState<Record<ApiProvider, string>>({ gemini: "", mistral: "", openai: "" });
-  const [testing, setTesting] = useState<Record<ApiProvider, boolean>>({ gemini: false, mistral: false, openai: false });
+  const [input, setInput] = useState("");
+  const [error, setError] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [status, setStatus] = useState<KeyStatus | null>(null);
 
-  const refreshOpenAi = useCallback(() => {
-    const pool = readKeyPool("openai");
-    setOpenAiLast4(pool.keys[0] ? keyLast4(pool.keys[0].key) : null);
-    setOpenAiStatus(getKeyStatus("openai"));
+  const refreshStatus = useCallback(() => {
+    setStatus(getKeyStatus("gemini"));
   }, []);
 
   useEffect(() => {
     if (!open) return;
-    refreshOpenAi();
-  }, [open, refreshOpenAi]);
+    refreshStatus();
+  }, [open, refreshStatus]);
 
-  /** Test Connection for one provider with its Active key — the same test the dashboard panel runs. */
-  const testProvider = useCallback(
-    async (providerId: ApiProvider, keyOverride?: string) => {
-      const pool = readKeyPool(providerId);
+  /** Test Connection with the Active Gemini key — the same test the dashboard panel runs. */
+  const testKey = useCallback(
+    async (keyOverride?: string) => {
+      const pool = readKeyPool("gemini");
       const key = keyOverride ?? pool.keys.find((k) => k.id === pool.activeId)?.key ?? pool.keys[0]?.key ?? null;
       if (!key) {
-        setErrors((e) => ({ ...e, [providerId]: t("dash.noKeyYet") }));
+        setError(t("dash.noKeyYet"));
         return;
       }
-      setTesting((prev) => ({ ...prev, [providerId]: true }));
-      setErrors((e) => ({ ...e, [providerId]: "" }));
+      setTesting(true);
+      setError("");
       try {
-        if (providerId === "gemini") {
-          await callGeminiWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
-        } else if (providerId === "mistral") {
-          await callMistralWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
-        } else {
-          await callOpenAiWithRetry(key, TEST_INSTRUCTION, null);
-        }
-        const s = getKeyStatus(providerId);
-        setKeyStatus(providerId, { ...s, status: "connected", lastTestedAt: new Date().toISOString(), lastError: null });
+        await callGeminiWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
+        const s = getKeyStatus("gemini");
+        setKeyStatus("gemini", { ...s, status: "connected", lastTestedAt: new Date().toISOString(), lastError: null });
       } catch (e) {
         const raw = e instanceof Error ? e.message : t("dash.testUnreachable");
         // Strip any key substring from the stored error (T-SEC-7).
         const clean = sanitizeProviderError(raw, [key, keyLast4(key)]);
-        const s = getKeyStatus(providerId);
-        setKeyStatus(providerId, { ...s, status: "failed", lastTestedAt: new Date().toISOString(), lastError: clean });
-        setErrors((prev) => ({ ...prev, [providerId]: clean }));
+        const s = getKeyStatus("gemini");
+        setKeyStatus("gemini", { ...s, status: "failed", lastTestedAt: new Date().toISOString(), lastError: clean });
+        setError(clean);
       } finally {
-        setTesting((prev) => ({ ...prev, [providerId]: false }));
-        refreshOpenAi();
+        setTesting(false);
+        refreshStatus();
       }
     },
-    [refreshOpenAi, t],
+    [refreshStatus, t],
   );
 
   /** Save (paste → auto Test Connection, same as the dashboard panel). Writes to the same key pool, so the dashboard panel shows it too. */
-  const saveProvider = async (providerId: ApiProvider) => {
-    const raw = inputs[providerId] ?? "";
-    let error: string | null = null;
-    if (providerId === "gemini") error = gemini.addKey(raw);
-    else if (providerId === "mistral") error = mistral.addKey(raw);
-    else {
-      const result = saveKey("openai", raw);
-      if (!result.ok) error = result.error;
-      else refreshOpenAi();
-    }
-    if (error) {
-      const message = error;
-      setErrors((e) => ({ ...e, [providerId]: message }));
+  const save = async () => {
+    const err = gemini.addKey(input);
+    if (err) {
+      setError(err);
       return;
     }
-    setInputs((i) => ({ ...i, [providerId]: "" }));
-    setErrors((e) => ({ ...e, [providerId]: "" }));
-    await testProvider(providerId, raw.trim());
+    const raw = input.trim();
+    setInput("");
+    setError("");
+    await testKey(raw);
   };
 
-  /** Remove the Active key for one provider (same store as the dashboard panel). */
-  const removeProviderKey = (providerId: ApiProvider) => {
-    if (providerId === "gemini") {
-      const id = gemini.activeId ?? gemini.keys[0]?.id ?? null;
-      if (id) gemini.removeKey(id);
-    } else if (providerId === "mistral") {
-      const id = mistral.activeId ?? mistral.keys[0]?.id ?? null;
-      if (id) mistral.removeKey(id);
-    } else {
-      removeKey("openai");
-      refreshOpenAi();
-    }
+  /** Remove the Active Gemini key (same store as the dashboard panel). */
+  const removeActiveKey = () => {
+    const id = gemini.activeId ?? gemini.keys[0]?.id ?? null;
+    if (id) gemini.removeKey(id);
+    refreshStatus();
   };
 
   if (!open) return null;
 
-  const rows: { id: ApiProvider; label: string; saved: number; masked: string | null; status: KeyStatus["status"]; lastError: string | null }[] = [
-    {
-      id: "gemini",
-      label: "Gemini",
-      saved: gemini.keys.length,
-      masked: gemini.keys.find((k) => k.id === gemini.activeId)?.key
-        ? maskKeyLast4(gemini.keys.find((k) => k.id === gemini.activeId)!.key)
-        : null,
-      status: getKeyStatus("gemini").status,
-      lastError: getKeyStatus("gemini").lastError,
-    },
-    {
-      id: "mistral",
-      label: "Mistral",
-      saved: mistral.keys.length,
-      masked: mistral.keys.find((k) => k.id === mistral.activeId)?.key
-        ? maskKeyLast4(mistral.keys.find((k) => k.id === mistral.activeId)!.key)
-        : null,
-      status: getKeyStatus("mistral").status,
-      lastError: getKeyStatus("mistral").lastError,
-    },
-    {
-      id: "openai",
-      label: "OpenAI (ChatGPT)",
-      saved: openAiLast4 ? 1 : 0,
-      masked: openAiLast4 ? `…••••${openAiLast4}` : null,
-      status: openAiStatus?.status ?? "untested",
-      lastError: openAiStatus?.lastError ?? null,
-    },
-  ];
+  const active = gemini.keys.find((k) => k.id === gemini.activeId) ?? gemini.keys[0] ?? null;
+  const masked = active ? maskKeyLast4(active.key) : null;
+  const statusValue = status?.status ?? "untested";
+  const lastError = status?.lastError ?? null;
 
   return (
     <div
@@ -327,101 +231,71 @@ export function GeminiKeyModal({
         <div className="px-5 py-4">
           <p className="text-sm text-slate-400">{t("meta.modalDesc")}</p>
 
-          <div className="mt-4 space-y-3">
-            {rows.map((row) => (
-              <div key={row.id} className="rounded-xl border border-slate-700 bg-slate px-3 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-200">{row.label}</span>
-                  {row.masked ? (
-                    <span className="font-mono text-sm text-slate-300">{row.masked}</span>
-                  ) : (
-                    <span className="text-sm text-slate-500">{t("meta.noKeySaved")}</span>
-                  )}
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      row.status === "connected"
-                        ? "bg-emerald-400/20 text-emerald-300"
-                        : row.status === "failed"
-                          ? "bg-red-400/20 text-red-300"
-                          : "bg-slate-800 text-slate-400"
-                    }`}
-                  >
-                    {row.status === "connected" ? t("meta.statusConnected") : row.status === "failed" ? t("meta.statusFailed") : row.saved > 0 ? t("meta.statusNotTested") : t("meta.statusNoKey")}
-                  </span>
-                </div>
-                <div className="mt-2 flex gap-2">
-                  <input
-                    type="password"
-                    value={inputs[row.id]}
-                    onChange={(e) => setInputs((i) => ({ ...i, [row.id]: e.target.value }))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void saveProvider(row.id);
-                    }}
-                    placeholder={t(row.id === "gemini" ? "dash.keyPlaceholderGemini" : row.id === "mistral" ? "dash.keyPlaceholderMistral" : "dash.keyPlaceholderOpenai")}
-                    autoComplete="off"
-                    aria-label={t("dash.addKeyAria", { provider: row.label })}
-                    className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void saveProvider(row.id)}
-                    className="shrink-0 rounded-lg bg-cyan px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
-                  >
-                    {row.saved > 0 ? t("dash.updateKey") : t("dash.saveKey")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void testProvider(row.id)}
-                    disabled={row.saved === 0 || testing[row.id]}
-                    className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    {testing[row.id] ? t("dash.testing") : t("dash.testConnection")}
-                  </button>
-                  {row.saved > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => removeProviderKey(row.id)}
-                      aria-label={t("dash.removeKeyAria", { provider: row.label })}
-                      title={t("dash.removeKeyTitle")}
-                      className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-red-400 hover:bg-red-400/10"
-                    >
-                      {t("dash.removeKey")}
-                    </button>
-                  )}
-                </div>
-                {errors[row.id] && <p className="mt-2 text-xs font-medium text-red-400">{errors[row.id]}</p>}
-                {row.lastError && row.status === "failed" && !errors[row.id] && (
-                  <p className="mt-2 text-xs font-medium text-red-400">{t("dash.lastTestFailed", { error: row.lastError })}</p>
-                )}
-              </div>
-            ))}
+          <div className="mt-4 rounded-xl border border-slate-700 bg-slate px-3 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-200">Gemini</span>
+              {masked ? (
+                <span className="font-mono text-sm text-slate-300">{masked}</span>
+              ) : (
+                <span className="text-sm text-slate-500">{t("meta.noKeySaved")}</span>
+              )}
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  statusValue === "connected"
+                    ? "bg-emerald-400/20 text-emerald-300"
+                    : statusValue === "failed"
+                      ? "bg-red-400/20 text-red-300"
+                      : "bg-slate-800 text-slate-400"
+                }`}
+              >
+                {statusValue === "connected" ? t("meta.statusConnected") : statusValue === "failed" ? t("meta.statusFailed") : gemini.keys.length > 0 ? t("meta.statusNotTested") : t("meta.statusNoKey")}
+              </span>
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="password"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void save();
+                }}
+                placeholder={t("dash.keyPlaceholderGemini")}
+                autoComplete="off"
+                aria-label={t("dash.addKeyAria", { provider: "Gemini" })}
+                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+              />
+              <button
+                type="button"
+                onClick={() => void save()}
+                className="shrink-0 rounded-lg bg-cyan px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
+              >
+                {gemini.keys.length > 0 ? t("dash.updateKey") : t("dash.saveKey")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void testKey()}
+                disabled={gemini.keys.length === 0 || testing}
+                className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+              >
+                {testing ? t("dash.testing") : t("dash.testConnection")}
+              </button>
+              {gemini.keys.length > 0 && (
+                <button
+                  type="button"
+                  onClick={removeActiveKey}
+                  aria-label={t("dash.removeKeyAria", { provider: "Gemini" })}
+                  title={t("dash.removeKeyTitle")}
+                  className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-red-400 hover:bg-red-400/10"
+                >
+                  {t("dash.removeKey")}
+                </button>
+              )}
+            </div>
+            {error && <p className="mt-2 text-xs font-medium text-red-400">{error}</p>}
+            {lastError && statusValue === "failed" && !error && (
+              <p className="mt-2 text-xs font-medium text-red-400">{t("dash.lastTestFailed", { error: lastError })}</p>
+            )}
           </div>
-
-          <div className="mt-4 flex gap-1 rounded-xl border border-slate-700 bg-slate p-1" role="tablist" aria-label="AI provider">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={provider === "gemini"}
-              onClick={() => onProviderChange("gemini")}
-              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
-                provider === "gemini" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
-              }`}
-            >
-              Gemini
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={provider === "mistral"}
-              onClick={() => onProviderChange("mistral")}
-              className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${
-                provider === "mistral" ? "bg-cyan text-white" : "text-slate-300 hover:bg-slate-800"
-              }`}
-            >
-              Mistral
-            </button>
-          </div>
-          <p className="mt-2 text-xs text-slate-500">{t("meta.providerNote")}</p>
 
           <p className="mt-4 text-center text-xs text-slate-500">
             <a href="/dashboard#api-key-settings" className="font-semibold text-cyan hover:underline">
@@ -454,24 +328,17 @@ export function GeminiKeyModal({
   );
 }
 
-/** The badge in the controls panel — opens the AI API setup popup.
- * It follows the selected provider: "Gemini Ready ✓" / "Set Gemini
- * key" for Gemini, "Mistral Ready ✓" / "Set Mistral key" for Mistral. */
+/** The badge in the controls panel — opens the Gemini API setup popup:
+ * "Gemini Ready ✓" when a key is saved, "Set Gemini key" otherwise. */
 export function GeminiKeyBadge({
   gemini,
-  mistral,
-  provider,
-  onProviderChange,
 }: {
   gemini: GeminiKeyState;
-  mistral: MistralKeyState;
-  provider: AiProvider;
-  onProviderChange: (p: AiProvider) => void;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
-  const pool = provider === "mistral" ? mistral : gemini;
-  const label = provider === "mistral" ? "Mistral" : "Gemini";
+  const pool = gemini;
+  const label = "Gemini";
   return (
     <>
       <button
@@ -485,7 +352,7 @@ export function GeminiKeyBadge({
       >
         {pool.keySaved ? t("meta.keyReady", { label }) : t("meta.setKey", { label })}
       </button>
-      <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} open={open} onClose={() => setOpen(false)} />
+      <GeminiKeyModal gemini={gemini} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -516,16 +383,10 @@ export function StudioTabs({
   active,
   onSelect,
   gemini,
-  mistral,
-  provider,
-  onProviderChange,
 }: {
   active: "metadata" | "prompt";
   onSelect: (t: "metadata" | "prompt") => void;
   gemini: GeminiKeyState;
-  mistral: MistralKeyState;
-  provider: AiProvider;
-  onProviderChange: (p: AiProvider) => void;
 }) {
   const { t } = useLanguage();
   const miniTab = (isActive: boolean) =>
@@ -538,7 +399,7 @@ export function StudioTabs({
       <button type="button" onClick={() => onSelect("prompt")} className={miniTab(active === "prompt")}>
         {t("meta.tabPrompts")}
       </button>
-      <GeminiKeyBadge gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} />
+      <GeminiKeyBadge gemini={gemini} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Simulated 429/503 harness for the Gemini/Mistral retry + pool-rotation
+ * Simulated 429/503 harness for the Gemini retry + pool-rotation
  * work (Phase A, owner 2026-12-03) and the admin Gemini key storage
  * (key control, owner 2026-12-03). No real key, no network: global
  * fetch is stubbed with scripted responses, and the Supabase client
@@ -34,7 +34,6 @@ import {
   GeminiQuotaError,
   GeminiTimeoutError,
 } from "../src/lib/gemini";
-import { callMistralWithPool, MistralTimeoutError } from "../src/lib/mistral";
 import { getAdminGeminiKey, setAdminGeminiKey } from "../src/lib/adminGeminiKey";
 
 type Scripted = { status: number; body?: unknown; retryAfter?: string; throwTimeout?: boolean; throwAbort?: boolean };
@@ -73,7 +72,6 @@ function installFetch(): void {
 }
 
 const okGeminiBody = { candidates: [{ content: { parts: [{ text: "A red bicycle on a beach." }] } }] };
-const okMistralBody = { choices: [{ message: { content: "A red bicycle on a beach." } }] };
 
 /** A realistic per-minute 429: ErrorInfo + QuotaFailure + RetryInfo, as Google returns them. */
 function rateLimitBody(quotaId: string, retryDelay = "1s"): unknown {
@@ -118,7 +116,7 @@ function dailyBody(): unknown {
 /** Which key a recorded call used: Gemini puts it in the x-goog-api-key header
  * (P5 moved it out of the ?key= URL param — the header must never appear in
  * a URL, so the old ?key= check is kept only as a legacy fallback),
- * Mistral in the Authorization header. */
+ * Gemini key in the header. */
 function keyOf(call: Call): string {
   const m = /[?&]key=([^&]+)/.exec(call.url);
   if (m) return decodeURIComponent(m[1]!);
@@ -412,83 +410,6 @@ async function main(): Promise<void> {
     }
     assert(caught instanceof DOMException && caught.name === "AbortError", "AbortError thrown");
     assert(Date.now() - start < 5000, `aborted in ${Date.now() - start}ms, not after the 30s wait`);
-  });
-
-  await test("Mistral: transient 429 then success on the same key", async () => {
-    script = [
-      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
-      { status: 200, body: okMistralBody },
-    ];
-    const r = await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
-    assert(r.text.includes("bicycle"), "text returned");
-    assert(r.retried === true, "retried flag set");
-    assert(calls.length === 2, `2 fetch calls, got ${calls.length}`);
-    assert(keyOf(calls[0]!) === "MISTRAL1", "Bearer key used");
-  });
-
-  await test("Mistral: rate-limit exhausted after retries waits out the cooldown and succeeds on one final attempt", async () => {
-    // Mirror of the Gemini CSV red-indicator fix (2026-12-06).
-    script = [
-      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
-      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
-      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
-      { status: 429, body: { message: "Rate limit exceeded." }, retryAfter: "1" },
-      { status: 200, body: okMistralBody },
-    ];
-    const r = await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
-    assert(r.text.includes("bicycle"), "text returned on the final attempt");
-    assert(r.retried === true, "retried flag set");
-    assert(calls.length === 5, `1 + 3 retries + 1 final attempt = 5 calls, got ${calls.length}`);
-  });
-
-  await test("Mistral: TimeoutError then success on retry (same key)", async () => {
-    // Same "TimeoutError" bug as Gemini: AbortSignal.timeout() aborts
-    // with "TimeoutError", which callMistralText used to miss.
-    script = [{ status: 0, throwTimeout: true }, { status: 200, body: okMistralBody }];
-    const r = await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
-    assert(r.text.includes("bicycle"), "text returned");
-    assert(r.retried === true, "retried flag set");
-    assert(calls.length === 2, `2 fetch calls, got ${calls.length}`);
-  });
-
-  await test("Mistral: TimeoutError on first key rotates to the next key after retries", async () => {
-    script = [
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-      { status: 200, body: okMistralBody },
-    ];
-    const r = await callMistralWithPool(
-      [
-        { id: "a", key: "MISTRAL1" },
-        { id: "b", key: "MISTRAL2" },
-      ],
-      "a",
-      "Describe this image.",
-      null,
-    );
-    assert(r.usedKeyId === "b", `used key b, got ${r.usedKeyId}`);
-    assert(r.rotated === true, "rotated");
-    assert(calls.length === 5, `4 timeout attempts on a + 1 on b = 5 calls, got ${calls.length}`);
-  });
-
-  await test("Mistral: TimeoutError on all attempts throws MistralTimeoutError", async () => {
-    script = [
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-      { status: 0, throwTimeout: true },
-    ];
-    let caught: unknown = null;
-    try {
-      await callMistralWithPool([{ id: "m1", key: "MISTRAL1" }], "m1", "Describe this image.", null);
-    } catch (e) {
-      caught = e;
-    }
-    assert(caught instanceof MistralTimeoutError, "throws MistralTimeoutError, not the raw TimeoutError");
-    assert((caught as Error).message.includes("took too long"), `friendly message, got: ${(caught as Error).message}`);
-    assert(calls.length === 4, `1 + 3 retries = 4 calls, got ${calls.length}`);
   });
 
   await test("pool-only (Gate 2, CH-54): own-key failure names the failure and says no other key is available", async () => {

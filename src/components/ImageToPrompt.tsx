@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import MetadataStudio from "@/components/MetadataStudio";
 import {
   ACCEPTED_TYPES,
+  callGeminiWithPoolOnly,
   csvEscape,
   downloadBlob,
   makeSampleImage,
@@ -11,7 +12,6 @@ import {
   splitNegative,
   type ApiImage,
 } from "@/lib/gemini";
-import { callWithProvider, type AiProvider } from "@/lib/mistral";
 import { DEFAULT_PLATFORM, getPlatform, type PlatformId } from "@/lib/platforms";
 import { useToolDailyQuota } from "@/lib/toolQuota";
 import PanelWorkspace from "@/components/PanelWorkspace";
@@ -20,11 +20,8 @@ import {
   PlatformSettings,
   StudioTabs,
   Toggle,
-  useActiveProvider,
   useGeminiKey,
-  useMistralKey,
   type GeminiKeyState,
-  type MistralKeyState,
 } from "@/components/StudioControls";
 import { useLanguage } from "@/lib/language";
 
@@ -110,17 +107,14 @@ function buildInstruction(c: Controls, platform: PlatformId, aiGenerated: boolea
 
 /**
  * Prompts studio — a real, working tool.
- * Sends each image to your selected AI provider (Google Gemini or
- * Mistral AI) using YOUR OWN API key, straight from your browser.
+ * Sends each image to Google Gemini using YOUR OWN Gemini API key,
+ * straight from your browser.
  * The key is stored in this browser only (localStorage) — it is never
  * sent to our server and never stored in the site's code. The site has
  * no AI service of its own.
  */
 export default function ImageToPrompt({
   gemini,
-  mistral,
-  provider,
-  onProviderChange,
   platform,
   setPlatform,
   aiGenerated,
@@ -128,9 +122,6 @@ export default function ImageToPrompt({
   onShowMetadata,
 }: {
   gemini: GeminiKeyState;
-  mistral: MistralKeyState;
-  provider: AiProvider;
-  onProviderChange: (p: AiProvider) => void;
   platform: PlatformId;
   setPlatform: (id: PlatformId) => void;
   aiGenerated: boolean;
@@ -240,8 +231,8 @@ export default function ImageToPrompt({
 
   const generateOne = async (file: PromptFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error(t("meta.errUnreadable"));
-    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal);
-    return { ...splitNegative(result.text), usedKeyMasked: result.usedKeyMasked, rotated: result.rotated, rotatedFromMasked: result.rotatedFromMasked, provider: result.provider };
+    const result = await callGeminiWithPoolOnly(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
+    return { ...splitNegative(result.text), usedKeyMasked: result.usedKeyMasked, rotated: result.rotated, rotatedFromMasked: result.rotatedFromMasked };
   };
 
   const generateAll = async () => {
@@ -256,9 +247,8 @@ export default function ImageToPrompt({
       setError(t("meta.errNoFiles"));
       return;
     }
-    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
-    if (activeKeys.length === 0) {
-      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
+    if (gemini.keys.length === 0) {
+      setError(t("meta.errNoKey", { provider: "Gemini" }));
       return;
     }
     const targets = files.filter((f) => f.apiImage);
@@ -303,7 +293,7 @@ export default function ImageToPrompt({
             setPoolNote(
               t("meta.poolRotated", {
                 from: split.rotatedFromMasked ?? "…",
-                provider: split.provider === "mistral" ? "Mistral" : "Google",
+                provider: "Google",
                 to: split.usedKeyMasked,
               })
             );
@@ -320,7 +310,7 @@ export default function ImageToPrompt({
           }
           const message =
             e instanceof TypeError
-              ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
+              ? t("meta.errNetwork", { provider: "Google" })
               : e instanceof Error
                 ? e.message
                 : t("meta.errGeneric");
@@ -348,9 +338,8 @@ export default function ImageToPrompt({
     if (busyRef.current) return;
     setError("");
     setPoolNote("");
-    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
-    if (activeKeys.length === 0) {
-      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
+    if (gemini.keys.length === 0) {
+      setError(t("meta.errNoKey", { provider: "Gemini" }));
       return;
     }
     if (quota.isFree && quota.userId) {
@@ -373,7 +362,7 @@ export default function ImageToPrompt({
         setPoolNote(
           t("meta.poolRotated", {
             from: split.rotatedFromMasked ?? "…",
-            provider: split.provider === "mistral" ? "Mistral" : "Google",
+            provider: "Google",
             to: split.usedKeyMasked,
           })
         );
@@ -386,7 +375,7 @@ export default function ImageToPrompt({
       } else {
         const message =
           e instanceof TypeError
-            ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
+            ? t("meta.errNetwork", { provider: "Google" })
             : e instanceof Error
               ? e.message
               : t("meta.errGeneric");
@@ -480,7 +469,7 @@ export default function ImageToPrompt({
             </button>
           </div>
 
-          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} />
+          <StudioTabs active="prompt" onSelect={(t) => t === "metadata" && onShowMetadata()} gemini={gemini} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -704,7 +693,7 @@ export default function ImageToPrompt({
             </div>
           )}
           <p className="mt-2 text-sm text-slate-500">
-            {t("img2prompt.privacyNote", { provider: provider === "mistral" ? "Mistral AI" : "Google Gemini" })}
+            {t("img2prompt.privacyNote", { provider: "Google Gemini" })}
           </p>
           {/* Footer label for the tool (owner, 2026-11-30): the "Metadata Generator" heading was removed from the top of the page and moved here, into the Upload Files footer. */}
           <p className="mt-3 border-t border-slate-800 pt-3 text-sm font-semibold text-slate-400">{t("nav.metadataGenerator")}</p>
@@ -884,7 +873,7 @@ export default function ImageToPrompt({
                 )
               ))}
               <p className="text-sm text-slate-500">
-                {t("img2prompt.disclaimer", { provider: provider === "mistral" ? "Mistral" : "Gemini" })}
+                {t("img2prompt.disclaimer", { provider: "Gemini" })}
               </p>
             </div>
           )}
@@ -902,7 +891,7 @@ export default function ImageToPrompt({
           {showHowTo && (
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-sm leading-relaxed text-slate-400">
               <li>{t("img2prompt.howTo1")}</li>
-              <li>{t("meta.howToAddKey", { provider: provider === "mistral" ? "Mistral" : "Gemini", source: provider === "mistral" ? "Mistral Console" : "Google AI Studio" })}</li>
+              <li>{t("meta.howToAddKey", { provider: "Gemini", source: "Google AI Studio" })}</li>
               <li>{t("img2prompt.howTo3")}</li>
               <li>{t("img2prompt.howTo4")}</li>
               <li>{t("img2prompt.howTo5")}</li>
@@ -923,11 +912,6 @@ export default function ImageToPrompt({
 export function MetadataToolTabs() {
   const [tab, setTab] = useState<"metadata" | "prompt">("metadata");
   const gemini = useGeminiKey();
-  // Mistral key pool + selected provider (owner, 2026-11-30): the two
-  // pools are separate, and generation uses the selected provider's
-  // active key. Gemini is the default, so existing users see no change.
-  const mistral = useMistralKey();
-  const { provider, setProvider } = useActiveProvider();
   const [platform, setPlatformState] = useState<PlatformId>(DEFAULT_PLATFORM);
   const [titleLength, setTitleLength] = useState(() => getPlatform(DEFAULT_PLATFORM).titleDefault);
   const [keywordsCount, setKeywordsCount] = useState(() => getPlatform(DEFAULT_PLATFORM).kwDefault);
@@ -945,9 +929,6 @@ export function MetadataToolTabs() {
     return (
       <ImageToPrompt
         gemini={gemini}
-        mistral={mistral}
-        provider={provider}
-        onProviderChange={setProvider}
         platform={platform}
         setPlatform={setPlatform}
         aiGenerated={aiGenerated}
@@ -959,9 +940,6 @@ export function MetadataToolTabs() {
   return (
     <MetadataStudio
       gemini={gemini}
-      mistral={mistral}
-      provider={provider}
-      onProviderChange={setProvider}
       platform={platform}
       setPlatform={setPlatform}
       titleLength={titleLength}

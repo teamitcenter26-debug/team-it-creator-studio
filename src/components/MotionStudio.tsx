@@ -8,7 +8,7 @@ import {
   maskKey,
   prepareForApi,
 } from "@/lib/gemini";
-import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "@/components/StudioControls";
+import { GeminiKeyModal, useGeminiKey } from "@/components/StudioControls";
 import {
   drawObservedFrame,
   nearestDuration,
@@ -2262,12 +2262,6 @@ export function drawMotionFrame(
 export default function MotionStudio() {
   const { t } = useLanguage();
   const gemini = useGeminiKey();
-  // Mistral key pool + selected provider (owner, 2026-11-30): the
-  // shared key modal manages both pools. The Motion Suggestion itself
-  // stays Gemini-only — only Metadata / Image to Prompt generate
-  // through the selected provider.
-  const mistral = useMistralKey();
-  const { provider, setProvider } = useActiveProvider();
   /** Free-plan monthly video limit (10/month, then auto-lock; paid
       plans and the owner are unlimited). See src/lib/monthlyVideoLimit. */
   const videoQuota = useMonthlyVideoQuota();
@@ -4081,7 +4075,7 @@ export default function MotionStudio() {
             </div>
             <p className="mt-1 text-xs text-slate-500">{t("video.keyPoolNote")}</p>
           </div>
-          <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyOpen} onClose={() => setKeyOpen(false)} />
+          <GeminiKeyModal gemini={gemini} open={keyOpen} onClose={() => setKeyOpen(false)} />
 
           {/* AI Motion Suggestion */}
           <div className="mt-4 rounded-xl border border-slate-800 bg-slate p-3">

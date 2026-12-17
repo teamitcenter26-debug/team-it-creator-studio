@@ -2,15 +2,18 @@
  * API Key Store — ONE source of truth for contributor API keys
  * (CH-08, CH-45; Gate 1 / P5, 2026-12-06).
  *
- * Providers: Gemini / Mistral / OpenAI. Every module that reads or
+ * Provider: Gemini ONLY (owner decision, 2026-12-17 — one Gemini
+ * key powers every tool; the Mistral and OpenAI/ChatGPT providers
+ * were deleted entirely, including their stored keys — see
+ * cleanupLegacyProviderKeys below). Every module that reads or
  * writes a contributor key goes through this file — StudioControls
- * hooks, mistral.ts, openai.ts, IpRiskDemo and the Dashboard API Key
- * Settings section. No other module touches key storage directly.
+ * hooks, IpRiskDemo and the Dashboard API Key Settings section.
+ * No other module touches key storage directly.
  *
  * STORAGE, TWO LAYERS, ONE INTERFACE
  *   1. Interim (live now): browser localStorage, plain text — the
- *      same keys this site already used (`itcs_gemini_api_keys`,
- *      `itcs_mistral_api_keys`, `itcs_openai_api_key`). The UI labels
+ *      same key this site already used (`itcs_gemini_api_keys`).
+ *      The UI labels
  *      this everywhere it appears: "Stored in this browser only —
  *      not encrypted".
  *   2. Server (PENDING Gate 2): encrypted rows in
@@ -37,21 +40,26 @@
  *     the removed key, because every call re-reads storage first.
  */
 
-export type ApiProvider = "gemini" | "mistral" | "openai";
+export type ApiProvider = "gemini";
 
 export const PROVIDER_LABELS: Record<ApiProvider, string> = {
   gemini: "Gemini",
-  mistral: "Mistral",
-  openai: "OpenAI",
 };
 
-export const PROVIDER_IDS: ApiProvider[] = ["gemini", "mistral", "openai"];
+export const PROVIDER_IDS: ApiProvider[] = ["gemini"];
 
 /** Storage keys — the same values the site already used, now owned here. */
 export const GEMINI_POOL_STORAGE = "itcs_gemini_api_keys";
 export const GEMINI_LEGACY_STORAGE = "itcs_gemini_api_key";
-export const MISTRAL_POOL_STORAGE = "itcs_mistral_api_keys";
-export const OPENAI_KEY_STORAGE_KEY = "itcs_openai_api_key";
+/**
+ * Deleted providers' storage (owner, 2026-12-17: "যত জায়গাতে আর যা
+ * কিছু আছে সবকিছু মুছে দেও" — delete everything, everywhere). These
+ * entries are removed from the browser by cleanupLegacyProviderKeys;
+ * the constants exist only so the cleanup can name them.
+ */
+const LEGACY_MISTRAL_STORAGE = "itcs_mistral_api_keys";
+const LEGACY_OPENAI_STORAGE = "itcs_openai_api_key";
+const LEGACY_PROVIDER_STORAGE = "itcs_active_provider";
 /** Per-provider status (no key values — status + last test only). */
 export const KEY_STATUS_STORAGE = "itcs_api_key_status";
 /** Migration-prompt state (pending / dismissed). */
@@ -114,9 +122,47 @@ function resolveStorage(storage?: KeyValueStorage | null): KeyValueStorage | nul
 }
 
 function poolStorageKey(provider: ApiProvider): string {
-  if (provider === "gemini") return GEMINI_POOL_STORAGE;
-  if (provider === "mistral") return MISTRAL_POOL_STORAGE;
-  return OPENAI_KEY_STORAGE_KEY;
+  void provider; // Gemini is the only provider (owner, 2026-12-17).
+  return GEMINI_POOL_STORAGE;
+}
+
+let legacyCleanupDone = false;
+
+/**
+ * One-time cleanup of the deleted providers (owner, 2026-12-17):
+ * removes the Mistral and OpenAI/ChatGPT key entries, the old
+ * provider-selector entry, and their per-provider status records
+ * from this browser, so old keys are actually gone — not merely
+ * hidden. Runs on the first key-store read of the page load; the
+ * Gemini pool and status are never touched. Idempotent and safe to
+ * run again (later runs find nothing to remove).
+ */
+export function cleanupLegacyProviderKeys(storage?: KeyValueStorage | null): void {
+  const store = resolveStorage(storage);
+  if (!store) return;
+  try {
+    store.removeItem(LEGACY_MISTRAL_STORAGE);
+    store.removeItem(LEGACY_OPENAI_STORAGE);
+    store.removeItem(LEGACY_PROVIDER_STORAGE);
+    const raw = store.getItem(KEY_STATUS_STORAGE);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if ("mistral" in parsed || "openai" in parsed) {
+        delete parsed.mistral;
+        delete parsed.openai;
+        store.setItem(KEY_STATUS_STORAGE, JSON.stringify(parsed));
+      }
+    }
+  } catch {
+    // Cleanup is best-effort: a storage failure must never block the
+    // Gemini key itself. The entries stay unread either way.
+  }
+}
+
+function ensureLegacyCleanup(storage?: KeyValueStorage | null): void {
+  if (legacyCleanupDone) return;
+  legacyCleanupDone = true;
+  cleanupLegacyProviderKeys(storage);
 }
 
 function newKeyId(): string {
@@ -141,13 +187,13 @@ function validPool(list: unknown): KeyEntry[] {
 }
 
 /**
- * Reads a provider's key pool. Re-reads storage on EVERY call — no
- * cached copy (T-SEC-8). OpenAI stores one plain-string key; it is
- * returned as a one-entry pool so callers treat all providers alike.
- * A legacy single Gemini key (`itcs_gemini_api_key`) is migrated into
+ * Reads the Gemini key pool. Re-reads storage on EVERY call — no
+ * cached copy (T-SEC-8). A legacy single Gemini key
+ * (`itcs_gemini_api_key`) is migrated into
  * the pool once, on read, and the legacy entry is deleted.
  */
 export function readKeyPool(provider: ApiProvider, storage?: KeyValueStorage | null): KeyPool {
+  ensureLegacyCleanup(storage);
   const status = getKeyStatus(provider, storage);
   if (status.dontStore) {
     const mem = sessionOnlyPools.get(provider);
@@ -156,11 +202,6 @@ export function readKeyPool(provider: ApiProvider, storage?: KeyValueStorage | n
   const store = resolveStorage(storage);
   if (!store) return { keys: [], activeId: null };
   try {
-    if (provider === "openai") {
-      const raw = store.getItem(OPENAI_KEY_STORAGE_KEY);
-      if (raw && raw.trim()) return { keys: [{ id: "openai", key: raw.trim() }], activeId: "openai" };
-      return { keys: [], activeId: null };
-    }
     const raw = store.getItem(poolStorageKey(provider));
     if (raw) {
       const parsed = JSON.parse(raw) as { keys?: KeyEntry[]; activeId?: string | null };
@@ -195,28 +236,18 @@ export function getActiveKey(provider: ApiProvider, storage?: KeyValueStorage | 
 }
 
 function persistPool(provider: ApiProvider, pool: KeyPool, store: KeyValueStorage): void {
-  if (provider === "openai") {
-    const entry = pool.keys[0];
-    if (entry) store.setItem(OPENAI_KEY_STORAGE_KEY, entry.key);
-    else store.removeItem(OPENAI_KEY_STORAGE_KEY);
-    return;
-  }
   store.setItem(poolStorageKey(provider), JSON.stringify({ keys: pool.keys, activeId: pool.activeId }));
 }
 
 /** Minimal per-provider key-shape check (format, not validity — only a Test Connection proves a key works). */
 export function keyShapeError(provider: ApiProvider, key: string): string | null {
   const k = key.trim();
+  void provider; // Gemini is the only provider (owner, 2026-12-17).
   if (!k) {
-    if (provider === "gemini") return "Paste a Gemini API key first — get one free from Google AI Studio.";
-    if (provider === "mistral") return "Paste a Mistral API key first — get one from Mistral Console.";
-    return "Paste your ChatGPT API key first — get one from platform.openai.com (API keys).";
+    return "Paste a Gemini API key first — get one free from Google AI Studio.";
   }
-  if (provider === "gemini" && !k.startsWith("AIza") && !k.startsWith("AQ.")) {
+  if (!k.startsWith("AIza") && !k.startsWith("AQ.")) {
     return "That does not look like a Gemini API key — Gemini keys start with \"AIza\" or \"AQ.\".";
-  }
-  if (provider === "openai" && !k.startsWith("sk-")) {
-    return "That does not look like an OpenAI API key — OpenAI keys start with \"sk-\".";
   }
   if (k.length < 10) return "That key looks too short — check you pasted the whole key.";
   return null;
@@ -236,12 +267,11 @@ export function saveKey(provider: ApiProvider, rawKey: string, storage?: KeyValu
   const key = rawKey.trim();
   const pool = readKeyPool(provider, storage);
   if (pool.keys.some((k) => k.key === key)) return { ok: false, error: "That key is already saved." };
-  const entry: KeyEntry = { id: provider === "openai" ? "openai" : newKeyId(), key };
+  const entry: KeyEntry = { id: newKeyId(), key };
   const next: KeyPool = {
-    keys: provider === "openai" ? [entry] : [...pool.keys, entry],
+    keys: [...pool.keys, entry],
     activeId: pool.activeId ?? entry.id,
   };
-  if (provider === "openai") next.activeId = "openai";
   const status = getKeyStatus(provider, storage);
   if (status.dontStore) {
     sessionOnlyPools.set(provider, next);
@@ -258,8 +288,7 @@ export function saveKey(provider: ApiProvider, rawKey: string, storage?: KeyValu
  * Removes a key — the stored entry AND any session copy, in the same
  * action (CH-45: no soft-delete, no grace period, no retained copy).
  * The status resets to untested so a removed key is never shown as
- * Connected. With no `id` (or for OpenAI) the provider's whole pool
- * is removed.
+ * Connected. With no `id` the whole pool is removed.
  */
 export function removeKey(provider: ApiProvider, id?: string | null, storage?: KeyValueStorage | null): void {
   const pool = readKeyPool(provider, storage);
@@ -306,6 +335,7 @@ export function maskKeyLast4(key: string): string {
 
 /** Reads a provider's test status (stored separately from any key value). */
 export function getKeyStatus(provider: ApiProvider, storage?: KeyValueStorage | null): KeyStatus {
+  ensureLegacyCleanup(storage);
   const store = resolveStorage(storage);
   if (!store) return { ...EMPTY_KEY_STATUS };
   try {

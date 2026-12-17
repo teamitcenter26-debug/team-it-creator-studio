@@ -10,9 +10,7 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import {
   GeminiKeyModal,
-  useActiveProvider,
   useGeminiKey,
-  useMistralKey,
 } from "@/components/StudioControls";
 import { drawMotionFrame, type MotionDrawOpts, type MotionStyle } from "@/components/MotionStudio";
 import { sceneIsUsable } from "@/components/referenceMotion";
@@ -98,8 +96,6 @@ const ANALYSIS_TIMEOUT_MS = 60_000;
 
 export default function ImageToMotionStudio() {
   const gemini = useGeminiKey();
-  const mistral = useMistralKey();
-  const { provider, setProvider } = useActiveProvider();
   const [keyOpen, setKeyOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1545,7 +1541,7 @@ export default function ImageToMotionStudio() {
         </div>
       </div>
 
-      <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyOpen} onClose={() => setKeyOpen(false)} />
+      <GeminiKeyModal gemini={gemini} open={keyOpen} onClose={() => setKeyOpen(false)} />
     </div>
   );
 }

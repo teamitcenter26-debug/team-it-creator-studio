@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import IpRiskBadge, { type IpRiskLevel } from "./IpRiskBadge";
 import { useLanguage } from "@/lib/language";
-import { GeminiKeyModal, useActiveProvider, useGeminiKey, useMistralKey } from "./StudioControls";
+import { GeminiKeyModal, useGeminiKey } from "./StudioControls";
 import { callGeminiWithPool, prepareForApi, ACCEPTED_TYPES } from "@/lib/gemini";
-import { maskKeyLast4, readKeyPool } from "@/lib/apiKeyStore";
-import { callOpenAiWithRetry, clearOpenAiKey, readOpenAiKey, saveOpenAiKey } from "@/lib/openai";
+import { readKeyPool } from "@/lib/apiKeyStore";
 import { reconcileIpResults, scanIpText, type GeminiIpCheck, type IpScanResult } from "@/lib/ipScan";
 import { getSupabase } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
@@ -18,14 +17,12 @@ import { getPricingEnabled } from "@/lib/pricingToggle";
  * IP Risk Checker — two ways to check, both in your browser:
  * 1. A local scan against a built-in list of well-known brands, logos
  *    and protected characters — works with no key at all.
- * 2. "Check with Gemini" / "Check with ChatGPT" — sends your pasted
- *    title/keywords to Gemini 3.8 Flash or ChatGPT (gpt-4o-mini) with
- *    YOUR OWN key (the same shared Gemini key pool the Metadata studio
- *    and Video Studio use, or your own OpenAI key saved in this
- *    browser) and asks it to flag trademarked brands, organisation
- *    emblems, flags, protected characters and other IP risks. No image
- *    is sent, only your words. The contributor uses whichever key
- *    they have — Gemini (free) or ChatGPT (needs OpenAI API credits).
+ * 2. "Check with Gemini" — sends your pasted title/keywords to
+ *    Gemini 3.8 Flash with YOUR OWN Gemini key (the same shared key
+ *    pool the Metadata studio and Video Studio use) and asks it to
+ *    flag trademarked brands, organisation emblems, flags, protected
+ *    characters and other IP risks. No image is sent, only your
+ *    words. Gemini keys are free from Google AI Studio.
  * 3. Image upload — the file name is scanned locally at once, and
  *    with a saved key the AI looks at the image itself (vision) and
  *    flags visible brands, logos, emblems, flags, characters and
@@ -69,7 +66,7 @@ REASON: one short sentence explaining the level
 
 Use RED when a clear protected brand, logo, emblem, flag, character or celebrity is visible. Use YELLOW when something is only unclear or a hint. Use GREEN when nothing risky is visible.`;
 
-/** Reads LEVEL / TERMS / REASON out of an AI reply (Gemini or ChatGPT — the format is the same for both). Returns null when the reply does not follow the format. */
+/** Reads LEVEL / TERMS / REASON out of a Gemini reply. Returns null when the reply does not follow the format. */
 function parseAiIpReply(reply: string): { level: IpRiskLevel; terms: string[]; reason: string } | null {
   const levelMatch = reply.match(/LEVEL\s*:\s*(GREEN|YELLOW|RED)/i);
   if (!levelMatch) return null;
@@ -91,30 +88,12 @@ function parseAiIpReply(reply: string): { level: IpRiskLevel; terms: string[]; r
 export default function IpRiskDemo() {
   const { t } = useLanguage();
   const gemini = useGeminiKey();
-  // The key modal is shared with the studios: it needs the Mistral
-  // pool and the provider selector too. The checker itself stays
-  // Gemini-only (its button says 'Check with Gemini') — no Mistral
-  // change here.
-  const mistral = useMistralKey();
-  const { provider, setProvider } = useActiveProvider();
   const [text, setText] = useState("");
   /** Local scan of the pasted words (word-boundary-aware — see ipScan.ts). */
   const [textScan, setTextScan] = useState<IpScanResult | null>(null);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
-  // Two AI keys (owner, voice call 2026-12-06): the contributor uses
-  // whichever key they have — their Gemini key (their Google/Gmail
-  // account key, free, in the shared pool) or their ChatGPT key
-  // (OpenAI, saved in this browser only). The local scan works with
-  // no key at all.
-  const [openAiKey, setOpenAiKey] = useState<string | null>(null);
-  const [openAiDialogOpen, setOpenAiDialogOpen] = useState(false);
-  const [openAiKeyInput, setOpenAiKeyInput] = useState("");
-  const [openAiKeyError, setOpenAiKeyError] = useState("");
-  useEffect(() => {
-    setOpenAiKey(readOpenAiKey());
-  }, []);
-  /** Which AI answered the last check — "Gemini" or "ChatGPT". */
-  const [aiProvider, setAiProvider] = useState<"Gemini" | "ChatGPT" | null>(null);
+  /** Whether Gemini answered the last check (for the verdict note). */
+  const [aiProvider, setAiProvider] = useState<"Gemini" | null>(null);
   const [checkingAi, setCheckingAi] = useState(false);
   const [aiLevel, setAiLevel] = useState<IpRiskLevel | null>(null);
   const [aiTerms, setAiTerms] = useState<string[]>([]);
@@ -130,22 +109,11 @@ export default function IpRiskDemo() {
   /** Local scan of the uploaded file name. */
   const [imageScan, setImageScan] = useState<IpScanResult | null>(null);
   const [imageChecking, setImageChecking] = useState(false);
-  const [imageAiProvider, setImageAiProvider] = useState<"Gemini" | "ChatGPT" | null>(null);
+  const [imageAiProvider, setImageAiProvider] = useState<"Gemini" | null>(null);
   const [imageAiLevel, setImageAiLevel] = useState<IpRiskLevel | null>(null);
   const [imageAiTerms, setImageAiTerms] = useState<string[]>([]);
   const [imageAiReason, setImageAiReason] = useState("");
   const [imageAiError, setImageAiError] = useState("");
-
-  /** The image check follows the provider the contributor last used
-      for a text check; otherwise Gemini when a Gemini key is saved,
-      else ChatGPT when a ChatGPT key is saved, else none. */
-  const pickImageProvider = (): "gemini" | "openai" | null => {
-    if (aiProvider === "Gemini" && gemini.keySaved) return "gemini";
-    if (aiProvider === "ChatGPT" && openAiKey) return "openai";
-    if (gemini.keySaved) return "gemini";
-    if (openAiKey) return "openai";
-    return null;
-  };
 
   // Paid-only gate (owner, 2026-11-30): null = plan still loading,
   // true = paid plan (or the owner), false = Free plan. While the
@@ -213,29 +181,20 @@ export default function IpRiskDemo() {
       return;
     }
     setImageDataUrl(dataUrl);
-    // AI vision look — uses whichever key the contributor last used
-    // (Gemini or ChatGPT); without a key, only the local file-name
-    // scan above applies.
-    const provider = pickImageProvider();
-    if (!provider) return;
+    // AI vision look — Gemini with the contributor's own key;
+    // without a key, only the local file-name scan above applies.
+    if (!gemini.keySaved) return;
     setImageChecking(true);
     try {
       const apiImage = await prepareForApi(dataUrl);
-      let reply: string;
-      if (provider === "gemini") {
-        const pool = readKeyPool("gemini");
-        const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IMAGE_IP_PROMPT, apiImage);
-        reply = result.text;
-      } else {
-        const result = await callOpenAiWithRetry(readOpenAiKey()!, GEMINI_IMAGE_IP_PROMPT, apiImage);
-        reply = result.text;
-      }
-      const parsed = parseAiIpReply(reply);
+      const pool = readKeyPool("gemini");
+      const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IMAGE_IP_PROMPT, apiImage);
+      const parsed = parseAiIpReply(result.text);
       if (!parsed) {
-        setImageAiError(t("iprisk.aiReplyError", { provider: provider === "gemini" ? "Gemini" : "ChatGPT" }));
+        setImageAiError(t("iprisk.aiReplyError", { provider: "Gemini" }));
         return;
       }
-      setImageAiProvider(provider === "gemini" ? "Gemini" : "ChatGPT");
+      setImageAiProvider("Gemini");
       setImageAiLevel(parsed.level);
       setImageAiTerms(parsed.terms);
       setImageAiReason(parsed.reason);
@@ -263,62 +222,33 @@ export default function IpRiskDemo() {
     setTextScan(scanIpText(text));
   };
 
-  /** One text check with the chosen AI. The prompt and the reply
-      format are the same for both — only the key and the API differ. */
-  const checkWithAi = async (provider: "gemini" | "openai") => {
-    if (provider === "gemini") {
-      // Read the pool fresh through apiKeyStore (single source of
-      // truth) — the contributor may have added a key in the
-      // Dashboard API Key Settings without this checker re-mounting.
-      const pool = readKeyPool("gemini");
-      if (pool.keys.length === 0) {
-        setKeyModalOpen(true);
-        return;
-      }
-      setCheckingAi(true);
-      setAiError("");
-      setAiLevel(null);
-      setAiProvider("Gemini");
-      try {
-        const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IP_PROMPT(text), null);
-        const parsed = parseAiIpReply(result.text);
-        if (!parsed) {
-          setAiError(t("iprisk.geminiReplyError"));
-          return;
-        }
-        setAiLevel(parsed.level);
-        setAiTerms(parsed.terms);
-        setAiReason(parsed.reason);
-        setAiUsed(t("iprisk.checkedGemini", { masked: result.usedKeyMasked }) + (result.rotated ? t("iprisk.switchedKey") : ""));
-      } catch (e) {
-        setAiError(e instanceof Error ? e.message : t("iprisk.geminiUnreachable"));
-      } finally {
-        setCheckingAi(false);
-      }
-      return;
-    }
-    // ChatGPT (OpenAI) path.
-    if (!openAiKey) {
-      setOpenAiDialogOpen(true);
+  /** One text check with Gemini, using the contributor's own key. */
+  const checkWithAi = async () => {
+    // Read the pool fresh through apiKeyStore (single source of
+    // truth) — the contributor may have added a key in the
+    // Dashboard API Key Settings without this checker re-mounting.
+    const pool = readKeyPool("gemini");
+    if (pool.keys.length === 0) {
+      setKeyModalOpen(true);
       return;
     }
     setCheckingAi(true);
     setAiError("");
     setAiLevel(null);
-    setAiProvider("ChatGPT");
+    setAiProvider("Gemini");
     try {
-      const result = await callOpenAiWithRetry(openAiKey, GEMINI_IP_PROMPT(text), null);
+      const result = await callGeminiWithPool(pool.keys, pool.activeId, GEMINI_IP_PROMPT(text), null);
       const parsed = parseAiIpReply(result.text);
       if (!parsed) {
-        setAiError(t("iprisk.chatgptReplyError"));
+        setAiError(t("iprisk.geminiReplyError"));
         return;
       }
       setAiLevel(parsed.level);
       setAiTerms(parsed.terms);
       setAiReason(parsed.reason);
-      setAiUsed(t("iprisk.checkedChatgpt", { masked: result.usedKeyMasked }));
+      setAiUsed(t("iprisk.checkedGemini", { masked: result.usedKeyMasked }) + (result.rotated ? t("iprisk.switchedKey") : ""));
     } catch (e) {
-      setAiError(e instanceof Error ? e.message : t("iprisk.chatgptUnreachable"));
+      setAiError(e instanceof Error ? e.message : t("iprisk.geminiUnreachable"));
     } finally {
       setCheckingAi(false);
     }
@@ -372,11 +302,9 @@ export default function IpRiskDemo() {
       <p className="text-sm font-semibold text-navy">{t("iprisk.title")}</p>
       <p className="mt-1 text-xs text-slate-500">{t("iprisk.intro")}</p>
 
-      {/* Two API-key buttons (owner, voice call 2026-12-06): the
-          contributor uses whichever key they have — their Gemini key
-          (their Google/Gmail account key, free) or their ChatGPT key
-          (OpenAI, needs API credits). Both keys stay in this browser
-          only and are never uploaded. */}
+      {/* One API-key button (owner, 2026-12-17): the Gemini key is
+          the only key — free from Google AI Studio, stored in this
+          browser only and never uploaded. */}
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
@@ -384,13 +312,6 @@ export default function IpRiskDemo() {
           className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
         >
           {gemini.keySaved ? t("iprisk.geminiKeySaved", { count: gemini.keys.length }) : t("iprisk.geminiKey")}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setOpenAiKeyError(""); setOpenAiKeyInput(""); setOpenAiDialogOpen(true); }}
-          className="rounded-lg bg-slate px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-        >
-          {openAiKey ? t("iprisk.chatgptKeySaved", { masked: maskKeyLast4(openAiKey) }) : t("iprisk.chatgptKey")}
         </button>
       </div>
       <p className="mt-2 text-xs text-slate-500">
@@ -458,7 +379,7 @@ export default function IpRiskDemo() {
             )}
             {imageScan && imageScan.red.length === 0 && imageScan.yellow.length === 0 && (
               <p className="mt-2 text-sm text-slate-600">
-                {gemini.keySaved || openAiKey
+                {gemini.keySaved
                   ? t("iprisk.noIndicatorsFileName")
                   : t("iprisk.noIndicatorsNoKey")}
               </p>
@@ -471,7 +392,7 @@ export default function IpRiskDemo() {
             )}
           </div>
         )}
-        {!gemini.keySaved && !openAiKey && imageDataUrl && (
+        {!gemini.keySaved && imageDataUrl && (
           <p className="mt-3 text-sm text-slate-600">
             {t("iprisk.addKeyForImage")}{" "}
             <button type="button" onClick={() => setKeyModalOpen(true)} className="font-semibold text-cyan-dark hover:underline">
@@ -497,19 +418,11 @@ export default function IpRiskDemo() {
         </button>
         <button
           type="button"
-          onClick={() => void checkWithAi("gemini")}
+          onClick={() => void checkWithAi()}
           disabled={!text.trim() || checkingAi}
           className="rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark disabled:opacity-50"
         >
-          {checkingAi && aiProvider === "Gemini" ? t("iprisk.checkingGemini") : t("iprisk.checkGemini")}
-        </button>
-        <button
-          type="button"
-          onClick={() => void checkWithAi("openai")}
-          disabled={!text.trim() || checkingAi}
-          className="rounded-lg bg-slate px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-        >
-          {checkingAi && aiProvider === "ChatGPT" ? t("iprisk.checkingChatgpt") : t("iprisk.checkChatgpt")}
+          {checkingAi ? t("iprisk.checkingGemini") : t("iprisk.checkGemini")}
         </button>
       </div>
       <p className="mt-3 text-xs text-slate-500">
@@ -524,100 +437,8 @@ export default function IpRiskDemo() {
             </button>
           </>
         )}
-        {openAiKey
-          ? ` ${t("iprisk.chatgptUsesKey")}`
-          : ` ${t("iprisk.chatgptNoKey")}`}
-        {!openAiKey && (
-          <>
-            {" "}
-            <button type="button" onClick={() => { setOpenAiKeyError(""); setOpenAiKeyInput(""); setOpenAiDialogOpen(true); }} className="font-semibold text-cyan-dark hover:underline">
-              {t("iprisk.addChatgptKey")}
-            </button>
-          </>
-        )}
       </p>
-      <GeminiKeyModal gemini={gemini} mistral={mistral} provider={provider} onProviderChange={setProvider} open={keyModalOpen} onClose={() => setKeyModalOpen(false)} />
-
-      {/* ChatGPT (OpenAI) key dialog — same dark modal style as the
-          Gemini key modal. One key, browser-side only, masked display,
-          delete any time. */}
-      {openAiDialogOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => setOpenAiDialogOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="ChatGPT API key"
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate p-5 text-slate-100 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">{t("iprisk.dialogTitle")}</h2>
-              <button type="button" onClick={() => setOpenAiDialogOpen(false)} aria-label="Close" className="rounded-full border border-slate-700 px-3 py-1 text-sm text-slate-300 hover:bg-slate-800">
-                ✕
-              </button>
-            </div>
-            {openAiKey ? (
-              <>
-                <p className="mt-3 text-sm text-slate-300">
-                  {t("iprisk.dialogSaved")} <span className="font-mono">{maskKeyLast4(openAiKey)}</span>
-                </p>
-                <p className="mt-1 text-xs text-slate-400">{t("iprisk.dialogSavedNote")}</p>
-                <div className="mt-4 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => { clearOpenAiKey(); setOpenAiKey(null); setOpenAiDialogOpen(false); }}
-                    className="rounded-lg border border-red-400 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-950"
-                  >
-                    {t("iprisk.deleteKey")}
-                  </button>
-                  <button type="button" onClick={() => setOpenAiDialogOpen(false)} className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark">
-                    {t("iprisk.done")}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="mt-3 text-sm text-slate-300">{t("iprisk.dialogIntro")}</p>
-                <p className="mt-1 text-xs text-slate-400">{t("iprisk.dialogIntroNote")}</p>
-                <input
-                  type="password"
-                  value={openAiKeyInput}
-                  onChange={(e) => setOpenAiKeyInput(e.target.value)}
-                  placeholder={t("iprisk.keyPlaceholder")}
-                  aria-label="Add a ChatGPT API key"
-                  className="mt-3 w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-sm text-white placeholder:text-slate-500"
-                />
-                {openAiKeyError && <p className="mt-2 text-sm text-red-300">{openAiKeyError}</p>}
-                <div className="mt-4 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const err = saveOpenAiKey(openAiKeyInput);
-                      if (err) {
-                        setOpenAiKeyError(err);
-                        return;
-                      }
-                      setOpenAiKey(openAiKeyInput.trim());
-                      setOpenAiKeyInput("");
-                      setOpenAiKeyError("");
-                      setOpenAiDialogOpen(false);
-                    }}
-                    className="rounded-lg bg-cyan px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-dark"
-                  >
-                    {t("iprisk.saveKey")}
-                  </button>
-                  <button type="button" onClick={() => setOpenAiDialogOpen(false)} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800">
-                    {t("iprisk.cancel")}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      <GeminiKeyModal gemini={gemini} open={keyModalOpen} onClose={() => setKeyModalOpen(false)} />
 
       {textVerdict && (
         <div className="mt-4">

@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import {
   ACCEPTED_TYPES,
+  callGeminiWithPoolAndFallback,
+  callGeminiWithPoolOnly,
   csvEscape,
   downloadBlob,
   GeminiQuotaError,
@@ -12,7 +14,6 @@ import {
   truncateAtWord,
   type ApiImage,
 } from "@/lib/gemini";
-import { callWithProvider, MistralQuotaError, type AiProvider } from "@/lib/mistral";
 import {
   cleanKeywordList,
   parseMetadata,
@@ -28,7 +29,6 @@ import {
   StudioTabs,
   Toggle,
   type GeminiKeyState,
-  type MistralKeyState,
 } from "@/components/StudioControls";
 import { useLanguage } from "@/lib/language";
 
@@ -145,8 +145,8 @@ function buildMetaInstruction(
 
 /**
  * Metadata Generator — a real, working tool.
- * Sends each image to your selected AI provider (Google Gemini or
- * Mistral AI) using YOUR OWN API key, straight from your browser,
+ * Sends each image to Google Gemini using YOUR OWN Gemini API key,
+ * straight from your browser,
  * and shapes the title, description and keywords for the selected
  * platform. The key is stored in this browser only (localStorage) —
  * it is never sent to our server and never stored in the site's code.
@@ -154,9 +154,6 @@ function buildMetaInstruction(
  */
 export default function MetadataStudio({
   gemini,
-  mistral,
-  provider,
-  onProviderChange,
   platform,
   setPlatform,
   titleLength,
@@ -168,9 +165,6 @@ export default function MetadataStudio({
   onShowPrompts,
 }: {
   gemini: GeminiKeyState;
-  mistral: MistralKeyState;
-  provider: AiProvider;
-  onProviderChange: (p: AiProvider) => void;
   platform: PlatformId;
   setPlatform: (id: PlatformId) => void;
   titleLength: number;
@@ -293,17 +287,17 @@ export default function MetadataStudio({
   const generateOne = async (file: MetaFile, instruction: string, signal: AbortSignal) => {
     if (!file.apiImage) throw new Error(t("meta.errUnreadable"));
     // Owner-key fallback (restored 2026-12-08, owner order — paid-plan
-    // contributors only): callWithProvider gets allowFallback when this
-    // contributor is NOT on the Free plan. Their own key pool runs
+    // contributors only): the contributor's own Gemini key pool runs
     // first; only a daily-quota failure continues once through the
     // owner's paid key, server-side (the Edge Function re-checks the
     // plan, so a Free caller is refused there). Free contributors
     // stay on their own key only, with the 50/day site cap as before.
-    const result = await callWithProvider(provider, gemini, mistral, instruction, file.apiImage, signal, {
-      // Pricing OFF (owner, 2026-12-12): the owner paid-key
-      // fallback must NOT serve anyone — own keys only.
-      allowFallback: quota.pricingEnabled === true && !quota.isFree,
-    });
+    // Pricing OFF (owner, 2026-12-12): the owner paid-key fallback
+    // must NOT serve anyone — own keys only.
+    const allowFallback = quota.pricingEnabled === true && !quota.isFree;
+    const result = allowFallback
+      ? await callGeminiWithPoolAndFallback(gemini.keys, gemini.activeId, instruction, file.apiImage, signal)
+      : await callGeminiWithPoolOnly(gemini.keys, gemini.activeId, instruction, file.apiImage, signal);
     // Phase 1 fix (owner 2026-11-30): parse with the tolerant parser and
     // VALIDATE before anything is shown as a success. A reply with no
     // title or no keywords is an error, never a "Done" card.
@@ -319,7 +313,7 @@ export default function MetadataStudio({
     if (!validation.valid) {
       throw new Error(
         t("meta.errIncomplete", {
-          provider: provider === "mistral" ? "Mistral" : "Gemini",
+          provider: "Gemini",
           errors: validation.errors.join(" "),
         })
       );
@@ -351,7 +345,7 @@ export default function MetadataStudio({
       rotatedFromMasked: result.rotatedFromMasked,
       retried: result.retried,
       usedFallback: result.usedFallback,
-      provider: result.provider,
+      provider: "gemini",
     };
   };
 
@@ -368,9 +362,8 @@ export default function MetadataStudio({
       setError(t("meta.errNoFiles"));
       return;
     }
-    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
-    if (activeKeys.length === 0) {
-      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
+    if (gemini.keys.length === 0) {
+      setError(t("meta.errNoKey", { provider: "Gemini" }));
       return;
     }
     // A re-run targets only files that still need metadata — done
@@ -479,7 +472,7 @@ export default function MetadataStudio({
             setPoolNote(
               t("meta.poolRotated", {
                 from: result.rotatedFromMasked ?? "…",
-                provider: result.provider === "mistral" ? "Mistral" : "Google",
+                provider: "Google",
                 to: result.usedKeyMasked,
               })
             );
@@ -509,7 +502,7 @@ export default function MetadataStudio({
           }
           const message =
             e instanceof TypeError
-              ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
+              ? t("meta.errNetwork", { provider: "Google" })
               : e instanceof Error
                 ? e.message
                 : t("meta.errGeneric");
@@ -521,8 +514,7 @@ export default function MetadataStudio({
           // the batch continues, and the global banner shows the first
           // failure until the end-of-run summary replaces it.
           const isDailyQuota =
-            (e instanceof GeminiQuotaError && e.kind === "daily-quota") ||
-            (e instanceof MistralQuotaError && e.kind === "daily-quota");
+            e instanceof GeminiQuotaError && e.kind === "daily-quota";
           if (isDailyQuota) {
             halted = true;
             setError(message);
@@ -579,9 +571,8 @@ export default function MetadataStudio({
     if (busyRef.current) return;
     setError("");
     setPoolNote("");
-    const activeKeys = provider === "mistral" ? mistral.keys : gemini.keys;
-    if (activeKeys.length === 0) {
-      setError(t("meta.errNoKey", { provider: provider === "mistral" ? "Mistral" : "Gemini" }));
+    if (gemini.keys.length === 0) {
+      setError(t("meta.errNoKey", { provider: "Gemini" }));
       return;
     }
     if (quota.isFree && quota.userId) {
@@ -606,7 +597,7 @@ export default function MetadataStudio({
         setPoolNote(
           t("meta.poolRotated", {
             from: result.rotatedFromMasked ?? "…",
-            provider: result.provider === "mistral" ? "Mistral" : "Google",
+            provider: "Google",
             to: result.usedKeyMasked,
           })
         );
@@ -619,7 +610,7 @@ export default function MetadataStudio({
       } else {
         const message =
           e instanceof TypeError
-            ? t("meta.errNetwork", { provider: provider === "mistral" ? "Mistral" : "Google" })
+            ? t("meta.errNetwork", { provider: "Google" })
             : e instanceof Error
               ? e.message
               : t("meta.errGeneric");
@@ -728,7 +719,7 @@ export default function MetadataStudio({
             </button>
           </div>
 
-          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} gemini={gemini} mistral={mistral} provider={provider} onProviderChange={onProviderChange} />
+          <StudioTabs active="metadata" onSelect={(t) => t === "prompt" && onShowPrompts()} gemini={gemini} />
           <PlatformSelector platform={platform} onSelect={setPlatform} />
           <PlatformSettings platform={platform} aiGenerated={aiGenerated} onAiGeneratedChange={setAiGenerated} />
 
@@ -1011,7 +1002,7 @@ export default function MetadataStudio({
             </div>
           )}
           <p className="mt-2 text-sm text-slate-500">
-            {t("meta.privacyNote", { provider: provider === "mistral" ? "Mistral AI" : "Google Gemini" })}
+            {t("meta.privacyNote", { provider: "Google Gemini" })}
           </p>
 
           {error && <p className="mt-4 rounded-md bg-red-500/10 px-3 py-2 text-base font-medium text-red-300">{error}</p>}
@@ -1340,7 +1331,7 @@ export default function MetadataStudio({
             <ol className="mt-3 list-decimal space-y-1 rounded-lg bg-slate px-6 py-3 text-sm leading-relaxed text-slate-400">
               <li>{t("meta.howTo1")}</li>
               <li>{t("meta.howTo2")}</li>
-              <li>{t("meta.howToAddKey", { provider: provider === "mistral" ? "Mistral" : "Gemini", source: provider === "mistral" ? "Mistral Console" : "Google AI Studio" })}</li>
+              <li>{t("meta.howToAddKey", { provider: "Gemini", source: "Google AI Studio" })}</li>
               <li>{t("meta.howTo4")}</li>
               <li>{t("meta.howTo5")}</li>
               <li>{t("meta.howTo6")}</li>

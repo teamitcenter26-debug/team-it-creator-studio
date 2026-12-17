@@ -46,6 +46,8 @@ const OUT_DIR = path.join(REPO, "node_modules/.cache/p5-key-test");
 /** Syntactically valid FAKE keys — providers reject them with 401. Never real keys. */
 const FAKE_GEMINI = "AIza" + "K".repeat(35);
 const FAKE_GEMINI_2 = "AIza" + "M".repeat(35);
+// Deleted-provider fakes (owner, 2026-12-17): used only to prove the
+// legacy-storage cleanup removes them; no provider accepts them now.
 const FAKE_MISTRAL = "mistral-fake-" + "K".repeat(30);
 const FAKE_OPENAI = "sk-" + "K".repeat(48);
 
@@ -83,6 +85,7 @@ type KeyLibs = {
   stripKeySubstrings: (text: string, secrets: (string | null | undefined)[]) => string;
   sanitizeProviderError: (message: string, secrets: (string | null | undefined)[]) => string;
   bulkImportGeminiKeys: (text: string, storage?: unknown) => { added: number; duplicates: number; invalid: number; fresh: string[] };
+  cleanupLegacyProviderKeys: (storage?: unknown) => void;
 };
 
 async function loadLibs(): Promise<KeyLibs> {
@@ -145,8 +148,6 @@ async function main(): Promise<number> {
     "src/lib/apiKeyStore.ts",
     "src/lib/providerProxy.ts",
     "src/components/ApiKeySettings.tsx",
-    "src/lib/mistral.ts",
-    "src/lib/openai.ts",
   ];
   const consoleHits: string[] = [];
   for (const rel of keyModules) {
@@ -176,12 +177,12 @@ async function main(): Promise<number> {
   const errWithKey = `Google rejected this API key (${FAKE_GEMINI}) — check it and try again. Tail ${FAKE_GEMINI.slice(-8)}.`;
   const cleaned = libs.stripKeySubstrings(errWithKey, [FAKE_GEMINI]);
   const tailLeak = cleaned.includes(FAKE_GEMINI) || cleaned.includes(FAKE_GEMINI.slice(-8));
-  const sanitized = libs.sanitizeProviderError(`Mistral rejected ${FAKE_MISTRAL}`, [FAKE_MISTRAL]);
+  const sanitized = libs.sanitizeProviderError(`Provider rejected ${FAKE_MISTRAL}`, [FAKE_MISTRAL]);
   record(
     "T-SEC-7",
     !tailLeak && !sanitized.includes(FAKE_MISTRAL) && !sanitized.includes(FAKE_MISTRAL.slice(-8)) ? "PASS" : "FAIL",
     !tailLeak
-      ? "Stripped error contains neither the full fake key nor its last 8 chars (checked for Gemini + Mistral fakes)."
+      ? "Stripped error contains neither the full fake key nor its last 8 chars."
       : `Leak in stripped error: ${cleaned.slice(0, 120)}`,
   );
 
@@ -194,11 +195,11 @@ async function main(): Promise<number> {
   const activeAfter = libs.getActiveKey("gemini", mem);
   const statusAfter = libs.getKeyStatus("gemini", mem);
   // "Don't store" session key: remove deletes the session copy too.
-  libs.setDontStore("openai", true, mem);
-  libs.saveKey("openai", FAKE_OPENAI, mem);
-  const sessionPresent = libs.getActiveKey("openai", mem) === FAKE_OPENAI;
-  libs.removeKey("openai", null, mem);
-  const sessionGone = libs.getActiveKey("openai", mem) === null;
+  libs.setDontStore("gemini", true, mem);
+  libs.saveKey("gemini", FAKE_GEMINI_2, mem);
+  const sessionPresent = libs.getActiveKey("gemini", mem) === FAKE_GEMINI_2;
+  libs.removeKey("gemini", null, mem);
+  const sessionGone = libs.getActiveKey("gemini", mem) === null;
   const masked = libs.maskKeyLast4(FAKE_GEMINI);
   const maskLeaks = masked.includes(FAKE_GEMINI) || masked.length > 12;
   record(
@@ -212,14 +213,13 @@ async function main(): Promise<number> {
   // ---- CH-45 store checks: shape validation + duplicates ----
   const mem2 = libs.createMemoryStorage();
   const badShape = libs.saveKey("gemini", "not-a-key", mem2);
-  const badOpenAi = libs.saveKey("openai", "not-a-key", mem2);
   libs.saveKey("gemini", FAKE_GEMINI, mem2);
   const dup = libs.saveKey("gemini", FAKE_GEMINI, mem2);
   const last4 = libs.keyLast4(FAKE_GEMINI);
   record(
     "CH-45-A",
-    !badShape.ok && !badOpenAi.ok && !dup.ok && last4 === FAKE_GEMINI.slice(-4) ? "PASS" : "FAIL",
-    `bad gemini shape refused=${!badShape.ok}, bad openai shape refused=${!badOpenAi.ok}, duplicate refused=${!dup.ok}, last4="${last4}".`,
+    !badShape.ok && !dup.ok && last4 === FAKE_GEMINI.slice(-4) ? "PASS" : "FAIL",
+    `bad gemini shape refused=${!badShape.ok}, duplicate refused=${!dup.ok}, last4="${last4}".`,
   );
 
   // ---- CH-42 bulk import: duplicates skipped, per-line report ----
@@ -236,7 +236,7 @@ async function main(): Promise<number> {
   // ---- CH-45 migration prompt state ----
   const mem4 = libs.createMemoryStorage();
   const noneBefore = libs.getMigrationPromptState(mem4);
-  libs.saveKey("mistral", FAKE_MISTRAL, mem4);
+  libs.saveKey("gemini", FAKE_GEMINI, mem4);
   const pendingAfter = libs.getMigrationPromptState(mem4);
   libs.dismissMigrationPrompt(mem4);
   const dismissedAfter = libs.getMigrationPromptState(mem4);
@@ -244,6 +244,27 @@ async function main(): Promise<number> {
     "CH-45-B",
     noneBefore === "none" && pendingAfter === "pending" && dismissedAfter === "dismissed" ? "PASS" : "FAIL",
     `no-key=${noneBefore}, with-local-key=${pendingAfter}, after-dismiss=${dismissedAfter}.`,
+  );
+
+  // ---- Legacy cleanup (owner, 2026-12-17): deleted providers' stored
+  // keys are removed from the browser, Gemini untouched ----
+  const mem5 = libs.createMemoryStorage();
+  mem5.setItem("itcs_mistral_api_keys", JSON.stringify({ keys: [{ id: "m1", key: FAKE_MISTRAL }], activeId: "m1" }));
+  mem5.setItem("itcs_openai_api_key", FAKE_OPENAI);
+  mem5.setItem("itcs_active_provider", "mistral");
+  mem5.setItem("itcs_api_key_status", JSON.stringify({ gemini: { status: "connected" }, mistral: { status: "connected" }, openai: { status: "failed" } }));
+  libs.saveKey("gemini", FAKE_GEMINI, mem5);
+  libs.cleanupLegacyProviderKeys(mem5);
+  const legacyGone =
+    mem5.getItem("itcs_mistral_api_keys") === null &&
+    mem5.getItem("itcs_openai_api_key") === null &&
+    mem5.getItem("itcs_active_provider") === null;
+  const statusClean = !mem5.getItem("itcs_api_key_status")?.includes("mistral") && !mem5.getItem("itcs_api_key_status")?.includes("openai");
+  const geminiKept = libs.getActiveKey("gemini", mem5) === FAKE_GEMINI;
+  record(
+    "LEGACY-CLEANUP",
+    legacyGone && statusClean && geminiKept ? "PASS" : "FAIL",
+    `mistral/openai/provider entries removed=${legacyGone}, status entries stripped=${statusClean}, gemini key kept=${geminiKept}.`,
   );
 
   // ---- Static half of T-SEC-6: no ?key= transmission in src/ ----

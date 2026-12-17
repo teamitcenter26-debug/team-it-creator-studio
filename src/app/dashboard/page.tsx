@@ -250,7 +250,7 @@ export default function DashboardPage() {
         {/* Image Upscaler download card removed (owner, 2026-12-07): the top nav already has an Image Upscaler button — the dashboard copy was a duplicate. The download itself still lives at /image-upscaler. */}
         {/* API Key Settings (CH-39, Gate 1 / P5) — after the plan
             strip, before the referral section. The contributor's own
-            Gemini / Mistral / OpenAI keys, managed in one place. */}
+            The one Gemini key that powers every tool. */}
         <StudioOnly><ApiKeySettings /></StudioOnly>
         {/* My Referral Link (Phase 3) — above the PanelWorkspace, never
             as workspace children. Serves every active-plan user (Free or

@@ -22,16 +22,15 @@ import {
 import { bulkImportGeminiKeys, type KeyImportResult } from "@/lib/keyImport";
 import { sanitizeProviderError } from "@/lib/providerProxy";
 import { callGeminiWithPool } from "@/lib/gemini";
-import { callMistralWithPool } from "@/lib/mistral";
-import { callOpenAiWithRetry } from "@/lib/openai";
 import { useLanguage } from "@/lib/language";
 
 /**
  * Dashboard "API Key Settings" (CH-10, CH-45; Gate 1 / P5).
  *
- * Three provider rows (Gemini / Mistral / OpenAI): add / test /
- * change / remove, masked key ("…••••" + last 4), Test Connection,
- * provider usage/billing links, TXT import (Gemini), migration
+ * One Gemini key box (owner, 2026-12-17 — the single Gemini key
+ * powers every tool; the Mistral and OpenAI/ChatGPT boxes were
+ * deleted): add / test / change / remove, masked key ("…••••" +
+ * last 4), Test Connection, usage links, TXT import, migration
  * prompt. Renders only key_last4 — never a full key.
  *
  * LIFECYCLE (CH-45)
@@ -57,37 +56,21 @@ const PROVIDER_LINKS: Record<ApiProvider, { keys: string; usage: string }> = {
     keys: "https://aistudio.google.com/app/apikey",
     usage: "https://console.cloud.google.com/apis/api/generativelanguage.googleapis.com/quotas",
   },
-  mistral: {
-    keys: "https://console.mistral.ai/api-keys",
-    usage: "https://console.mistral.ai/billing",
-  },
-  openai: {
-    keys: "https://platform.openai.com/api-keys",
-    usage: "https://platform.openai.com/account/billing",
-  },
 };
 
 function providerNoteKey(provider: ApiProvider): string {
-  if (provider === "openai") return "dash.noteOpenai";
-  if (provider === "gemini") return "dash.noteGemini";
-  return "dash.noteMistral";
+  void provider; // Gemini is the only provider (owner, 2026-12-17).
+  return "dash.noteGemini";
 }
 
 function providerLinkLabelKey(provider: ApiProvider, kind: "keys" | "usage"): string {
-  if (kind === "keys") {
-    if (provider === "gemini") return "dash.getKeyGemini";
-    if (provider === "mistral") return "dash.getKeyMistral";
-    return "dash.getKeyOpenai";
-  }
-  if (provider === "gemini") return "dash.usageGemini";
-  if (provider === "mistral") return "dash.usageMistral";
-  return "dash.usageOpenai";
+  void provider; // Gemini is the only provider (owner, 2026-12-17).
+  return kind === "keys" ? "dash.getKeyGemini" : "dash.usageGemini";
 }
 
 function keyPlaceholderKey(provider: ApiProvider): string {
-  if (provider === "gemini") return "dash.keyPlaceholderGemini";
-  if (provider === "mistral") return "dash.keyPlaceholderMistral";
-  return "dash.keyPlaceholderOpenai";
+  void provider; // Gemini is the only provider (owner, 2026-12-17).
+  return "dash.keyPlaceholderGemini";
 }
 
 function statusBadge(status: KeyStatus["status"], t: (key: string) => string): { text: string; className: string } {
@@ -100,17 +83,13 @@ export default function ApiKeySettings() {
   const { t } = useLanguage();
   const [pools, setPools] = useState<Record<ApiProvider, KeyPool>>({
     gemini: { keys: [], activeId: null },
-    mistral: { keys: [], activeId: null },
-    openai: { keys: [], activeId: null },
   });
   const [statuses, setStatuses] = useState<Record<ApiProvider, KeyStatus>>({
     gemini: { status: "untested", lastTestedAt: null, lastError: null, dontStore: false },
-    mistral: { status: "untested", lastTestedAt: null, lastError: null, dontStore: false },
-    openai: { status: "untested", lastTestedAt: null, lastError: null, dontStore: false },
   });
-  const [inputs, setInputs] = useState<Record<ApiProvider, string>>({ gemini: "", mistral: "", openai: "" });
-  const [errors, setErrors] = useState<Record<ApiProvider, string>>({ gemini: "", mistral: "", openai: "" });
-  const [testing, setTesting] = useState<Record<ApiProvider, boolean>>({ gemini: false, mistral: false, openai: false });
+  const [inputs, setInputs] = useState<Record<ApiProvider, string>>({ gemini: "" });
+  const [errors, setErrors] = useState<Record<ApiProvider, string>>({ gemini: "" });
+  const [testing, setTesting] = useState<Record<ApiProvider, boolean>>({ gemini: false });
   const [migration, setMigration] = useState<"none" | "pending" | "dismissed">("none");
   const [importResult, setImportResult] = useState<KeyImportResult | null>(null);
   const [importError, setImportError] = useState("");
@@ -152,13 +131,7 @@ export default function ApiKeySettings() {
       setTesting((t) => ({ ...t, [provider]: true }));
       setErrors((e) => ({ ...e, [provider]: "" }));
       try {
-        if (provider === "gemini") {
-          await callGeminiWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
-        } else if (provider === "mistral") {
-          await callMistralWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
-        } else {
-          await callOpenAiWithRetry(key, TEST_INSTRUCTION, null);
-        }
+        await callGeminiWithPool([{ id: "test", key }], "test", TEST_INSTRUCTION, null);
         const s = getKeyStatus(provider);
         setKeyStatus(provider, { ...s, status: "connected", lastTestedAt: new Date().toISOString(), lastError: null });
       } catch (e) {
