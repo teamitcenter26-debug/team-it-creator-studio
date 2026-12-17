@@ -45,6 +45,17 @@ function serverClient(): SupabaseClient | null {
   });
 }
 
+/** Normalize a raw country value to an ISO 3166-1 alpha-2
+ *  uppercase code, or null when it is missing/invalid. The
+ *  download route passes Vercel's x-vercel-ip-country header
+ *  through this, and recordDesignDownload re-checks so only
+ *  a clean 2-letter code can ever reach the table. */
+export function sanitizeCountryCode(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const code = raw.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
 /**
  * Record one successful licensed download. Called by the
  * download route only after the token + license checks pass
@@ -54,12 +65,33 @@ function serverClient(): SupabaseClient | null {
  * (serverless runtimes may drop un-awaited work), but it
  * swallows every error: a logging failure can never block
  * or fail the download itself.
+ *
+ * `country` (owner, 2026-12-17) is the visitor's 2-letter
+ * country code from Vercel's x-vercel-ip-country header, so
+ * the Admin Panel can show which countries downloads come
+ * from; only the code is stored, never an IP address. The
+ * insert is resilient while supabase-download-country.sql
+ * has not run yet: if inserting with the country column
+ * fails (column missing), it retries once with the slug
+ * only, so downloads keep recording before and after the
+ * SQL runs.
  */
-export async function recordDesignDownload(slug: string): Promise<void> {
+export async function recordDesignDownload(
+  slug: string,
+  country?: string | null,
+): Promise<void> {
   try {
     const supabase = serverClient();
     if (!supabase) return;
-    await supabase.from(DESIGN_DOWNLOAD_EVENTS_TABLE).insert({ slug });
+    const code = sanitizeCountryCode(country);
+    const { error } = await supabase
+      .from(DESIGN_DOWNLOAD_EVENTS_TABLE)
+      .insert({ slug, country: code });
+    if (error) {
+      // Country column may not exist yet (SQL not run) —
+      // record the download the old way instead of losing it.
+      await supabase.from(DESIGN_DOWNLOAD_EVENTS_TABLE).insert({ slug });
+    }
   } catch {
     // Tracking is best-effort only — the download proceeds.
   }

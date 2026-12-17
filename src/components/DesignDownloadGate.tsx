@@ -238,6 +238,18 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
       // completed so it can refresh instead of showing the old
       // number (2026-12-15 click-test fix).
       window.dispatchEvent(new CustomEvent("design-downloaded", { detail: { slug } }));
+      // GA4 download event (owner, 2026-12-17): lets Analytics
+      // break downloads down by country. Best-effort only —
+      // gtag is loaded in the root layout; absent/blocked GA
+      // must never affect the download itself.
+      try {
+        const w = window as unknown as {
+          gtag?: (command: string, event: string, params?: Record<string, string>) => void;
+        };
+        w.gtag?.("event", "design_download", { slug });
+      } catch {
+        // Analytics is optional; the file already downloaded.
+      }
       close();
     } catch {
       setError(t("designs.gateError"));

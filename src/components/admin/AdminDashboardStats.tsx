@@ -22,7 +22,11 @@ import { DESIGN_DOWNLOAD_COUNTS_VIEW, DESIGN_DOWNLOAD_EVENTS_TABLE } from "@/lib
  * (supabase-design-download-events.sql); until that SQL
  * runs, the download figures show the setup-needed note
  * and zeros instead of breaking the dashboard — the same
- * defensive pattern as the visitor graph below it.
+ * defensive pattern as the visitor graph below it. The
+ * downloads-by-country panel (owner, 2026-12-17;
+ * supabase-download-country.sql) follows the same rule:
+ * until its column exists the panel stays hidden and the
+ * recent list simply omits countries.
  *
  * "Today" is the Asia/Dhaka calendar day, matching the
  * visitor graph's day keys.
@@ -30,8 +34,20 @@ import { DESIGN_DOWNLOAD_COUNTS_VIEW, DESIGN_DOWNLOAD_EVENTS_TABLE } from "@/lib
 
 type DayPoint = { date: string; online: number; offline: number };
 type DownloadDayPoint = { date: string; count: number };
-type RecentDownload = { slug: string; title: string; at: string };
+type RecentDownload = { slug: string; title: string; at: string; country: string | null };
 type TopDesign = { slug: string; title: string; downloads: number };
+type CountryStat = { code: string | null; today: number; total: number };
+
+/** Display name for a 2-letter country code ("US" →
+ *  "United States"); the code itself when unknown. */
+function countryName(code: string | null, unknownLabel: string): string {
+  if (!code) return unknownLabel;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 const DHAKA = "Asia/Dhaka";
 const WINDOW_DAYS = 14;
@@ -79,6 +95,11 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
   const [downloadDays, setDownloadDays] = useState<DownloadDayPoint[]>([]);
   const [recent, setRecent] = useState<RecentDownload[]>([]);
   const [top, setTop] = useState<TopDesign[]>([]);
+  // Downloads by country (owner, 2026-12-17). Null while
+  // the country column does not exist yet (SQL not run) —
+  // the panel then stays hidden and every other figure
+  // renders exactly as before.
+  const [countries, setCountries] = useState<CountryStat[] | null>(null);
   const [downloadsMissing, setDownloadsMissing] = useState(false);
   // One-click open/close panels (owner, 2026-12-13): the
   // Recent downloads and Most downloaded boxes stay small
@@ -87,6 +108,7 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
   // longer grows tall as downloads come in.
   const [recentOpen, setRecentOpen] = useState(false);
   const [topOpen, setTopOpen] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -191,22 +213,68 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
         const titleOf = (slug: string) => titles.get(slug) ?? slug;
 
         try {
-          const { data: recentData, error: recentError } = await supabase
+          // Read the country column defensively: until
+          // supabase-download-country.sql runs, selecting it
+          // errors — fall back to the old column set so the
+          // recent list renders exactly as before.
+          type RecentRow = { slug: string; created_at: string; country?: string | null };
+          let recentRows: RecentRow[] | null = null;
+          const withCountry = await supabase
             .from(DESIGN_DOWNLOAD_EVENTS_TABLE)
-            .select("slug, created_at")
+            .select("slug, created_at, country")
             .order("created_at", { ascending: false })
             .limit(10);
-          if (!recentError && recentData && !cancelled) {
+          if (!withCountry.error && withCountry.data) {
+            recentRows = withCountry.data as RecentRow[];
+          } else {
+            const plain = await supabase
+              .from(DESIGN_DOWNLOAD_EVENTS_TABLE)
+              .select("slug, created_at")
+              .order("created_at", { ascending: false })
+              .limit(10);
+            if (!plain.error && plain.data) recentRows = plain.data as RecentRow[];
+          }
+          if (recentRows && !cancelled) {
             setRecent(
-              (recentData as { slug: string; created_at: string }[]).map((r) => ({
+              recentRows.map((r) => ({
                 slug: r.slug,
                 title: titleOf(r.slug),
                 at: r.created_at,
+                country: r.country ?? null,
               })),
             );
           }
         } catch {
           // Recent list stays empty.
+        }
+        try {
+          // Downloads by country (owner, 2026-12-17): today
+          // (Dhaka day) + total per country, top first; rows
+          // without a country group as Unknown. Any failure
+          // (column not added yet) leaves `countries` null
+          // and the panel hidden — stats render as before.
+          const { data: countryData, error: countryError } = await supabase
+            .from(DESIGN_DOWNLOAD_EVENTS_TABLE)
+            .select("country, created_at")
+            .order("created_at", { ascending: false })
+            .limit(5000);
+          if (!countryError && countryData && !cancelled) {
+            const byCountry = new Map<string | null, CountryStat>();
+            for (const row of countryData as { country: string | null; created_at: string }[]) {
+              const code = row.country && /^[A-Z]{2}$/.test(row.country) ? row.country : null;
+              const stat = byCountry.get(code) ?? { code, today: 0, total: 0 };
+              stat.total += 1;
+              if (row.created_at && dhakaKey(new Date(row.created_at)) === todayKey) {
+                stat.today += 1;
+              }
+              byCountry.set(code, stat);
+            }
+            setCountries(
+              [...byCountry.values()].sort((a, b) => b.total - a.total || b.today - a.today),
+            );
+          }
+        } catch {
+          // Country panel stays hidden.
         }
         try {
           const { data: topData, error: topError } = await supabase
@@ -379,7 +447,7 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
           stays small; one click opens the full list, one
           more click closes it. */}
       {!downloadsMissing ? (
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className={`mt-6 grid gap-4 ${countries ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
               <button
                 type="button"
@@ -417,7 +485,10 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
                       {recent.map((r, i) => (
                         <li key={`${r.slug}-${r.at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">{r.title}</span>
-                          <span className="text-xs text-slate-500">{fmtTime(r.at)}</span>
+                          <span className="text-xs text-slate-500">
+                            {fmtTime(r.at)}
+                            {r.country ? ` · ${countryName(r.country, r.country)} (${r.country})` : ""}
+                          </span>
                         </li>
                       ))}
                     </ul>
@@ -472,6 +543,72 @@ export default function AdminDashboardStats({ children }: { children?: React.Rea
                 </div>
               ) : null}
           </div>
+          {/* Downloads by country (owner, 2026-12-17): same
+              one-click open/close pattern. Rendered only
+              once the country column exists — before the SQL
+              runs, `countries` stays null and this panel is
+              absent, so the dashboard looks as before. */}
+          {countries ? (
+            <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setCountryOpen((v) => !v)}
+                aria-expanded={countryOpen}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-left transition hover:bg-bg"
+              >
+                <span className="text-sm font-bold text-navy">{t("admin.dashboard.downloadsByCountry")}</span>
+                <span className="flex items-center gap-2">
+                  {loaded && countries.length > 0 ? (
+                    <span className="rounded-full bg-bg px-2 py-0.5 text-xs font-semibold text-navy">{countries.length}</span>
+                  ) : null}
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`h-4 w-4 text-slate-500 transition-transform ${countryOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  >
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </span>
+              </button>
+              {countryOpen ? (
+                <div className="border-t border-slate-100 px-4 pb-3">
+                  {!loaded ? (
+                    <p className="mt-3 text-sm text-slate-600">…</p>
+                  ) : countries.length === 0 ? (
+                    <p className="mt-3 text-sm text-slate-600">{t("admin.dashboard.noDownloadsYet")}</p>
+                  ) : (
+                    <>
+                      <div className="flex items-baseline justify-between gap-2 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="min-w-0 flex-1" />
+                        <span className="w-14 text-right">{t("admin.dashboard.countryToday")}</span>
+                        <span className="w-14 text-right">{t("admin.dashboard.countryTotal")}</span>
+                      </div>
+                      <ul className="divide-y divide-slate-100">
+                        {countries.map((c) => (
+                          <li
+                            key={c.code ?? "unknown"}
+                            className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                          >
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-navy">
+                              {countryName(c.code, t("admin.dashboard.countryUnknown"))}
+                              {c.code ? <span className="ml-1 text-xs font-medium text-slate-500">({c.code})</span> : null}
+                            </span>
+                            <span className="w-14 text-right text-xs font-semibold text-navy">{c.today}</span>
+                            <span className="w-14 text-right text-xs font-semibold text-cyan">{c.total}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

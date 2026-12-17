@@ -4,7 +4,7 @@ import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDesign } from "@/lib/designs";
 import { findDesign } from "@/lib/designsDb";
-import { recordDesignDownload } from "@/lib/designDownloadEvents";
+import { recordDesignDownload, sanitizeCountryCode } from "@/lib/designDownloadEvents";
 
 /**
  * Free Design Download file gate (owner, voice call 2026-12-12
@@ -194,7 +194,12 @@ export async function GET(request: NextRequest) {
   // token + confirmed design means this download counts.
   // recordDesignDownload never throws, so logging can never
   // block the file; refused requests above never reach here.
-  await recordDesignDownload(slug);
+  // The visitor's country (owner, 2026-12-17) comes from
+  // Vercel's x-vercel-ip-country header — set by the
+  // platform from the request IP, sanitized to a 2-letter
+  // code (or null); the IP itself is never stored.
+  const country = sanitizeCountryCode(request.headers.get("x-vercel-ip-country"));
+  await recordDesignDownload(slug, country);
 
   // Admin-added design: the original lives in the PRIVATE
   // design-originals bucket (audit 2026-12-17, M11). The token
