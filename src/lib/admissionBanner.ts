@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { uploadViaSignedUrl } from "@/lib/supabase/upload";
 
 /**
  * Homepage admission banner (owner, voice call 2026-12-12
@@ -195,9 +196,7 @@ export async function uploadAdmissionBannerImage(
   }
   const path = `${crypto.randomUUID()}.${kind.ext}`;
   try {
-    const { error: uploadError } = await supabase.storage
-      .from(ADMISSION_BANNER_BUCKET)
-      .upload(path, file, { contentType: kind.contentType, upsert: false });
+    const { error: uploadError } = await uploadViaSignedUrl(supabase, ADMISSION_BANNER_BUCKET, path, file, { contentType: kind.contentType, upsert: false });
     if (uploadError) {
       if (/not found|bucket/i.test(uploadError.message)) {
         return { ok: false, setupMissing: true, message: SETUP_MESSAGE };

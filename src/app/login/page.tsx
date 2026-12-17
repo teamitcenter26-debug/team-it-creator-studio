@@ -9,7 +9,6 @@ import PasswordField from "@/components/PasswordField";
 import GoogleSignIn from "@/components/GoogleSignIn";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
 import { OWNER_EMAIL } from "@/lib/site";
-import { writeSessionCookie } from "@/lib/sessionCookie";
 import { getPricingEnabled } from "@/lib/pricingToggle";
 import { PricingOnly } from "@/components/PricingGate";
 import { StudioOnly } from "@/components/StudioGate";
@@ -77,21 +76,19 @@ export default function LoginPage() {
   const [pendingUser, setPendingUser] = useState<{ id: string; email?: string | null } | null>(null);
 
   useEffect(() => {
-    const rawNext = safeNext(new URLSearchParams(window.location.search).get("next"));
+    const params = new URLSearchParams(window.location.search);
+    const rawNext = safeNext(params.get("next"));
     setNext(rawNext);
+    // /auth/callback sends failed Google/email-link sign-ins here.
+    if (params.get("error") === "google-signin") {
+      setError(t("auth.googleFailed"));
+    }
     // Already signed in: this form has nothing to do — go to the
     // dashboard (or the requested safe destination) instead of
     // showing the login form again.
     const supabase = getSupabase();
     if (!supabase) return;
     supabase.auth.getSession().then(async ({ data }) => {
-      // Mirror the session into the ti_session cookie BEFORE
-      // redirecting (M1 race fix, 2026-12-08): the middleware that
-      // sent the user here did so because the cookie was missing,
-      // and bouncing straight back to ?next= without the cookie
-      // just loops back to /login. Writing it here guarantees the
-      // next request to the paid tool passes the gate.
-      if (data.session?.access_token) writeSessionCookie(data.session.access_token);
       if (!data.session?.user) return;
       const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (aal && aal.nextLevel === "aal2" && aal.currentLevel === "aal1") {
@@ -134,11 +131,9 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    // Mirror the session into the ti_session cookie right away
-    // (M1, 2026-12-07): the Edge middleware reads it to gate the
-    // paid-only tools, and a redirect straight to one of them (via
-    // ?next=) must not race the SessionCookieSync listener.
-    if (data.session?.access_token) writeSessionCookie(data.session.access_token);
+    // The session now lives in HttpOnly cookies set by the BFF
+    // proxy (M9) — the middleware reads it directly, so no
+    // client-side cookie mirroring is needed before routing.
     // MFA step (M10): a verified authenticator factor means this
     // aal1 session must be raised to aal2 before routing.
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -204,7 +199,6 @@ export default function LoginPage() {
       setBusy(false);
       return;
     }
-    if (verified.access_token) writeSessionCookie(verified.access_token);
     setMfaFactorId("");
     await finishLogin(pendingUser.id, pendingUser.email);
   };

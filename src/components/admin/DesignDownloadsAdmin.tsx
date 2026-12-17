@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/language";
 import { getSupabase } from "@/lib/supabase/client";
+import { uploadViaSignedUrl } from "@/lib/supabase/upload";
 import { DESIGNS, DESIGN_CATEGORIES, type Design, type DesignCategory } from "@/lib/designs";
 import {
   DESIGN_DOWNLOADS_BUCKET,
@@ -277,11 +278,9 @@ export default function DesignDownloadsAdmin() {
       const preview = await makePreview(file);
       const previewPath = `previews/${id}.${preview.type === "image/webp" ? "webp" : "jpg"}`;
 
-      const up1 = await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).upload(downloadPath, file, { upsert: false });
+      const up1 = await uploadViaSignedUrl(supabase, DESIGN_ORIGINALS_BUCKET, downloadPath, file, { upsert: false });
       if (up1.error) throw up1.error;
-      const up2 = await supabase.storage
-        .from(DESIGN_DOWNLOADS_BUCKET)
-        .upload(previewPath, preview, { contentType: preview.type, upsert: false });
+      const up2 = await uploadViaSignedUrl(supabase, DESIGN_DOWNLOADS_BUCKET, previewPath, preview, { contentType: preview.type, upsert: false });
       if (up2.error) {
         await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
         throw up2.error;
