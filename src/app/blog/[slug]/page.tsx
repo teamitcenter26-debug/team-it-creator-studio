@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
@@ -243,7 +244,7 @@ function renderBlock(
       );
       return (
         <figure key={key} className="mt-6">
-          {block.href ? (
+          {block.href && (block.href.startsWith("/") && !block.href.startsWith("//") || /^https:\/\//i.test(block.href)) ? (
             block.href.startsWith("/") ? (
               <Link href={block.href} className="block">
                 {img}
@@ -447,10 +448,10 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   const exploreLinks = exploreLinksFor(post);
   return (
     <div className="bg-bg text-slate">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(articleJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       {faqJsonLd ? (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
       ) : null}
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {/* Two-column layout (owner, 2026-12-13 — from his blog

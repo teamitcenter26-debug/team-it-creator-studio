@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import Hero from "@/components/Hero";
 import MotionDemoLazy from "@/components/MotionDemoLazy";
@@ -83,7 +84,7 @@ export default function CreatorStudioPage() {
   return (
     <StudioGate>
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(studioJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(studioJsonLd) }} />
       <StudioAdRails>
       <Hero
         title={<T k="home.heroTitle" />}

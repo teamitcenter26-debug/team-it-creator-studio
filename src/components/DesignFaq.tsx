@@ -1,4 +1,5 @@
 import { T } from "@/lib/language";
+import { safeJsonLd } from "@/lib/jsonLd";
 import { faqJsonLd, type FaqItem } from "@/lib/designSeo";
 import BiText from "./BiText";
 
@@ -13,7 +14,7 @@ export default function DesignFaq({ faq }: { faq: FaqItem[] }) {
     <section className="mt-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faq)) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd(faq)) }}
       />
       <h2 className="text-2xl font-bold text-navy">
         <T k="designs.faqTitle" />

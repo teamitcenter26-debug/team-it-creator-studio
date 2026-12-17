@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get("slug") ?? "";
-  if (!slug) {
+  if (!slug || slug.length > 120 || !/^[a-z0-9-]+$/.test(slug)) {
     return NextResponse.json({ error: "Missing slug." }, { status: 400 });
   }
   const count = await getDesignDownloadCount(slug);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { BLOG_KEYWORDS, type BlogPost } from "@/lib/blog";
@@ -218,8 +219,8 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   };
   return (
     <div className="bg-bg text-slate">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(blogJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <div className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
         {/* Hero block removed (owner, 2026-12-13): the post panel
             starts right at the top. The H1 stays for search engines

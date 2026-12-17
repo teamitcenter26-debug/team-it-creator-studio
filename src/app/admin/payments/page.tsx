@@ -108,13 +108,13 @@ export default function AdminPaymentsPage() {
       setState("denied");
       return;
     }
-    supabase.auth.getSession().then(async ({ data }) => {
-      const email = data.session?.user?.email || "";
-      if (!data.session?.user || email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+    supabase.auth.getUser().then(async ({ data }) => {
+      const email = data.user?.email || "";
+      if (!data.user || email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
         setState("denied");
         return;
       }
-      setOwnerId(data.session.user.id);
+      setOwnerId(data.user.id);
       setOwnerEmail(email);
       setState("ready");
       await load();

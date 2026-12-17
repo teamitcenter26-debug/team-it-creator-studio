@@ -131,29 +131,31 @@ function redirectToLogin(req: NextRequest): NextResponse {
 let pricingCache: { value: boolean; at: number } | null = null;
 
 /**
- * Is the pricing system ON? Default OFF (owner order): a missing
- * row, an unreadable table, or a failed fetch all read as OFF —
- * matching src/lib/pricingToggle.ts. While OFF the Studio tools
- * are free with NO sign-in, so this gate lets everyone through.
+ * Is the pricing system ON? A successful read with a missing row
+ * reads as OFF (owner default). A FAILED read is different
+ * (audit 2026-12-17, M1): failing open would silently re-open
+ * paid tools the day pricing switches ON, so on error we keep
+ * the last known value, and with no known value we fail CLOSED
+ * (gate applies) and log it.
  */
 async function pricingEnabled(supabaseUrl: string, anonKey: string): Promise<boolean> {
   if (pricingCache && Date.now() - pricingCache.at < 30_000) return pricingCache.value;
-  let value = false;
   try {
     const res = await fetch(
       `${supabaseUrl}/rest/v1/app_config?select=value&key=eq.pricing_system_enabled`,
       { headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` } },
     );
-    if (res.ok) {
-      const rows = (await res.json()) as { value?: unknown }[];
-      const raw = Array.isArray(rows) && rows.length > 0 ? String(rows[0]?.value ?? "") : "";
-      value = ["true", "1", "on", "yes"].includes(raw.trim().toLowerCase());
-    }
-  } catch {
-    value = false;
+    if (!res.ok) throw new Error(`app_config read ${res.status}`);
+    const rows = (await res.json()) as { value?: unknown }[];
+    const raw = Array.isArray(rows) && rows.length > 0 ? String(rows[0]?.value ?? "") : "";
+    const value = ["true", "1", "on", "yes"].includes(raw.trim().toLowerCase());
+    pricingCache = { value, at: Date.now() };
+    return value;
+  } catch (err) {
+    console.error("[middleware] pricing toggle read failed; failing closed", err);
+    if (pricingCache) return pricingCache.value;
+    return true;
   }
-  pricingCache = { value, at: Date.now() };
-  return value;
 }
 
 export async function middleware(req: NextRequest): Promise<NextResponse> {

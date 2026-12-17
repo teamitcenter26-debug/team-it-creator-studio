@@ -22,6 +22,22 @@ const LINK_LINE = /^\[(.+)\]\((\S+)\)$/;
 const IMAGE_LINE = /^!\[([^\]]*)\]\((\S+)\)$/;
 const DESIGN_LINE = /^Design:\s*([a-z0-9-]+)\s*$/i;
 
+/** Scheme allowlists (audit 2026-12-17, L2): only same-site paths,
+ *  https URLs, and plain mailto links may render from blog text. */
+function isSafeHref(href: string): boolean {
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  if (/^https:\/\//i.test(href)) return true;
+  if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(href)) return true;
+  return false;
+}
+
+function isSafeImageSrc(src: string): boolean {
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  if (/^https:\/\//i.test(src)) return true;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)) return true;
+  return false;
+}
+
 function isSpecialLine(line: string): boolean {
   const trimmed = line.trim();
   return (
@@ -73,6 +89,10 @@ export function parseBodyText(text: string): ArticleBlock[] {
     }
     const imageMatch = trimmed.match(IMAGE_LINE);
     if (imageMatch) {
+      // Scheme allowlist (audit 2026-12-17, L2): blog bodies are
+      // admin/AI-authored; never let a javascript:/data:text/html
+      // URL reach an <img src> or <a href>.
+      if (!isSafeImageSrc(imageMatch[2])) { i += 1; continue; }
       blocks.push({ type: "image", src: imageMatch[2], alt: imageMatch[1] });
       i += 1;
       continue;
@@ -123,7 +143,7 @@ export function parseBodyText(text: string): ArticleBlock[] {
       while (i < lines.length) {
         const m = lines[i].trim().match(LINK_LINE);
         if (!m) break;
-        links.push({ label: m[1], href: m[2] });
+        if (isSafeHref(m[2])) links.push({ label: m[1], href: m[2] });
         i += 1;
       }
       blocks.push({ type: "links", links });

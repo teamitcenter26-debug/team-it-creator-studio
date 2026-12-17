@@ -34,7 +34,10 @@ export default function ForgotPasswordPage() {
     // Trim the email: Supabase does not trim it, and a stray space
     // fails the lookup. The password is never involved here.
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: "https://team-it-creator-studio.vercel.app/reset-password",
+      // Same-origin reset link (audit 2026-12-17, L11): the old
+      // hardcoded vercel.app host sent reset tokens to the preview
+      // domain instead of the site the user asked from.
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     setBusy(false);
     if (resetError) {

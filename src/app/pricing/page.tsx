@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import SectionHeading from "@/components/SectionHeading";
 import PricingWithStudentCode from "@/components/PricingWithStudentCode";
 import FaqAccordion from "@/components/FaqAccordion";
@@ -41,7 +42,7 @@ export default function PricingPage({ searchParams }: { searchParams?: { noplan?
     <StudioGate>
     <PricingGate>
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(pricingJsonLd) }} />
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         {searchParams?.noplan === "1" && (
           <p className="mx-auto mb-8 max-w-3xl rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">

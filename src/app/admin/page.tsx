@@ -6512,9 +6512,9 @@ export default function AdminDashboardPage() {
       setState("denied");
       return;
     }
-    supabase.auth.getSession().then(async ({ data }) => {
-      const email = data.session?.user?.email || "";
-      if (!data.session?.user || email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
+    supabase.auth.getUser().then(async ({ data }) => {
+      const email = data.user?.email || "";
+      if (!data.user || email.toLowerCase() !== OWNER_EMAIL.toLowerCase()) {
         setState("denied");
         return;
       }
@@ -6531,6 +6531,14 @@ export default function AdminDashboardPage() {
       setQuickClassId(paidClasses[0].id);
     }
   }, [paidClasses, quickClassId]);
+
+  if (state === "loading") {
+    return (
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <p className="text-sm text-slate-600">…</p>
+      </section>
+    );
+  }
 
   if (state === "denied") {
     return (
@@ -6645,12 +6653,12 @@ export default function AdminDashboardPage() {
       ? `${new Date(`${visitorDays[0].date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${new Date(`${visitorDays[29].date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
       : "";
   const stats = [
-    { labelKey: "admin.dashboard.statTotalContributors", value: state === "loading" ? "…" : String(totalContributors) },
-    { labelKey: "admin.dashboard.statActivePlans", value: state === "loading" ? "…" : String(activePlans) },
-    { labelKey: "admin.dashboard.statFreePlan", value: state === "loading" ? "…" : String(freePlanCount) },
-    { labelKey: "admin.dashboard.statPaidPlans", value: state === "loading" ? "…" : String(paidPlanCount) },
-    { labelKey: "admin.dashboard.statPendingPayments", value: state === "loading" ? "…" : String(pendingPayments) },
-    { labelKey: "admin.dashboard.statApprovedRevenue", value: state === "loading" ? "…" : `BDT ${approvedRevenue.toLocaleString("en-US")}` },
+    { labelKey: "admin.dashboard.statTotalContributors", value: String(totalContributors) },
+    { labelKey: "admin.dashboard.statActivePlans", value: String(activePlans) },
+    { labelKey: "admin.dashboard.statFreePlan", value: String(freePlanCount) },
+    { labelKey: "admin.dashboard.statPaidPlans", value: String(paidPlanCount) },
+    { labelKey: "admin.dashboard.statPendingPayments", value: String(pendingPayments) },
+    { labelKey: "admin.dashboard.statApprovedRevenue", value: `BDT ${approvedRevenue.toLocaleString("en-US")}` },
   ];
 
   return (
@@ -8929,7 +8937,7 @@ export default function AdminDashboardPage() {
             {contributorsSaved && (
               <p className="mt-4 rounded-md bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{contributorsSaved}</p>
             )}
-            {state === "loading" ? (
+            {false ? (
               <p className="mt-4 text-sm text-slate-600">{t("admin.contributors.loading")}</p>
             ) : profiles.length === 0 ? (
               <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.contributors.none")}</p>
@@ -9099,7 +9107,7 @@ export default function AdminDashboardPage() {
               )}
             </div>
             <h3 className="text-base font-bold text-navy">{t("admin.plan.recentPayments")}</h3>
-            {state === "loading" ? (
+            {false ? (
               <p className="mt-4 text-sm text-slate-600">{t("admin.plan.loadingPayments")}</p>
             ) : recentPayments.length === 0 ? (
               <p className="mt-4 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{t("admin.plan.noPayments")}</p>
@@ -10010,7 +10018,11 @@ export default function AdminDashboardPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <p className="flex flex-wrap items-center gap-2 font-semibold text-navy">
                         {m.name}
-                        <a href={`mailto:${m.email}`} className="text-sm font-semibold text-cyan-dark hover:underline">{m.email}</a>
+                        {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email) ? (
+                          <a href={`mailto:${m.email}`} className="text-sm font-semibold text-cyan-dark hover:underline">{m.email}</a>
+                        ) : (
+                          <span className="text-sm font-semibold text-cyan-dark">{m.email}</span>
+                        )}
                       </p>
                       <button type="button" disabled={deletingContactId === m.id} onClick={() => deleteContactMessage(m)} className="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
                         {deletingContactId === m.id ? t("admin.common.deleting") : t("common.delete")}

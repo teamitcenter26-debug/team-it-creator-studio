@@ -52,8 +52,11 @@ export function resetPricingCache(): void {
 }
 
 /**
- * Is the pricing system ON? OFF when the row is missing/unreadable —
- * the owner's default. Never throws.
+ * Is the pricing system ON? A missing row reads OFF (owner
+ * default). A read ERROR must not stick (audit 2026-12-17, M1):
+ * the failure is not cached, so the next call retries instead
+ * of treating a transient hiccup as OFF for the whole session.
+ * Access enforcement itself lives in middleware + RLS.
  */
 export function getPricingEnabled(supabase: SupabaseClient): Promise<boolean> {
   if (!cachedPricing) {
@@ -64,9 +67,14 @@ export function getPricingEnabled(supabase: SupabaseClient): Promise<boolean> {
           .select("value")
           .eq("key", PRICING_SYSTEM_CONFIG)
           .maybeSingle();
-        if (error || !data) return false;
+        if (error) {
+          cachedPricing = null;
+          return false;
+        }
+        if (!data) return false;
         return parsePricingValue(data.value);
       } catch {
+        cachedPricing = null;
         return false;
       }
     })();

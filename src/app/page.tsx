@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import Image from "next/image";
 import Link from "next/link";
 import Script from "next/script";
@@ -425,7 +426,7 @@ export default async function HomePage() {
         : [STUDENT_BANNER_DEFAULT_SRC];
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(centreJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(centreJsonLd) }} />
       {/* Centre hero — logo, name and motto only (same hero pattern
           as the admission pages). No Studio content here. */}
       <section id="centre-hero" className="bg-gradient-to-br from-navy via-navy to-indigo text-white">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import SectionHeading from "@/components/SectionHeading";
 import FaqAccordion from "@/components/FaqAccordion";
 import CtaSection from "@/components/CtaSection";
@@ -18,7 +19,7 @@ const faqJsonLd = {
 export default function FaqPage() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
       <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
         <SectionHeading eyebrow={<T k="faq.eyebrow" />} title={<T k="faq.title" />} description={<T k="faq.desc" />} />
         <div className="mt-10"><FaqAccordion items={FAQS} i18nPrefix="faq" /></div>

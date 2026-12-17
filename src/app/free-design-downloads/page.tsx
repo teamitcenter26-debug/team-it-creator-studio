@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { DESIGN_CATEGORIES, type Design } from "@/lib/designs";
@@ -164,7 +165,7 @@ export default async function FreeDesignDownloadsPage({ searchParams }: ListProp
   return (
     <StudioGate section="free-design-download">
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
         {/* Header row (owner screenshot 2026-12-16): the wide empty
             space beside the heading now carries a 300x250 ad on
             desktop; on smaller screens it stacks under the search. */}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { safeJsonLd } from "@/lib/jsonLd";
 import { createClient } from "@supabase/supabase-js";
 import PaidClassWatch from "@/components/PaidClassWatch";
 
@@ -102,7 +103,7 @@ export default async function PaidClassWatchPage({ params }: Props) {
   return (
     <>
       {courseJsonLd ? (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(courseJsonLd) }} />
       ) : null}
       <PaidClassWatch />
     </>

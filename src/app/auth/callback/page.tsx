@@ -13,7 +13,15 @@ function safeNext(raw: string | null): string {
   if (!raw) return "";
   // Backslashes too: "/\evil.com" normalises to "//evil.com" in
   // some URL parsers (open-redirect edge, audit 2026-12-11).
+  // Control characters (tab/newline/CR) can smuggle a protocol-relative
+  // URL past the prefix check under WHATWG parsing ("/<TAB>/evil.com"
+  // resolves off-site) — reject them outright (audit 2026-12-17, L1).
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return "";
   if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) return "";
+  // Final gate: the value must resolve to this origin.
+  try {
+    if (new URL(raw, window.location.origin).origin !== window.location.origin) return "";
+  } catch { return ""; }
   if (raw === "/login" || raw === "/signup" || raw.startsWith("/login?") || raw.startsWith("/signup?")) return "";
   return raw;
 }

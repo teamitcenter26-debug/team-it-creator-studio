@@ -45,9 +45,17 @@ function secret(): string | null {
 const usedNonces = new Map<string, number>();
 
 function clientIp(request: NextRequest): string {
+  // Prefer x-real-ip: on Vercel it is set by the platform, while the
+  // first x-forwarded-for entry is client-supplied and spoofable
+  // (audit 2026-12-17, M12). Fall back to the LAST forwarded entry.
+  const real = request.headers.get("x-real-ip");
+  if (real) return real.trim();
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return request.headers.get("x-real-ip") ?? "unknown";
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return "unknown";
 }
 
 function sign(slug: string, format: string, expires: number, nonce: string): string | null {
@@ -126,7 +134,7 @@ export async function POST(request: NextRequest) {
     );
   }
   const expires = Date.now() + TOKEN_TTL_MS;
-  const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const nonce = crypto.randomUUID();
   const token = sign(slug, format, expires, nonce);
   if (!token) {
     return NextResponse.json({ error: "Downloads are temporarily unavailable." }, { status: 500 });
