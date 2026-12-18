@@ -17,7 +17,9 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
 /**
  * Free Design Download gate (owner, voice call 2026-12-12
  * ~16:45; mandatory-view reversal 2026-12-18): Download
- * click → three-step ad sequence (NativeBanner_1 → 728x90 →
+ * click → three-step ad sequence (NativeBanner_1 → 300x250 →
+ * 728x90; reordered 2026-12-18 by fill research — see
+ * STEP_MIN_HEIGHT) →
  * 300x250) → accept the owner's license → the clean file
  * downloads. The file itself is only served by
  * /api/design-download with the short-lived token issued
@@ -46,8 +48,14 @@ const UNFILLED_MS = 12000;
  *  unlocks (owner, 2026-12-18 mandatory view). */
 const MIN_VIEW_MS = 5000;
 /** Reserved stage height per step while its ad loads, so the
- *  step box never shows as an unexplained blank white area. */
-const STEP_MIN_HEIGHT = [140, 110, 270];
+ *  step box never shows as an unexplained blank white area.
+ *  Step order (owner, 2026-12-18 fill research): Native →
+ *  300x250 → 728x90. Adsterra stats 2026-12-12–18 showed the
+ *  728 unit nearly never fills for our (mostly Bangladesh)
+ *  traffic while Native fills best and 300x250 fills in
+ *  Bangladesh; 728 stays last for abroad fill. A second
+ *  Native unit is not available (Adsterra support, 2026-12-12). */
+const STEP_MIN_HEIGHT = [140, 270, 110];
 
 type Phase = "idle" | "ads" | "license" | "preparing" | "paid";
 
@@ -413,9 +421,9 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                           <div ref={nativeTargetRef} className="w-full" />
                         )
                       ) : step === 1 ? (
-                        <AdsterraBanner728 showLabel={false} promo={false} />
-                      ) : (
                         <AdsterraBanner300 showLabel={false} promo={false} />
+                      ) : (
+                        <AdsterraBanner728 showLabel={false} promo={false} />
                       )}
                       {!stepFilled ? (
                         <div

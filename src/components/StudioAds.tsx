@@ -158,8 +158,10 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  * 2026-12-12 ~15:38; three-step sequence owner, 2026-12-12
  * ~16:33): when a customer opens a tool, the ads appear
  * automatically in an overlay — three ads one after another
- * (step 1: Banner 728x90, step 2: Banner 300x250, step 3:
- * NativeBanner_1). The visitor presses the ✕ on each ad and
+ * (step 1: NativeBanner_1, step 2: Banner 300x250, step 3:
+ * Banner 728x90; reordered 2026-12-18 by fill research —
+ * Native fills best, 300x250 fills in Bangladesh, 728x90
+ * last for abroad fill). The visitor presses the ✕ on each ad and
  * after the third ✕ enters the tool panel. The tool pages
  * themselves carry no in-page ads, so their look is unchanged.
  *
@@ -388,9 +390,9 @@ export function StudioEntryAd() {
             {step === 0 ? (
               <AdsterraNativeBanner />
             ) : step === 1 ? (
-              <AdsterraBanner728 showLabel={false} />
-            ) : (
               <AdsterraBanner300 showLabel={false} />
+            ) : (
+              <AdsterraBanner728 showLabel={false} />
             )}
           </div>
         </div>
