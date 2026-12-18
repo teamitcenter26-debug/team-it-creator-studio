@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import "./globals.css";
 import SiteChrome from "@/components/SiteChrome";
 import ReferralCapture from "@/components/ReferralCapture";
@@ -8,6 +7,7 @@ import PageViewRecorder from "@/components/PageViewRecorder";
 import ImageProtector from "@/components/ImageProtector";
 import { LanguageProvider } from "@/lib/language";
 import PricingSeed from "@/components/PricingSeed";
+import SiteScripts from "@/components/SiteScripts";
 import { getPricingEnabledServer } from "@/lib/pricingServer";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -83,27 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <body className="flex min-h-screen flex-col bg-bg text-slate">
         <PricingSeed value={pricingEnabled} />
-        {gaId ? (
-          <>
-            {/* Google AdSense site connection (account created 2026-12-13,
-                pub-6012412669365437). The script alone shows no ads;
-                ad units/Auto ads are enabled separately, and only
-                outside the institute pages. */}
-            <Script
-              async
-              src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6012412669365437"
-              crossOrigin="anonymous"
-              strategy="beforeInteractive"
-            />
-            <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
-            <Script id="google-analytics" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${gaId}');`}
-            </Script>
-          </>
-        ) : null}
+        {gaId ? <SiteScripts gaId={gaId} /> : null}
         <ReferralCapture />
         <VisitRecorder />
         <PageViewRecorder />

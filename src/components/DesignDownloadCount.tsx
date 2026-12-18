@@ -17,15 +17,18 @@ export default function DesignDownloadCount({
   initialCount,
 }: {
   slug: string;
-  initialCount: number;
+  initialCount: number | null;
 }) {
   const { t } = useLanguage();
-  const [count, setCount] = useState(initialCount);
+  const [count, setCount] = useState<number | null>(initialCount);
+  const [loaded, setLoaded] = useState(initialCount !== null);
 
   // Fresh count on view (speed fix, owner order 2026-12-18):
-  // design pages are now cached, so the server-rendered
-  // initialCount can be up to an hour old — fetch the live
-  // total once on mount so the number shown is current.
+  // design pages are cached, so the count is fetched live
+  // once on mount and the number shown is current. Until
+  // the fetch lands, an invisible placeholder holds the
+  // line's height so nothing shifts; a null server count
+  // (tracking not set up) hides the line, as before.
   useEffect(() => {
     let alive = true;
     fetch(`/api/design-download-count?slug=${encodeURIComponent(slug)}`, {
@@ -33,11 +36,16 @@ export default function DesignDownloadCount({
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { count?: number | null } | null) => {
-        if (alive && data && typeof data.count === "number") {
-          setCount((c) => Math.max(c, data.count as number));
+        if (!alive) return;
+        setLoaded(true);
+        if (data && typeof data.count === "number") {
+          const serverCount = data.count;
+          setCount((c) => Math.max(c ?? 0, serverCount));
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setLoaded(true);
+      });
     return () => {
       alive = false;
     };
@@ -51,7 +59,7 @@ export default function DesignDownloadCount({
       // counted the moment it completes.
       let optimistic = 0;
       setCount((c) => {
-        optimistic = c + 1;
+        optimistic = (c ?? 0) + 1;
         return optimistic;
       });
       // Confirm with the server count, retrying a few times
@@ -71,7 +79,7 @@ export default function DesignDownloadCount({
           .then((data: { count?: number | null } | null) => {
             if (data && typeof data.count === "number") {
               const serverCount = data.count;
-              setCount((c) => Math.max(c, serverCount));
+              setCount((c) => Math.max(c ?? 0, serverCount));
               if (serverCount >= optimistic) return;
             }
             if (attempt < 3) {
@@ -92,6 +100,15 @@ export default function DesignDownloadCount({
     window.addEventListener("design-downloaded", onDownloaded);
     return () => window.removeEventListener("design-downloaded", onDownloaded);
   }, [slug]);
+
+  if (!loaded) {
+    return (
+      <p aria-hidden="true" className="invisible mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
+        {t("designs.downloadCount", { count: 0 })}
+      </p>
+    );
+  }
+  if (count === null) return null;
 
   return (
     <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy">

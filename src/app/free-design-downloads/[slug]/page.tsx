@@ -6,7 +6,6 @@ import { notFound } from "next/navigation";
 import { T } from "@/lib/language";
 import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
-import { getDesignDownloadCount } from "@/lib/designDownloadEvents";
 import { COLLECTIONS, categorySlug, designFaq, getCollection } from "@/lib/designSeo";
 import type { BlogPost } from "@/lib/blog";
 import { getAllBlogPosts } from "@/lib/blogDb";
@@ -151,9 +150,10 @@ export default async function DesignDetailPage(props: DetailProps) {
   const design = await findDesign(params.slug);
   if (!design || design.hidden) notFound();
   // Download count beside the design (owner, 2026-12-12
-  // ~19:51). Null until download tracking is set up — the
-  // count line simply stays hidden; the page never breaks.
-  const downloadCount = await getDesignDownloadCount(design.slug);
+  // ~19:51) is fetched live by the client component — a
+  // server-side count read here forced every design page
+  // dynamic (no-store fetch), defeating the page cache
+  // (speed fix round 2, owner order 2026-12-18).
   const all = await getAllDesigns();
   const related = relatedDesigns(design, all, 4);
   const guides = relatedGuides(await getAllBlogPosts(), design, 3);
@@ -246,9 +246,7 @@ export default async function DesignDetailPage(props: DetailProps) {
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
                 <T k="designs.honestLine" />
               </p>
-              {downloadCount !== null ? (
-                <DesignDownloadCount slug={design.slug} initialCount={downloadCount} />
-              ) : null}
+              <DesignDownloadCount slug={design.slug} initialCount={null} />
             </div>
 
             <div className="mt-4">

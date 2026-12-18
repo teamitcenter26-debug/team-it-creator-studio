@@ -203,6 +203,21 @@ export default function LoginPage() {
     await finishLogin(pendingUser.id, pendingUser.email);
   };
 
+  // MFA step escape (owner, 2026-12-18): the code screen names
+  // the account it belongs to and offers a way out — without
+  // it, anyone landing here on the owner's aal1 session (the
+  // owner testing as a student included) is stuck with no
+  // visible route to a different account.
+  const cancelMfa = async () => {
+    const supabase = getSupabase();
+    if (supabase) await supabase.auth.signOut();
+    setMfaFactorId("");
+    setMfaCode("");
+    setPendingUser(null);
+    setError("");
+    setBusy(false);
+  };
+
   return (
     <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md">
@@ -214,10 +229,16 @@ export default function LoginPage() {
           <form onSubmit={submitMfa} className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <label className="block text-sm font-semibold text-navy" htmlFor="login-mfa">Authenticator code</label>
             <p className="mt-1 text-sm text-slate-600">Enter the 6-digit code from your authenticator app.</p>
+            {pendingUser?.email ? (
+              <p className="mt-2 text-sm text-slate-600">Signed in as <span className="font-semibold text-navy">{pendingUser.email}</span></p>
+            ) : null}
             <input id="login-mfa" inputMode="numeric" required value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} placeholder="123456" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700" />
             {error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
             <button type="submit" disabled={busy || mfaCode.trim().length < 6} className="mt-4 w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               Verify
+            </button>
+            <button type="button" onClick={cancelMfa} disabled={busy} className="mt-3 w-full text-center text-sm font-semibold text-cyan-dark hover:underline disabled:opacity-50">
+              Sign out and use another account
             </button>
           </form>
         ) : (
