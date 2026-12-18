@@ -529,7 +529,6 @@ const ASPECTS: Record<string, number> = {
   "epidermal-cellular-turnover-diagram": 1.59,
   "skin-cell-maturation-epidermis-layers-diagram": 1.59,
   "human-epidermis-microscopic-structure-diagram": 1.59,
-  "female-breast-surgical-incision-sites-diagram": 1.59,
   "human-skin-layers-cross-section-healthcare": 1.59,
   "healthy-lung-vs-cancer-lung-comparison": 1.59,
   "healthy-pore-versus-pimple-diagram": 1.593,
@@ -4796,15 +4795,7 @@ export const DESIGNS: Design[] = [
     "Human Epidermis Microscopic Structure Diagram | Free Download",
     "Diagram showing the structural layers of the human epidermis under microscopic detail, including the stratum corneum, granulosum, spinosum and basale. Suitable for histology study and dermatology teaching. Download it free with a commercial license at teamitcenter.com.",
   ),
-  d(
-    "female-breast-surgical-incision-sites-diagram",
-    "Female Breast Surgical Incision Sites Diagram",
-    "Clinical medical illustration showing common surgical incision sites for breast procedures, including transaxillary, periareolar and inframammary approaches. Designed for surgical education, clinic references and medical presentations. Download it free with a commercial license at teamitcenter.com.",
-    ["breast", "incision", "surgical", "transaxillary", "periareolar", "inframammary", "surgery", "clinical", "procedure", "anatomy", "female", "sites", "medical", "common", "anatomical", "incisions", "human", "chest", "augmentation", "body", "chart", "health", "science", "plastic", "cosmetic", "surgical incision", "breast surgery", "incision sites", "clinical diagram", "human anatomy"],
-    "Medical & Anatomy",
-    "Female Breast Surgical Incision Sites Diagram | Free Download",
-    "Clinical medical illustration showing common surgical incision sites for breast procedures, including transaxillary, periareolar and inframammary approaches. Designed for surgical education, clinic references and medical presentations. Download it free with a commercial license at teamitcenter.com.",
-  ),
+
   d(
     "human-skin-layers-cross-section-healthcare",
     "Human Skin Layers Cross Section Healthcare Illustration",
