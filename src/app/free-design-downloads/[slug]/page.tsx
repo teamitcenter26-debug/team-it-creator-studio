@@ -46,6 +46,10 @@ type DetailProps = { params: Promise<{ slug: string }> };
  * admin-added designs render on first request, then cache.
  */
 export const revalidate = 3600;
+// Public designs only ever arrive via a deploy (catalog in
+// code), so unknown slugs are a true 404 — never an on-demand
+// render (which streamed as a soft-404 200).
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const designs = await getAllDesigns();
