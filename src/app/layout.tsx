@@ -7,6 +7,8 @@ import VisitRecorder from "@/components/VisitRecorder";
 import PageViewRecorder from "@/components/PageViewRecorder";
 import ImageProtector from "@/components/ImageProtector";
 import { LanguageProvider } from "@/lib/language";
+import PricingSeed from "@/components/PricingSeed";
+import { getPricingEnabledServer } from "@/lib/pricingServer";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -65,7 +67,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Pricing toggle seed (speed fix, owner order 2026-12-18):
+  // read server-side (cached 60s) so ads/gates render with the
+  // right state on first paint instead of after a client read.
+  const pricingEnabled = await getPricingEnabledServer();
   // Google Analytics 4 (owner order, voice call 2026-12-12 ~16:24 —
   // blog SEO + visitor tracking): GA4 property "Team IT Center", web
   // stream "Team IT Center Web" (https://teamitcenter.com), created
@@ -76,6 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col bg-bg text-slate">
+        <PricingSeed value={pricingEnabled} />
         {gaId ? (
           <>
             {/* Google AdSense site connection (account created 2026-12-13,

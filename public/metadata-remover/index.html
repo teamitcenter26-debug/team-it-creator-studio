@@ -268,6 +268,9 @@
   .ad-slot .ad-label{ font-size:.72rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
   .ad-slot .ad-note{ font-size:.9rem; margin-top:4px; }
   .ad-slot .ad-size{ font-size:.8rem; margin-top:2px; }
+  .ad-slot .ad-box{ display:flex; justify-content:center; min-height:90px; margin-top:6px; }
+  .ad-slot .ad-box.tall{ min-height:250px; }
+  .ad-slot .ad-box iframe{ margin:0 auto; }
   .faq-sec{ margin-top:14px; padding:18px; }
   .faq-sec h2{ margin:0 0 6px; font-size:1.08rem; font-weight:800; }
   .faq-sec details{ border-bottom:1px solid var(--line); }
@@ -343,10 +346,9 @@
     </ul>
   </nav>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement placeholder">
+  <div class="ad-slot" role="complementary" aria-label="Advertisement">
     <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-note" data-i18n="adNote">AdSense placeholder — paste your Google AdSense ad code here. No ad code or publisher ID is installed yet.</div>
-    <div class="ad-size">Top banner · Responsive / 728×90</div>
+    <div class="ad-box"><div id="atContainer-975d28ab23fb2c74c2841be0fd018b97-mrtop"></div></div>
   </div>
 
   <div class="card privacy" role="note" id="privacy">
@@ -431,10 +433,9 @@
 
   <main id="fileList" aria-live="polite"></main>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement placeholder">
+  <div class="ad-slot" role="complementary" aria-label="Advertisement">
     <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-note" data-i18n="adNote">AdSense placeholder — paste your Google AdSense ad code here. No ad code or publisher ID is installed yet.</div>
-    <div class="ad-size">In-content · Responsive / 336×280</div>
+    <div class="ad-box tall"><div id="atContainer-52ced549de66a6216cac588ca2b9fe93-mrmid"></div></div>
   </div>
 
   <div class="info-grid">
@@ -534,10 +535,9 @@
     <p data-i18n="guideTech" style="color:var(--muted)">Built with plain HTML, CSS and JavaScript — no backend, no API key, no external image processing. EXIF/TIFF, XMP, IPTC, PNG-chunk, WebP-RIFF and C2PA (JUMBF) parsing are implemented locally in this page, as is the ZIP writer used for bulk download.</p>
   </details>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement placeholder">
+  <div class="ad-slot" role="complementary" aria-label="Advertisement">
     <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-note" data-i18n="adNote">AdSense placeholder — paste your Google AdSense ad code here. No ad code or publisher ID is installed yet.</div>
-    <div class="ad-size">Bottom banner · Responsive / 728×90</div>
+    <div class="ad-box"><div id="atContainer-975d28ab23fb2c74c2841be0fd018b97-mrbottom"></div></div>
   </div>
 
   <footer>
@@ -2106,8 +2106,8 @@ I18N.en.navPrivacy = "Privacy & Security"; I18N.bn.navPrivacy = "প্রাই
 I18N.en.navFaq = "FAQ"; I18N.bn.navFaq = "সাধারণ প্রশ্ন";
 I18N.en.navAbout = "About Team IT Center"; I18N.bn.navAbout = "Team IT Center সম্পর্কে";
 I18N.en.adLabel = "Advertisement"; I18N.bn.adLabel = "বিজ্ঞাপন";
-I18N.en.adNote = "AdSense placeholder — paste your Google AdSense ad code here. No ad code or publisher ID is installed yet.";
-I18N.bn.adNote = "AdSense প্লেসহোল্ডার — এখানে আপনার Google AdSense বিজ্ঞাপনের কোড বসান। এখনো কোনো বিজ্ঞাপন কোড বা পাবলিশার আইডি বসানো হয়নি।";
+I18N.en.adNote = "Advertisement";
+I18N.bn.adNote = "বিজ্ঞাপন";
 I18N.en.faqTitle = "Frequently asked questions"; I18N.bn.faqTitle = "সাধারণ জিজ্ঞাসা";
 I18N.en.faqQ1 = "Is this tool really free?"; I18N.bn.faqQ1 = "এই টুলটি কি সত্যিই ফ্রি?";
 I18N.en.faqA1 = "Yes. It runs entirely in your browser — there is no server cost, no account to create and no API key.";
@@ -2872,6 +2872,43 @@ window.MetaCleaner = {
 };
 
 updateStats();
+</script>
+
+<script>
+/* Live ads (owner order 2026-12-18): the three slots above run the
+   site's Adsterra units (728x90 top/bottom, 300x250 in-content)
+   through the same async queue the React pages use. Ads load only
+   while the pricing system is OFF, matching the rest of the site:
+   the toggle is read from public app_config; a failed read falls
+   back to OFF (the site default), so ads still show. */
+(function () {
+  var SUPABASE_URL = "https://zytrenbezdmaexwvnnzp.supabase.co";
+  var SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5dHJlbmJlemRtYWV4d3ZubnpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTQwMzgsImV4cCI6MjExMTUzMDAzOH0.itMUcaJCfZsoh0e6FJKX_51DgiwtWd8K5kCnRLI4m1w";
+  function loadAds() {
+    var placements = [
+      { key: "975d28ab23fb2c74c2841be0fd018b97", container: "atContainer-975d28ab23fb2c74c2841be0fd018b97-mrtop" },
+      { key: "52ced549de66a6216cac588ca2b9fe93", container: "atContainer-52ced549de66a6216cac588ca2b9fe93-mrmid" },
+      { key: "975d28ab23fb2c74c2841be0fd018b97", container: "atContainer-975d28ab23fb2c74c2841be0fd018b97-mrbottom" }
+    ];
+    window.atAsyncOptions = window.atAsyncOptions || [];
+    placements.forEach(function (p) {
+      window.atAsyncOptions.push({ key: p.key, format: "js", async: true, container: p.container, params: {} });
+      var s = document.createElement("script");
+      s.type = "text/javascript";
+      s.async = true;
+      s.src = "https://bauval.org/22/" + p.key;
+      s.setAttribute("data-cfasync", "false");
+      document.head.appendChild(s);
+    });
+  }
+  fetch(SUPABASE_URL + "/rest/v1/app_config?key=eq.pricing_system_enabled&select=value", {
+    headers: { apikey: SUPABASE_ANON, Authorization: "Bearer " + SUPABASE_ANON }
+  }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+    var v = rows && rows[0] ? String(rows[0].value || "").trim().toLowerCase() : "";
+    var pricingOn = ["true", "1", "on", "yes"].indexOf(v) !== -1;
+    if (!pricingOn) loadAds();
+  }).catch(function () { loadAds(); });
+})();
 </script>
 </body>
 </html>

@@ -28,6 +28,15 @@ import {
  * downloads from the detail page after the ad steps + license.
  */
 
+/**
+ * Cached listing (speed fix, owner order 2026-12-18): the
+ * catalog data is cached (src/lib/designsDb.ts), so listing
+ * renders are fast; the page revalidates every 5 minutes.
+ * Search (?q=) still answers per request from the cached
+ * catalog.
+ */
+export const revalidate = 300;
+
 const PER_PAGE = 12;
 
 type ListProps = {

@@ -3,7 +3,7 @@ import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { notFound } from "next/navigation";
-import { BLOG_POSTS, type ArticleBlock, type BlogPost } from "@/lib/blog";
+import { type ArticleBlock, type BlogPost } from "@/lib/blog";
 import { findBlogPost, getAllBlogPosts, relatedBlogPosts } from "@/lib/blogDb";
 import { getAllDesigns } from "@/lib/designsDb";
 import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
@@ -12,11 +12,12 @@ import { getSupabase } from "@/lib/supabase/client";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, AdsterraSocialBar } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
 
-// Blog articles render per request (same as the homepage): the featured
-// image is controlled from the admin panel (/admin/blog-images) and must
-// appear right after the owner uploads it, never from a stale cache.
-export const dynamic = "force-dynamic";
-export const fetchCache = "force-no-store";
+// Blog articles are cached with a 60-second refresh (speed
+// fix, owner order 2026-12-18 — they used to render per
+// request, which made every article slow). The admin
+// featured image still appears promptly: within about a
+// minute of upload, on the next refresh.
+export const revalidate = 60;
 
 /**
  * Featured (cover) image for one post, controlled from the admin panel
@@ -40,8 +41,13 @@ async function getFeaturedImage(slug: string): Promise<{ src: string; alt: strin
   }
 }
 
-export function generateStaticParams() {
-  return BLOG_POSTS.map((post) => ({ slug: post.slug }));
+export async function generateStaticParams() {
+  // Merged list (built-ins + Admin posts) so every published
+  // article prerenders; posts published later render on first
+  // request, then cache. Hidden posts stay 404 via
+  // findBlogPost below.
+  const posts = await getAllBlogPosts();
+  return posts.map((post) => ({ slug: post.slug }));
 }
 
 export async function generateMetadata(props: { params: Promise<{ slug: string }> }): Promise<Metadata> {

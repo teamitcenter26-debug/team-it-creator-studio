@@ -7,7 +7,7 @@ import { T } from "@/lib/language";
 import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
 import { getDesignDownloadCount } from "@/lib/designDownloadEvents";
-import { categorySlug, designFaq, getCollection } from "@/lib/designSeo";
+import { COLLECTIONS, categorySlug, designFaq, getCollection } from "@/lib/designSeo";
 import type { BlogPost } from "@/lib/blog";
 import { getAllBlogPosts } from "@/lib/blogDb";
 import { SITE_URL } from "@/lib/site";
@@ -36,6 +36,26 @@ import {
  */
 
 type DetailProps = { params: Promise<{ slug: string }> };
+
+/**
+ * Static + hourly refresh (speed fix, owner order 2026-12-18):
+ * every design page is prerendered and served from cache, so
+ * visitors (Google/Pinterest landings) get the page instantly
+ * instead of waiting for a fresh server render in Washington.
+ * The download count stays live — DesignDownloadCount fetches
+ * the current total on view and after each download. New
+ * admin-added designs render on first request, then cache.
+ */
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  const designs = await getAllDesigns();
+  const slugs = new Set<string>([
+    ...designs.map((d) => d.slug),
+    ...COLLECTIONS.map((c) => c.slug),
+  ]);
+  return [...slugs].map((slug) => ({ slug }));
+}
 
 export async function generateMetadata(props: DetailProps): Promise<Metadata> {
   const params = await props.params;

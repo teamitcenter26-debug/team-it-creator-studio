@@ -17,6 +17,7 @@ import {
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { getSupabase, type PaidClass } from "@/lib/supabase/client";
+import { unstable_cache } from "next/cache";
 import { studentPhotoUrl } from "@/lib/studentPhotosStorage";
 
 // Homepage restructure (owner, voice call 2026-12-08 ~19:29): the
@@ -41,7 +42,7 @@ import { studentPhotoUrl } from "@/lib/studentPhotosStorage";
  *  old empty-cache incident (2026-12-09) cannot recur the same
  *  way: ISR re-runs the data functions on regeneration, so a
  *  stale empty result lives at most one minute. */
-export const revalidate = 60;
+export const revalidate = 300;
 
 type StudentCounts = { online: number; offline: number; total: number };
 
@@ -419,20 +420,38 @@ const websiteJsonLd = {
   publisher: { "@type": "EducationalOrganization", name: "Team IT Center", url: SITE_URL },
 };
 
+/**
+ * Cached homepage data (speed fix, owner order 2026-12-18):
+ * the eight Supabase reads below used to run on every
+ * homepage regeneration, stacking cross-region round trips
+ * into the first paint — and the homepage is where Google
+ * sends visitors. Each read is cached for 5 minutes; admin
+ * changes (photos, notices, classes) appear within ~5
+ * minutes.
+ */
+const getStudentCountsCached = unstable_cache(getStudentCounts, ["home-student-counts-v1"], { revalidate: 300 });
+const getStudentPhotosCached = unstable_cache(getStudentPhotos, ["home-student-photos-v1"], { revalidate: 300 });
+const getBannerPhotosCached = unstable_cache(getBannerPhotos, ["home-banner-photos-v1"], { revalidate: 300 });
+const getStudentBannerSrcCached = unstable_cache(getStudentBannerSrc, ["home-student-banner-src-v1"], { revalidate: 300 });
+const getHomepageVideoBannerCached = unstable_cache(getHomepageVideoBanner, ["home-video-banner-v1"], { revalidate: 300 });
+const getAdmissionBannerSettingsCached = unstable_cache(getAdmissionBannerSettings, ["home-admission-banner-v1"], { revalidate: 300 });
+const getNoticesCached = unstable_cache(getNotices, ["home-notices-v1"], { revalidate: 300 });
+const getPaidClassesCached = unstable_cache(getPaidClasses, ["home-paid-classes-v1"], { revalidate: 300 });
+
 export default async function HomePage() {
   // Speed fix (2026-12-12): all homepage data in parallel — the
   // seven queries used to run one after another, stacking
   // cross-region round trips into the first paint.
   const [counts, photos, slideshowPhotos, bannerOverride, homepageVideo, admissionBanner, notices, paidClasses] =
     await Promise.all([
-      getStudentCounts(),
-      getStudentPhotos(),
-      getBannerPhotos(),
-      getStudentBannerSrc(),
-      getHomepageVideoBanner(),
-      getAdmissionBannerSettings(),
-      getNotices(),
-      getPaidClasses(),
+      getStudentCountsCached(),
+      getStudentPhotosCached(),
+      getBannerPhotosCached(),
+      getStudentBannerSrcCached(),
+      getHomepageVideoBannerCached(),
+      getAdmissionBannerSettingsCached(),
+      getNoticesCached(),
+      getPaidClassesCached(),
     ]);
   // Banner fallback chain (slideshow, owner voice call 2026-12-09
   // ~19:38): uploaded slideshow photos first; when none are

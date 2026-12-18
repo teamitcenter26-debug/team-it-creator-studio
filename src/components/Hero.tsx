@@ -45,9 +45,9 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   const sectionVisible = (slug: string) => sectionAccess !== null && sectionAccess[slug] === true;
   const effectivePrimaryHref =
     primaryHref === "/pricing" && pricingEnabled === false
-      ? sectionAccess !== null && sectionAccess["metadata-generator"] === false
-        ? "/creator-studio"
-        : "/metadata-generator"
+      ? sectionAccess?.["metadata-generator"] === true
+        ? "/metadata-generator"
+        : "/creator-studio"
       : primaryHref;
   const effectivePrimaryLabel =
     primaryHref === "/pricing" && pricingEnabled === false ? t("pricingOff.openStudio") : primaryLabel;

@@ -22,6 +22,27 @@ export default function DesignDownloadCount({
   const { t } = useLanguage();
   const [count, setCount] = useState(initialCount);
 
+  // Fresh count on view (speed fix, owner order 2026-12-18):
+  // design pages are now cached, so the server-rendered
+  // initialCount can be up to an hour old — fetch the live
+  // total once on mount so the number shown is current.
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/design-download-count?slug=${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { count?: number | null } | null) => {
+        if (alive && data && typeof data.count === "number") {
+          setCount((c) => Math.max(c, data.count as number));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [slug]);
+
   useEffect(() => {
     const onDownloaded = (e: Event) => {
       const detail = (e as CustomEvent).detail as { slug?: string } | undefined;

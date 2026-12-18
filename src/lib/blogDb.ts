@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
 import { BLOG_POSTS, type ArticleBlock, type BlogPost } from "@/lib/blog";
 
 /**
@@ -190,7 +191,7 @@ const BLOG_ROW_COLUMNS =
 /** All blog rows the public read policy exposes (visible
  *  rows, newest first). [] on any failure (table missing
  *  until the SQL runs, network, no config). */
-export async function getBlogRows(): Promise<BlogRow[]> {
+async function fetchBlogRows(): Promise<BlogRow[]> {
   const supabase = serverClient();
   if (!supabase) return [];
   try {
@@ -204,6 +205,17 @@ export async function getBlogRows(): Promise<BlogRow[]> {
     return [];
   }
 }
+
+/**
+ * Cached blog rows (speed fix, owner order 2026-12-18): the
+ * merge read Supabase on every render, keeping blog pages
+ * dynamic. A 60-second cache keeps Admin-published posts
+ * appearing within about a minute while pages serve fast.
+ */
+export const getBlogRows = unstable_cache(fetchBlogRows, ["blog-rows-v1"], {
+  revalidate: 60,
+  tags: ["blog"],
+});
 
 /** Full public blog: built-ins with admin overrides applied,
  *  plus admin-written posts, newest first. */

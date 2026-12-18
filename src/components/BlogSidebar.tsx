@@ -2,7 +2,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { DESIGN_CATEGORIES, DESIGNS } from "@/lib/designs";
 import { categorySlug } from "@/lib/designSeo";
-import { AdsterraBanner160x600 } from "@/components/AdsterraAds";
+import { AdsterraBanner300 } from "@/components/AdsterraAds";
 
 /**
  * Creator Blog sidebar (owner, 2026-12-13 — layout from the blog
@@ -76,10 +76,14 @@ export default function BlogSidebar() {
         </ul>
       </div>
 
-      {/* Sticky side ad (desktop only — a 600px-tall unit would push
-          mobile readers too far). Labelled, collapses if unfilled. */}
+      {/* Sticky side ad (desktop only). 300x250 since 2026-12-18:
+          the 160x600 unit never filled here (audit 2026-12-18 —
+          sidebar showed only the house fallback), while the
+          300x250 fills reliably, including two instances on one
+          page (design pages run two). Labelled, collapses if
+          unfilled. */}
       <div className="mt-6 hidden lg:block">
-        <AdsterraBanner160x600 />
+        <AdsterraBanner300 />
       </div>
     </aside>
   );

@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { unstable_cache } from "next/cache";
 import { DESIGNS, type Design, type DesignCategory } from "@/lib/designs";
 
 /**
@@ -185,7 +186,7 @@ function serverClient(): SupabaseClient | null {
 /** All design rows the public read policy exposes (visible
  *  rows, newest first). [] on any failure (table missing
  *  until the SQL runs, network, no config). */
-export async function getDesignRows(): Promise<DesignRow[]> {
+async function fetchDesignRows(): Promise<DesignRow[]> {
   const supabase = serverClient();
   if (!supabase) return [];
   try {
@@ -199,6 +200,18 @@ export async function getDesignRows(): Promise<DesignRow[]> {
     return [];
   }
 }
+
+/**
+ * Cached design rows (speed fix, owner order 2026-12-18): the
+ * catalog merge reads Supabase on every page render, which kept
+ * every design page dynamic and slow. The rows change only when
+ * the owner edits designs in Admin, so a 5-minute cache is safe —
+ * admin edits appear publicly within ~5 minutes.
+ */
+export const getDesignRows = unstable_cache(fetchDesignRows, ["design-rows-v1"], {
+  revalidate: 300,
+  tags: ["designs"],
+});
 
 /** Admin-added designs visible to the public (built-in
  *  overrides are applied inside getAllDesigns, not here). */

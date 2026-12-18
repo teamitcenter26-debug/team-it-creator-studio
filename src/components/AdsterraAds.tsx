@@ -759,8 +759,11 @@ function AdsterraAsyncBanner({
       className={`mx-auto w-full ${className}`}
       style={{ maxWidth: width, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
-      {showLabel && filled ? (
-        <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
+      {showLabel ? (
+        <p
+          className={`mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400 ${filled ? "" : "invisible"}`}
+          aria-hidden={!filled}
+        >
           {t("ads.label")}
         </p>
       ) : null}
@@ -769,12 +772,13 @@ function AdsterraAsyncBanner({
         className="relative w-full overflow-hidden"
         style={{
           height: filled ? height * scale : collapsed && !promo ? 0 : undefined,
-          // Reserve only half the slot height while a no-promo
-          // slot waits for fill (2026-12-15): the ad stage keeps
-          // its full size for serving, the page just holds less
-          // blank space, and the slot expands when a creative
-          // actually arrives.
-          minHeight: filled ? undefined : collapsed && !promo ? 0 : promo ? height * scale : Math.round(height * scale * 0.5),
+          // Reserve the slot's full height while it waits for
+          // fill (2026-12-18 speed/CLS fix): the ad stage keeps
+          // its full size for serving, and reserving the whole
+          // height means a painting ad no longer pushes the
+          // page down. Unfilled no-promo slots still collapse
+          // at 6s (see the collapse timer above).
+          minHeight: filled ? undefined : collapsed && !promo ? 0 : height * scale,
         }}
       >
         {!filled && promo ? <HousePromo variant={width <= 300 ? "newest" : "library"} /> : null}
@@ -789,7 +793,11 @@ function AdsterraAsyncBanner({
             pointerEvents: filled ? "auto" : "none",
           }}
         >
-          <div id={containerId} ref={containerRef} />
+          <div
+            id={containerId}
+            ref={containerRef}
+            className="[&_iframe]:mx-auto [&_iframe]:block"
+          />
         </div>
       </div>
     </div>
@@ -952,8 +960,11 @@ export function AdsterraBanner160x600({
       className={`mx-auto w-full ${className}`}
       style={{ maxWidth: SKYSCRAPER_WIDTH, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }}
     >
-      {showLabel && filled ? (
-        <p className="mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400">
+      {showLabel ? (
+        <p
+          className={`mb-1 text-center text-[11px] font-medium uppercase tracking-wider text-slate-400 ${filled ? "" : "invisible"}`}
+          aria-hidden={!filled}
+        >
           {t("ads.label")}
         </p>
       ) : null}
@@ -1007,6 +1018,20 @@ export function AdsterraSocialBar() {
     const host = hostRef.current;
     if (!host) return;
     injectScriptOnce(host, SOCIAL_BAR_SRC, { "data-cfasync": "false" });
+  }, [pricingEnabled]);
+
+  // The Social Bar is a fixed overlay at the viewport bottom;
+  // without reserved space it covers the last lines of the
+  // page (audit 2026-12-18: it hid design details/license
+  // text). While it runs, pad the body bottom so every part
+  // of the page can be scrolled clear of the bar.
+  useEffect(() => {
+    if (pricingEnabled !== false) return;
+    const prev = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = "104px";
+    return () => {
+      document.body.style.paddingBottom = prev;
+    };
   }, [pricingEnabled]);
 
   if (pricingEnabled !== false) return null;

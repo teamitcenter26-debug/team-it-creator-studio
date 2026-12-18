@@ -46,9 +46,25 @@ function parsePricingValue(value: unknown): boolean {
 /** One read per page load, shared by every component that asks. */
 let cachedPricing: Promise<boolean> | null = null;
 
+/**
+ * Server-rendered first value (speed fix, owner order
+ * 2026-12-18): the root layout reads the toggle on the server
+ * (cached 60s, src/lib/pricingServer.ts) and seeds it here
+ * before page components render, so ads and gates know the
+ * state on the first paint instead of waiting for a client
+ * Supabase read. The hook still re-reads client-side, so an
+ * admin toggle flip is picked up on the next page load.
+ */
+let seededPricing: boolean | null = null;
+
+export function seedPricingEnabled(value: boolean | null): void {
+  if (seededPricing === null && value !== null) seededPricing = value;
+}
+
 /** Forget the cached read (the admin toggle calls this after saving). */
 export function resetPricingCache(): void {
   cachedPricing = null;
+  seededPricing = null;
 }
 
 /**
@@ -148,7 +164,7 @@ export async function setPricingEnabled(
  * model). No Supabase config reads as OFF, matching the default.
  */
 export function usePricingEnabled(): boolean | null {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(() => seededPricing);
   useEffect(() => {
     let alive = true;
     const supabase = getSupabase();
