@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AdsterraBanner160x600, AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner } from "@/components/AdsterraAds";
+import { AdsterraBanner160x600, AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, hasPaintedCreative } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
 
@@ -25,12 +25,17 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  * ad stop. Creator Blog placements are untouched.
  *
  * THREE-STEP ENTRY SEQUENCE (owner, voice call 2026-12-12
- * ~16:33): the entry overlay now shows three ads one after
- * another — 728x90, then 300x250, then NativeBanner_1. The
- * visitor presses the ✕ three times (once per ad) and then
- * enters the tool. The ✕ works instantly on every step (no
- * forced wait); a step whose ad does not fill auto-advances
- * after a few seconds so nobody is stuck on an empty box.
+ * ~16:33; mandatory-view reversal 2026-12-18): the entry
+ * overlay shows three ads one after another — NativeBanner_1,
+ * then 728x90, then 300x250. The visitor presses the ✕ three
+ * times (once per ad) and then enters the tool. Since
+ * 2026-12-18 the ✕ on each step stays LOCKED until that
+ * step's ad has actually painted and been shown for
+ * ENTRY_AD_MIN_VIEW_MS — an instant close registered no
+ * impression. Once unlocked, ✕ / backdrop / Escape move to
+ * the next ad (never a click on the ad itself). A step whose
+ * ad does not fill auto-advances after a few seconds so
+ * nobody is stuck on an empty box.
  *
  * The 300x250 rectangle (unit 300x250_1, added 2026-12-12)
  * runs on the interstitial and blog: the 728x90 gets no fill in
@@ -161,14 +166,17 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  * Honest-placement rules (Adsterra bans click traps and
  * inducement):
  *  * the ✕ close button is visible from the first moment of
- *    every step and works immediately — never a forced wait,
- *    never a countdown, never hidden, never a fake button;
+ *    every step and is a real button — it unlocks once the
+ *    ad has painted and been shown for the mandatory view
+ *    time (owner, 2026-12-18), showing its countdown while
+ *    locked; never hidden, never a fake button, and clicking
+ *    it never clicks the ad itself;
  *  * every step is clearly labelled "Advertisement" with its
  *    step indicator ("Ad 1 of 3" …), so the visitor always
  *    knows where they are in the sequence;
- *  * clicking the backdrop or pressing Escape dismisses the
- *    whole overlay at once, exactly like the ✕ (owner,
- *    2026-12-14: one click closes) — never trapped;
+ *  * clicking the backdrop or pressing Escape behaves
+ *    exactly like the ✕ (owner, 2026-12-18: outside clicks
+ *    must not bypass an unshown ad);
  *  * if a step's ad does not fill within a few seconds the
  *    sequence auto-advances to the next step, and if no step
  *    fills the overlay dismisses itself entirely — an unfilled
@@ -188,19 +196,36 @@ export function StudioAdBig({ className = "" }: { className?: string }) {
  */
 const ENTRY_AD_TOTAL_STEPS = 3;
 const ENTRY_AD_UNFILLED_MS = 20000;
+/** How long a painted ad must stay on screen before the ✕
+ *  unlocks (owner, 2026-12-18 mandatory view). */
+const ENTRY_AD_MIN_VIEW_MS = 5000;
 
 export function StudioEntryAd() {
   const { t } = useLanguage();
   const pricingEnabled = usePricingEnabled();
   const [open, setOpen] = useState(true);
   const [step, setStep] = useState(0);
+  const [filled, setFilled] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(Math.ceil(ENTRY_AD_UNFILLED_MS / 1000));
+  const [viewLeft, setViewLeft] = useState(Math.ceil(ENTRY_AD_MIN_VIEW_MS / 1000));
+  const canAdvance = filled && viewLeft <= 0;
+  const canAdvanceRef = useRef(false);
+  canAdvanceRef.current = canAdvance;
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const show = open && pricingEnabled === false;
 
-  // Auto-advance (unfilled step only): move to the next ad;
-  // after the last ad the overlay closes and the tool is usable.
-  const advance = () => {
+  // Move to the next ad; after the last ad the overlay closes
+  // and the tool is usable. Visitor-triggered advances (✕,
+  // backdrop, Escape) are refused until the step's ad has
+  // painted AND its mandatory view time has elapsed (owner,
+  // 2026-12-18). The unfilled auto-advance passes force=true
+  // so an ad that never paints cannot trap the visitor.
+  const advance = (force = false) => {
+    if (!force && !canAdvanceRef.current) return;
+    setFilled(false);
+    setSecondsLeft(Math.ceil(ENTRY_AD_UNFILLED_MS / 1000));
+    setViewLeft(Math.ceil(ENTRY_AD_MIN_VIEW_MS / 1000));
     if (step >= ENTRY_AD_TOTAL_STEPS - 1) {
       setOpen(false);
     } else {
@@ -208,19 +233,13 @@ export function StudioEntryAd() {
     }
   };
 
-  // ✕ / backdrop / Escape (owner, 2026-12-14): one click
-  // dismisses the whole overlay immediately — never step by step.
-  const dismiss = () => setOpen(false);
-
-  // Lock page scroll while the overlay is up; focus the close
-  // button on every step so keyboard users can advance at once.
+  // Lock page scroll while the overlay is up.
   useEffect(() => {
     if (!show) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
+      if (e.key === "Escape") advance();
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -231,33 +250,68 @@ export function StudioEntryAd() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, step]);
 
-  // If this step's ad does not fill (e.g. no eligible offers
-  // for this visitor), auto-advance instead of leaving an empty
-  // box over the tool; after the last unfilled step the overlay
-  // dismisses itself. The ✕ stays usable meanwhile. A filled
-  // step never auto-advances — the visitor closes it.
+  // Focus the ✕ the moment it unlocks, so keyboard users can
+  // advance without hunting for it (it is disabled, hence
+  // unfocusable, during the mandatory view).
+  useEffect(() => {
+    if (show && canAdvance) closeRef.current?.focus();
+  }, [show, canAdvance]);
+
+  // Per-step paint watch + mandatory-view countdown (owner,
+  // 2026-12-18). The step counts as filled only once a
+  // creative has visibly PAINTED (hasPaintedCreative, double
+  // animation-frame confirmed, same rule as the download
+  // gate); then ENTRY_AD_MIN_VIEW_MS of viewing must elapse
+  // before the ✕ unlocks. If the ad never paints, the step
+  // auto-advances at ENTRY_AD_UNFILLED_MS; after the last
+  // unfilled step the overlay dismisses itself.
   useEffect(() => {
     if (!show) return;
-    const hasFill = () => {
+    const startedAt = performance.now();
+    setFilled(false);
+    setSecondsLeft(Math.ceil(ENTRY_AD_UNFILLED_MS / 1000));
+    setViewLeft(Math.ceil(ENTRY_AD_MIN_VIEW_MS / 1000));
+    let filledNow = false;
+    let paintedAt = 0;
+    let paintConfirming = false;
+    let rafOuter = 0;
+    let rafInner = 0;
+    const tick = () => {
       const el = contentRef.current;
-      if (!el) return false;
-      if (el.querySelector("iframe, img, video, canvas")) return true;
-      // Banner / native containers filled with real nodes
-      // (script tags alone do not count as an ad).
-      const containers = el.querySelectorAll(
-        '[id^="atContainer-"], [id^="container-"]',
-      );
-      for (const container of Array.from(containers)) {
-        for (const child of Array.from(container.children)) {
-          if (child.tagName !== "SCRIPT") return true;
-        }
+      if (!filledNow && !paintConfirming && el && hasPaintedCreative(el, startedAt)) {
+        paintConfirming = true;
+        rafOuter = requestAnimationFrame(() => {
+          rafInner = requestAnimationFrame(() => {
+            const elNow = contentRef.current;
+            if (elNow && hasPaintedCreative(elNow, startedAt)) {
+              filledNow = true;
+              paintedAt = performance.now();
+              setFilled(true);
+            } else {
+              paintConfirming = false;
+            }
+          });
+        });
       }
-      return false;
+      if (!filledNow) {
+        const remaining = ENTRY_AD_UNFILLED_MS - (performance.now() - startedAt);
+        setSecondsLeft(Math.max(0, Math.ceil(remaining / 1000)));
+        if (remaining <= 0) {
+          advance(true);
+          return;
+        }
+      } else {
+        const viewRemaining = ENTRY_AD_MIN_VIEW_MS - (performance.now() - paintedAt);
+        setViewLeft(Math.max(0, Math.ceil(viewRemaining / 1000)));
+      }
     };
-    const timer = setTimeout(() => {
-      if (!hasFill()) advance();
-    }, ENTRY_AD_UNFILLED_MS);
-    return () => clearTimeout(timer);
+    const interval = setInterval(tick, 250);
+    tick();
+    return () => {
+      clearInterval(interval);
+      cancelAnimationFrame(rafOuter);
+      cancelAnimationFrame(rafInner);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, step]);
 
@@ -269,7 +323,7 @@ export function StudioEntryAd() {
       aria-modal="true"
       aria-label={t("ads.label")}
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/70 px-3 py-6 sm:items-center"
-      onClick={dismiss}
+      onClick={() => advance()}
     >
       <div
         className="relative w-full max-w-[860px]"
@@ -278,9 +332,10 @@ export function StudioEntryAd() {
         <button
           ref={closeRef}
           type="button"
-          onClick={dismiss}
+          disabled={!canAdvance}
+          onClick={() => advance()}
           aria-label={t("ads.close")}
-          className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+          className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition enabled:hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy disabled:cursor-not-allowed disabled:opacity-60"
         >
           <svg
             width="14"
@@ -296,7 +351,9 @@ export function StudioEntryAd() {
               strokeLinecap="round"
             />
           </svg>
-          {t("ads.close")}
+          {canAdvance
+            ? t("ads.close")
+            : t("ads.closeIn", { seconds: filled ? viewLeft : secondsLeft })}
         </button>
         <div ref={contentRef} className="pt-8">
           <div
@@ -321,6 +378,13 @@ export function StudioEntryAd() {
                 {t("ads.step", { step: step + 1, total: ENTRY_AD_TOTAL_STEPS })}
               </p>
             </div>
+            <p className="mb-2 text-center text-xs font-medium text-slate-500" role="status">
+              {filled
+                ? viewLeft > 0
+                  ? t("ads.viewWait", { seconds: viewLeft })
+                  : t("ads.ready")
+                : t("ads.wait", { seconds: secondsLeft })}
+            </p>
             {step === 0 ? (
               <AdsterraNativeBanner />
             ) : step === 1 ? (

@@ -16,14 +16,24 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
 
 /**
  * Free Design Download gate (owner, voice call 2026-12-12
- * ~16:45): Download click → the same honest three-step ad
- * sequence as the Studio entry ads (728x90 → 300x250 →
- * NativeBanner_1; the ✕ is visible from the first moment of
- * every step and advances immediately; an unfilled step
- * auto-advances after a few seconds) → accept the owner's
- * license → the clean file downloads. The file itself is only
- * served by /api/design-download with the short-lived token
- * issued after license acceptance.
+ * ~16:45; mandatory-view reversal 2026-12-18): Download
+ * click → three-step ad sequence (NativeBanner_1 → 728x90 →
+ * 300x250) → accept the owner's license → the clean file
+ * downloads. The file itself is only served by
+ * /api/design-download with the short-lived token issued
+ * after license acceptance.
+ *
+ * Mandatory ad view (owner, 2026-12-18: "সে ক্লোজই করতে
+ * পারবে না। ক্লোজ বাটন থাকবে ঠিক আছে। ওই বাটনে ক্লিক
+ * করলে অ্যাড পেজে ঢুকিয়ে দেবে। তাহলে আমাদের ইম্প্রেশন
+ * বাড়বে।"): the ✕ stays visible but stays LOCKED until
+ * the step's ad has actually PAINTED and been shown for
+ * MIN_VIEW_MS — a click before paint registered no
+ * impression, which is the leak the owner spotted. Once
+ * unlocked, ✕ / backdrop / Escape advance to the next ad
+ * step (never a click on the ad itself — no fake clicks).
+ * A step whose ad never paints still auto-advances at
+ * UNFILLED_MS so nobody is stuck on an empty box.
  *
  * Pricing gate (owner, 2026-12-12 ~16:16): while pricing is ON
  * there are no ads and no free download — the gate shows the
@@ -32,6 +42,9 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
 
 const TOTAL_STEPS = 3;
 const UNFILLED_MS = 12000;
+/** How long a painted ad must stay on screen before the ✕
+ *  unlocks (owner, 2026-12-18 mandatory view). */
+const MIN_VIEW_MS = 5000;
 /** Reserved stage height per step while its ad loads, so the
  *  step box never shows as an unexplained blank white area. */
 const STEP_MIN_HEIGHT = [140, 110, 270];
@@ -45,6 +58,12 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   const [step, setStep] = useState(0);
   const [stepFilled, setStepFilled] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(Math.ceil(UNFILLED_MS / 1000));
+  // Mandatory-view countdown: seconds of required viewing
+  // left after the ad paints. The ✕ unlocks at 0.
+  const [viewLeft, setViewLeft] = useState(Math.ceil(MIN_VIEW_MS / 1000));
+  const canAdvance = stepFilled && viewLeft <= 0;
+  const canAdvanceRef = useRef(false);
+  canAdvanceRef.current = canAdvance;
   const [agreed, setAgreed] = useState(false);
   const [format, setFormat] = useState<"png" | "jpg">(transparentPng ? "png" : "jpg");
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +89,7 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     setStep(0);
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
+    setViewLeft(Math.ceil(MIN_VIEW_MS / 1000));
     if (pricingEnabled === true) {
       setPhase("paid");
       return;
@@ -86,13 +106,22 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     setPhase("idle");
     setStep(0);
     setStepFilled(false);
+    setViewLeft(Math.ceil(MIN_VIEW_MS / 1000));
     setAgreed(false);
     setError(null);
   };
 
-  const advance = () => {
+  // Advance one ad step. Visitor-triggered advances (✕,
+  // backdrop, Escape) are refused until the step's ad has
+  // painted AND its mandatory view time has elapsed
+  // (owner, 2026-12-18). The unfilled auto-advance passes
+  // force=true so an ad that never paints cannot trap the
+  // visitor.
+  const advance = (force = false) => {
+    if (phase === "ads" && !force && !canAdvanceRef.current) return;
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
+    setViewLeft(Math.ceil(MIN_VIEW_MS / 1000));
     if (step >= TOTAL_STEPS - 1) {
       setDesignGateOpen(false);
       setPhase("license");
@@ -102,12 +131,12 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   };
 
   // Scroll lock + Escape (Escape advances one ad step, like the
-  // ✕; on the license step it closes the gate).
+  // ✕ — both stay locked until the mandatory view completes;
+  // on the license step Escape closes the gate).
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (phase === "ads") advance();
@@ -120,6 +149,13 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, phase, step]);
+
+  // Focus the ✕ the moment it unlocks, so keyboard users can
+  // advance without hunting for it (it is disabled, hence
+  // unfocusable, during the mandatory view).
+  useEffect(() => {
+    if (phase === "ads" && canAdvance) closeRef.current?.focus();
+  }, [phase, canAdvance]);
 
   // Register the step-1 stage as the portal target for the
   // page Native container while step 1 is showing; clearing
@@ -169,12 +205,20 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   // stage until the visitor can actually see the ad. The
   // countdown keeps running until that moment, so a creative
   // that never paints still auto-advances at 12s.
+  //
+  // Mandatory view (owner, 2026-12-18): once the creative
+  // paints, a MIN_VIEW_MS viewing countdown runs; the ✕,
+  // backdrop and Escape stay locked until it reaches 0, so
+  // every filled step registers its impression before the
+  // visitor can move on.
   useEffect(() => {
     if (phase !== "ads") return;
     const startedAt = performance.now();
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
+    setViewLeft(Math.ceil(MIN_VIEW_MS / 1000));
     let filledNow = false;
+    let paintedAt = 0;
     let paintConfirming = false;
     let rafOuter = 0;
     let rafInner = 0;
@@ -190,6 +234,7 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
             const elNow = contentRef.current;
             if (elNow && hasPaintedCreative(elNow, startedAt)) {
               filledNow = true;
+              paintedAt = performance.now();
               setStepFilled(true);
             } else {
               paintConfirming = false;
@@ -201,9 +246,12 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
         const remaining = UNFILLED_MS - (performance.now() - startedAt);
         setSecondsLeft(Math.max(0, Math.ceil(remaining / 1000)));
         if (remaining <= 0) {
-          advance();
+          advance(true);
           return;
         }
+      } else {
+        const viewRemaining = MIN_VIEW_MS - (performance.now() - paintedAt);
+        setViewLeft(Math.max(0, Math.ceil(viewRemaining / 1000)));
       }
     };
     const interval = setInterval(tick, 250);
@@ -286,17 +334,20 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
             <button
               ref={closeRef}
               type="button"
+              disabled={phase === "ads" && !canAdvance}
               onClick={() => {
                 if (phase === "ads") advance();
                 else close();
               }}
               aria-label={t("ads.close")}
-              className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+              className="absolute -top-3 right-0 z-10 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition enabled:hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy disabled:cursor-not-allowed disabled:opacity-60"
             >
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="shrink-0">
                 <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
-              {t("ads.close")}
+              {phase === "ads" && !canAdvance
+                ? t("ads.closeIn", { seconds: stepFilled ? viewLeft : secondsLeft })
+                : t("ads.close")}
             </button>
 
             <div className="pt-8">
@@ -324,13 +375,25 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                       <div
                         className="h-full rounded-full bg-cyan transition-[width] duration-300"
                         style={{
-                          width: `${Math.min(100, ((step + (stepFilled ? 1 : 1 - secondsLeft / Math.ceil(UNFILLED_MS / 1000))) / TOTAL_STEPS) * 100)}%`,
+                          width: `${Math.min(
+                            100,
+                            ((step +
+                              (stepFilled
+                                ? viewLeft > 0
+                                  ? 0.75 + 0.25 * (1 - viewLeft / Math.ceil(MIN_VIEW_MS / 1000))
+                                  : 1
+                                : 1 - secondsLeft / Math.ceil(UNFILLED_MS / 1000))) /
+                              TOTAL_STEPS) *
+                              100,
+                          )}%`,
                         }}
                       />
                     </div>
                     <p className="mb-2 text-center text-xs font-medium text-slate-500" role="status">
                       {stepFilled
-                        ? t("designs.gateAdReady", { step: step + 1, total: TOTAL_STEPS })
+                        ? viewLeft > 0
+                          ? t("designs.gateAdViewWait", { step: step + 1, total: TOTAL_STEPS, seconds: viewLeft })
+                          : t("designs.gateAdReady", { step: step + 1, total: TOTAL_STEPS })
                         : t("designs.gateAdWait", { step: step + 1, total: TOTAL_STEPS, seconds: secondsLeft })}
                     </p>
                     <div className="relative" style={{ minHeight: STEP_MIN_HEIGHT[step] }}>

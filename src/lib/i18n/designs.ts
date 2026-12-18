@@ -100,12 +100,16 @@ export const designs: Dict = {
 
   "designs.gateTitle": { en: "Your download is almost ready", bn: "আপনার ডাউনলোড প্রায় তৈরি" },
   "designs.gateAdsNote": {
-    en: "Please view the ads — they keep these designs free. Close each ad with the ✕ button.",
-    bn: "বিজ্ঞাপনগুলো দেখুন — এগুলোই ডিজাইনগুলো ফ্রি রাখে। প্রতিটি বিজ্ঞাপন ✕ বোতামে বন্ধ করুন।",
+    en: "Please view each ad for a few seconds — they keep these designs free. The ✕ button unlocks once the ad has been shown.",
+    bn: "প্রতিটি বিজ্ঞাপন কয়েক সেকেন্ড দেখুন — এগুলোই ডিজাইনগুলো ফ্রি রাখে। বিজ্ঞাপন দেখানো হলেই ✕ বোতাম চালু হবে।",
   },
   "designs.gateAdWait": {
     en: "Ad {step} of {total} — please wait {seconds}s",
     bn: "বিজ্ঞাপন {step} / {total} — অনুগ্রহ করে {seconds} সেকেন্ড অপেক্ষা করুন",
+  },
+  "designs.gateAdViewWait": {
+    en: "Ad {step} of {total} shown — you can continue in {seconds}s",
+    bn: "বিজ্ঞাপন {step} / {total} দেখানো হয়েছে — {seconds} সেকেন্ড পর এগিয়ে যেতে পারবেন",
   },
   "designs.gateAdReady": {
     en: "Ad {step} of {total} — close it with the ✕ button to continue",

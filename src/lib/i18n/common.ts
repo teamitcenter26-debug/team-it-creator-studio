@@ -183,6 +183,10 @@ export const common: Dict = {
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },
   "ads.close": { en: "Close", bn: "বন্ধ করুন" },
+  "ads.closeIn": { en: "Close in {seconds}s", bn: "{seconds} সেকেন্ড পর বন্ধ করুন" },
+  "ads.wait": { en: "Please wait {seconds}s", bn: "অনুগ্রহ করে {seconds} সেকেন্ড অপেক্ষা করুন" },
+  "ads.viewWait": { en: "Ad shown — you can continue in {seconds}s", bn: "বিজ্ঞাপন দেখানো হয়েছে — {seconds} সেকেন্ড পর এগিয়ে যেতে পারবেন" },
+  "ads.ready": { en: "Close with the ✕ button to continue", bn: "এগিয়ে যেতে ✕ বোতামে বন্ধ করুন" },
   "ads.step": { en: "Ad {step} of {total}", bn: "বিজ্ঞাপন {step} / {total}" },
 
   // Creator Studio hidden state (owner, voice call 2026-12-12):
