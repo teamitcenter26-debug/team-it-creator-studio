@@ -268,6 +268,28 @@ export default function Header() {
     ) : (
       renderNavLink(l, onNavigate)
     );
+  // Credential pages (owner, 2026-12-18): the login/admin entry
+  // shows only the login part — no site menu (Creator Studio,
+  // Stock Market, Payoneer, CSVGen, Blog, Free Design) across
+  // the top. Just the brand and the language toggle.
+  const isAuthPage = ["/login", "/signup", "/forgot-password", "/reset-password"].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+  if (isAuthPage) {
+    return (
+      <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
+            <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
+            <span className="leading-tight">
+              <span className="block text-base font-bold text-navy">Team IT Center</span>
+            </span>
+          </Link>
+          <LanguageToggle />
+        </div>
+      </header>
+    );
+  }
   return (
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">

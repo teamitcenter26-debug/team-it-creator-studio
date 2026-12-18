@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FOOTER_LINKS, NAV_LINKS, SITE_NAME, SITE_PARENT } from "@/lib/site";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { T } from "@/lib/language";
@@ -42,6 +43,26 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
   const sectionAccess = useStudioSectionsAccess();
   const centre = centreOnly || studioAccess === false;
   const brandName = centre ? SITE_PARENT : SITE_NAME;
+  // Credential pages (owner, 2026-12-18): the login/admin
+  // entry keeps only the login part — a slim footer bar
+  // instead of the full site footer.
+  const pathname = usePathname() ?? "";
+  const isAuthPage = ["/login", "/signup", "/forgot-password", "/reset-password"].some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+  if (isAuthPage) {
+    return (
+      <footer className="bg-navy text-white print:hidden">
+        <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-white/80 sm:flex-row sm:px-6 lg:px-8">
+          <p>© 2026 {SITE_PARENT}. <T k="footer.rights" /></p>
+          <p className="flex gap-4">
+            <Link className="text-white/90 hover:underline" href="/privacy-policy"><T k="nav.privacy" /></Link>
+            <Link className="text-white/90 hover:underline" href="/terms"><T k="nav.terms" /></Link>
+          </p>
+        </div>
+      </footer>
+    );
+  }
   return (
     <footer className="bg-navy text-white print:hidden">
       <div className="mx-auto grid max-w-[1600px] gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
