@@ -279,12 +279,15 @@ export default function Header() {
     return (
       <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
         <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
+          {/* Owner, 2026-12-18: on the login/admin entry the
+              brand must not take the person back outside —
+              it stays inside, so the logo is not a link here. */}
+          <div className="flex items-center gap-2" aria-label="Team IT Center">
             <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
             <span className="leading-tight">
               <span className="block text-base font-bold text-navy">Team IT Center</span>
             </span>
-          </Link>
+          </div>
           <LanguageToggle />
         </div>
       </header>
