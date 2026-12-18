@@ -4,26 +4,26 @@ import Script from "next/script";
 import { usePathname } from "next/navigation";
 
 /**
- * Site-wide third-party scripts (moved out of the root layout
- * 2026-12-18, owner order: no ad script on the login page).
- * Google Analytics loads everywhere; the AdSense connection
- * script loads on every page EXCEPT the credential pages
- * (login, signup, password reset), so no ad-network code
- * runs where visitors type passwords. The AdSense script
- * alone shows no ads — it only connects the site to the
- * AdSense account (pub-6012412669365437, created 2026-12-13);
- * ad units/Auto ads stay off institute pages entirely.
+ * Site-wide third-party scripts. Google Analytics loads
+ * everywhere. The AdSense connection script loads ONLY on
+ * the two advertising panels — Creator Blog (/blog) and
+ * Free Design Download (/free-design-downloads) — per the
+ * owner's placement rule (2026-12-18): advertisements run
+ * only there, never where students use the Studio or type
+ * passwords. The script alone shows no ads — it only
+ * connects the site to the AdSense account
+ * (pub-6012412669365437).
  */
-const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const AD_PANEL_PATHS = ["/blog", "/free-design-downloads"];
 
 export default function SiteScripts({ gaId }: { gaId: string }) {
   const pathname = usePathname() ?? "";
-  const isAuthPage = AUTH_PATHS.some(
+  const isAdPanel = AD_PANEL_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
   return (
     <>
-      {!isAuthPage ? (
+      {isAdPanel ? (
         <Script
           async
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6012412669365437"

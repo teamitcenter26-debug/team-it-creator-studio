@@ -346,10 +346,7 @@
     </ul>
   </nav>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement">
-    <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-box"><div id="atContainer-975d28ab23fb2c74c2841be0fd018b97-mrtop"></div></div>
-  </div>
+  
 
   <div class="card privacy" role="note" id="privacy">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
@@ -433,10 +430,7 @@
 
   <main id="fileList" aria-live="polite"></main>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement">
-    <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-box tall"><div id="atContainer-52ced549de66a6216cac588ca2b9fe93-mrmid"></div></div>
-  </div>
+  
 
   <div class="info-grid">
     <section class="card info" id="how">
@@ -535,10 +529,7 @@
     <p data-i18n="guideTech" style="color:var(--muted)">Built with plain HTML, CSS and JavaScript — no backend, no API key, no external image processing. EXIF/TIFF, XMP, IPTC, PNG-chunk, WebP-RIFF and C2PA (JUMBF) parsing are implemented locally in this page, as is the ZIP writer used for bulk download.</p>
   </details>
 
-  <div class="ad-slot" role="complementary" aria-label="Advertisement">
-    <div class="ad-label" data-i18n="adLabel">Advertisement</div>
-    <div class="ad-box"><div id="atContainer-975d28ab23fb2c74c2841be0fd018b97-mrbottom"></div></div>
-  </div>
+  
 
   <footer>
     <nav class="foot-nav" aria-label="Footer menu">
@@ -2874,41 +2865,7 @@ window.MetaCleaner = {
 updateStats();
 </script>
 
-<script>
-/* Live ads (owner order 2026-12-18): the three slots above run the
-   site's Adsterra units (728x90 top/bottom, 300x250 in-content)
-   through the same async queue the React pages use. Ads load only
-   while the pricing system is OFF, matching the rest of the site:
-   the toggle is read from public app_config; a failed read falls
-   back to OFF (the site default), so ads still show. */
-(function () {
-  var SUPABASE_URL = "https://zytrenbezdmaexwvnnzp.supabase.co";
-  var SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp5dHJlbmJlemRtYWV4d3ZubnpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTQwMzgsImV4cCI6MjExMTUzMDAzOH0.itMUcaJCfZsoh0e6FJKX_51DgiwtWd8K5kCnRLI4m1w";
-  function loadAds() {
-    var placements = [
-      { key: "975d28ab23fb2c74c2841be0fd018b97", container: "atContainer-975d28ab23fb2c74c2841be0fd018b97-mrtop" },
-      { key: "52ced549de66a6216cac588ca2b9fe93", container: "atContainer-52ced549de66a6216cac588ca2b9fe93-mrmid" },
-      { key: "975d28ab23fb2c74c2841be0fd018b97", container: "atContainer-975d28ab23fb2c74c2841be0fd018b97-mrbottom" }
-    ];
-    window.atAsyncOptions = window.atAsyncOptions || [];
-    placements.forEach(function (p) {
-      window.atAsyncOptions.push({ key: p.key, format: "js", async: true, container: p.container, params: {} });
-      var s = document.createElement("script");
-      s.type = "text/javascript";
-      s.async = true;
-      s.src = "https://bauval.org/22/" + p.key;
-      s.setAttribute("data-cfasync", "false");
-      document.head.appendChild(s);
-    });
-  }
-  fetch(SUPABASE_URL + "/rest/v1/app_config?key=eq.pricing_system_enabled&select=value", {
-    headers: { apikey: SUPABASE_ANON, Authorization: "Bearer " + SUPABASE_ANON }
-  }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
-    var v = rows && rows[0] ? String(rows[0].value || "").trim().toLowerCase() : "";
-    var pricingOn = ["true", "1", "on", "yes"].indexOf(v) !== -1;
-    if (!pricingOn) loadAds();
-  }).catch(function () { loadAds(); });
-})();
-</script>
+<!-- Ads removed 2026-12-18 (owner rule): advertisements run only on Creator Blog and Free Design Download. -->
+
 </body>
 </html>

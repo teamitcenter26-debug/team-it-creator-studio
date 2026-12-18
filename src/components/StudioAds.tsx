@@ -6,6 +6,18 @@ import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
 
 /**
+ * ADS PLACEMENT RULE (owner, 2026-12-18): advertisements run
+ * ONLY on the two US-server panels — Creator Blog (/blog) and
+ * Free Design Download (/free-design-downloads). Students use
+ * the Studio/institute areas, so no ads there at all: no
+ * rails, no banners, no entry overlay. This supersedes the
+ * 2026-12-12 model (Studio tools free WITH ads). The Studio
+ * ad components below are kept intact behind this flag so the
+ * owner can restore them with one change if he reverses.
+ */
+const STUDIO_ADS_ENABLED = false;
+
+/**
  * Adsterra ads inside Creator Studio panels (owner, voice call
  * 2026-12-12): with the pricing system OFF the Studio tools are
  * free for signed-in users and ads carry the revenue, so every
@@ -82,7 +94,7 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
  */
 export function StudioAdRails({ children }: { children: ReactNode }) {
   const pricingEnabled = usePricingEnabled();
-  if (pricingEnabled !== false) return <>{children}</>;
+  if (!STUDIO_ADS_ENABLED || pricingEnabled !== false) return <>{children}</>;
   return (
     <div className="mx-auto flex w-full max-w-[1920px] items-start justify-center gap-3 px-2">
       <aside className="sticky top-32 hidden w-[160px] shrink-0 min-[1400px]:block" aria-label="Advertisement">
@@ -110,7 +122,7 @@ function AdLabel() {
  *  if the placement gets no fill). Pricing ON → renders nothing. */
 export function StudioAdBanner({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
-  if (pricingEnabled !== false) return null;
+  if (!STUDIO_ADS_ENABLED || pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdsterraBanner728 />
@@ -121,7 +133,7 @@ export function StudioAdBanner({ className = "" }: { className?: string }) {
 /** Native Banner in its own labelled block. Pricing ON → nothing. */
 export function StudioAdNative({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
-  if (pricingEnabled !== false) return null;
+  if (!STUDIO_ADS_ENABLED || pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdLabel />
@@ -139,7 +151,7 @@ export function StudioAdNative({ className = "" }: { className?: string }) {
  */
 export function StudioAdBig({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
-  if (pricingEnabled !== false) return null;
+  if (!STUDIO_ADS_ENABLED || pricingEnabled !== false) return null;
   return (
     <div
       className={`mx-auto w-full max-w-[820px] rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm ${className}`}
@@ -215,7 +227,7 @@ export function StudioEntryAd() {
   canAdvanceRef.current = canAdvance;
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const show = open && pricingEnabled === false;
+  const show = STUDIO_ADS_ENABLED && open && pricingEnabled === false;
 
   // Move to the next ad; after the last ad the overlay closes
   // and the tool is usable. Visitor-triggered advances (✕,
@@ -406,7 +418,7 @@ export function StudioEntryAd() {
  *  Pricing ON → renders nothing. */
 export function StudioAdRectangle({ className = "" }: { className?: string }) {
   const pricingEnabled = usePricingEnabled();
-  if (pricingEnabled !== false) return null;
+  if (!STUDIO_ADS_ENABLED || pricingEnabled !== false) return null;
   return (
     <div className={`mx-auto w-full max-w-[760px] px-4 ${className}`}>
       <AdsterraBanner300 />
