@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useReducer, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useLanguage } from "@/lib/language";
 import { usePricingEnabled } from "@/lib/pricingToggle";
@@ -69,7 +68,11 @@ import { usePricingEnabled } from "@/lib/pricingToggle";
 
 const NATIVE_SCRIPT_SRC =
   "https://bauval.org/21/5ebf11d04358d9da60423b21eb5ede30";
-const NATIVE_CONTAINER_ID = "container-5ebf11d04358d9da60423b21eb5ede30";
+/** Singleton container id of the Native unit. Exported so the
+ *  download gate can resolve the live container element for
+ *  its step-1 paint detection (the container stays in its
+ *  page slot; see the gate arbitration note below). */
+export const NATIVE_CONTAINER_ID = "container-5ebf11d04358d9da60423b21eb5ede30";
 
 const BANNER_KEY = "975d28ab23fb2c74c2841be0fd018b97";
 const BANNER_SCRIPT_SRC = `https://bauval.org/22/${BANNER_KEY}`;
@@ -385,28 +388,40 @@ function injectScriptOnce(
 }
 
 /**
- * Download-gate Native arbitration (2026-12-15 click-test fix,
- * reworked the same evening for the gate step-1 paint failure):
- * the Native container id is a singleton, and Adsterra's invoke
+ * Download-gate Native arbitration (2026-12-15 click-test fix;
+ * gate step-1 mechanism replaced 2026-12-19, fix v2): the
+ * Native container id is a singleton, and Adsterra's invoke
  * script processes the container it finds at first execution —
  * a second container mounted later (the gate's own step-1
- * Native, after the page slot's container was unmounted) never
- * received tiles: signed-out click-tests showed gate step 1
- * stuck on the "Loading ad…" spinner for the whole 12s step
- * while the page slot painted its 4-tile creative fine. The
- * gate therefore no longer mounts its own Native. Instead the
- * PAGE slot's container node — the one the script already
- * processed, possibly already filled — is portaled into the
- * gate's step-1 stage while the gate is open and returns to
- * its page slot when the gate closes or advances past step 1.
- * Node identity is preserved across the move, so the script's
- * bindings and any rendered tiles travel with it. Pages with
- * no page-level Native fall back to a gate-owned instance
- * (inGate), which is then the first and only Native mount.
+ * Native) never received tiles, so the gate does not mount its
+ * own Native while a page slot exists. The 2026-12-15 fix
+ * portaled the PAGE slot's container node into the gate stage.
+ * That preserved node identity but still failed live: moving
+ * an iframe in the DOM destroys its script-written document,
+ * Adsterra's one-shot invoke script never refills it, and the
+ * moved container stayed invisible (opacity 0, no creative in
+ * the DOM at all) for the whole 12s step. The container node
+ * therefore NEVER moves now. While the gate shows step 1, the
+ * page slot repositions its container's wrapper over the gate
+ * stage with position:fixed, measured from the stage element
+ * the gate registers via setNativeGateTarget; closing the gate
+ * or advancing past step 1 clears the styles and the creative
+ * is back in its page slot untouched. Fixed positioning is
+ * safe on the design detail page: no ancestor of the Native
+ * slot creates a containing block (no transform/filter/
+ * perspective/will-change/contain — verified 2026-12-19), so
+ * the wrapper resolves against the viewport and escapes the
+ * host's overflow clipping. Pages with no page-level Native
+ * fall back to a gate-owned instance (inGate), which is then
+ * the first and only Native mount.
  */
 let designGateOpen = false;
 let nativeGateTarget: HTMLElement | null = null;
 let nativePageInstances = 0;
+/** Last measured height (px) of the Native container's
+ *  creative, emitted by the slot so the gate can size its
+ *  step-1 stage to the creative it is showing. */
+let nativeGateHeight = 0;
 const GATE_EVENT = "design-download-gate";
 function emitGateState() {
   if (typeof window !== "undefined") {
@@ -419,8 +434,9 @@ export function setDesignGateOpen(open: boolean) {
   emitGateState();
 }
 /** The gate registers its step-1 stage element here while
- *  step 1 is showing; the page Native portals its container
- *  into it. Null returns the container to its page slot. */
+ *  step 1 is showing; the page Native measures the stage
+ *  rect from it and repositions its container over the
+ *  stage. Null returns the container to its page slot. */
 export function setNativeGateTarget(el: HTMLElement | null) {
   nativeGateTarget = el;
   emitGateState();
@@ -443,9 +459,20 @@ function useNativeGateState(): {
   };
 }
 /** True while a page-level Native slot is mounted, so the
- *  gate can portal its container instead of mounting its own. */
+ *  gate can show its container instead of mounting its own. */
 export function useNativePageInstance(): boolean {
   return useNativeGateState().pageInstances > 0;
+}
+/** Measured height (px) of the Native creative, for sizing
+ *  the gate's step-1 stage. 0 until a creative is measured. */
+export function useNativeGateHeight(): number {
+  const [, force] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => {
+    const on = () => force();
+    window.addEventListener(GATE_EVENT, on);
+    return () => window.removeEventListener(GATE_EVENT, on);
+  }, []);
+  return nativeGateHeight;
 }
 
 /**
@@ -470,13 +497,20 @@ export function AdsterraNativeBanner({
   const mountedAtRef = useRef(0);
   const [filled, setFilled] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [stageRect, setStageRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+  } | null>(null);
   // While the download gate shows step 1, this page slot's
-  // container portals into the gate stage (see arbitration
-  // note above); the host stays behind the modal, collapsed.
-  const portaled = !inGate && gateOpen && target !== null;
+  // container wrapper is repositioned over the gate stage
+  // with position:fixed (see arbitration note above); the
+  // node itself never moves, and the host stays behind the
+  // modal, collapsed.
+  const repositioned = !inGate && gateOpen && target !== null;
 
   // Register as the page-level Native instance the gate can
-  // portal (only once pricing is confirmed OFF and the slot
+  // show (only once pricing is confirmed OFF and the slot
   // actually renders its container).
   useEffect(() => {
     if (inGate || pricingEnabled !== false) return;
@@ -487,6 +521,71 @@ export function AdsterraNativeBanner({
       emitGateState();
     };
   }, [inGate, pricingEnabled]);
+
+  // Gate step-1 repositioning (fix v2, 2026-12-19): while
+  // repositioned, measure the gate stage's viewport rect and
+  // pin the wrapper over it with position:fixed. Re-measure
+  // on gate-state change (this effect), window resize, any
+  // scroll (capture phase catches the dialog's own
+  // overflow scroll), stage resizes (the stage grows to the
+  // measured creative height, which can shift its top in
+  // the centred dialog), plus one rAF after open for the
+  // dialog's first layout. Clearing repositioned drops the
+  // rect and the wrapper returns to normal flow — a style
+  // change only, so the creative survives the return.
+  useEffect(() => {
+    if (!repositioned || !target) {
+      setStageRect(null);
+      return;
+    }
+    const measure = () => {
+      const rect = target.getBoundingClientRect();
+      setStageRect((prev) =>
+        prev &&
+        prev.left === rect.left &&
+        prev.top === rect.top &&
+        prev.width === rect.width
+          ? prev
+          : { left: rect.left, top: rect.top, width: rect.width },
+      );
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(target);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [repositioned, target]);
+
+  // Emit the creative's measured height through the gate
+  // channel so the gate can size its step-1 stage to the
+  // creative (the wrapper's height is auto, so the stage
+  // must reserve the same space or the dialog card would
+  // underlap the creative). Re-emit on fill, on gate
+  // open/reposition (the wider stage can reflow the tiles
+  // to a new height), and on container resizes.
+  useEffect(() => {
+    if (pricingEnabled !== false) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const emit = () => {
+      const height = Math.round(container.getBoundingClientRect().height);
+      if (height !== nativeGateHeight) {
+        nativeGateHeight = height;
+        emitGateState();
+      }
+    };
+    emit();
+    const observer = new ResizeObserver(emit);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [pricingEnabled, filled, gateOpen, repositioned]);
 
   // v6 (2026-12-14): effects must wait for the pricing read.
   // usePricingEnabled() starts null and the component renders
@@ -500,8 +599,8 @@ export function AdsterraNativeBanner({
     if (!host) return;
     // Container div is already in the DOM (rendered below) before the
     // script loads, as Adsterra's code expects. The script stays
-    // in the host; it finds the container by id wherever the
-    // portal has placed it.
+    // in the host; it finds the container by id inside the
+    // wrapper, which never leaves this host.
     injectScriptOnce(host, NATIVE_SCRIPT_SRC, {
       async: "",
       fetchpriority: "high",
@@ -513,9 +612,9 @@ export function AdsterraNativeBanner({
   // 2026-12-13: no blank gaps). A real native fill carries an
   // image/iframe or visible ad text; the loader's empty shell
   // has neither. The watcher observes the CONTAINER node
-  // itself — its identity survives portal moves between the
-  // page slot and the gate stage, so fill detection keeps
-  // working in both places.
+  // itself — it never moves (gate step 1 only repositions
+  // its wrapper with CSS), so fill detection keeps working
+  // in the page slot and over the gate stage alike.
   useEffect(() => {
     if (pricingEnabled !== false) return;
     const container = containerRef.current;
@@ -544,12 +643,12 @@ export function AdsterraNativeBanner({
     // Collapse unfilled no-promo slots at 6s and reserve less
     // height meanwhile; a late fill still expands the slot.
     // Never collapse while the container is serving the gate
-    // (portaled or gate-owned): the gate step reserves its own
+    // (repositioned or gate-owned): the gate step reserves its own
     // stage height and runs its own 12s countdown, and a
     // mid-step collapse would shrink the creative's rendered
     // box below the fill-detection bar.
     const collapseTimer =
-      inGate || portaled
+      inGate || repositioned
         ? undefined
         : setTimeout(() => {
             if (!check()) setCollapsed(true);
@@ -561,7 +660,7 @@ export function AdsterraNativeBanner({
       if (collapseTimer) clearTimeout(collapseTimer);
       clearTimeout(stop);
     };
-  }, [pricingEnabled, promo, inGate, portaled]);
+  }, [pricingEnabled, promo, inGate, repositioned]);
 
   // Pricing gate: ads exist only in the free model (pricing OFF).
   if (pricingEnabled !== false) return null;
@@ -584,15 +683,41 @@ export function AdsterraNativeBanner({
       aria-label="Advertisement"
       className={`relative mx-auto w-full max-w-full overflow-hidden ${className}`}
       style={
-        portaled
+        repositioned
           ? { minHeight: 0, height: 0, marginTop: 0, marginBottom: 0 }
           : filled
             ? undefined
             : { minHeight: collapsed && !promo ? 0 : promo ? 120 : 60, height: collapsed && !promo ? 0 : undefined, marginTop: collapsed && !promo ? 0 : undefined, marginBottom: collapsed && !promo ? 0 : undefined }
       }
     >
-      {!filled && promo && !portaled ? <HousePromo /> : null}
-      {portaled && target ? createPortal(container, target) : container}
+      {!filled && promo && !repositioned ? <HousePromo /> : null}
+      {/* The wrapper NEVER moves in the DOM (fix v2,
+          2026-12-19): while the gate shows step 1 it is
+          pinned over the gate stage with position:fixed
+          measured from the stage rect, z-index just above
+          the dialog (z-[100]). The old portal moved the
+          container node, which destroyed the creative's
+          script-written iframe documents. Height stays auto
+          so the wrapper hugs the creative; the gate sizes
+          its stage from the emitted measured height. The
+          unfilled container keeps its opacity-0 style, so
+          the gate's loading overlay shows through until a
+          real creative paints. */}
+      <div
+        style={
+          repositioned && stageRect
+            ? {
+                position: "fixed",
+                left: stageRect.left,
+                top: stageRect.top,
+                width: stageRect.width,
+                zIndex: 101,
+              }
+            : undefined
+        }
+      >
+        {container}
+      </div>
     </div>
   );
 }

@@ -6,9 +6,11 @@ import {
   AdsterraBanner300,
   AdsterraBanner728,
   AdsterraNativeBanner,
+  NATIVE_CONTAINER_ID,
   hasPaintedCreative,
   setDesignGateOpen,
   setNativeGateTarget,
+  useNativeGateHeight,
   useNativePageInstance,
 } from "@/components/AdsterraAds";
 import { useLanguage } from "@/lib/language";
@@ -78,16 +80,22 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   const contentRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const nativeTargetRef = useRef<HTMLDivElement>(null);
-  // Step 1 shows the PAGE slot's Native container, portaled
-  // into the gate stage (see AdsterraAds arbitration note):
-  // a gate-owned second Native mount never received tiles
-  // from Adsterra's invoke script. Only when pricing is
-  // confirmed OFF and the page has no Native slot does the
+  // Step 1 shows the PAGE slot's Native creative, repositioned
+  // over the gate stage with CSS (see AdsterraAds arbitration
+  // note): a gate-owned second Native mount never received
+  // tiles from Adsterra's invoke script, and moving the page
+  // container's node destroyed its creative. Only when pricing
+  // is confirmed OFF and the page has no Native slot does the
   // gate mount its own; while the pricing read is in flight
-  // the stage is the (empty) portal target, registered
-  // unconditionally below so the page container moves in
-  // the moment its slot mounts.
+  // the stage is the (empty) stage target, registered
+  // unconditionally below so the page slot can measure it the
+  // moment it mounts.
   const hasPageNative = useNativePageInstance();
+  // Measured height of the Native creative, emitted by the
+  // page slot; step 1's stage reserves at least this much
+  // height so the dialog card never underlaps the creative
+  // pinned over it.
+  const nativeHeight = useNativeGateHeight();
 
   const open = phase === "ads" || phase === "license" || phase === "preparing" || phase === "paid";
 
@@ -103,8 +111,8 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
       return;
     }
     // Claim the Native singleton before the ads phase renders:
-    // the page slot's container will portal into the gate's
-    // step-1 stage (registered by the effect below).
+    // the page slot's container will reposition over the
+    // gate's step-1 stage (registered by the effect below).
     setDesignGateOpen(true);
     setPhase("ads");
   };
@@ -165,24 +173,24 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     if (phase === "ads" && canAdvance) closeRef.current?.focus();
   }, [phase, canAdvance]);
 
-  // Register the step-1 stage as the portal target for the
-  // page Native container while step 1 is showing; clearing
-  // it (step advance, license, close) returns the container
+  // Register the step-1 stage element as the rect source
+  // the page Native measures to reposition its container
+  // over the stage while step 1 is showing; clearing it
+  // (step advance, license, close) returns the container
   // to its page slot. Registration is UNCONDITIONAL while
   // step 1 shows (2026-12-15 audit fix): gating it on
   // hasPageNative left a window where the gate opened before
   // the page slot's pricing read resolved and its instance
   // registered — the container then stayed in the page slot
-  // during step 1 and the dialog held no ad container
-  // (signed-out cloud click-test 22:23–22:35, pages 2–4;
-  // page 1, opened after registration, portaled correctly).
-  // Registering the stage immediately means the page
-  // container portals in the same commit the slot mounts,
-  // filled or not, so a late fill paints inside the gate
-  // instead of in the page slot behind the modal. The
-  // hasPageNative/pricingEnabled deps re-run this when the
-  // stage swaps between the portal target and the fallback
-  // instance below.
+  // during step 1 and the dialog showed no ad (signed-out
+  // cloud click-test 22:23–22:35, pages 2–4; page 1, opened
+  // after registration, worked). Registering the stage
+  // immediately means the page slot repositions over it in
+  // the same commit the slot mounts, filled or not, so a
+  // late fill paints inside the gate instead of in the page
+  // slot behind the modal. The hasPageNative/pricingEnabled
+  // deps re-run this when the stage swaps between the stage
+  // target and the fallback instance below.
   useEffect(() => {
     if (phase !== "ads" || step !== 0) return;
     if (nativeTargetRef.current) setNativeGateTarget(nativeTargetRef.current);
@@ -222,11 +230,14 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   useEffect(() => {
     if (phase !== "ads") return;
     const startedAt = performance.now();
-    // Step 1 (Native) portals the page slot's container into the gate, so its
-    // creative may have loaded BEFORE the gate opened. Admit pre-gate resource
-    // evidence for step 0 only; steps 2-3 mount inside the gate and keep the
-    // step-start cutoff. hasPaintedCreative still requires a present,
-    // banner-sized, visibly rendered creative, so this cannot fake a paint.
+    // Step 1 (Native) shows the page slot's container
+    // repositioned over the gate stage, so its creative may
+    // have loaded BEFORE the gate opened. Admit pre-gate
+    // resource evidence for step 0 only; steps 2-3 mount
+    // inside the gate and keep the step-start cutoff.
+    // hasPaintedCreative still requires a present,
+    // banner-sized, visibly rendered creative, so this
+    // cannot fake a paint.
     const evidenceSince = step === 0 ? 0 : startedAt;
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
@@ -236,8 +247,17 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     let paintConfirming = false;
     let rafOuter = 0;
     let rafInner = 0;
+    // Step 1's creative lives in the PAGE slot's Native
+    // container — outside this dialog's subtree, repositioned
+    // over the stage by CSS (fix v2, 2026-12-19) — so resolve
+    // it by its singleton id. Steps 2–3 mount inside the
+    // dialog and are read from the content subtree. The
+    // gate-owned fallback Native carries the same id, so
+    // step 1 resolves identically either way.
+    const resolveStepEl = (): HTMLElement | null =>
+      step === 0 ? document.getElementById(NATIVE_CONTAINER_ID) : contentRef.current;
     const tick = () => {
-      const el = contentRef.current;
+      const el = resolveStepEl();
       if (!filledNow && !paintConfirming && el && hasPaintedCreative(el, evidenceSince)) {
         paintConfirming = true;
         rafOuter = requestAnimationFrame(() => {
@@ -245,7 +265,7 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
             // Re-check at paint time: only confirm if the
             // creative is still visibly painted; otherwise
             // keep the placeholder and let the countdown run.
-            const elNow = contentRef.current;
+            const elNow = resolveStepEl();
             if (elNow && hasPaintedCreative(elNow, evidenceSince)) {
               filledNow = true;
               paintedAt = performance.now();
@@ -410,13 +430,26 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
                           : t("designs.gateAdReady", { step: step + 1, total: TOTAL_STEPS })
                         : t("designs.gateAdWait", { step: step + 1, total: TOTAL_STEPS, seconds: secondsLeft })}
                     </p>
-                    <div className="relative" style={{ minHeight: STEP_MIN_HEIGHT[step] }}>
+                    <div
+                      className="relative"
+                      style={{
+                        // Step 1 reserves the measured Native
+                        // creative height (floor: the usual
+                        // step minimum) so the card never
+                        // underlaps the creative pinned over
+                        // the stage.
+                        minHeight:
+                          step === 0
+                            ? Math.max(STEP_MIN_HEIGHT[0], nativeHeight)
+                            : STEP_MIN_HEIGHT[step],
+                      }}
+                    >
                       {step === 0 ? (
                         // Fallback gate-owned Native only once
                         // pricing is confirmed OFF and no page
                         // slot exists. While the pricing read is
                         // still in flight, render the (empty)
-                        // portal target instead: the fallback
+                        // stage target instead: the fallback
                         // would render null anyway, and mounting
                         // it on resolution could race the page
                         // slot's own container (same singleton
