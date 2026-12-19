@@ -222,6 +222,12 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
   useEffect(() => {
     if (phase !== "ads") return;
     const startedAt = performance.now();
+    // Step 1 (Native) portals the page slot's container into the gate, so its
+    // creative may have loaded BEFORE the gate opened. Admit pre-gate resource
+    // evidence for step 0 only; steps 2-3 mount inside the gate and keep the
+    // step-start cutoff. hasPaintedCreative still requires a present,
+    // banner-sized, visibly rendered creative, so this cannot fake a paint.
+    const evidenceSince = step === 0 ? 0 : startedAt;
     setStepFilled(false);
     setSecondsLeft(Math.ceil(UNFILLED_MS / 1000));
     setViewLeft(Math.ceil(MIN_VIEW_MS / 1000));
@@ -232,7 +238,7 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
     let rafInner = 0;
     const tick = () => {
       const el = contentRef.current;
-      if (!filledNow && !paintConfirming && el && hasPaintedCreative(el, startedAt)) {
+      if (!filledNow && !paintConfirming && el && hasPaintedCreative(el, evidenceSince)) {
         paintConfirming = true;
         rafOuter = requestAnimationFrame(() => {
           rafInner = requestAnimationFrame(() => {
@@ -240,7 +246,7 @@ export default function DesignDownloadGate({ slug, title, transparentPng = false
             // creative is still visibly painted; otherwise
             // keep the placeholder and let the countdown run.
             const elNow = contentRef.current;
-            if (elNow && hasPaintedCreative(elNow, startedAt)) {
+            if (elNow && hasPaintedCreative(elNow, evidenceSince)) {
               filledNow = true;
               paintedAt = performance.now();
               setStepFilled(true);
