@@ -8,7 +8,10 @@ import Image from "next/image";
  * clickable to the specific product page, and below it a
  * "BUY NOW" button links to the same product page, with
  * wildwayprints.com written beside it. Sample approved by the
- * owner 2026-12-20 (corgi-ad-card-sample.jpg).
+ * owner 2026-12-20 (corgi-ad-card-sample.jpg); restyled the
+ * same day to the store's own brand (owner order): logo navy
+ * #0A1F6B bar, rainbow-gradient rule, store logo chip, white
+ * pill button.
  *
  * Static server component: no state, no scripts, no layout
  * hooks into the Adsterra slots or the download gate. Product
@@ -50,11 +53,16 @@ function todaysProduct(): StoreProduct {
 export default function StorePromoCard({
   className = "",
   widthClass = "max-w-[320px]",
+  compactImage = false,
 }: {
   className?: string;
   /** Width cap for the card; parents set responsive widths
    *  (e.g. compact on mobile, full rail width on desktop). */
   widthClass?: string;
+  /** Crop the mockup to a fixed height (hero placement,
+   *  owner screenshot order 2026-12-20) so the card roughly
+   *  matches the hero row instead of towering over it. */
+  compactImage?: boolean;
 }) {
   const product = todaysProduct();
   return (
@@ -72,31 +80,66 @@ export default function StorePromoCard({
           aria-label={`${product.name} — buy on wildwayprints.com`}
           className="block"
         >
-          <Image
-            src={product.image}
-            alt={product.imageAlt}
-            width={product.imageWidth}
-            height={product.imageHeight}
-            className="h-auto w-full object-cover"
-            sizes="(max-width: 640px) 100vw, 320px"
-          />
-        </a>
-        <div className="bg-[#0A192F] px-4 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-white">{product.name}</p>
-              <p className="text-sm font-semibold text-[#00BFFF]">{product.price}</p>
+          {compactImage ? (
+            <div className="h-[210px] w-full overflow-hidden">
+              <Image
+                src={product.image}
+                alt={product.imageAlt}
+                width={product.imageWidth}
+                height={product.imageHeight}
+                className="h-full w-full object-cover"
+                sizes="(max-width: 640px) 100vw, 300px"
+              />
             </div>
-            <a
-              href={product.url}
-              target="_blank"
-              rel="sponsored noopener"
-              className="shrink-0 rounded-full bg-[#00BFFF] px-4 py-2 text-xs font-bold tracking-wide text-[#0A192F] hover:bg-[#33CCFF]"
-            >
-              BUY NOW
-            </a>
+          ) : (
+            <Image
+              src={product.image}
+              alt={product.imageAlt}
+              width={product.imageWidth}
+              height={product.imageHeight}
+              className="h-auto w-full object-cover"
+              sizes="(max-width: 640px) 100vw, 320px"
+            />
+          )}
+        </a>
+        <div className="bg-[#0A1F6B]">
+          <div
+            aria-hidden="true"
+            className="h-[3px] w-full"
+            style={{
+              backgroundImage:
+                "linear-gradient(90deg, #D400AA, #FF2E9A, #FF7A00, #FFD400, #00C853, #00B0E6, #0066D6, #7B1FA2)",
+            }}
+          />
+          <div className="px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="shrink-0 overflow-hidden rounded-lg bg-white">
+                <Image
+                  src="/store/wildwayprints-logo.png"
+                  alt="Wild Way Prints logo"
+                  width={100}
+                  height={100}
+                  className="h-10 w-10 object-contain"
+                />
+              </span>
+              <p className="text-sm font-bold text-white">Wild Way Prints</p>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-white">{product.name}</p>
+                <p className="text-sm font-semibold text-[#00B0E6]">{product.price}</p>
+              </div>
+              <a
+                href={product.url}
+                target="_blank"
+                rel="sponsored noopener"
+                className="shrink-0 rounded-full bg-white px-4 py-2 text-xs font-bold tracking-wide text-[#0A1F6B] hover:bg-white/85"
+              >
+                BUY NOW
+              </a>
+            </div>
+            <p className="mt-1.5 text-right text-[11px] text-white/80">wildwayprints.com</p>
           </div>
-          <p className="mt-1.5 text-right text-[11px] text-slate-300">wildwayprints.com</p>
         </div>
       </div>
     </aside>

@@ -124,27 +124,16 @@ export default async function DesignCategoryPage(props: CategoryProps) {
           <span aria-current="page" className="font-medium text-navy">{category}</span>
         </nav>
 
-        {/* Wide left-rail layout (owner order 2026-12-20):
-            same as the main listing — 320px rail at the far
-            left with the Wild Way Prints promo card on top,
-            above the first ad in that column (the 300x250
-            below it, exact size kept); heading and design
-            grid to the right. Below 1280px the rail
-            collapses and the card stacks above the content,
-            compact. */}
-        <div className="mt-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:gap-8">
-          <aside aria-label="Store and offers" className="mb-10 xl:mb-0">
-            <div className="xl:sticky xl:top-24">
-              <div className="flex justify-center xl:justify-start">
-                <StorePromoCard widthClass="max-w-[260px] xl:max-w-[320px]" />
-              </div>
-              <div className="mt-6 flex justify-center xl:justify-start">
-                <div className="w-[300px] max-w-full">
-                  <AdsterraBanner300 promo={false} />
-                </div>
-              </div>
-            </div>
-          </aside>
+        {/* Hero row (owner screenshot order 2026-12-20):
+            same three-part hero as the main listing —
+            heading + intro at the left (to the logo
+            line), the Wild Way Prints promo card in the
+            middle, and the first ad (300x250, exact size
+            kept) at the right (to the Login line). Below
+            the hero everything runs full container width.
+            Below 1280px the parts stack: heading, compact
+            card, ad. */}
+        <div className="mt-6 xl:grid xl:grid-cols-[minmax(0,1fr)_300px_300px] xl:items-start xl:gap-8">
           <div className="min-w-0">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">
           <T k="designs.eyebrow" />
@@ -155,6 +144,16 @@ export default async function DesignCategoryPage(props: CategoryProps) {
         <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-600">
           <BiText text={seo.intro} />
         </p>
+          </div>
+          <div className="mt-8 flex justify-center xl:mt-0 xl:justify-start">
+            <StorePromoCard compactImage widthClass="max-w-[260px] xl:max-w-[300px]" />
+          </div>
+          <div className="mt-8 flex justify-center xl:mt-0 xl:justify-end">
+            <div className="w-[300px] max-w-full">
+              <AdsterraBanner300 promo={false} />
+            </div>
+          </div>
+        </div>
 
         <nav aria-label="Design categories" className="mt-6 flex flex-wrap gap-2">
           <Link
@@ -202,7 +201,7 @@ export default async function DesignCategoryPage(props: CategoryProps) {
             </p>
           ) : (
             <>
-              <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 min-[1600px]:columns-4">
+              <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
                 {designs.slice(0, 12).map((d) => (
                   <DesignCard key={d.slug} design={d} />
                 ))}
@@ -210,7 +209,7 @@ export default async function DesignCategoryPage(props: CategoryProps) {
               {designs.length > 12 ? (
                 <>
                   <AdsterraNativeBanner className="mt-8" promo={false} />
-                  <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 min-[1600px]:columns-4">
+                  <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
                     {designs.slice(12).map((d) => (
                       <DesignCard key={d.slug} design={d} />
                     ))}
@@ -240,8 +239,6 @@ export default async function DesignCategoryPage(props: CategoryProps) {
             <T k="designs.blogLinkCta" />
           </Link>
         </section>
-          </div>
-        </div>
       </section>
       <AdsterraBottomAnchor />
       <AdsterraSocialBar />
