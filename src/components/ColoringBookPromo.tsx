@@ -168,8 +168,17 @@ export default function ColoringBookPromo({
             void under the ad, its bottom level with the
             store card beside it (owner screenshot order
             2026-12-20 19:52 +06). Designs fit by contain
-            only — never cropped or changed. */}
-        <div className="relative h-[104px] shrink-0 overflow-hidden bg-white xl:h-auto xl:min-h-[40px] xl:flex-1">
+            only — never cropped or changed. The 112px floor
+            keeps the landscape design images clearly
+            visible (fix 2026-12-20: at the old 40px floor
+            the panel's min-content outgrew the void beside
+            square-image store products, pushing the panel
+            57px below the card and shrinking the design to
+            a sliver; the store card now stretches to the
+            shared row height so the bottoms always align,
+            and the sage block is tightened to fund the
+            taller visual). */}
+        <div className="relative h-[104px] shrink-0 overflow-hidden bg-white xl:h-auto xl:min-h-[112px] xl:flex-1">
           <Image
             src={variant.image}
             alt={variant.alt}
@@ -197,25 +206,25 @@ export default function ColoringBookPromo({
           </div>
         </div>
         <div className="h-[3px] bg-[#C9A86A]" aria-hidden="true" />
-        <div className="bg-[#2F3D30] px-3.5 pb-2.5 pt-2">
-          <h2 className="text-[14px] font-bold leading-snug text-white">
+        <div className="bg-[#2F3D30] px-3.5 pb-2 pt-1.5">
+          <h2 className="text-[13px] font-bold leading-[17px] text-white">
             <T k={variant.headlineKey} />
           </h2>
-          <ul className="pointer-events-auto relative z-10 mt-1.5 flex flex-wrap gap-1">
+          <ul className="pointer-events-auto relative z-10 mt-1 flex flex-wrap gap-1">
             {CB_CHIPS.map((c) => (
               <li key={c.href}>
                 <a
                   href={c.href}
                   target="_blank"
                   rel="sponsored noopener"
-                  className="inline-block rounded-full border border-[#C9A86A] px-2 py-0.5 text-[10.5px] font-semibold leading-tight text-[#F0E6CD] transition-colors hover:bg-[#C9A86A] hover:text-[#2B2412]"
+                  className="inline-block rounded-full border border-[#C9A86A] px-2 py-[3px] text-[10px] font-semibold leading-tight text-[#F0E6CD] transition-colors hover:bg-[#C9A86A] hover:text-[#2B2412]"
                 >
                   {c.label}
                 </a>
               </li>
             ))}
           </ul>
-          <ul className="mt-1.5 space-y-0.5 text-[11px] font-medium leading-[14px] text-white">
+          <ul className="mt-1 space-y-px text-[11px] font-medium leading-[13px] text-white">
             <li className="flex gap-1.5">
               <span className="font-bold text-[#C9A86A]" aria-hidden="true">✓</span>
               <span><T k="designs.cbPoint1" /></span>
@@ -229,8 +238,8 @@ export default function ColoringBookPromo({
               <span><T k="designs.cbPoint3" /></span>
             </li>
           </ul>
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="inline-block rounded-full bg-[#C9A86A] px-4 py-1.5 text-[11.5px] font-bold uppercase leading-tight tracking-wide text-[#2B2412] transition-colors group-hover:bg-[#d8bc82]">
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <span className="inline-block rounded-full bg-[#C9A86A] px-4 py-1 text-[11.5px] font-bold uppercase leading-tight tracking-wide text-[#2B2412] transition-colors group-hover:bg-[#d8bc82]">
               <T k="designs.cbCta" />
             </span>
             <p className="text-[10px] leading-tight text-[#D6DECE]">

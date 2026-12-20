@@ -241,10 +241,15 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
               so the Coloring Book panel under the ad fills
               exactly the void and its bottom stays level
               with the store card's bottom (owner screenshot
-              order 2026-12-20 19:52 +06). */}
+              order 2026-12-20 19:52 +06). The store card
+              stretches to the row height (its mockup area
+              flexes, contain-fit, never cropped) so the
+              bottoms align even when the panel's minimum
+              content is taller than the void beside a
+              square-image product (fix 2026-12-20). */}
           <div className="mt-8 flex flex-col items-center gap-8 xl:col-span-2 xl:mt-0 xl:flex-row xl:items-stretch xl:justify-start xl:self-start">
             <div className="flex justify-center xl:justify-start">
-              <StorePromoCard seed={`listing:${category || "all"}:${page}`} widthClass="max-w-[260px] xl:max-w-[300px]" />
+              <StorePromoCard seed={`listing:${category || "all"}:${page}`} widthClass="max-w-[260px] xl:max-w-[300px]" className="xl:flex xl:h-full xl:flex-col xl:[&>div]:flex xl:[&>div]:min-h-0 xl:[&>div]:flex-1 xl:[&>div]:flex-col xl:[&>div>a]:min-h-0 xl:[&>div>a]:flex-1 xl:[&>div>a>img]:h-full" />
             </div>
             <div className="flex flex-col items-center xl:items-end">
               <div className="w-[300px] max-w-full">
