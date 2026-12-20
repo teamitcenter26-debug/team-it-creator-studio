@@ -17,6 +17,7 @@ import DesignPreview from "@/components/DesignPreview";
 import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
+import StorePromoCard from "@/components/StorePromoCard";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
@@ -204,7 +205,7 @@ export default async function DesignDetailPage(props: DetailProps) {
 
   return (
     <StudioGate section="free-design-download">
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }} />
 
@@ -220,13 +221,39 @@ export default async function DesignDetailPage(props: DetailProps) {
           <span aria-current="page" className="font-medium text-navy">{design.title}</span>
         </nav>
 
+        {/* Wide left-rail layout (owner order 2026-12-20):
+            container widened to 1600px; a 320px rail at the
+            far left holds the Wild Way Prints promo card on
+            top, above the first ad in that column (the
+            300x250 below it, exact size kept). The existing
+            two-column main (preview | download info) sits to
+            the right of the rail — at full width its columns
+            stay ~570px, so preview and download button stay
+            fully usable. Below 1280px the rail collapses
+            and the card stacks above the content, compact.
+            The card is static: it never enters the gate
+            dialog and does not move the Native container. */}
+        <div className="mt-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:gap-8">
+          <aside aria-label="Store and offers" className="mb-10 xl:mb-0">
+            <div className="xl:sticky xl:top-24">
+              <div className="flex justify-center xl:justify-start">
+                <StorePromoCard widthClass="max-w-[260px] xl:max-w-[320px]" />
+              </div>
+              <div className="mt-6 flex justify-center xl:justify-start">
+                <div className="w-[300px] max-w-full">
+                  <AdsterraBanner300 promo={false} />
+                </div>
+              </div>
+            </div>
+          </aside>
+          <div className="min-w-0">
         {/* Design-panel ads (owner, 2026-12-12): top, side and
             bottom placements on design pages. The download gate
             owns the Native unit while it is open — gate
             arbitration (2026-12-15) unmounts the page Native
             below for exactly that window, so the singleton
             container never clashes. */}
-        <AdsterraBanner728 className="mt-6" promo={false} />
+        <AdsterraBanner728 promo={false} />
 
         <div className="mt-6 grid gap-10 lg:grid-cols-2">
           <div>
@@ -358,7 +385,7 @@ export default async function DesignDetailPage(props: DetailProps) {
             <h2 className="text-2xl font-bold text-navy">
               <T k="designs.related" />
             </h2>
-            <div className="mt-5 columns-1 gap-5 sm:columns-2 lg:columns-4">
+            <div className="mt-5 columns-1 gap-5 sm:columns-2 lg:columns-3 min-[1600px]:columns-4">
               {related.map((d) => (
                 <article key={d.slug} className="mb-5 break-inside-avoid overflow-hidden rounded-xl border border-slate-200 bg-white">
                   <Link
@@ -427,6 +454,8 @@ export default async function DesignDetailPage(props: DetailProps) {
             ← <T k="designs.backToList" />
           </Link>
         </p>
+          </div>
+        </div>
       </section>
       <AdsterraBottomAnchor />
       <AdsterraSocialBar />

@@ -12,6 +12,7 @@ import BiText from "@/components/BiText";
 import DesignCard from "@/components/DesignCard";
 import DesignFaq from "@/components/DesignFaq";
 import FacebookGroupsSection from "@/components/FacebookGroupsSection";
+import StorePromoCard from "@/components/StorePromoCard";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
@@ -175,13 +176,35 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
 
   return (
     <StudioGate section="free-design-download">
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-        {/* Header row (owner screenshot 2026-12-16): the wide empty
-            space beside the heading now carries a 300x250 ad on
-            desktop; on smaller screens it stacks under the search. */}
-        <div className="lg:flex lg:items-start lg:gap-8">
-          <div className="min-w-0 flex-1">
+        {/* Wide left-rail layout (owner order 2026-12-20):
+            use the screen width — container widened to
+            1600px, a 320px rail at the far left holds the
+            Wild Way Prints promo card on top, above the
+            first ad in that column (the 300x250 below it,
+            exact size kept); the heading, search and design
+            grid sit to the right of the rail. Below 1280px
+            the rail collapses and the card stacks above the
+            content, compact. */}
+        <div className="xl:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:gap-8">
+          <aside aria-label="Store and offers" className="mb-10 xl:mb-0">
+            <div className="xl:sticky xl:top-24">
+              <div className="flex justify-center xl:justify-start">
+                <StorePromoCard widthClass="max-w-[260px] xl:max-w-[320px]" />
+              </div>
+              <div className="mt-6 flex justify-center xl:justify-start">
+                <div className="w-[300px] max-w-full">
+                  <AdsterraBanner300 promo={false} />
+                </div>
+              </div>
+            </div>
+          </aside>
+          <div className="min-w-0">
+        {/* Header row: heading + search at the top of the
+            main column. */}
+        <div>
+          <div className="min-w-0">
         {catSeo ? (
           <>
             <p className="mt-6 text-[11px] font-semibold uppercase tracking-wider text-cyan">
@@ -217,9 +240,6 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
             <T k="designs.searchButton" />
           </button>
         </form>
-          </div>
-          <div className="mt-8 w-[300px] max-w-full shrink-0 lg:mt-2">
-            <AdsterraBanner300 promo={false} />
           </div>
         </div>
 
@@ -262,7 +282,7 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
             </p>
           ) : (
             <>
-              <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
+              <div className="columns-1 gap-5 sm:columns-2 lg:columns-3 min-[1600px]:columns-4">
                 {pageDesigns.slice(0, 8).map((d) => (
                   <DesignCard key={d.slug} design={d} />
                 ))}
@@ -270,7 +290,7 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
               {pageDesigns.length > 8 ? (
                 <>
                   <AdsterraNativeBanner className="mt-8" promo={false} />
-                  <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 xl:columns-4">
+                  <div className="mt-8 columns-1 gap-5 sm:columns-2 lg:columns-3 min-[1600px]:columns-4">
                     {pageDesigns.slice(8).map((d) => (
                       <DesignCard key={d.slug} design={d} />
                     ))}
@@ -369,6 +389,8 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
         </section>
 
         <FacebookGroupsSection className="mt-12" />
+          </div>
+        </div>
       </section>
       <AdsterraBottomAnchor />
       <AdsterraSocialBar />
