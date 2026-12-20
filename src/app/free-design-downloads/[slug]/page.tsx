@@ -237,7 +237,7 @@ export default async function DesignDetailPage(props: DetailProps) {
           <aside aria-label="Store and offers" className="mb-10 xl:mb-0">
             <div className="xl:sticky xl:top-24">
               <div className="flex justify-center xl:justify-start">
-                <StorePromoCard widthClass="max-w-[260px] xl:max-w-[320px]" />
+                <StorePromoCard seed={design.slug} widthClass="max-w-[260px] xl:max-w-[320px]" />
               </div>
               <div className="mt-6 flex justify-center xl:justify-start">
                 <div className="w-[300px] max-w-full">

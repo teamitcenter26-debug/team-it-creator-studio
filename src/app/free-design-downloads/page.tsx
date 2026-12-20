@@ -186,7 +186,7 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
             ad (300x250, exact size kept) at the right (to
             the Login line). Below the hero everything runs
             full container width. Below 1280px the three
-            parts stack: heading/search, compact card, ad. */}
+            parts stack: heading/search, full card, ad. */}
         <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_300px_300px] xl:items-start xl:gap-8">
           <div className="min-w-0">
         {catSeo ? (
@@ -226,7 +226,7 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
         </form>
           </div>
           <div className="mt-8 flex justify-center xl:mt-0 xl:justify-start">
-            <StorePromoCard compactImage widthClass="max-w-[260px] xl:max-w-[300px]" />
+            <StorePromoCard seed={`listing:${category || "all"}:${page}`} widthClass="max-w-[260px] xl:max-w-[300px]" />
           </div>
           <div className="mt-8 flex justify-center xl:mt-0 xl:justify-end">
             <div className="w-[300px] max-w-full">

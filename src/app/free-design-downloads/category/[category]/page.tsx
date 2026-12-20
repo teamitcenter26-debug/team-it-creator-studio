@@ -131,7 +131,7 @@ export default async function DesignCategoryPage(props: CategoryProps) {
             middle, and the first ad (300x250, exact size
             kept) at the right (to the Login line). Below
             the hero everything runs full container width.
-            Below 1280px the parts stack: heading, compact
+            Below 1280px the parts stack: heading, full
             card, ad. */}
         <div className="mt-6 xl:grid xl:grid-cols-[minmax(0,1fr)_300px_300px] xl:items-start xl:gap-8">
           <div className="min-w-0">
@@ -146,7 +146,7 @@ export default async function DesignCategoryPage(props: CategoryProps) {
         </p>
           </div>
           <div className="mt-8 flex justify-center xl:mt-0 xl:justify-start">
-            <StorePromoCard compactImage widthClass="max-w-[260px] xl:max-w-[300px]" />
+            <StorePromoCard seed={`category:${params.category}`} widthClass="max-w-[260px] xl:max-w-[300px]" />
           </div>
           <div className="mt-8 flex justify-center xl:mt-0 xl:justify-end">
             <div className="w-[300px] max-w-full">
