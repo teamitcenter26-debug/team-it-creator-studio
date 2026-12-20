@@ -68,6 +68,36 @@
     animation: none;
   }
 }
+
+/* Store promo card "alive" mockup (owner order 2026-12-20
+   19:19 +06: "কার্ডে হালকা নড়াচড়া (জুম) দাও"): a slow, gentle
+   Ken Burns zoom on the mockup photo only — scale 1 → 1.05
+   over 14s, ease-in-out, alternating forever. Transform-only
+   (no layout shift); the component clips it with an
+   overflow-hidden wrapper. The small scale + upper-centre
+   origin keep the shirt artwork fully in frame at max zoom.
+   Hover pauses it so a visitor can look closely. */
+@keyframes store-mockup-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.05);
+  }
+}
+.store-mockup-zoom {
+  animation: store-mockup-zoom 14s ease-in-out infinite alternate;
+  transform-origin: 50% 40%;
+  will-change: transform;
+}
+.store-mockup-zoom:hover {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .store-mockup-zoom {
+    animation: none;
+  }
+}
 html {
   scroll-behavior: smooth;
 }

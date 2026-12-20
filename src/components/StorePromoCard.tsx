@@ -96,19 +96,24 @@ export default function StorePromoCard({
           target="_blank"
           rel="sponsored noopener"
           aria-label={`${product.name} — buy on wildwayprints.com`}
-          className="block"
+          className="block overflow-hidden"
         >
           {/* Full mockup, never cropped (owner order 2026-12-20
               19:12 +06: the compact crop cut the shirt design
               and its text). Natural aspect ratio preserved so
               the complete artwork incl. "PROUD CORGI DAD" text
-              stays visible at any card width. */}
+              stays visible at any card width. Gentle "alive"
+              zoom (owner order 2026-12-20 19:19 +06): the
+              store-mockup-zoom class in globals.css scales
+              1 → 1.05 over 14s alternating; the anchor's
+              overflow-hidden clips it so layout never moves,
+              and the small scale keeps the artwork in frame. */}
           <Image
             src={product.image}
             alt={product.imageAlt}
             width={product.imageWidth}
             height={product.imageHeight}
-            className="h-auto w-full"
+            className="store-mockup-zoom h-auto w-full"
             sizes="(max-width: 640px) 100vw, 320px"
           />
         </a>
