@@ -70,10 +70,18 @@ function storagePathFromPublicUrl(url: string | null | undefined): string | null
 }
 
 /** Watermarked preview from the uploaded image, drawn in the
- *  browser: diagonal "teamitcenter.com" tiles + a bottom band,
- *  max 900px wide, WebP (JPEG fallback). */
-async function makePreview(file: File): Promise<Blob> {
+ *  browser (owner rule 2026-12-20 20:16-20:19 +06, Adobe
+ *  Stock-style LIGHT watermark): sparse diagonal
+ *  "teamitcenter.com" at low opacity so the design stays
+ *  fully clear, a slim left-edge ID strip, NO bottom band.
+ *  Max 900px wide, WebP (JPEG fallback). Geometry mirrors
+ *  scripts/light_watermark.py so script-made and
+ *  browser-made previews look identical. Also returns the
+ *  original pixel dimensions for the design's size record. */
+async function makePreview(file: File, slug: string): Promise<{ blob: Blob; widthPx: number; heightPx: number }> {
   const bitmap = await createImageBitmap(file);
+  const widthPx = bitmap.width;
+  const heightPx = bitmap.height;
   const scale = bitmap.width > 900 ? 900 / bitmap.width : 1;
   const w = Math.round(bitmap.width * scale);
   const h = Math.round(bitmap.height * scale);
@@ -91,38 +99,44 @@ async function makePreview(file: File): Promise<Blob> {
   ctx.font = `700 ${fs}px Arial, sans-serif`;
   ctx.textAlign = "center";
   const text = "teamitcenter.com";
-  const stepX = ctx.measureText(text).width * 1.7;
-  const stepY = fs * 3.2;
+  const stepX = ctx.measureText(text).width * 2.0;
+  const stepY = fs * 6.5;
   for (let y = -h; y < h; y += stepY) {
     for (let x = -w; x < w; x += stepX) {
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillStyle = "rgba(0,0,0,0.10)";
       ctx.fillText(text, x + 1, y + 1);
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
       ctx.fillText(text, x, y);
     }
   }
   ctx.restore();
 
-  const bandH = Math.max(34, Math.round(h * 0.055));
+  // Slim left-edge ID strip (Adobe-style): semi-transparent
+  // white band, tiny navy text reading bottom-to-top.
+  const stripW = 18;
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.fillRect(0, 0, stripW, h);
+  ctx.save();
+  ctx.translate(stripW / 2, h - 6);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = "400 11px Arial, sans-serif";
   ctx.fillStyle = "#0a1a3a";
-  ctx.fillRect(0, h - bandH, w, bandH);
-  const bfs = Math.max(14, Math.round(bandH * 0.44));
-  ctx.font = `700 ${bfs}px Arial, sans-serif`;
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("Free Design Download — teamitcenter.com", w / 2, h - bandH / 2);
+  ctx.fillText(`teamitcenter.com | ${slug}`, 0, 0);
+  ctx.restore();
 
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
+      (b) => {
+        if (b) resolve(b);
         else canvas.toBlob((b2) => (b2 ? resolve(b2) : reject(new Error("Preview generation failed."))), "image/jpeg", 0.85);
       },
       "image/webp",
       0.82,
     );
   });
+  return { blob, widthPx, heightPx };
 }
 
 type BuiltInView = {
@@ -275,12 +289,12 @@ export default function DesignDownloadsAdmin() {
       const id = crypto.randomUUID();
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const downloadPath = `downloads/${id}.${ext}`;
-      const preview = await makePreview(file);
-      const previewPath = `previews/${id}.${preview.type === "image/webp" ? "webp" : "jpg"}`;
+      const preview = await makePreview(file, slug);
+      const previewPath = `previews/${id}.${preview.blob.type === "image/webp" ? "webp" : "jpg"}`;
 
       const up1 = await uploadViaSignedUrl(supabase, DESIGN_ORIGINALS_BUCKET, downloadPath, file, { upsert: false });
       if (up1.error) throw up1.error;
-      const up2 = await uploadViaSignedUrl(supabase, DESIGN_DOWNLOADS_BUCKET, previewPath, preview, { contentType: preview.type, upsert: false });
+      const up2 = await uploadViaSignedUrl(supabase, DESIGN_DOWNLOADS_BUCKET, previewPath, preview.blob, { contentType: preview.blob.type, upsert: false });
       if (up2.error) {
         await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
         throw up2.error;
@@ -301,8 +315,31 @@ export default function DesignDownloadsAdmin() {
         preview_url: previewUrl,
         download_url: downloadUrl,
         hidden: false,
+        // Original size (owner rule 2026-12-20); columns
+        // arrive with DESIGN-DIMENSIONS-SQL.sql.
+        width_px: preview.widthPx,
+        height_px: preview.heightPx,
+        file_size: file.size,
       });
-      if (insErr) {
+      if (insErr && /width_px|height_px|file_size|column/i.test(insErr.message)) {
+        // Dimension columns not created yet — retry without
+        // them so uploads keep working before the SQL runs.
+        const retry = await supabase.from(DESIGN_DOWNLOADS_TABLE).insert({
+          slug,
+          title: cleanTitle,
+          description: description.trim(),
+          keywords: kw,
+          category,
+          preview_url: previewUrl,
+          download_url: downloadUrl,
+          hidden: false,
+        });
+        if (retry.error) {
+          await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
+          await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).remove([previewPath]);
+          throw retry.error;
+        }
+      } else if (insErr) {
         await supabase.storage.from(DESIGN_ORIGINALS_BUCKET).remove([downloadPath]);
         await supabase.storage.from(DESIGN_DOWNLOADS_BUCKET).remove([previewPath]);
         throw insErr;

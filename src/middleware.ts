@@ -53,6 +53,9 @@ export const config = {
     "/ip-risk-checker/:path*",
     "/metadata-remover/:path*",
     "/vector-scripts/:path*",
+    "/blog/:path*",
+    "/free-design-downloads/:path*",
+    "/api/design-download",
   ],
 };
 
@@ -130,6 +133,42 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     for (const c of pending) res.cookies.set(c.name, c.value, c.options);
     return res;
   };
+
+  // Country lock (owner, 2026-12-20): Creator Blog and Free
+  // Design Download are the US-audience panels — visitors from
+  // Bangladesh are sent to the institute homepage instead (the
+  // admissions funnel is the BD business). The owner keeps
+  // access from Bangladesh by signing in with the admin email;
+  // the session check runs only for BD requests, so US traffic
+  // pays nothing. Country comes from Vercel's edge header;
+  // unknown country (local dev, header absent) stays open.
+  // Googlebot crawls from US addresses, so indexing is
+  // unaffected (researched 2026-12-20). This is a noise/copying
+  // filter, not a hacker perimeter — VPNs bypass it; real
+  // protection stays MFA + RLS + rate limits.
+  const pathname = req.nextUrl.pathname;
+  const usPanel =
+    pathname === "/blog" ||
+    pathname.startsWith("/blog/") ||
+    pathname === "/free-design-downloads" ||
+    pathname.startsWith("/free-design-downloads/") ||
+    pathname === "/api/design-download";
+  if (usPanel) {
+    const country = (req.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
+    if (country === "BD") {
+      const { data: userData } = await supabase.auth.getUser();
+      const email = userData.user?.email?.toLowerCase() ?? "";
+      if (email !== OWNER_EMAIL) {
+        if (pathname === "/api/design-download") {
+          return NextResponse.json({ error: "unavailable_in_region" }, { status: 403 });
+        }
+        const res = NextResponse.redirect(new URL("/", req.url));
+        for (const c of pending) res.cookies.set(c.name, c.value, c.options);
+        return res;
+      }
+    }
+    return through();
+  }
 
   // Admin gate (audit 2026-12-17, M8): /admin requires a
   // server-validated owner session before any admin HTML

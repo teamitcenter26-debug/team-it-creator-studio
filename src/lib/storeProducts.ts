@@ -64,7 +64,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
     url: 'https://wildwayprints.com/campaign/feathers-and-flowers-cockatiel-love?rt=storefront&rp=eventt-shirtdesigns&rn=Event+T-shirt+Designs&s=canvas-3001&c=White&p=FRONT',
   },
   {
-    name: 'Untitled 1',
+    name: 'Coffee Vibes Capybara Shirt',
     price: '$29.95',
     image: '/blog/store-untitled-1-2.jpg',
     imageWidth: 960,
@@ -325,7 +325,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
     url: 'https://wildwayprints.com/campaign/happynewyear2027celebration?rt=storefront&rp=eventt-shirtdesigns&rn=Event+T-shirt+Designs&s=canvas-3001&c=Asphalt&p=FRONT',
   },
   {
-    name: 'New Campaign',
+    name: 'Funny Capybara ADHD Shirt',
     price: '$29.99',
     image: '/blog/store-funnycapybara.jpg',
     imageWidth: 960,

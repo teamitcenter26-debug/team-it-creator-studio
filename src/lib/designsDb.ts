@@ -58,6 +58,12 @@ export type DesignRow = {
   download_url?: string;
   hidden: boolean;
   created_at: string;
+  /** Original-size columns (DESIGN-DIMENSIONS-SQL.sql,
+   *  owner rule 2026-12-20). Absent until the SQL runs and
+   *  the row is measured. */
+  width_px?: number | null;
+  height_px?: number | null;
+  file_size?: number | null;
 };
 
 const BUILT_IN_SLUGS = new Set(DESIGNS.map((d) => d.slug));
@@ -110,6 +116,9 @@ function rowToDesign(row: DesignRow): Design {
     fromAdmin: true,
     dbId: row.id,
     hidden: rowIsHidden(row),
+    ...(row.width_px ? { widthPx: row.width_px } : {}),
+    ...(row.height_px ? { heightPx: row.height_px } : {}),
+    ...(row.file_size ? { fileSize: row.file_size } : {}),
   };
 }
 
@@ -198,10 +207,21 @@ function serverClient(): SupabaseClient | null {
 async function fetchDesignRows(): Promise<DesignRow[]> {
   const supabase = serverClient();
   if (!supabase) return [];
+  const baseColumns = "id, slug, title, description, keywords, category, preview_url, hidden, created_at";
   try {
+    // Dimension columns arrive with DESIGN-DIMENSIONS-SQL.sql
+    // (owner rule 2026-12-20). Selecting them before the SQL
+    // runs errors the whole read, so try the full list first
+    // and fall back to the base list — the catalog keeps
+    // working identically either way.
+    const full = await supabase
+      .from(DESIGN_DOWNLOADS_TABLE)
+      .select(`${baseColumns}, width_px, height_px, file_size`)
+      .order("created_at", { ascending: false });
+    if (!full.error && full.data) return full.data as DesignRow[];
     const { data, error } = await supabase
       .from(DESIGN_DOWNLOADS_TABLE)
-      .select("id, slug, title, description, keywords, category, preview_url, hidden, created_at")
+      .select(baseColumns)
       .order("created_at", { ascending: false });
     if (error || !data) return [];
     return data as DesignRow[];

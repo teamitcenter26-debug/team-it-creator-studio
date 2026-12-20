@@ -232,6 +232,21 @@ export default async function BlogPage(props: BlogPageProps) {
         {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraBanner728 className="mt-8" />
 
+        {/* Free Design entry strip (owner, 2026-12-20): US visitors
+            arrive on the blog, then move to Free Design Download —
+            the path stays visible on every screen size, above the
+            post list (the sidebar box below is desktop-only in
+            practice). */}
+        <Link
+          href="/free-design-downloads"
+          className="mt-6 flex items-center justify-between gap-4 rounded-xl bg-navy px-5 py-3.5 text-white shadow-sm transition hover:bg-navyDark"
+        >
+          <span className="text-sm font-semibold sm:text-base">
+            <T k="blog.freeDesignCta" />
+          </span>
+          <span aria-hidden="true" className="text-lg font-bold text-cyan">→</span>
+        </Link>
+
         {/* Two-column layout (owner, 2026-12-13 — from his blog
             template): post list + sticky sidebar with the Free
             Design Downloads box and a side ad. */}

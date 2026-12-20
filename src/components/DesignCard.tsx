@@ -40,6 +40,19 @@ export default function DesignCard({ design }: { design: Design }) {
             {design.title}
           </Link>
         </h3>
+        {/* Original size (owner rule 2026-12-20): compact
+            pixel dimensions on every card. */}
+        {design.widthPx && design.heightPx ? (
+          <p className="mt-1 text-xs text-slate-500">
+            <T
+              k="designs.cardSize"
+              vars={{
+                w: design.widthPx.toLocaleString("en-US"),
+                h: design.heightPx.toLocaleString("en-US"),
+              }}
+            />
+          </p>
+        ) : null}
         <div className="mt-3">
           <Link
             href={`/free-design-downloads/${design.slug}`}

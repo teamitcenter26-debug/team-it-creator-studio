@@ -124,6 +124,14 @@ export default function DesignCollectionView({
                 </Link>
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{design.description}</p>
+              {design.widthPx && design.heightPx ? (
+                <p className="mt-2 text-xs text-slate-500">
+                  <T
+                    k="designs.cardSize"
+                    vars={{ w: design.widthPx.toLocaleString("en-US"), h: design.heightPx.toLocaleString("en-US") }}
+                  />
+                </p>
+              ) : null}
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
                 <span className="font-semibold text-navy">
                   <T k="designs.whyPick" />:

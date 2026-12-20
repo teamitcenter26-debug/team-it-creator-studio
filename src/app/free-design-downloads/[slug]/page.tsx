@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { T } from "@/lib/language";
-import { designSearchTerms, relatedDesigns, type Design } from "@/lib/designs";
+import { designPrintSize, designSearchTerms, formatFileSize, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
 import { COLLECTIONS, categorySlug, designFaq, getCollection } from "@/lib/designSeo";
 import type { BlogPost } from "@/lib/blog";
@@ -188,6 +188,9 @@ export default async function DesignDetailPage(props: DetailProps) {
       "@type": "ImageObject",
       contentUrl: previewUrl,
       caption: design.title,
+      ...(design.widthPx && design.heightPx
+        ? { width: design.widthPx, height: design.heightPx }
+        : {}),
       license: `${SITE_URL}/free-design-downloads/license`,
       acquireLicensePage: pageUrl,
       creditText: "Team IT Center",
@@ -333,6 +336,36 @@ export default async function DesignDetailPage(props: DetailProps) {
                       <T k={design.transparentPng ? "designs.fileTypeValuePng" : "designs.fileTypeValue"} />
                     </td>
                   </tr>
+                  {/* Original size (owner rule 2026-12-20): pixel
+                      dimensions measured from the real file +
+                      print size at 300 DPI. Shown only when the
+                      dimensions are known. */}
+                  {design.widthPx && design.heightPx ? (
+                    <tr className="border-b border-slate-200">
+                      <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                        <T k="designs.originalSize" />
+                      </th>
+                      <td className="px-4 py-2.5 text-slate-700">
+                        <T
+                          k="designs.originalSizeValue"
+                          vars={{
+                            w: design.widthPx.toLocaleString("en-US"),
+                            h: design.heightPx.toLocaleString("en-US"),
+                            pw: designPrintSize(design)?.wIn ?? "",
+                            ph: designPrintSize(design)?.hIn ?? "",
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                  {formatFileSize(design.fileSize) ? (
+                    <tr className="border-b border-slate-200">
+                      <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
+                        <T k="designs.fileSize" />
+                      </th>
+                      <td className="px-4 py-2.5 text-slate-700">{formatFileSize(design.fileSize)}</td>
+                    </tr>
+                  ) : null}
                   <tr className="border-b border-slate-200">
                     <th scope="row" className="bg-bg px-4 py-2.5 text-left font-semibold text-slate-500">
                       <T k="designs.license" />
@@ -422,6 +455,14 @@ export default async function DesignDetailPage(props: DetailProps) {
                         {d.title}
                       </Link>
                     </h3>
+                    {d.widthPx && d.heightPx ? (
+                      <p className="mt-1 text-xs text-slate-500">
+                        <T
+                          k="designs.cardSize"
+                          vars={{ w: d.widthPx.toLocaleString("en-US"), h: d.heightPx.toLocaleString("en-US") }}
+                        />
+                      </p>
+                    ) : null}
                   </div>
                 </article>
               ))}

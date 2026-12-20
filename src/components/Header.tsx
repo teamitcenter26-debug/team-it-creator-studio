@@ -277,6 +277,17 @@ export default function Header() {
   const isAuthPage = ["/login", "/signup", "/forgot-password", "/reset-password"].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
+  // Owner, 2026-12-20: inside the Free Design Download panel the
+  // logo keeps the visitor in Free Design Download instead of
+  // taking them out to the homepage.
+  const inFreeDesign = pathname === "/free-design-downloads" || pathname.startsWith("/free-design-downloads/");
+  const inBlog = pathname === "/blog" || pathname.startsWith("/blog/");
+  const logoHref = inFreeDesign ? "/free-design-downloads" : inBlog ? "/blog" : "/";
+  const logoLabel = inFreeDesign
+    ? "Team IT Center — Free Design Download"
+    : inBlog
+      ? "Team IT Center — Creator Blog"
+      : "Team IT Center — home";
   if (isAuthPage) {
     return (
       <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
@@ -298,7 +309,7 @@ export default function Header() {
   return (
     <header ref={headerRef} className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2" aria-label="Team IT Center — home">
+        <Link href={logoHref} className="flex items-center gap-2" aria-label={logoLabel}>
           <Image src="/team-it-centre-logo.webp" alt="Team IT Center" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-base font-bold text-navy">Team IT Center</span>

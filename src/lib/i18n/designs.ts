@@ -194,6 +194,13 @@ export const designs: Dict = {
   },
   "designs.downloadFact": { en: "Download", bn: "ডাউনলোড" },
   "designs.downloadFactValue": { en: "Free, ad-supported", bn: "ফ্রি, বিজ্ঞাপন-সমর্থিত" },
+  "designs.originalSize": { en: "Original size", bn: "অরিজিনাল সাইজ" },
+  "designs.originalSizeValue": {
+    en: "{w} × {h} px · prints up to {pw} × {ph} in at 300 DPI",
+    bn: "{w} × {h} পিক্সেল · ৩০০ DPI-তে {pw} × {ph} ইঞ্চি পর্যন্ত ছাপা যাবে",
+  },
+  "designs.fileSize": { en: "File size", bn: "ফাইলের সাইজ" },
+  "designs.cardSize": { en: "{w} × {h} px", bn: "{w} × {h} পিক্সেল" },
   "designs.collectionsTitle": { en: "Best of the library", bn: "লাইব্রেরির সেরা সংগ্রহ" },
   "designs.collectionsDesc": {
     en: "Shortlists of our strongest designs — start here if you are not sure which poster to pick.",
@@ -345,4 +352,5 @@ export const designs: Dict = {
   },
 
   "blog.linkDesigns": { en: "Free Design Download — free posters & greetings", bn: "ফ্রি ডিজাইন ডাউনলোড — ফ্রি পোস্টার ও শুভেচ্ছা" },
+  "blog.freeDesignCta": { en: "Get free designs — Free Design Download", bn: "ফ্রি ডিজাইন নিন — Free Design Download" },
 };

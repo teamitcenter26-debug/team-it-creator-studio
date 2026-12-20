@@ -9,7 +9,7 @@
  * Bengali mirrors it for visitors.
  */
 
-import type { Design, DesignCategory } from "./designs";
+import { designPrintSize, type Design, type DesignCategory } from "./designs";
 
 export type BiText = { en: string; bn: string };
 export type FaqItem = { q: BiText; a: BiText };
@@ -381,7 +381,22 @@ export function faqJsonLd(faq: FaqItem[]) {
  *  three questions downloaders actually ask. */
 export function designFaq(design: Design): FaqItem[] {
   const cat = design.category;
+  const print = designPrintSize(design);
   return [
+    ...(design.widthPx && design.heightPx && print
+      ? [
+          {
+            q: {
+              en: "What size is this design? Can I print it large?",
+              bn: "এই ডিজাইনটির সাইজ কত? বড় করে ছাপা যাবে কি?",
+            },
+            a: {
+              en: `The original file is ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} pixels. At print quality (300 DPI) that covers up to ${print.wIn} × ${print.hIn} inches, so it stays sharp on posters, cards and social media graphics. The preview on this page is a smaller watermarked copy — the download is the full original.`,
+              bn: `অরিজিনাল ফাইলটি ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} পিক্সেল। ছাপার মানে (৩০০ DPI) এটি ${print.wIn} × ${print.hIn} ইঞ্চি পর্যন্ত স্পষ্ট থাকবে — পোস্টার, কার্ড ও সোশ্যাল মিডিয়া গ্রাফিক্সের জন্য যথেষ্ট। এই পেজের প্রিভিউটি ছোট ওয়াটারমার্কযুক্ত কপি; ডাউনলোডে পূর্ণ অরিজিনাল ফাইল পাবেন।`,
+            },
+          },
+        ]
+      : []),
     {
       q: {
         en: `Is the ${design.title} free to download?`,
