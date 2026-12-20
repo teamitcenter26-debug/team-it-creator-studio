@@ -182,7 +182,16 @@ function serverClient(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  return createClient(url, key);
+  // Hard 8s timeout (2026-12-19): a hung Supabase REST call
+  // must never block page rendering or a build — on timeout
+  // the read fails over to the built-in posts, exactly like
+  // any other read failure.
+  return createClient(url, key, {
+    global: {
+      fetch: (input, init) =>
+        fetch(input, { ...init, signal: AbortSignal.timeout(8000) }),
+    },
+  });
 }
 
 const BLOG_ROW_COLUMNS =

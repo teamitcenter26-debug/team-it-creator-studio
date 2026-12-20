@@ -177,8 +177,16 @@ export function getSupabase(): SupabaseClient | null {
   if (typeof window === "undefined") {
     // Server render: anonymous reads only (no session exists
     // server-side in this client, same as before the BFF).
+    // Hard 8s timeout (2026-12-19): a hung Supabase REST call
+    // must never block page rendering or a build; callers
+    // already treat read failures as "no data". The browser
+    // proxy client below is untouched.
     client = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(8000) }),
+      },
     });
     return client;
   }

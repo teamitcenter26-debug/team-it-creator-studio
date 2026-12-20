@@ -13,6 +13,10 @@ import type { ArticleBlock } from "@/lib/blog";
  *  - "| A | B |" lines = table (first row = header)
  *  - "Q: question" / "A: answer" pairs = FAQ section
  *  - "[Label](https://…)" lines = link list
+ *  - "![alt](image-url)" = image
+ *  - "[![alt](image-url)](https://…)" = clickable image that
+ *    opens the link (owner, 2026-12-19 — product mockups that
+ *    click through to the owner's store)
  *
  * serializeBody is the reverse, so editing a built-in post in
  * Admin shows its current text in the same format.
@@ -20,6 +24,7 @@ import type { ArticleBlock } from "@/lib/blog";
 
 const LINK_LINE = /^\[(.+)\]\((\S+)\)$/;
 const IMAGE_LINE = /^!\[([^\]]*)\]\((\S+)\)$/;
+const LINKED_IMAGE_LINE = /^\[!\[([^\]]*)\]\((\S+)\)\]\((\S+)\)$/;
 const DESIGN_LINE = /^Design:\s*([a-z0-9-]+)\s*$/i;
 
 /** Scheme allowlists (audit 2026-12-17, L2): only same-site paths,
@@ -48,6 +53,7 @@ function isSpecialLine(line: string): boolean {
     trimmed.startsWith("- ") ||
     LINK_LINE.test(trimmed) ||
     IMAGE_LINE.test(trimmed) ||
+    LINKED_IMAGE_LINE.test(trimmed) ||
     DESIGN_LINE.test(trimmed)
   );
 }
@@ -97,6 +103,21 @@ export function parseBodyText(text: string): ArticleBlock[] {
       i += 1;
       continue;
     }
+    const linkedImageMatch = trimmed.match(LINKED_IMAGE_LINE);
+    if (linkedImageMatch) {
+      // Clickable image (owner, 2026-12-19): [![alt](src)](href)
+      // renders the image wrapped in a link (e.g. a product
+      // mockup that clicks through to the owner's store). Same
+      // scheme allowlists as plain images/links; an unsafe href
+      // degrades to a plain image instead of dropping the line.
+      // Checked before LINK_LINE, whose greedy label group would
+      // otherwise swallow the whole "![alt](src)" as a label.
+      if (!isSafeImageSrc(linkedImageMatch[2])) { i += 1; continue; }
+      const href = isSafeHref(linkedImageMatch[3]) ? linkedImageMatch[3] : undefined;
+      blocks.push({ type: "image", src: linkedImageMatch[2], alt: linkedImageMatch[1], href });
+      i += 1;
+      continue;
+    }
     if (trimmed.startsWith("|")) {
       const tableLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
@@ -138,9 +159,10 @@ export function parseBodyText(text: string): ArticleBlock[] {
       if (items.length > 0) blocks.push({ type: "faq", items });
       continue;
     }
-    if (LINK_LINE.test(trimmed)) {
+    if (LINK_LINE.test(trimmed) && !LINKED_IMAGE_LINE.test(trimmed)) {
       const links: { label: string; href: string }[] = [];
       while (i < lines.length) {
+        if (LINKED_IMAGE_LINE.test(lines[i].trim())) break;
         const m = lines[i].trim().match(LINK_LINE);
         if (!m) break;
         if (isSafeHref(m[2])) links.push({ label: m[1], href: m[2] });
@@ -210,7 +232,11 @@ export function serializeBody(blocks: ArticleBlock[] | undefined): string {
         parts.push(`Design: ${block.slug}`);
         break;
       case "image":
-        parts.push(`![${block.alt}](${block.src})`);
+        parts.push(
+          block.href
+            ? `[![${block.alt}](${block.src})](${block.href})`
+            : `![${block.alt}](${block.src})`,
+        );
         break;
     }
   }

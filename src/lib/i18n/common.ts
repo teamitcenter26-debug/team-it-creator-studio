@@ -106,6 +106,7 @@ export const common: Dict = {
   "footer.rights": { en: "All rights reserved.", bn: "সর্বস্বত্ব সংরক্ষিত।" },
   "footer.followUs": { en: "Follow us", bn: "ফলো করুন" },
   "footer.groups": { en: "Facebook Groups", bn: "ফেসবুক গ্রুপ" },
+  "footer.otherSites": { en: "Our other sites", bn: "আমাদের অন্যান্য সাইট" },
 
   // Facebook groups section (owner, 2026-12-17)
   "groups.title": { en: "Join our Facebook groups", bn: "আমাদের ফেসবুক গ্রুপে যোগ দিন" },

@@ -61,7 +61,15 @@ async function paidClassRoutes(): Promise<{ route: string; lastModified: string 
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return [];
   try {
-    const supabase = createClient(url, key);
+    const supabase = createClient(url, key, {
+      // Hard 8s timeout (2026-12-19): a hung Supabase REST
+      // call must never block rendering or a build; the
+      // try/catch fallback below already handles failures.
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(8000) }),
+      },
+    });
     const { data, error } = await supabase
       .from("paid_classes")
       .select("id, created_at")
@@ -89,7 +97,15 @@ async function hiddenStudioRoutes(): Promise<Set<string>> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return hidden;
   try {
-    const supabase = createClient(url, key);
+    const supabase = createClient(url, key, {
+      // Hard 8s timeout (2026-12-19): a hung Supabase REST
+      // call must never block rendering or a build; the
+      // try/catch fallback below already handles failures.
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(8000) }),
+      },
+    });
     const keys = [
       "creator_studio_enabled",
       ...STUDIO_SECTIONS.map((s) => studioSectionConfigKey(s.slug)),

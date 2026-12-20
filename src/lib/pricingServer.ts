@@ -23,7 +23,16 @@ async function readPricingEnabled(): Promise<boolean | null> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   try {
-    const supabase = createClient(url, key);
+    // Hard 8s timeout (2026-12-19): a hung Supabase REST call
+    // must never block page rendering or a build — on timeout
+    // the read fails over to null and the client hook's own
+    // live read decides, exactly like any other read failure.
+    const supabase = createClient(url, key, {
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(8000) }),
+      },
+    });
     const { data, error } = await supabase
       .from("app_config")
       .select("value")

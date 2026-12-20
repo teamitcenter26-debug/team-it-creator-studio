@@ -110,6 +110,31 @@ function renderInline(text: string) {
     );
 }
 
+/** Commercial outbound links (owner blog safety rule,
+    2026-12-19): buy/affiliate destinations — the owner's
+    store and affiliate sites, Amazon, Fiverr — render with
+    rel="sponsored" so search engines treat them as paid/
+    affiliate links, per Google's link guidance. Every other
+    external link keeps the plain noopener treatment. */
+function isCommercialHref(href: string): boolean {
+  let host: string;
+  try {
+    host = new URL(href).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === "wildwayprints.com" || host.endsWith(".wildwayprints.com")) return true;
+  if (host === "the-coloring-book-edit.vercel.app") return true;
+  if (host === "findfreelancer.vercel.app") return true;
+  if (host.startsWith("amazon.") || host.includes(".amazon.")) return true;
+  if (host === "fiverr.com" || host.endsWith(".fiverr.com")) return true;
+  return false;
+}
+
+function externalRel(href: string): string {
+  return isCommercialHref(href) ? "sponsored noopener" : "noopener noreferrer";
+}
+
 function renderBlock(
   block: ArticleBlock,
   key: number,
@@ -146,7 +171,7 @@ function renderBlock(
                 ) : (
                   <a
                     href={link.href}
-                    {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    {...(link.href.startsWith("http") ? { target: "_blank", rel: externalRel(link.href) } : {})}
                     className="font-medium text-cyan hover:underline"
                   >
                     {display}
@@ -257,7 +282,7 @@ function renderBlock(
                 {img}
               </Link>
             ) : (
-              <a href={block.href} target="_blank" rel="noopener noreferrer" className="block">
+              <a href={block.href} target="_blank" rel={externalRel(block.href)} className="block">
                 {img}
               </a>
             )

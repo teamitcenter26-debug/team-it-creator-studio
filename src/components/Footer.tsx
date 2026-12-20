@@ -50,6 +50,16 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
   const isAuthPage = ["/login", "/signup", "/forgot-password", "/reset-password"].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
+  // Owner's other sites (owner, 2026-12-19): links to Wild Way
+  // Prints, The Coloring Book Edit and FindFreelancer appear
+  // ONLY on the two US-server panels — Free Design Download
+  // and Creator Blog — never on the homepage, Studio,
+  // admission, or credential pages.
+  const showOtherSites =
+    pathname === "/free-design-downloads" ||
+    pathname.startsWith("/free-design-downloads/") ||
+    pathname === "/blog" ||
+    pathname.startsWith("/blog/");
   if (isAuthPage) {
     return (
       <footer className="bg-navy text-white print:hidden">
@@ -112,6 +122,18 @@ export default function Footer({ centreOnly = false }: { centreOnly?: boolean })
           </ul>
         </nav>
       </div>
+      {showOtherSites && (
+        <div className="border-t border-white/15">
+          <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-5 text-sm sm:flex-row sm:px-6 lg:px-8">
+            <p className="font-semibold uppercase tracking-wide text-white/70"><T k="footer.otherSites" /></p>
+            <p className="flex flex-wrap justify-center gap-x-5 gap-y-1">
+              <a className="text-white/90 hover:underline" href="https://wildwayprints.com" target="_blank" rel="noopener">Wild Way Prints</a>
+              <a className="text-white/90 hover:underline" href="https://the-coloring-book-edit.vercel.app" target="_blank" rel="noopener">The Coloring Book Edit</a>
+              <a className="text-white/90 hover:underline" href="https://findfreelancer.vercel.app" target="_blank" rel="noopener">FindFreelancer</a>
+            </p>
+          </div>
+        </div>
+      )}
       <div className="border-t border-white/15">
         <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-5 text-sm text-white/80 sm:flex-row sm:px-6 lg:px-8">
           <p>© 2026 {brandName}. <T k="footer.rights" /></p>
