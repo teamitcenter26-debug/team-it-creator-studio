@@ -169,17 +169,27 @@ export const common: Dict = {
   "toolgate.loginBtn": { en: "Login →", bn: "লগইন →" },
   "toolgate.noAccount": { en: "No account yet?", bn: "এখনও অ্যাকাউন্ট নেই?" },
   "toolgate.signupFree": { en: "Sign up free →", bn: "ফ্রিতে সাইন আপ করুন →" },
+  // Free-with-sign-in prompt (owner access model, 2026-12-20)
+  "toolgate.freeSignInTitle": { en: "Sign in free to use this tool", bn: "ফ্রিতে সাইন ইন করে এই টুলটি ব্যবহার করুন" },
+  "toolgate.freeSignInDesc": {
+    en: "This tool is completely free — just sign in with your email to start using it.",
+    bn: "এই টুলটি সম্পূর্ণ ফ্রি — শুধু আপনার ইমেইল দিয়ে সাইন ইন করলেই ব্যবহার শুরু করতে পারবেন।",
+  },
+  "toolgate.freeSignInNote": {
+    en: "No payment, no plan — a free account is all you need. After signing in you will come straight back to this tool.",
+    bn: "কোনো পেমেন্ট নেই, কোনো প্ল্যান নেই — শুধু একটি ফ্রি অ্যাকাউন্টই যথেষ্ট। সাইন ইন করার পর সরাসরি এই টুলেই ফিরে আসবেন।",
+  },
 
   // Pricing system OFF state + ad label (owner, 2026-12-12)
   "pricingOff.eyebrow": { en: "Creator Studio", bn: "ক্রিয়েটর স্টুডিও" },
   "pricingOff.title": { en: "Pricing is not available right now", bn: "এখন প্রাইসিং পাওয়া যাচ্ছে না" },
   "pricingOff.desc": {
-    en: "There are no paid plans at the moment — every Creator Studio tool is free for everyone, no sign-in needed.",
-    bn: "এই মুহূর্তে কোনো পেইড প্ল্যান নেই — ক্রিয়েটর স্টুডিওর সব টুল সবার জন্য ফ্রি, সাইন-ইন লাগবে না।",
+    en: "There are no paid plans at the moment — every Creator Studio tool is free with a free email sign-in.",
+    bn: "এই মুহূর্তে কোনো পেইড প্ল্যান নেই — ক্রিয়েটর স্টুডিওর সব টুল ফ্রি ইমেইল সাইন-ইনেই ফ্রি।",
   },
   "pricingOff.freeNow": {
-    en: "Use every Creator Studio tool right away — no sign-in, no plan, no payment.",
-    bn: "এখনই ক্রিয়েটর স্টুডিওর সব টুল ব্যবহার করুন — সাইন-ইন নেই, প্ল্যান নেই, পেমেন্ট নেই।",
+    en: "Use every Creator Studio tool with a free account — sign in with your email, no payment needed.",
+    bn: "ফ্রি অ্যাকাউন্ট দিয়ে ক্রিয়েটর স্টুডিওর সব টুল ব্যবহার করুন — ইমেইল দিয়ে সাইন ইন করুন, কোনো পেমেন্ট লাগবে না।",
   },
   "pricingOff.openStudio": { en: "Open Creator Studio →", bn: "ক্রিয়েটর স্টুডিও খুলুন →" },
   "ads.label": { en: "Advertisement", bn: "বিজ্ঞাপন" },

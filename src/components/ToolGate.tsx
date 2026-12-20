@@ -54,8 +54,9 @@ export default function ToolGate({
   const [email, setEmail] = useState("");
   const [plan, setPlan] = useState("");
   const [planActive, setPlanActive] = useState(false);
-  /** Pricing system toggle (owner, 2026-12-12): OFF = every signed-in
-   *  user opens the tool, no plan needed. Null until read. */
+  /** Pricing system toggle (owner, 2026-12-12; access model
+   *  2026-12-20): OFF = tools free for any signed-in account;
+   *  ON = signed-in + active plan. Null until read. */
   const [pricingEnabled, setPricingEnabled] = useState<boolean | null>(null);
   /** True once the session + profile check has settled. */
   const [checked, setChecked] = useState(false);
@@ -69,12 +70,14 @@ export default function ToolGate({
     Promise.all([supabase.auth.getSession(), getPricingEnabled(supabase)]).then(async ([{ data }, pricingOn]) => {
       setPricingEnabled(pricingOn);
       const user = data.session?.user;
-      // Pricing OFF (owner, 2026-12-12, final decision): NO sign-in
-      // for Studio tools — anyone can use them, no plan, no limits.
-      // Pricing ON restores the sign-in + plan gate below exactly.
+      // Pricing OFF (owner, 2026-12-20 access model): tools are
+      // FREE but require an email sign-in — any signed-in account
+      // opens the tool (no plan, no payment); signed-out visitors
+      // get the free sign-in prompt below. Pricing ON restores the
+      // sign-in + plan gate below exactly.
       if (!pricingOn) {
         setEmail(user?.email || "");
-        setOpen(true);
+        if (user) setOpen(true);
         setChecked(true);
         return;
       }
@@ -123,6 +126,23 @@ export default function ToolGate({
           <p className="text-sm text-slate-600">{t("toolgate.signedInFree", { email, tool })}</p>
           <p className="mt-2 text-sm text-slate-600">{t("toolgate.upgrade")}</p>
           <Link href="/pricing" className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("common.seePricing")}</Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Pricing OFF + signed out (owner, 2026-12-20 access model):
+  // the tool is free — it only needs a free email sign-in. The
+  // page around this prompt stays public for SEO; running the
+  // tool is what needs the account.
+  if (pricingEnabled === false && !email) {
+    return (
+      <div className="mx-auto max-w-md">
+        <SectionHeading align="left" eyebrow={tool} title={t("toolgate.freeSignInTitle")} description={t("toolgate.freeSignInDesc")} />
+        <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <p className="text-sm text-slate-600">{t("toolgate.freeSignInNote")}</p>
+          <Link href={`/login?next=${encodeURIComponent(next)}`} className="mt-4 inline-block rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark">{t("toolgate.loginBtn")}</Link>
+          <p className="mt-3 text-sm text-slate-600">{t("toolgate.noAccount")} <Link className="font-semibold text-cyan-dark hover:underline" href={`/signup?next=${encodeURIComponent(next)}`}>{t("toolgate.signupFree")}</Link></p>
         </div>
       </div>
     );

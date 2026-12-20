@@ -24,8 +24,15 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
  * DECISIONS (fail closed, mirroring ToolGate paidOnly):
  * - /admin: no valid session, non-owner email, or (when
  *   OWNER_MFA_REQUIRED=1) a session below aal2 → /login?next=/admin.
- * - Pricing OFF: Studio tools are free with no sign-in — the
- *   tool gate is skipped (the admin gate always applies).
+ * - Pricing OFF (owner access model, 2026-12-20): Studio tools
+ *   are FREE but require an email sign-in to RUN. The tool
+ *   pages themselves stay public (SEO + marketing copy), so
+ *   this middleware lets the page render and ToolGate shows
+ *   the free sign-in prompt; the server-side enforcement for
+ *   running tools lives in the BFF Edge-Function guard
+ *   (src/app/api/sb/[...path]/route.ts) and the scripts/PDF
+ *   RLS policies (ACCESS-MODEL-SQL.sql). The admin gate always
+ *   applies.
  * - No session / invalid token → /login?next=<path>.
  * - Owner (teamitcenter26@gmail.com) → through.
  * - Profile row unreadable / missing → /pricing.
@@ -157,9 +164,11 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     return through();
   }
 
-  // Pricing OFF (owner, 2026-12-12): Studio tools are free with no
-  // sign-in at all — no session or plan check. Pricing ON restores
-  // the paid-only gate below exactly as before.
+  // Pricing OFF (owner access model, 2026-12-20): tools are free
+  // with an email sign-in. The page still renders publicly
+  // (ToolGate shows the sign-in prompt instead of the tool);
+  // server-side run enforcement is in the BFF function guard +
+  // RLS. Pricing ON restores the paid-only gate below exactly.
   if (!(await pricingEnabled(supabaseUrl, anonKey))) {
     return through();
   }

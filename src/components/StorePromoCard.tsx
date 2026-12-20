@@ -18,11 +18,12 @@ import Image from "next/image";
  * design and its text).
  *
  * Static server component: no state, no scripts, no layout
- * hooks into the Adsterra slots or the download gate. Product
- * data lives in STORE_PRODUCTS — the single place to add
- * store designs (with their mockups) as they are made. The
- * shown product rotates page by page (owner order 2026-12-20
- * 19:15 +06: different pages show different t-shirts): a
+ * hooks into the Adsterra slots or the download gate. The
+ * owner manages the promo designs from the Admin "Store
+ * Promos" tab (public.store_promos, src/lib/storePromosDb.ts);
+ * the built-in catalog in src/lib/storeProducts.ts is the
+ * fallback when the DB has no active rows. The shown product
+ * rotates page by page (owner order 2026-12-20 19:15 +06: different pages show different t-shirts): a
  * deterministic hash of the page seed (design slug /
  * category / listing page) combined with the current day
  * picks the product, so browsing cycles through the array
@@ -30,34 +31,17 @@ import Image from "next/image";
  * products.
  */
 
-export type StoreProduct = {
-  name: string;
-  price: string;
-  image: string;
-  imageAlt: string;
-  imageWidth: number;
-  imageHeight: number;
-  url: string;
-};
+import { getStoreProducts } from "@/lib/storePromosDb";
+import { STORE_PRODUCTS, type StoreProduct } from "@/lib/storeProducts";
 
-export const STORE_PRODUCTS: StoreProduct[] = [
-  {
-    name: "Proud Corgi Dad Shirt",
-    price: "$49.99",
-    image: "/blog/proud-corgi-dad-mockup.jpg",
-    imageAlt: "Man wearing the Proud Corgi Dad shirt while holding a corgi on a red leash",
-    imageWidth: 1408,
-    imageHeight: 1760,
-    url: "https://wildwayprints.com/campaign/proudcorgidadshirt?rt=storefront&rn=Wild+Way+Prints&s=canvas-3719&c=Black&p=FRONT",
-  },
-];
+export { STORE_PRODUCTS, type StoreProduct };
 
 /** Page-by-page rotation: deterministic hash (djb2) of the
  *  page seed + current day, modulo the product count.
  *  Different design pages / categories / listing pages land
  *  on different products, and the assignment rotates daily.
  *  With one product it always returns that product. */
-function rotatedProduct(seed: string): StoreProduct {
+function rotatedProduct(seed: string, products: StoreProduct[]): StoreProduct {
   const now = new Date();
   const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
   const key = `${seed}|${dayKey}`;
@@ -65,24 +49,25 @@ function rotatedProduct(seed: string): StoreProduct {
   for (let i = 0; i < key.length; i++) {
     hash = ((hash << 5) + hash + key.charCodeAt(i)) >>> 0;
   }
-  return STORE_PRODUCTS[hash % STORE_PRODUCTS.length];
+  return products[hash % products.length];
 }
 
-export default function StorePromoCard({
+/**
+ * The approved card itself, presentational only. Exported
+ * so the Admin "Store Promos" tab previews a promo in the
+ * real template at true proportions before saving (owner,
+ * 2026-12-20 19:38 +06: the auto-size must match the
+ * website's design so there is no problem).
+ */
+export function StorePromoCardView({
+  product,
   className = "",
   widthClass = "max-w-[320px]",
-  seed = "store",
 }: {
+  product: StoreProduct;
   className?: string;
-  /** Width cap for the card; parents set responsive widths
-   *  (e.g. compact on mobile, full rail width on desktop). */
   widthClass?: string;
-  /** Page seed for the product rotation — pass the design
-   *  slug, category slug, or listing page key so different
-   *  pages show different t-shirts. */
-  seed?: string;
 }) {
-  const product = rotatedProduct(seed);
   return (
     <aside aria-label="From our store, Wild Way Prints" className={className}>
       <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -113,7 +98,8 @@ export default function StorePromoCard({
             alt={product.imageAlt}
             width={product.imageWidth}
             height={product.imageHeight}
-            className="store-mockup-zoom h-auto w-full"
+            unoptimized={product.image.startsWith("http")}
+            className="store-mockup-zoom h-auto w-full bg-white object-contain"
             sizes="(max-width: 640px) 100vw, 320px"
           />
         </a>
@@ -164,4 +150,33 @@ export default function StorePromoCard({
       </div>
     </aside>
   );
+}
+
+/**
+ * Server wrapper: reads the owner's active panel promos
+ * (src/lib/storePromosDb.ts — 8s timeout, built-in catalog
+ * fallback when the DB is empty/unreachable), picks the
+ * page's product by the rotation seed, and renders the
+ * approved card. Panel uploads are pre-fitted to the
+ * card's exact 1152×1440 (4:5) image size, and next/image
+ * reserves the image box from width/height, so the card
+ * layout never shifts whatever size image the owner gave.
+ */
+export default async function StorePromoCard({
+  className = "",
+  widthClass = "max-w-[320px]",
+  seed = "store",
+}: {
+  className?: string;
+  /** Width cap for the card; parents set responsive widths
+   *  (e.g. compact on mobile, full rail width on desktop). */
+  widthClass?: string;
+  /** Page seed for the product rotation — pass the design
+   *  slug, category slug, or listing page key so different
+   *  pages show different t-shirts. */
+  seed?: string;
+}) {
+  const products = await getStoreProducts();
+  const product = rotatedProduct(seed, products);
+  return <StorePromoCardView product={product} className={className} widthClass={widthClass} />;
 }

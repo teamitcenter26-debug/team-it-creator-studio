@@ -13,6 +13,8 @@ import DesignCard from "@/components/DesignCard";
 import DesignFaq from "@/components/DesignFaq";
 import FacebookGroupsSection from "@/components/FacebookGroupsSection";
 import StorePromoCard from "@/components/StorePromoCard";
+import FindFreelancerPromo from "@/components/FindFreelancerPromo";
+import ColoringBookPromo from "@/components/ColoringBookPromo";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
@@ -224,13 +226,36 @@ export default async function FreeDesignDownloadsPage(props: ListProps) {
             <T k="designs.searchButton" />
           </button>
         </form>
+
+        {/* FindFreelancer promo fills the space under the
+            search (owner order 2026-12-20: the tall store
+            card left a large empty void in this column —
+            the owner's FindFreelancer panel sits here,
+            styled like the approved store card). Per-page
+            rotation (owner rule 2026-12-20 19:47 +06): the
+            seed makes each listing page show a different
+            category variant. */}
+        <FindFreelancerPromo className="mt-6" seed={`listing:${category || "all"}:${page}`} />
           </div>
-          <div className="mt-8 flex justify-center xl:mt-0 xl:justify-start">
-            <StorePromoCard seed={`listing:${category || "all"}:${page}`} widthClass="max-w-[260px] xl:max-w-[300px]" />
-          </div>
-          <div className="mt-8 flex justify-center xl:mt-0 xl:justify-end">
-            <div className="w-[300px] max-w-full">
-              <AdsterraBanner300 promo={false} />
+          {/* Store card + ad column share one stretched row
+              so the Coloring Book panel under the ad fills
+              exactly the void and its bottom stays level
+              with the store card's bottom (owner screenshot
+              order 2026-12-20 19:52 +06). */}
+          <div className="mt-8 flex flex-col items-center gap-8 xl:col-span-2 xl:mt-0 xl:flex-row xl:items-stretch xl:justify-start xl:self-start">
+            <div className="flex justify-center xl:justify-start">
+              <StorePromoCard seed={`listing:${category || "all"}:${page}`} widthClass="max-w-[260px] xl:max-w-[300px]" />
+            </div>
+            <div className="flex flex-col items-center xl:items-end">
+              <div className="w-[300px] max-w-full">
+                <AdsterraBanner300 promo={false} />
+              </div>
+              {/* The Coloring Book Edit promo fills the void
+                  under Ad slot 1 beside the store card
+                  (owner screenshot order 2026-12-20). */}
+              <div className="mt-4 flex w-[300px] max-w-full flex-1 xl:min-h-0">
+                <ColoringBookPromo seed={`listing:${category || "all"}:${page}`} />
+              </div>
             </div>
           </div>
         </div>

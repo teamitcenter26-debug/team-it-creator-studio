@@ -65,6 +65,9 @@ export default function ScriptLibrary() {
   const [downloadError, setDownloadError] = useState<string>("");
   /** True once the viewer is proven to be a paid-plan contributor (or the owner) — the only viewers who may download a paid script. Null while the plan check is still running: fail closed, the lock shows until then. */
   const [canDownloadPaid, setCanDownloadPaid] = useState<boolean | null>(null);
+  /** Pricing toggle state for the badge: while OFF every script is
+   *  free for signed-in users, so the Paid badge is neutralized. */
+  const [pricingOn, setPricingOn] = useState<boolean | null>(null);
 
   // Build a ZIP holding this script's original .jsx file (exact code
   // text from public.scripts) and download it — all client-side, the
@@ -141,10 +144,16 @@ export default function ScriptLibrary() {
     if (!supabase) return;
     supabase.auth.getSession().then(async ({ data }) => {
       const user = data.session?.user;
-      // Pricing OFF (owner, 2026-12-12): every script downloads
-      // for everyone, no sign-in (RLS side: supabase-pricing-toggle.sql).
-      if (!(await getPricingEnabled(supabase))) {
-        setCanDownloadPaid(true);
+      // Pricing OFF (owner, 2026-12-20 access model): every script
+      // — Paid-badge ones included — downloads free for any
+      // signed-in account. Signed-out visitors never reach this
+      // library (ToolGate), and RLS stops anonymous reads too
+      // (ACCESS-MODEL-SQL.sql). Pricing ON restores the paid-plan
+      // rule below exactly.
+      const pricing = await getPricingEnabled(supabase);
+      setPricingOn(pricing);
+      if (!pricing) {
+        setCanDownloadPaid(!!user);
         return;
       }
       if (!user) {
@@ -237,7 +246,7 @@ export default function ScriptLibrary() {
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold text-navy">
                       {s.title}
-                      {s.is_free ? (
+                      {s.is_free || pricingOn === false ? (
                         <span className="ml-2 inline-block rounded-full bg-green-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-green-800">
                           {t("scripts.freeBadge")}
                         </span>

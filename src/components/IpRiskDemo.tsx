@@ -120,6 +120,10 @@ export default function IpRiskDemo() {
   // plan is loading nothing interactive renders; Free users get the
   // locked notice below instead of the checker UI.
   const [paid, setPaid] = useState<boolean | null>(null);
+  /** Pricing OFF + signed out (owner access model, 2026-12-20):
+   *  the checker is free but needs a free email sign-in — show
+   *  the sign-in prompt instead of the paid-plans notice. */
+  const [signInNeeded, setSignInNeeded] = useState(false);
   useEffect(() => {
     const supabase = getSupabase();
     if (!supabase) {
@@ -128,10 +132,18 @@ export default function IpRiskDemo() {
     }
     let cancelled = false;
     (async () => {
-      // Pricing OFF (owner, 2026-12-12): unlocked for everyone,
-      // no sign-in — like the other Studio tools.
+      // Pricing OFF (owner, 2026-12-20 access model): free for
+      // any signed-in account; signed-out visitors get the free
+      // sign-in prompt.
       if (!(await getPricingEnabled(supabase))) {
-        if (!cancelled) setPaid(true);
+        const { data } = await supabase.auth.getSession();
+        if (cancelled) return;
+        if (data.session?.user) {
+          setPaid(true);
+        } else {
+          setSignInNeeded(true);
+          setPaid(false);
+        }
         return;
       }
       const { data } = await supabase.auth.getSession();
@@ -277,11 +289,23 @@ export default function IpRiskDemo() {
         <p className="text-sm font-semibold text-navy">{t("iprisk.title")}</p>
         <p className="mt-1 text-xs text-slate-500">{t("iprisk.intro")}</p>
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-sm font-semibold text-navy">{t("iprisk.paidOnlyTitle")}</p>
-          <p className="mt-1 text-sm text-slate-600">{t("iprisk.paidOnlyText")}</p>
-          <Link href="/pricing" className="mt-2 inline-block text-sm font-semibold text-cyan-dark hover:underline">
-            {t("iprisk.seePricing")}
-          </Link>
+          {signInNeeded ? (
+            <>
+              <p className="text-sm font-semibold text-navy">{t("iprisk.signInTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">{t("iprisk.signInText")}</p>
+              <Link href="/login?next=%2Fip-risk-checker" className="mt-2 inline-block text-sm font-semibold text-cyan-dark hover:underline">
+                {t("iprisk.signInBtn")}
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-navy">{t("iprisk.paidOnlyTitle")}</p>
+              <p className="mt-1 text-sm text-slate-600">{t("iprisk.paidOnlyText")}</p>
+              <Link href="/pricing" className="mt-2 inline-block text-sm font-semibold text-cyan-dark hover:underline">
+                {t("iprisk.seePricing")}
+              </Link>
+            </>
+          )}
         </div>
         <p className="mt-4 text-sm text-slate-600"><strong>{t("iprisk.important")}</strong> {t("iprisk.importantText")}</p>
       </div>

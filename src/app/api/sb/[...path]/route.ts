@@ -172,6 +172,29 @@ async function handler(req: NextRequest, ctx: { params: Promise<{ path: string[]
   // The Auth admin API needs a service-role key; never proxy it.
   if (path.startsWith("auth/v1/admin")) return jsonError(404, "Not found");
 
+  // Studio tool Edge Functions (owner access model, 2026-12-20):
+  // gemini-fallback (owner paid key) and provider-proxy (stored
+  // contributor keys) run Studio tools server-side, so they need a
+  // REAL signed-in session — the anon bearer the proxy would
+  // otherwise inject is rejected here with a clean 401 the tool UI
+  // turns into the free sign-in prompt. Fail closed: no server
+  // client or no session = 401. Other functions (certificate
+  // lookup) keep their own credential checks and are untouched.
+  const STUDIO_TOOL_FUNCTIONS = ["functions/v1/gemini-fallback", "functions/v1/provider-proxy"];
+  if (STUDIO_TOOL_FUNCTIONS.some((p) => path === p || path.startsWith(`${p}/`))) {
+    const pendingGate: PendingCookie[] = [];
+    const gateServer = createServerSupabase(() => req.cookies.getAll(), pendingGate);
+    const { data } = gateServer ? await gateServer.auth.getSession() : { data: { session: null } };
+    if (!data.session) {
+      const res = NextResponse.json(
+        { message: "Sign in free to use this tool.", code: "sign_in_required" },
+        { status: 401 },
+      );
+      applyPendingCookies(res.cookies, pendingGate);
+      return res;
+    }
+  }
+
   const pending: PendingCookie[] = [];
   const server = createServerSupabase(() => req.cookies.getAll(), pending);
   const storageKey = authStorageKey(env.url);

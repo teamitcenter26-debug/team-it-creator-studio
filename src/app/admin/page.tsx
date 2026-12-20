@@ -33,6 +33,7 @@ import {
 } from "@/lib/notifications";
 import { AdminNotificationsPanel } from "@/components/Notifications";
 import DesignDownloadsAdmin from "@/components/admin/DesignDownloadsAdmin";
+import StorePromosAdmin from "@/components/admin/StorePromosAdmin";
 import OwnerMfa from "@/components/admin/OwnerMfa";
 import BlogAdmin from "@/components/admin/BlogAdmin";
 import AdminDashboardStats from "@/components/admin/AdminDashboardStats";
@@ -204,7 +205,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "notifications" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "creatorAllStudio" | "freeDesignDownload" | "blog";
+type AdminSectionId = "overview" | "admission" | "notifications" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "creatorAllStudio" | "freeDesignDownload" | "blog" | "storePromos";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -291,6 +292,10 @@ const ADMIN_TAB_GROUPS: {
       // add/edit/hide designs here; the section switch is in the
       // Overview section list.
       { id: "freeDesignDownload", labelKey: "admin.tabs.freeDesignDownload" },
+      // Store Promos (owner, voice call 2026-12-20 19:35):
+      // the Wild Way Prints promo card designs are changed
+      // from here; any image size auto-fits to the card.
+      { id: "storePromos", labelKey: "admin.tabs.storePromos" },
       // Blog (owner, 2026-12-13): write and edit Creator Blog
       // posts from the Admin panel.
       { id: "blog", labelKey: "admin.tabs.blog" },
@@ -494,6 +499,13 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
       <rect x="3" y="3" width="18" height="18" rx="2" />
       <path d="M12 7v7M8.5 11.5L12 15l3.5-3.5" />
       <path d="M7 18.5h10" />
+    </svg>
+  ),
+  // Store Promos (owner, 2026-12-20): a price tag.
+  storePromos: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
+      <path d="M3.5 3.5H12l8.5 8.5-8 8L4 11.5z" />
+      <circle cx="8" cy="8" r="1.6" />
     </svg>
   ),
   // Blog (owner, 2026-12-13): an open book.
@@ -8909,6 +8921,10 @@ export default function AdminDashboardPage() {
 
           {activeTab === "freeDesignDownload" && (
             <DesignDownloadsAdmin />
+          )}
+
+          {activeTab === "storePromos" && (
+            <StorePromosAdmin />
           )}
 
               {activeTab === "blog" && (

@@ -31,8 +31,9 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const { t } = useLanguage();
-  // Pricing OFF (owner, 2026-12-12): the primary CTA must not send
-  // visitors to a hidden pricing page — tools are free, no sign-in.
+  // Pricing OFF (owner, 2026-12-12; access model 2026-12-20):
+  // the primary CTA must not send visitors to a hidden pricing
+  // page — tools are free with an email sign-in.
   const pricingEnabled = usePricingEnabled();
   // Per-section switches (owner, 2026-12-12 ~13:04; carousel fix
   // 2026-12-12): a hidden section's slide — and its name in the

@@ -18,6 +18,7 @@ import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import DesignCollectionView from "@/components/DesignCollection";
 import DesignFaq from "@/components/DesignFaq";
 import StorePromoCard from "@/components/StorePromoCard";
+import FindFreelancerPromo from "@/components/FindFreelancerPromo";
 import {
   AdsterraBanner300,
   AdsterraBanner728,
@@ -245,6 +246,13 @@ export default async function DesignDetailPage(props: DetailProps) {
                 </div>
               </div>
             </div>
+            {/* FindFreelancer promo in the rail under the
+                store card + ad stack (owner rule 2026-12-20
+                19:47 +06: the panel on every page, a
+                different category variant per design page).
+                Outside the sticky block so the tall stack
+                never clips; ads and gate untouched. */}
+            <FindFreelancerPromo className="mt-6" seed={design.slug} layout="rail" />
           </aside>
           <div className="min-w-0">
         {/* Design-panel ads (owner, 2026-12-12): top, side and

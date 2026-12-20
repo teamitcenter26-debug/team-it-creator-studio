@@ -139,9 +139,11 @@ export default function Header() {
   // (desktop and mobile) are gone.
   const TOP_NAV_LINKS = NAV_LINKS.filter((l) => l.href !== "/features" && l.href !== "/faq");
   const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"];
-  // Pricing OFF (owner, 2026-12-12): Studio tools need NO sign-in,
-  // so their nav links show for everyone and open the tools
-  // directly. Pricing ON restores the signed-in-only nav exactly.
+  // Pricing OFF (owner access model, 2026-12-20): tool pages are
+  // public and tools are free with an email sign-in, so their nav
+  // links show for everyone — signed-out visitors land on the
+  // tool page and see the free sign-in prompt (ToolGate).
+  // Pricing ON restores the signed-in-only nav exactly.
   const pricingEnabled = usePricingEnabled();
   const toolsOpenToAll = pricingEnabled === false;
   // Creator Studio show/hide switch (owner, voice call 2026-12-12
