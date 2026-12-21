@@ -22,6 +22,7 @@ export const CATEGORY_SLUGS: Record<DesignCategory, string> = {
   Calendar: "calendar",
   "Cybersecurity & Technology": "cybersecurity-technology",
   "Medical & Anatomy": "medical-anatomy",
+  "Business & Infographics": "business-infographics",
 };
 
 export function categorySlug(category: DesignCategory): string {
@@ -357,6 +358,51 @@ export const CATEGORY_SEO: Record<DesignCategory, CategorySeo> = {
         a: {
           en: "Yes. You may edit the downloaded JPG to add your own labels, explanations, school or clinic name. You may not resell or share the design file itself, or claim the artwork as your own.",
           bn: "হ্যাঁ। ডাউনলোড করা JPG সম্পাদনা করে নিজের লেবেল, ব্যাখ্যা, স্কুল বা ক্লিনিকের নাম যোগ করতে পারবেন। ডিজাইন ফাইলটি নিজে বিক্রি বা শেয়ার করা, কিংবা আর্টওয়ার্কটিকে নিজের বলে দাবি করা যাবে না।",
+        },
+      },
+    ],
+  },
+  "Business & Infographics": {
+    metaTitle: "Free Business Infographic & ESG Design Downloads | Free Design Download | Team IT Center",
+    metaDescription:
+      "Download free business infographics and ESG designs — hexagonal process templates, workflow diagrams and wooden ESG block concepts. Free for presentations and reports, with commercial license.",
+    keywords: [
+      "free business infographic template",
+      "hexagonal infographic free download",
+      "business process diagram template",
+      "ESG concept design free",
+      "workflow presentation template",
+      "corporate infographic free",
+      "Team IT Center",
+    ],
+    h1: {
+      en: "Free Business Infographics & ESG Designs — Download with Commercial License",
+      bn: "ফ্রি বিজনেস ইনফোগ্রাফিক ও ESG ডিজাইন — বাণিজ্যিক লাইসেন্সসহ ডাউনলোড",
+    },
+    intro: {
+      en: "Free business infographics and corporate concept designs for presentations, reports and marketing: colorful six-step hexagonal process templates for planning and workflow diagrams, and wooden ESG block concepts for sustainability and governance content. Every design is free for personal and commercial use under our license — slide decks, pitch presentations, annual reports and social media, ready to download as a clean JPG.",
+      bn: "প্রেজেন্টেশন, রিপোর্ট ও মার্কেটিংয়ের জন্য ফ্রি বিজনেস ইনফোগ্রাফিক ও কর্পোরেট কনসেপ্ট ডিজাইন: পরিকল্পনা ও ওয়ার্কফ্লো ডায়াগ্রামের জন্য রঙিন ছয়-ধাপের ষড়ভুজ প্রসেস টেমপ্লেট, আর টেকসইতা ও গভর্ন্যান্স কনটেন্টের জন্য কাঠের ESG ব্লক কনসেপ্ট। প্রতিটি ডিজাইন আমাদের লাইসেন্সে ব্যক্তিগত ও বাণিজ্যিক ব্যবহারের জন্য ফ্রি — স্লাইড ডেক, পিচ প্রেজেন্টেশন, বার্ষিক রিপোর্ট ও সোশ্যাল মিডিয়ার জন্য পরিষ্কার JPG ডাউনলোডের উপযোগী।",
+    },
+    faq: [
+      {
+        q: { en: "Can I use these infographic templates in my presentation?", bn: "আমার প্রেজেন্টেশনে কি এই ইনফোগ্রাফিক টেমপ্লেট ব্যবহার করতে পারি?" },
+        a: {
+          en: "Yes — commercial use is included, so business presentations, pitch decks, reports and training materials are all covered. Download the clean JPG, place it in your slides, and add your own headings and text beside or over it. The design file itself may not be resold or redistributed.",
+          bn: "হ্যাঁ — বাণিজ্যিক ব্যবহার অন্তর্ভুক্ত, তাই ব্যবসায়িক প্রেজেন্টেশন, পিচ ডেক, রিপোর্ট ও প্রশিক্ষণ উপকরণ সবই চলবে। পরিষ্কার JPG ডাউনলোড করে স্লাইডে বসান, পাশে বা ওপরে নিজের শিরোনাম ও লেখা যোগ করুন। ডিজাইন ফাইলটি নিজে বিক্রি বা বিতরণ করা যাবে না।",
+        },
+      },
+      {
+        q: { en: "What do the ESG designs show?", bn: "ESG ডিজাইনগুলোতে কী দেখানো হয়েছে?" },
+        a: {
+          en: "The ESG designs show a hand arranging wooden letter blocks spelling E, S and G — environmental, social and governance — with a small tree, globe and leaves. They suit sustainability reports, ESG investing articles, CSR campaigns and green-business presentations.",
+          bn: "ESG ডিজাইনগুলোতে একটি হাত কাঠের অক্ষর ব্লক সাজাচ্ছে — E, S ও G, অর্থাৎ পরিবেশগত, সামাজিক ও গভর্ন্যান্স — সঙ্গে ছোট গাছ, গ্লোব ও পাতা। টেকসইতা রিপোর্ট, ESG বিনিয়োগ আর্টিকেল, CSR প্রচারণা ও সবুজ ব্যবসার প্রেজেন্টেশনের জন্য উপযোগী।",
+        },
+      },
+      {
+        q: { en: "Are the hexagonal templates editable?", bn: "ষড়ভুজ টেমপ্লেটগুলো কি সম্পাদনা করা যায়?" },
+        a: {
+          en: "The download is a clean, full-quality JPG image. You can add your own text, numbers and branding over or beside it in any design or presentation tool. The six numbered hexagons cover a full process from market analysis to goal setting and optimization.",
+          bn: "ডাউনলোডটি পরিষ্কার, পূর্ণ মানের JPG ছবি। যেকোনো ডিজাইন বা প্রেজেন্টেশন টুলে এর ওপরে বা পাশে নিজের লেখা, সংখ্যা ও ব্র্যান্ডিং যোগ করতে পারবেন। সংখ্যাযুক্ত ছয়টি ষড়ভুজ বাজার বিশ্লেষণ থেকে লক্ষ্য নির্ধারণ ও অপ্টিমাইজেশন পর্যন্ত পুরো প্রসেস জুড়ে আছে।",
         },
       },
     ],
