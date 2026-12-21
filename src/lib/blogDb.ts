@@ -226,10 +226,36 @@ export const getBlogRows = unstable_cache(fetchBlogRows, ["blog-rows-v1"], {
   tags: ["blog"],
 });
 
+/** Slugs of hidden rows (2026-12-21 fix): the Dec 17 policy
+ *  hides hidden rows from the anon read entirely, so the
+ *  merge cannot see override-hidden built-ins and they
+ *  silently returned to the public blog. The
+ *  hidden_blog_slugs() RPC returns only those slugs (no
+ *  content leaks); until the SQL runs the call fails and
+ *  this returns an empty set (today's behaviour). */
+async function fetchHiddenSlugs(): Promise<string[]> {
+  const supabase = serverClient();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc("hidden_blog_slugs");
+    if (error || !data) return [];
+    return (data as { slug: string }[]).map((r) => r.slug);
+  } catch {
+    return [];
+  }
+}
+
+const getHiddenSlugs = unstable_cache(fetchHiddenSlugs, ["blog-hidden-slugs-v1"], {
+  revalidate: 60,
+  tags: ["blog"],
+});
+
 /** Full public blog: built-ins with admin overrides applied,
  *  plus admin-written posts, newest first. */
 export async function getAllBlogPosts(): Promise<BlogPost[]> {
-  return mergeBlogPosts(await getBlogRows());
+  const [rows, hiddenSlugs] = await Promise.all([getBlogRows(), getHiddenSlugs()]);
+  const hidden = new Set(hiddenSlugs);
+  return mergeBlogPosts(rows).filter((p) => !hidden.has(p.slug));
 }
 
 export async function findBlogPost(slug: string): Promise<BlogPost | undefined> {
