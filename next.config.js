@@ -40,6 +40,24 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Static public assets (cache fix, owner-approved prep
+        // 2026-12-22): design previews, blog covers, store/logo
+        // images and mp4 previously served max-age=0, so every
+        // view/crawl re-fetched them from origin (Fast Origin
+        // Transfer). 30 days + stale-while-revalidate: a file
+        // replaced under the same name refreshes within a day
+        // after expiry instead of being pinned for a year.
+        // Extension-matched only — HTML, /api/* and the download
+        // route (no extension) are never cached by this rule.
+        source: "/:path(.*\\.(?:jpg|jpeg|png|webp|gif|svg|ico|mp4|webm|woff|woff2))",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=2592000, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

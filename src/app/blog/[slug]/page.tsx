@@ -35,7 +35,13 @@ async function getFeaturedImage(slug: string): Promise<{ src: string; alt: strin
       .eq("slug", slug)
       .maybeSingle();
     if (error || !data?.image_data) return null;
-    return { src: data.image_data, alt: data.alt_text ?? "" };
+    // Base64 covers are served via /api/blog-cover/[slug] so the
+    // article HTML stays small and the image is edge-cacheable
+    // (cache fix 2026-12-22); real URLs pass through unchanged.
+    const src = data.image_data.startsWith("data:")
+      ? `/api/blog-cover/${slug}`
+      : data.image_data;
+    return { src, alt: data.alt_text ?? "" };
   } catch {
     return null;
   }
