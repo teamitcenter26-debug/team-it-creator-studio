@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 import { getSocialLinks, type SocialLink } from "@/lib/socialLinks";
 import { useLanguage } from "@/lib/language";
 import SocialIcon from "@/components/SocialIcon";
@@ -23,7 +23,7 @@ export default function FooterSocialLinks() {
 
   useEffect(() => {
     const load = async () => {
-      const supabase = getSupabase();
+      const supabase = await loadSupabase();
       if (!supabase) return;
       const social = await getSocialLinks(supabase);
       setLinks(social.set);

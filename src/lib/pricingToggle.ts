@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 
 /**
  * Pricing system toggle (owner, voice call 2026-12-12): the whole
@@ -167,13 +167,14 @@ export function usePricingEnabled(): boolean | null {
   const [enabled, setEnabled] = useState<boolean | null>(() => seededPricing);
   useEffect(() => {
     let alive = true;
-    const supabase = getSupabase();
-    if (!supabase) {
-      setEnabled(false);
-      return;
-    }
-    void getPricingEnabled(supabase).then((v) => {
-      if (alive) setEnabled(v);
+    void loadSupabase().then((supabase) => {
+      if (!supabase) {
+        if (alive) setEnabled(false);
+        return;
+      }
+      void getPricingEnabled(supabase).then((v) => {
+        if (alive) setEnabled(v);
+      });
     });
     return () => {
       alive = false;

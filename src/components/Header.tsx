@@ -10,7 +10,7 @@ import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/Notifications";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/csvgenLink";
 import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
 import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
@@ -49,15 +49,18 @@ export default function Header() {
   // Supabase not configured (getSupabase() null) also means signed-out.
   const [loggedIn, setLoggedIn] = useState(false);
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setLoggedIn(Boolean(data.session?.user));
+    let unsubscribe: (() => void) | undefined;
+    void loadSupabase().then((supabase) => {
+      if (!supabase) return;
+      supabase.auth.getSession().then(({ data }) => {
+        setLoggedIn(Boolean(data.session?.user));
+      });
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        setLoggedIn(Boolean(session?.user));
+      });
+      unsubscribe = () => listener.subscription.unsubscribe();
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setLoggedIn(Boolean(session?.user));
-    });
-    return () => listener.subscription.unsubscribe();
+    return () => unsubscribe?.();
   }, []);
   // Header items beside the Team IT Creator Studio group (owner,
   // voice call 2026-12-09 evening, FINAL): the "All Stock Market"
@@ -89,9 +92,9 @@ export default function Header() {
     csvgenName === CSVGEN_NAME_DEFAULT ? t("nav.csbGenPro") : csvgenName;
   useEffect(() => {
     let alive = true;
-    const supabase = getSupabase();
-    if (!supabase) return;
-    void getStockMarketLinks(supabase).then((v) => {
+    void loadSupabase().then((supabase) => {
+      if (!supabase || !alive) return;
+      void getStockMarketLinks(supabase).then((v) => {
       if (alive) setMarketLinks(v.links);
     });
     void getCsvgenLink(supabase).then((v) => {
@@ -100,11 +103,12 @@ export default function Header() {
         setCsvgenLink(v.link);
       }
     });
-    void getPayoneerLink(supabase).then((v) => {
-      if (alive) {
-        setPayoneerName(v.name);
-        setPayoneerLink(v.link);
-      }
+      void getPayoneerLink(supabase).then((v) => {
+        if (alive) {
+          setPayoneerName(v.name);
+          setPayoneerLink(v.link);
+        }
+      });
     });
     return () => {
       alive = false;

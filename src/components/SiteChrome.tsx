@@ -10,7 +10,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/Notifications";
 import { NAV_KEY_BY_HREF } from "@/lib/i18n/common";
 import { useLanguage } from "@/lib/language";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } from "@/lib/studioToggle";
 
 const PANEL_LINKS = [
@@ -81,22 +81,25 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
       })
     : PANEL_LINKS.filter((l) => l.href === "/dashboard");
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setSignedIn(Boolean(data.session?.user));
+    let unsubscribe: (() => void) | undefined;
+    void loadSupabase().then((supabase) => {
+      if (!supabase) return;
+      supabase.auth.getSession().then(({ data }) => {
+        setSignedIn(Boolean(data.session?.user));
+      });
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        setSignedIn(Boolean(session?.user));
+      });
+      unsubscribe = () => listener.subscription.unsubscribe();
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(Boolean(session?.user));
-    });
-    return () => listener.subscription.unsubscribe();
+    return () => unsubscribe?.();
   }, []);
 
   // Owner (2026-11-29): a Sign out option inside the admin panel.
   // Signs out via Supabase, then goes to /login (never the public homepage).
   // Same for the contributor panel (2026-11-30).
   const signOut = async () => {
-    const supabase = getSupabase();
+    const supabase = await loadSupabase();
     if (supabase) await supabase.auth.signOut();
     router.push("/login");
   };

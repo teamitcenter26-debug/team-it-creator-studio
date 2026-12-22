@@ -29,15 +29,8 @@ import { getPricingEnabled } from "@/lib/pricingToggle";
 export const DEFAULT_DAILY_METADATA_LIMIT = 50;
 export const DEFAULT_MIN_WITHDRAWAL_BDT = 500;
 
-/** Today's date in Asia/Dhaka, as YYYY-MM-DD (the user_daily_usage day key). */
-export function todayDhaka(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Dhaka",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+export { todayDhaka } from "@/lib/dateDhaka";
+import { todayDhaka } from "@/lib/dateDhaka";
 
 /** bKash personal number, same validator as /pay: 01[3-9]xxxxxxxx (11 digits). */
 export function isValidBkashNumber(value: string): boolean {

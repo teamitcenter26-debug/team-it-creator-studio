@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 import { OWNER_EMAIL } from "@/lib/site";
 
 /**
@@ -258,13 +258,14 @@ export function useStudioConfig(): StudioConfig | null {
   const [config, setConfig] = useState<StudioConfig | null>(null);
   useEffect(() => {
     let alive = true;
-    const supabase = getSupabase();
-    if (!supabase) {
-      setConfig(ALL_OPEN);
-      return;
-    }
-    void getStudioConfig(supabase).then((v) => {
-      if (alive) setConfig(v);
+    void loadSupabase().then((supabase) => {
+      if (!supabase) {
+        if (alive) setConfig(ALL_OPEN);
+        return;
+      }
+      void getStudioConfig(supabase).then((v) => {
+        if (alive) setConfig(v);
+      });
     });
     return () => {
       alive = false;
@@ -288,18 +289,21 @@ export function useStudioEnabled(): boolean | null {
 function useIsOwner(): boolean | null {
   const [isOwner, setIsOwner] = useState<boolean | null>(null);
   useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) {
-      setIsOwner(false);
-      return;
-    }
-    const check = (email: string | null | undefined) =>
-      setIsOwner(Boolean(email) && email!.toLowerCase() === OWNER_EMAIL.toLowerCase());
-    supabase.auth.getSession().then(({ data }) => check(data.session?.user?.email));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      check(session?.user?.email);
+    let unsubscribe: (() => void) | undefined;
+    void loadSupabase().then((supabase) => {
+      if (!supabase) {
+        setIsOwner(false);
+        return;
+      }
+      const check = (email: string | null | undefined) =>
+        setIsOwner(Boolean(email) && email!.toLowerCase() === OWNER_EMAIL.toLowerCase());
+      supabase.auth.getSession().then(({ data }) => check(data.session?.user?.email));
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        check(session?.user?.email);
+      });
+      unsubscribe = () => listener.subscription.unsubscribe();
     });
-    return () => listener.subscription.unsubscribe();
+    return () => unsubscribe?.();
   }, []);
   return isOwner;
 }

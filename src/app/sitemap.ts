@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { BLOG_POSTS } from "@/lib/blog";
 import { getAllBlogPosts } from "@/lib/blogDb";
-import { ALL_ROUTES, SITE_URL } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
+import { ALL_ROUTES } from "@/lib/siteRoutes";
 import { DESIGNS } from "@/lib/designs";
 import { getAllDesigns } from "@/lib/designsDb";
 import {

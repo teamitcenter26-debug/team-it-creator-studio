@@ -1,9 +1,11 @@
 // Shared site data — Team IT Creator Studio (Phase 1)
 // No secrets, no API keys, no auth/payment data here.
 
-import { BLOG_POSTS } from "./blog";
-import { DESIGNS, DESIGN_CATEGORIES } from "./designs";
-import { COLLECTIONS, categorySlug } from "./designSeo";
+// Heavy catalog data (designs/blog/collections) must NOT be imported
+// here: Header/Footer import this file on every page, which shipped
+// the whole 681-design catalog + blog posts in every page's JS
+// (deep research 2026-12-22). ALL_ROUTES lives in ./siteRoutes
+// (sitemap-only, server-side).
 
 export const SITE_NAME = "Team IT Creator Studio";
 export const SITE_PARENT = "Team IT Center";
@@ -278,19 +280,4 @@ export const FAQS = [
   { q: "Can I download the scripts?", a: "Yes. Each script in the Script Collection has a Download ZIP button — download the ZIP, unzip it, and use the .jsx file on your computer: in Illustrator with File > Scripts > Other Script, or in Photoshop with File > Scripts > Browse." },
   { q: "Which stock sites does the Metadata Generator support?", a: "Adobe Stock, Shutterstock, Freepik and Dreamstime. Each site has its own rules; generated titles, descriptions and keywords are suggestions you should review before submitting." },
   { q: "How do I get support?", a: "Visit the Support page for help topics and the contact form, or use the Contact page to reach the Team IT Center team." },
-];
-
-// Public routes only — login, signup and dashboard are private
-// ("use client" pages behind login) and must never appear in the
-// sitemap; robots.txt disallows them too. This list feeds sitemap.ts only.
-export const ALL_ROUTES = [
-  "", "creator-studio", "about", "admission", "offline-admission", "admission/apply", "features", "video-studio", "image-upscaler",
-  "metadata-generator", "metadata-remover", "ip-risk-checker", "event-calendar", "prompt-engineering", "vector-scripts", "pricing", "faq", "contact",
-  "support", "privacy-policy", "terms", "refund-policy", "cookie-policy",
-  "ai-disclaimer", "copyright-ip", "paid-classes", "certificate",
-  "blog", ...BLOG_POSTS.map((p) => `blog/${p.slug}`),
-  "free-design-downloads", "free-design-downloads/license",
-  ...DESIGN_CATEGORIES.map((c) => `free-design-downloads/category/${categorySlug(c)}`),
-  ...COLLECTIONS.map((c) => `free-design-downloads/${c.slug}`),
-  ...DESIGNS.map((d) => `free-design-downloads/${d.slug}`),
 ];

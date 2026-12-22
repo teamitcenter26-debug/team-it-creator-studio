@@ -1,5 +1,5 @@
-import { getSupabase } from "@/lib/supabase/client";
-import { todayDhaka } from "@/lib/dailyLimit";
+import { loadSupabase } from "@/lib/supabase/lazy";
+import { todayDhaka } from "@/lib/dateDhaka";
 
 /**
  * Referral capture helpers (Phase 3 — referral capture only).
@@ -145,7 +145,7 @@ export async function recordReferralClick(rawCode: string): Promise<void> {
     } catch {
       // Storage unavailable — record anyway (single attempt).
     }
-    const supabase = getSupabase();
+    const supabase = await loadSupabase();
     if (!supabase) return;
     // Resolve the referrer from the code when possible; null when the
     // profiles.referral_code column does not exist yet.

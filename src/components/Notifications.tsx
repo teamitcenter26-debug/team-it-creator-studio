@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { getSupabase } from "@/lib/supabase/client";
+import { loadSupabase } from "@/lib/supabase/lazy";
 import { useLanguage } from "@/lib/language";
 import {
   getMyNotifications,
@@ -34,7 +34,7 @@ function useMyNotifications() {
   const [setupMissing, setSetupMissing] = useState(false);
 
   const refresh = useCallback(async () => {
-    const supabase = getSupabase();
+    const supabase = await loadSupabase();
     if (!supabase) return;
     const { data } = await supabase.auth.getSession();
     if (!data.session?.user) {
@@ -50,16 +50,19 @@ function useMyNotifications() {
 
   useEffect(() => {
     void refresh();
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const { data: listener } = supabase.auth.onAuthStateChange(() => {
-      void refresh();
+    let unsubscribe: (() => void) | undefined;
+    void loadSupabase().then((supabase) => {
+      if (!supabase) return;
+      const { data: listener } = supabase.auth.onAuthStateChange(() => {
+        void refresh();
+      });
+      unsubscribe = () => listener.subscription.unsubscribe();
     });
     // A Send Back / new application can land while the page is
     // open — re-check once a minute (one small select).
     const timer = setInterval(() => void refresh(), 60000);
     return () => {
-      listener.subscription.unsubscribe();
+      unsubscribe?.();
       clearInterval(timer);
     };
   }, [refresh]);
@@ -68,13 +71,13 @@ function useMyNotifications() {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)),
     );
-    const supabase = getSupabase();
+    const supabase = await loadSupabase();
     if (supabase) await markNotificationRead(supabase, id);
   }, []);
 
   const markAllRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    const supabase = getSupabase();
+    const supabase = await loadSupabase();
     if (supabase) await markAllNotificationsRead(supabase);
   }, []);
 

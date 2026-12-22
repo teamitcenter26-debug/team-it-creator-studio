@@ -2,6 +2,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { DESIGN_CATEGORIES, DESIGNS } from "@/lib/designs";
 import { categorySlug } from "@/lib/designSeo";
+import { designThumbSrc } from "@/lib/designThumb";
 import { AdsterraBanner300 } from "@/components/AdsterraAds";
 
 /**
@@ -64,7 +65,7 @@ export default function BlogSidebar() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={design.preview}
+                  src={designThumbSrc(design.preview)}
                   alt={design.title}
                   loading="lazy"
                   className="h-14 w-14 shrink-0 rounded-md border border-slate-200 object-cover"

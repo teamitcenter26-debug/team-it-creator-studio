@@ -4,6 +4,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import type { Design } from "@/lib/designs";
 import { categorySlug, type DesignCollection } from "@/lib/designSeo";
+import { designThumbSrc } from "@/lib/designThumb";
 import type { BlogPost } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import BiText from "./BiText";
@@ -106,7 +107,7 @@ export default function DesignCollectionView({
               {/* object-contain: landscape previews show fully,
                   never cropped (owner, 2026-12-12). */}
               <Image
-                src={design.preview}
+                src={designThumbSrc(design.preview)}
                 alt={`Preview of ${design.title}`}
                 width={440}
                 height={660}

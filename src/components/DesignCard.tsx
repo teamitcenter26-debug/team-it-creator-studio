@@ -3,6 +3,7 @@ import Link from "next/link";
 import { T } from "@/lib/language";
 import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import type { Design } from "@/lib/designs";
+import { designThumbSrc } from "@/lib/designThumb";
 
 /** One design in the Free Design Download grids (list, category
  *  and collection pages share this card). */
@@ -20,7 +21,7 @@ export default function DesignCard({ design }: { design: Design }) {
             card gets extreme. object-contain always — never
             cropped (owner, 2026-12-12). */}
         <Image
-          src={design.preview}
+          src={designThumbSrc(design.preview)}
           alt={`Preview of ${design.title}`}
           width={600}
           height={900}

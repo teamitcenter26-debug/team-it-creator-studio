@@ -58,6 +58,34 @@ const nextConfig = {
         ],
       },
       {
+        // Blog + Free Design HTML edge cache (heavy fix 2026-12-22):
+        // searchParams (page/q/category) make these routes dynamic,
+        // so Next served private,no-store and every view re-rendered
+        // in iad1 (TTFB 0.6-1.4s). The HTML is identical for every
+        // visitor (auth/ads/gate are client-side; data behind it is
+        // unstable_cache 60-300s), so the CDN may cache it briefly.
+        // Country lock is NOT weakened: middleware runs at the edge
+        // BEFORE the cache lookup and still redirects BD visitors;
+        // the download API keeps its own 403. New blog posts appear
+        // within the s-maxage window (60s blog / 300s designs).
+        source: "/blog/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+          },
+        ],
+      },
+      {
+        source: "/free-design-downloads/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=300, stale-while-revalidate=600",
+          },
+        ],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
