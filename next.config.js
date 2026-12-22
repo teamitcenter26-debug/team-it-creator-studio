@@ -2,6 +2,13 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  images: {
+    // Vercel free-tier Image Optimization allowance (audit 2026-12-22):
+    // design previews are already 900px WebP and served unoptimized;
+    // remaining optimized images (blog covers etc.) cache 31 days so
+    // they are not re-transformed after a short cache life.
+    minimumCacheTTL: 2678400,
+  },
   experimental: {
     // Free Design Download clean originals live in
     // private/designs/downloads (outside public/, so they

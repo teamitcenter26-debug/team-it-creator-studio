@@ -37,7 +37,7 @@ export default function DesignPreview({
           sizes="(max-width: 1024px) 100vw, 50vw"
           className="h-auto max-h-[80vh] w-full object-contain"
           priority
-          unoptimized={src.startsWith("http")}
+          unoptimized
         />
       </div>
       {transparent ? (

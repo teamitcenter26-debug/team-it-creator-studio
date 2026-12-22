@@ -445,7 +445,7 @@ export default async function DesignDetailPage(props: DetailProps) {
                           Math.min(2.6, Math.max(0.5, d.aspect ?? (d.transparentPng ? 4 / 3 : 2 / 3))),
                         ),
                       }}
-                      unoptimized={d.preview.startsWith("http")}
+                      unoptimized
                     />
                   </Link>
                   <div className="p-4">

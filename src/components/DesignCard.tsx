@@ -30,7 +30,7 @@ export default function DesignCard({ design }: { design: Design }) {
               Math.min(2.6, Math.max(0.5, design.aspect ?? (design.transparentPng ? 4 / 3 : 2 / 3))),
             ),
           }}
-          unoptimized={design.preview.startsWith("http")}
+          unoptimized
         />
       </Link>
       <div className="p-4">

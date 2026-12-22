@@ -111,7 +111,7 @@ export default function DesignCollectionView({
                 width={440}
                 height={660}
                 className="aspect-[2/3] w-full object-contain"
-                unoptimized={design.preview.startsWith("http")}
+                unoptimized
               />
             </Link>
             <div className="p-5 sm:py-5 sm:pr-6">
