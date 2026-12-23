@@ -4,6 +4,7 @@ import path from "path";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDesign } from "@/lib/designs";
 import { findDesign } from "@/lib/designsDb";
+import { isCrossSiteMutation } from "@/lib/originGuard";
 import { recordDesignDownload, sanitizeCountryCode } from "@/lib/designDownloadEvents";
 
 /**
@@ -140,6 +141,7 @@ function issueAllowed(ip: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  if (isCrossSiteMutation(request)) return NextResponse.json({ error: "Cross-site request blocked." }, { status: 403 });
   let body: { slug?: unknown; licenseAccepted?: unknown; format?: unknown } | null = null;
   try {
     body = (await request.json()) as { slug?: unknown; licenseAccepted?: unknown; format?: unknown };

@@ -6,7 +6,7 @@ import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
 import { getAllBlogPosts } from "@/lib/blogDb";
 import { BLOG_TOPICS, blogTopicBySlug, blogTopicFor } from "@/lib/blogTopics";
-import { BlogTopicNav, PostCard } from "@/components/BlogCards";
+import { BlogTopicNav, PostCard } from "@/components/BlogListing";
 import BlogSidebar from "@/components/BlogSidebar";
 import {
   AdsterraBanner300,
@@ -22,9 +22,8 @@ import {
  * blog was missing — stored post categories are one-off keyword
  * phrases, so topic pages group posts by subject instead.
  *
- * Same rules as the rest of the blog: revalidate=60 (same
- * cadence as the /blog listing), ads only because this is a blog
- * page, and the
+ * Same rules as the rest of the blog: ISR-cached (revalidate=60,
+ * no searchParams), ads only because this is a blog page, and the
  * route sits under /blog/* so the country lock and the iad1
  * function region in vercel.json apply unchanged.
  */

@@ -30,7 +30,7 @@ function todayDhaka(): string {
 // table cannot be inflated for free. In-memory per instance.
 const visitHits = new Map<string, number[]>();
 function visitRateLimited(req: Request): boolean {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
   const now = Date.now();
   const recent = (visitHits.get(ip) ?? []).filter((t) => now - t < 60_000);
   recent.push(now);

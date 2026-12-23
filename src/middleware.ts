@@ -56,6 +56,7 @@ export const config = {
     "/blog/:path*",
     "/free-design-downloads/:path*",
     "/api/design-download",
+    "/api/design-search-index",
   ],
 };
 
@@ -105,10 +106,97 @@ async function pricingEnabled(supabaseUrl: string, anonKey: string): Promise<boo
   }
 }
 
+/** Category name → slug for legacy ?category= redirects.
+ *  Inlined (keep in sync with CATEGORY_SLUGS in
+ *  src/lib/designSeo.ts): importing that module would pull the
+ *  whole design catalog into the edge middleware bundle. */
+const CATEGORY_SLUGS: Record<string, string> = {
+  "Awareness & Events": "awareness-events",
+  Christmas: "christmas",
+  "New Year 2027": "new-year-2027",
+  "Sale Posters": "sale-posters",
+  Calendar: "calendar",
+  "Cybersecurity & Technology": "cybersecurity-technology",
+  "Medical & Anatomy": "medical-anatomy",
+  "Business & Infographics": "business-infographics",
+};
+
+/**
+ * Legacy listing URLs → path pagination (ISR plan,
+ * owner-approved prep 2026-12-22). The listing routes no
+ * longer read searchParams (that is what made them dynamic),
+ * so old ?page=N / ?category= links are redirected here,
+ * BEFORE the cached page is served — and only after the
+ * country lock below has passed, so a BD visitor is still
+ * sent home first. ?q= is NOT redirected: search is
+ * client-side and ?q= (with optional category/page) stays a
+ * shareable URL the browser filters itself.
+ * Returns null when no redirect applies.
+ */
+function legacyListingRedirect(req: NextRequest): NextResponse | null {
+  const { pathname, searchParams } = req.nextUrl;
+  const redirect = (path: string) =>
+    NextResponse.redirect(new URL(path, req.url), 308);
+
+  if (pathname === "/blog/page") return redirect("/blog");
+  if (pathname === "/free-design-downloads/page") {
+    return redirect("/free-design-downloads");
+  }
+  // Canonical pagination paths: page 1 lives at the listing
+  // root, leading zeros collapse, and a non-numeric page is a
+  // plain 404 (the streamed page would otherwise soft-404).
+  const paginated = pathname.match(/^(\/blog|\/free-design-downloads)\/page\/(.+)$/);
+  if (paginated) {
+    const [, base, raw] = paginated;
+    if (!/^\d+$/.test(raw)) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+    const page = Number.parseInt(raw, 10);
+    if (page <= 1) return redirect(base);
+    if (String(page) !== raw) return redirect(`${base}/page/${page}`);
+    return null;
+  }
+
+  if (pathname === "/blog" && searchParams.has("page")) {
+    const page = Number.parseInt(searchParams.get("page") ?? "", 10);
+    return redirect(Number.isFinite(page) && page > 1 ? `/blog/page/${page}` : "/blog");
+  }
+
+  if (pathname === "/free-design-downloads") {
+    // Search present: the client handles q/category/page.
+    if (searchParams.get("q")) return null;
+    const category = searchParams.get("category") ?? "";
+    if (category && CATEGORY_SLUGS[category]) {
+      return redirect(`/free-design-downloads/category/${CATEGORY_SLUGS[category]}`);
+    }
+    if (searchParams.has("page")) {
+      const page = Number.parseInt(searchParams.get("page") ?? "", 10);
+      return redirect(
+        Number.isFinite(page) && page > 1
+          ? `/free-design-downloads/page/${page}`
+          : "/free-design-downloads",
+      );
+    }
+    if (category) return redirect("/free-design-downloads");
+  }
+
+  return null;
+}
+
 export async function middleware(req: NextRequest): Promise<NextResponse> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !anonKey) return NextResponse.next();
+  if (!supabaseUrl || !anonKey) {
+    // Unconfigured (local/preview): the country lock cannot
+    // verify the owner, so it stays open exactly as before;
+    // legacy listing redirects still apply for non-BD traffic.
+    const country = (req.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
+    if (country !== "BD") {
+      const legacy = legacyListingRedirect(req);
+      if (legacy) return legacy;
+    }
+    return NextResponse.next();
+  }
 
   const pending: { name: string; value: string; options: CookieOptions }[] = [];
   const cookieOptions: CookieOptions = {
@@ -152,14 +240,15 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
     pathname.startsWith("/blog/") ||
     pathname === "/free-design-downloads" ||
     pathname.startsWith("/free-design-downloads/") ||
-    pathname === "/api/design-download";
+    pathname === "/api/design-download" ||
+    pathname === "/api/design-search-index";
   if (usPanel) {
     const country = (req.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
     if (country === "BD") {
       const { data: userData } = await supabase.auth.getUser();
       const email = userData.user?.email?.toLowerCase() ?? "";
       if (email !== OWNER_EMAIL) {
-        if (pathname === "/api/design-download") {
+        if (pathname.startsWith("/api/")) {
           return NextResponse.json({ error: "unavailable_in_region" }, { status: 403 });
         }
         const res = NextResponse.redirect(new URL("/", req.url));
@@ -167,6 +256,11 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
         return res;
       }
     }
+    // Country lock passed (non-BD, or the signed-in owner):
+    // only now may a legacy ?page=/?category= URL redirect to
+    // its path form, before the ISR-cached page is served.
+    const legacy = legacyListingRedirect(req);
+    if (legacy) return legacy;
     return through();
   }
 

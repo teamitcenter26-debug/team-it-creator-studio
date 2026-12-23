@@ -5,9 +5,17 @@ import { CHECKERBOARD_STYLE } from "@/lib/checkerboard";
 import type { Design } from "@/lib/designs";
 import { designThumbSrc } from "@/lib/designThumb";
 
+/** The fields the card renders. A full Design satisfies this;
+ *  so does a light search-index entry (client-side search,
+ *  ISR plan 2026-12-22). */
+export type DesignCardData = Pick<
+  Design,
+  "slug" | "title" | "category" | "preview" | "aspect" | "transparentPng" | "widthPx" | "heightPx"
+>;
+
 /** One design in the Free Design Download grids (list, category
  *  and collection pages share this card). */
-export default function DesignCard({ design }: { design: Design }) {
+export default function DesignCard({ design }: { design: DesignCardData }) {
   return (
     <article className="mb-5 flex break-inside-avoid flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
       <Link

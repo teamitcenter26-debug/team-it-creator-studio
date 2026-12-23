@@ -10,6 +10,7 @@ import {
   supabaseEnv,
   type PendingCookie,
 } from "@/lib/supabase/server";
+import { isCrossSiteMutation } from "@/lib/originGuard";
 
 /**
  * Same-origin BFF proxy for Supabase (audit 2026-12-17, M9
@@ -161,6 +162,7 @@ async function interceptSessionResponse(
 }
 
 async function handler(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }): Promise<NextResponse> {
+  if (isCrossSiteMutation(req)) return NextResponse.json({ error: "Cross-site request blocked." }, { status: 403 });
   const env = supabaseEnv();
   if (!env) return jsonError(503, "Supabase is not configured");
 

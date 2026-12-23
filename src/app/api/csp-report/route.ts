@@ -11,7 +11,8 @@ import { NextRequest, NextResponse } from "next/server";
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json().catch(() => null)) as unknown;
+    const text = (await request.text().catch(() => "")).slice(0, 16384);
+    const body = (() => { try { return JSON.parse(text); } catch { return null; } })() as unknown;
     const reports: Record<string, unknown>[] = [];
     if (Array.isArray(body)) {
       for (const item of body) {

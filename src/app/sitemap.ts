@@ -47,6 +47,10 @@ const LOW_PRIORITY = new Set([
 
 function priorityFor(route: string): number {
   if (route === "") return 1;
+  // Paginated listing pages (ISR plan 2026-12-22): crawlable
+  // paths now, but below the posts/designs themselves.
+  if (/^blog\/page\/\d+$/.test(route)) return 0.6;
+  if (/^free-design-downloads\/page\/\d+$/.test(route)) return 0.6;
   if (route.startsWith("blog/")) return 0.9;
   if (route === "free-design-downloads") return 0.9;
   if (route.startsWith("free-design-downloads/category/")) return 0.9;
@@ -182,14 +186,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const adminBlogRoutes = blogPosts
     .filter((p) => !builtInBlogSlugs.has(p.slug))
     .map((p) => `blog/${p.slug}`);
-  // Blog topic routes (AdSense low-value fix, 2026-12-23):
-  // one entry per broad topic that actually holds posts.
+  // Paginated listing routes (ISR plan 2026-12-22): page 2…N
+  // for both listings, counted from the same live catalogs
+  // the listing pages use (9 posts / 12 designs per page).
+  const blogPageRoutes = Array.from(
+    { length: Math.max(0, Math.ceil(blogPosts.length / 9) - 1) },
+    (_, i) => `blog/page/${i + 2}`,
+  );
+  const designPageRoutes = hiddenStudio.has("free-design-downloads")
+    ? []
+    : Array.from(
+        { length: Math.max(0, Math.ceil(visibleDesigns.length / 12) - 1) },
+        (_, i) => `free-design-downloads/page/${i + 2}`,
+      );
   const blogTopicRoutes = blogTopicsWithCounts(blogPosts).filter((t) => t.count > 0).map((t) => `blog/topic/${t.topic.slug}`);
-  const routes = [...staticRoutes, ...blogTopicRoutes, ...adminDesignRoutes, ...adminBlogRoutes, ...paidClasses.map((p) => p.route)];
+  const routes = [...staticRoutes, ...blogTopicRoutes, ...blogPageRoutes, ...designPageRoutes, ...adminDesignRoutes, ...adminBlogRoutes, ...paidClasses.map((p) => p.route)];
   return routes.map((route) => ({
     url: route ? `${SITE_URL}/${route}` : SITE_URL,
     lastModified: new Date(blogDates.get(route) ?? paidDates.get(route) ?? "2026-12-12"),
-    changeFrequency: route === "" || route === "blog" ? "weekly" : "monthly",
+    changeFrequency: route === "" || route === "blog" || /^blog\/page\/\d+$/.test(route) ? "weekly" : "monthly",
     priority: priorityFor(route),
   }));
 }

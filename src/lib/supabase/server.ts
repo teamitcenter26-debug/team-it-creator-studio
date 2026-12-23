@@ -64,7 +64,7 @@ export function createServerSupabase(
       getAll,
       setAll(cookiesToSet) {
         for (const c of cookiesToSet) {
-          pending.push({ name: c.name, value: c.value, options: { ...cookieOptions, ...c.options, httpOnly: true } });
+          pending.push({ name: c.name, value: c.value, options: { ...c.options, ...cookieOptions, httpOnly: true } });
         }
       },
     },

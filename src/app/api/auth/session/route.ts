@@ -9,6 +9,7 @@ import {
   supabaseEnv,
   type PendingCookie,
 } from "@/lib/supabase/server";
+import { isCrossSiteMutation } from "@/lib/originGuard";
 
 /**
  * Browser session bootstrap for the HttpOnly BFF.
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function DELETE(req: NextRequest): Promise<NextResponse> {
+  if (isCrossSiteMutation(req)) return NextResponse.json({ error: "Cross-site request blocked." }, { status: 403 });
   const env = supabaseEnv();
   const pending: PendingCookie[] = [];
   if (env) {

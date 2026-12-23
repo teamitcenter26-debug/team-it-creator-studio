@@ -36,7 +36,7 @@ function todayDhaka(): string {
 // In-memory per instance.
 const viewHits = new Map<string, number[]>();
 function viewRateLimited(req: Request): boolean {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
   const now = Date.now();
   const recent = (viewHits.get(ip) ?? []).filter((t) => now - t < 60_000);
   recent.push(now);
