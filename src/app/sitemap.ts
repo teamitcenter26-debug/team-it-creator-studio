@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { BLOG_POSTS } from "@/lib/blog";
 import { getAllBlogPosts } from "@/lib/blogDb";
+import { blogTopicsWithCounts } from "@/lib/blogTopics";
 import { SITE_URL } from "@/lib/site";
 import { ALL_ROUTES } from "@/lib/siteRoutes";
 import { DESIGNS } from "@/lib/designs";
@@ -181,7 +182,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const adminBlogRoutes = blogPosts
     .filter((p) => !builtInBlogSlugs.has(p.slug))
     .map((p) => `blog/${p.slug}`);
-  const routes = [...staticRoutes, ...adminDesignRoutes, ...adminBlogRoutes, ...paidClasses.map((p) => p.route)];
+  // Blog topic routes (AdSense low-value fix, 2026-12-23):
+  // one entry per broad topic that actually holds posts.
+  const blogTopicRoutes = blogTopicsWithCounts(blogPosts).filter((t) => t.count > 0).map((t) => `blog/topic/${t.topic.slug}`);
+  const routes = [...staticRoutes, ...blogTopicRoutes, ...adminDesignRoutes, ...adminBlogRoutes, ...paidClasses.map((p) => p.route)];
   return routes.map((route) => ({
     url: route ? `${SITE_URL}/${route}` : SITE_URL,
     lastModified: new Date(blogDates.get(route) ?? paidDates.get(route) ?? "2026-12-12"),

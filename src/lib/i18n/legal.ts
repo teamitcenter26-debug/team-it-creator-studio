@@ -150,4 +150,27 @@ export const legal: Dict = {
   "blog.viewAllDesigns": { en: "View all free designs", bn: "সব ফ্রি ডিজাইন দেখুন" },
   "blog.designFreeDownload": { en: "Free download with commercial license — tap to get this design", bn: "কমার্শিয়াল লাইসেন্সসহ ফ্রি ডাউনলোড — ডিজাইনটি নিতে ট্যাপ করুন" },
   "blog.paginationLabel": { en: "Blog pages", bn: "ব্লগের পেজসমূহ" },
+  // ---- Blog heading, topic navigation and author box (AdSense low-value fix, 2026-12-23) ----
+  "blog.heading": { en: "Creator Blog — guides from Team IT Center", bn: "ক্রিয়েটর ব্লগ — Team IT Center-এর গাইড" },
+  "blog.intro": {
+    en: "Practical guides written by the Team IT Center team for stock contributors, graphic designers and freelancers: microstock metadata, design workflows, AI tools and training advice. Pick a topic below, or browse the newest posts.",
+    bn: "স্টক কন্ট্রিবিউটর, গ্রাফিক ডিজাইনার ও ফ্রিল্যান্সারদের জন্য Team IT Center টিমের লেখা ব্যবহারিক গাইড: মাইক্রোস্টক মেটাডেটা, ডিজাইন ওয়ার্কফ্লো, AI টুলস ও প্রশিক্ষণের পরামর্শ। নিচে একটি বিষয় বেছে নিন, অথবা সবচেয়ে নতুন পোস্টগুলো দেখুন।",
+  },
+  "blog.publishedBy": { en: "Published by Team IT Center, Nabiganj, Habiganj, Bangladesh", bn: "প্রকাশক: Team IT Center, নবীগঞ্জ, হবিগঞ্জ, বাংলাদেশ" },
+  "blog.topicsTitle": { en: "Browse by topic", bn: "বিষয় অনুযায়ী দেখুন" },
+  "blog.topicAll": { en: "All posts", bn: "সব পোস্ট" },
+  "blog.topicMicrostock": { en: "Microstock & Metadata", bn: "মাইক্রোস্টক ও মেটাডেটা" },
+  "blog.topicDesign": { en: "Graphic Design", bn: "গ্রাফিক ডিজাইন" },
+  "blog.topicAiTools": { en: "AI Tools", bn: "AI টুলস" },
+  "blog.topicFreelancing": { en: "Freelancing & Training", bn: "ফ্রিল্যান্সিং ও প্রশিক্ষণ" },
+  "blog.topicGuides": { en: "Guides & Tips", bn: "গাইড ও টিপস" },
+  "blog.topicCount": { en: "{count} guides", bn: "{count}টি গাইড" },
+  "blog.byline": { en: "By Team IT Center", bn: "লিখেছেন Team IT Center" },
+  "blog.authorTitle": { en: "About the author", bn: "লেখক পরিচিতি" },
+  "blog.authorBio": {
+    en: "Team IT Center is a freelancing training center at Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. We teach Graphic Design, Digital Marketing, Video Editing and POD Dropshipping, and the Creator Blog is written and maintained by our team.",
+    bn: "Team IT Center হলো সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ, বাংলাদেশে অবস্থিত একটি ফ্রিল্যান্সিং প্রশিক্ষণ কেন্দ্র। আমরা গ্রাফিক ডিজাইন, ডিজিটাল মার্কেটিং, ভিডিও এডিটিং ও POD ড্রপশিপিং শেখাই, আর ক্রিয়েটর ব্লগটি আমাদের টিমই লেখে ও পরিচালনা করে।",
+  },
+  "blog.authorAboutLink": { en: "About Team IT Center", bn: "Team IT Center সম্পর্কে" },
+  "blog.authorContactLink": { en: "Contact us", bn: "যোগাযোগ করুন" },
 };

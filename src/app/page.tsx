@@ -464,6 +464,17 @@ export default async function HomePage() {
       : bannerOverride
         ? [bannerOverride]
         : [STUDENT_BANNER_DEFAULT_SRC];
+  // AdSense low-value fix, part C: the homepage only lists paid
+  // classes that actually have videos. A class with 0 videos
+  // looked unfinished ("0 videos" + a Locked badge) and is not
+  // something a visitor can use yet, so it stays off the homepage
+  // until the owner adds its videos; it remains on /paid-classes
+  // with an honest "videos are being added" line. No numbers are
+  // invented — the real video_count decides. Null (server fetch
+  // unavailable) keeps the section and PaidClassList filters the
+  // same way after its client fetch.
+  const visiblePaidClasses =
+    paidClasses === null ? null : paidClasses.filter((c) => c.video_count > 0);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(centreJsonLd) }} />
@@ -735,13 +746,51 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Courses + founder (AdSense low-value fix, part C): real
+          institute content on the homepage — the four courses the
+          owner named, where the center is, who founded it and how
+          to reach it. No invented numbers, durations or promises. */}
+      <section className="home-stage bg-bg" aria-labelledby="courses-title">
+        <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="home-step home-step-1 text-sm font-semibold uppercase tracking-wide text-cyan-dark"><T k="home.coursesEyebrow" /></p>
+            <h2 id="courses-title" className="home-step home-step-2 mt-2 text-3xl font-bold tracking-tight text-navy sm:text-4xl"><T k="home.coursesTitle" /></h2>
+            <p className="home-step home-step-3 mt-3 text-base text-slate-600"><T k="home.coursesDesc" /></p>
+          </div>
+          <div className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2">
+            {([
+              ["about.centreCourse1", "home.course1Desc"],
+              ["about.centreCourse2", "home.course2Desc"],
+              ["about.centreCourse3", "home.course3Desc"],
+              ["about.centreCourse4", "home.course4Desc"],
+            ] as const).map(([nameKey, descKey], i) => (
+              <div key={nameKey} className={`home-step home-step-${i + 2} rounded-2xl border border-slate-200 bg-white p-6 shadow-sm`}>
+                <h3 className="text-lg font-bold text-navy"><T k={nameKey} /></h3>
+                <p className="mt-2 text-slate-600"><T k={descKey} /></p>
+              </div>
+            ))}
+          </div>
+          <div className="home-step home-step-5 mx-auto mt-8 max-w-5xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <h3 className="text-xl font-bold text-navy"><T k="home.founderTitle" /></h3>
+            <p className="mt-2 leading-relaxed text-slate-600"><T k="home.founderDesc" /></p>
+            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <Link href="/about" className="font-semibold text-cyan-dark hover:underline"><T k="home.aboutCta" /></Link>
+              <Link href="/contact" className="font-semibold text-cyan-dark hover:underline"><T k="home.contactCta" /></Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Notice Board (owner, voice call 2026-12-11 ~19:38-19:42):
           homepage section only — no header link, no separate
           page. The owner gives a title + PDF from the Admin
           panel; notices always show here, newest first, public
           for everyone; clicking a notice opens its PDF in a new
-          tab. With no notices yet the section stays and shows
-          the plain empty line. */}
+          tab. AdSense low-value fix, part C: with no notices the
+          whole section is hidden instead of showing an empty
+          "No notices yet" box — it returns by itself as soon as
+          the owner publishes the first real notice. */}
+      {notices.length > 0 && (
       <section className="home-stage bg-white" aria-labelledby="notice-board-title">
         <div className="mx-auto max-w-[1600px] px-4 py-14 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
@@ -749,9 +798,6 @@ export default async function HomePage() {
             <p className="home-step home-step-2 mt-3 text-base text-slate-600"><T k="home.noticeDesc" /></p>
           </div>
           <div className="home-step home-step-3 mx-auto mt-10 max-w-3xl">
-            {notices.length === 0 ? (
-              <p className="rounded-2xl border border-slate-200 bg-bg px-6 py-8 text-center text-base text-slate-600"><T k="home.noticeEmpty" /></p>
-            ) : (
               <ul className="space-y-3">
                 {notices.map((notice) => (
                   <li key={notice.id}>
@@ -768,10 +814,10 @@ export default async function HomePage() {
                   </li>
                 ))}
               </ul>
-            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* Offline student photo section (owner, voice call 2026-12-09
           ~19:25, placement corrected ~19:26 then ~19:27; group
@@ -813,18 +859,22 @@ export default async function HomePage() {
 
       {/* Paid Classes (owner, 2026-12-06) — video classes from
           Team IT Center. Every class stays locked until the owner
-          approves that student's bKash payment. */}
+          approves that student's bKash payment. AdSense low-value
+          fix, part C: hidden on the homepage while no class has
+          videos yet (see visiblePaidClasses above). */}
+      {(visiblePaidClasses === null || visiblePaidClasses.length > 0) && (
       <section className="home-stage" aria-labelledby="paid-classes-title">
         <div className="mx-auto max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8">
           <div className="home-step home-step-1">
             <SectionHeading eyebrow={<T k="home.classesEyebrow" />} title={<T k="home.classesTitle" />} description={<T k="home.classesDesc" />} />
           </div>
           <div className="home-step-cards mt-10">
-            <PaidClassList initialClasses={paidClasses} />
+            <PaidClassList initialClasses={visiblePaidClasses} onlyWithVideos />
           </div>
           <p className="home-step home-step-5 mt-6 text-center text-sm"><Link href="/paid-classes" className="font-semibold text-cyan-dark hover:underline"><T k="home.classesSeeAll" /></Link></p>
         </div>
       </section>
+      )}
 
       {/* Facebook groups live ONLY on the Free Design page
           (owner, voice call 2026-12-17 21:29): not on the

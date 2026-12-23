@@ -57,14 +57,29 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
 
   if (photos.length === 0) return null;
 
+  // AdSense low-value fix, part C — no repeated faces: the same
+  // photo can arrive twice (duplicate rows) and the seamless loop
+  // below duplicates the whole list, so with only a few students
+  // the same faces showed side by side. Dedupe by image first;
+  // then loop ONLY when there are more photos than the six-card
+  // desktop window, so a repeat is never visible next to itself.
+  // With six or fewer, each student shows exactly once in a still,
+  // centred row.
+  const uniquePhotos = photos.filter(
+    (photo, i) => photos.findIndex((p) => p.src === photo.src) === i,
+  );
+  const shouldLoop = uniquePhotos.length > 6;
+
   // Seamless loop: the track holds TWO copies of the list, so
   // translating it by -50% (exactly one copy) and repeating looks
   // endless. The gap lives on each card (mr-4), never on the flex
   // track itself, so -50% lands exactly on the copy boundary.
   // Duration scales with the photo count so the glide speed stays
-  // constant — about one card-width every 4 seconds.
-  const loop = [...photos, ...photos];
-  const durationSeconds = photos.length * 4;
+  // constant — about one card-width every 4 seconds. The second
+  // copy is aria-hidden with empty alt text: it is the same
+  // students, not new content.
+  const loop = shouldLoop ? [...uniquePhotos, ...uniquePhotos] : uniquePhotos;
+  const durationSeconds = uniquePhotos.length * 4;
 
   return (
     // Window: exactly six cards on desktop (6 × 160px + 5 × 16px
@@ -77,18 +92,22 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
       style={{ userSelect: "none", WebkitTouchCallout: "none" }}
     >
       <div
-        className="flex w-max"
+        className={shouldLoop ? "flex w-max" : "flex flex-wrap justify-center gap-y-4"}
         style={
-          reducedMotion
-            ? undefined
-            : {
+          shouldLoop && !reducedMotion
+            ? {
                 animation: `student-photo-slide ${durationSeconds}s linear infinite`,
                 animationPlayState: paused ? "paused" : "running",
               }
+            : undefined
         }
       >
         {loop.map((photo, i) => (
-          <figure key={`${photo.id}-${i}`} className="mr-4 w-[128px] shrink-0 sm:w-[160px]">
+          <figure
+            key={`${photo.id}-${i}`}
+            aria-hidden={i >= uniquePhotos.length || undefined}
+            className={`${shouldLoop ? "mr-4" : "mx-2"} w-[128px] shrink-0 sm:w-[160px]`}
+          >
             {/* Bangladesh passport-photo box (owner, voice call
                 2026-12-09 ~19:28): portrait 35:45 — about 160px
                 wide × 205px tall on desktop, proportionally
@@ -107,7 +126,7 @@ export default function StudentPhotoSlider({ photos }: { photos: StudentPhoto[] 
                 decoding="async"
                 width={160}
                 height={205}
-                alt={t("home.studentsSliderPhoto", { n: (i % photos.length) + 1 })}
+                alt={i >= uniquePhotos.length ? "" : t("home.studentsSliderPhoto", { n: i + 1 })}
                 draggable={false}
                 onDragStart={(e) => e.preventDefault()}
                 onContextMenu={(e) => e.preventDefault()}

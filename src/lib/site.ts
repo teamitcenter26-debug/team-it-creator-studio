@@ -23,8 +23,8 @@ export const OWNER_EMAIL = "teamitcenter26@gmail.com";
 export const RECOVERY_EMAIL = "amirunbegum93@gmail.com";
 // Contact details — taken ONLY from the owner's Team IT Center visiting card.
 export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
-export const CONTACT_PHONES = ["+8801778742446"];
-export const DIRECTOR_NAME = "MD. ABDULLAH AL-AMIR";
+export const CONTACT_PHONES = ["+8801618422240", "+8801778742446"];
+export const DIRECTOR_NAME = "Md Abdullah Al-Amir";
 export const SITE_DESCRIPTION =
   "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for creators.";
 

@@ -126,6 +126,38 @@ export const home: Dict = {
     bn: "Team IT Center-এর ভিডিও ক্লাস — bKash-এ পেমেন্ট করুন, আর পেমেন্ট অনুমোদিত হলে ঘরে বসে অনলাইনে দেখুন।",
   },
   "home.classesSeeAll": { en: "See all paid classes →", bn: "সব পেইড ক্লাস দেখুন →" },
+  // Homepage courses + founder (AdSense low-value fix, part C):
+  // real institute facts only — course names given by the owner,
+  // plain descriptions, no duration/certificate/job claims.
+  "home.coursesEyebrow": { en: "Our courses", bn: "আমাদের কোর্সসমূহ" },
+  "home.coursesTitle": { en: "Skills taught at Team IT Center", bn: "Team IT Center-এ যে দক্ষতাগুলো শেখানো হয়" },
+  "home.coursesDesc": {
+    en: "Team IT Center is a freelancing training center at Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj. Students learn practical digital skills they can use for freelancing and online work.",
+    bn: "Team IT Center হলো সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জে অবস্থিত একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার। এখানে শিক্ষার্থীরা ফ্রিল্যান্সিং ও অনলাইন কাজে ব্যবহারের মতো ব্যবহারিক ডিজিটাল দক্ষতা শেখে।",
+  },
+  "home.course1Desc": {
+    en: "Graphic design skills, with AI tools used as part of the learning process.",
+    bn: "গ্রাফিক ডিজাইনের দক্ষতা, শেখার অংশ হিসেবে এআই টুলের ব্যবহারসহ।",
+  },
+  "home.course2Desc": {
+    en: "How businesses reach and serve customers through online channels.",
+    bn: "অনলাইন মাধ্যম ব্যবহার করে ব্যবসা কীভাবে গ্রাহকের কাছে পৌঁছায় ও সেবা দেয়।",
+  },
+  "home.course3Desc": {
+    en: "Editing video for online content, from raw clips to a finished video.",
+    bn: "কাঁচা ক্লিপ থেকে সম্পূর্ণ ভিডিও পর্যন্ত অনলাইন কনটেন্টের জন্য ভিডিও এডিটিং।",
+  },
+  "home.course4Desc": {
+    en: "How print-on-demand products are prepared and sold online.",
+    bn: "প্রিন্ট-অন-ডিমান্ড পণ্য কীভাবে তৈরি করে অনলাইনে বিক্রি করা হয়।",
+  },
+  "home.founderTitle": { en: "Founded by Md Abdullah Al-Amir", bn: "প্রতিষ্ঠাতা মো. আবদুল্লাহ আল-আমির" },
+  "home.founderDesc": {
+    en: "Team IT Center was founded by Md Abdullah Al-Amir with one goal: to create skilled designers and freelancers who can work in Bangladesh and abroad, using modern technology and AI-based skills. For admission or course questions, call +8801618422240 or +8801778742446, or email teamitcenter26@gmail.com.",
+    bn: "মো. আবদুল্লাহ আল-আমির একটি লক্ষ্য নিয়ে Team IT Center প্রতিষ্ঠা করেছেন: আধুনিক প্রযুক্তি ও এআই-ভিত্তিক দক্ষতা ব্যবহার করে বাংলাদেশে ও বিদেশে কাজ করতে পারে এমন দক্ষ ডিজাইনার ও ফ্রিল্যান্সার তৈরি করা। ভর্তি বা কোর্স সম্পর্কে জানতে কল করুন +8801618422240 অথবা +8801778742446 নম্বরে, অথবা ইমেইল করুন teamitcenter26@gmail.com ঠিকানায়।",
+  },
+  "home.aboutCta": { en: "More about Team IT Center →", bn: "Team IT Center সম্পর্কে আরও জানুন →" },
+  "home.contactCta": { en: "Contact us →", bn: "যোগাযোগ করুন →" },
 
   // ---- Homepage: Image Upscaler section ----
   "home.upscaleDesc": {
@@ -294,13 +326,37 @@ export const home: Dict = {
 
   // ---- About page: Team IT Center section (owner, voice call 2026-12-08 ~20:35) ----
   "about.centreTitle": { en: "Team IT Center", bn: "টিম আইটি সেন্টার" },
-  "about.centreIntro": { en: "A freelancing training centre in Bangladesh.", bn: "বাংলাদেশের একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার।" },
+  "about.centreIntro": {
+    en: "Team IT Center is a freelancing training center at Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. It teaches practical digital skills — graphic design, digital marketing, video editing and print-on-demand dropshipping — to students who want to work as freelancers, in Bangladesh and abroad.",
+    bn: "Team IT Center হলো সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ, বাংলাদেশে অবস্থিত একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার। এখানে ফ্রিল্যান্সার হিসেবে বাংলাদেশে ও বিদেশে কাজ করতে আগ্রহী শিক্ষার্থীদের ব্যবহারিক ডিজিটাল দক্ষতা শেখানো হয় — গ্রাফিক ডিজাইন, ডিজিটাল মার্কেটিং, ভিডিও এডিটিং ও প্রিন্ট-অন-ডিমান্ড ড্রপশিপিং।",
+  },
   "about.centreMotto": { en: "Committed through skill and trust", bn: "দক্ষতা ও বিশ্বস্ততায় আমরা প্রতিজ্ঞাবদ্ধ" },
   "about.centreAddressLabel": { en: "Address", bn: "ঠিকানা" },
   "about.centreAddress": { en: "Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj", bn: "সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ" },
   "about.centrePhoneLabel": { en: "Phone", bn: "ফোন" },
   "about.centreEmailLabel": { en: "Email", bn: "ইমেইল" },
   "about.centreWebsiteLabel": { en: "Website", bn: "ওয়েবসাইট" },
+  "about.founderLabel": { en: "Founder", bn: "প্রতিষ্ঠাতা" },
+  "about.founderTitle": { en: "Our founder", bn: "আমাদের প্রতিষ্ঠাতা" },
+  "about.founderDesc": {
+    en: "Team IT Center was founded by Md Abdullah Al-Amir. He started the center so that students in Nabiganj and the wider Habiganj area could learn modern, income-earning digital skills close to home, instead of having to move to a big city first. The same thinking sits behind Team IT Creator Studio, the center's own set of tools for designers and stock contributors: practical help, honestly described, for people building a freelancing career.",
+    bn: "Team IT Center প্রতিষ্ঠা করেছেন মো. আবদুল্লাহ আল-আমির। তিনি সেন্টারটি শুরু করেছেন যাতে নবীগঞ্জ ও বৃহত্তর হবিগঞ্জ এলাকার শিক্ষার্থীরা বড় শহরে না গিয়েই বাড়ির কাছ থেকে আধুনিক, আয়-উপযোগী ডিজিটাল দক্ষতা শিখতে পারে। একই চিন্তা থেকে তৈরি Team IT Creator Studio — ডিজাইনার ও স্টক কন্ট্রিবিউটরদের জন্য সেন্টারের নিজস্ব টুলসমূহ: ফ্রিল্যান্সিং ক্যারিয়ার গড়তে থাকা মানুষের জন্য সৎভাবে বর্ণিত ব্যবহারিক সহায়তা।",
+  },
+  "about.courseDesc1": { en: " — design skills for client and stock work, with AI tools used as part of the learning process.", bn: " — ক্লায়েন্ট ও স্টকের কাজের জন্য ডিজাইন দক্ষতা, শেখার অংশ হিসেবে এআই টুলের ব্যবহারসহ।" },
+  "about.courseDesc2": { en: " — how businesses reach and serve customers through online channels.", bn: " — অনলাইন মাধ্যম ব্যবহার করে ব্যবসা কীভাবে গ্রাহকের কাছে পৌঁছায় ও সেবা দেয়।" },
+  "about.courseDesc3": { en: " — editing video for online content, from raw clips to a finished video.", bn: " — কাঁচা ক্লিপ থেকে সম্পূর্ণ ভিডিও পর্যন্ত অনলাইন কনটেন্টের জন্য ভিডিও এডিটিং।" },
+  "about.courseDesc4": { en: " — how print-on-demand products are prepared and sold online.", bn: " — প্রিন্ট-অন-ডিমান্ড পণ্য কীভাবে তৈরি করে অনলাইনে বিক্রি করা হয়।" },
+  "about.courseDesc5": { en: " — the in-person course at the center, for students starting from computer basics.", bn: " — কম্পিউটারের মৌলিক বিষয় থেকে শুরু করা শিক্ষার্থীদের জন্য সেন্টারে সরাসরি ক্লাসের কোর্স।" },
+  "about.courseDesc6": { en: " — the online course, for students learning to contribute work to stock marketplaces.", bn: " — স্টক মার্কেটপ্লেসে কাজ জমা দেওয়া শিখতে আগ্রহী শিক্ষার্থীদের জন্য অনলাইন কোর্স।" },
+  "about.howTitle": { en: "How students learn here", bn: "এখানে শিক্ষার্থীরা কীভাবে শেখে" },
+  "about.howDesc": {
+    en: "Students can learn in person at the center in Aushkandi Bazar, or online from home, depending on the course. Offline admission is for the Computer Basics with Graphics Design + AI course taught at the center; online admission is for Microstock Contributor Training, learned from home. Admission details, including how to apply, are on the admission pages linked below — and anyone unsure which course fits them can call or email the center first and ask.",
+    bn: "কোর্স অনুযায়ী শিক্ষার্থীরা আউশকান্দি বাজারের সেন্টারে সরাসরি, অথবা ঘরে বসে অনলাইনে শিখতে পারে। অফলাইন ভর্তি সেন্টারে পড়ানো কম্পিউটার বেসিকস উইথ গ্রাফিক্স ডিজাইন + এআই কোর্সের জন্য; অনলাইন ভর্তি ঘরে বসে শেখা মাইক্রোস্টক কন্ট্রিবিউটর ট্রেনিংয়ের জন্য। আবেদনের পদ্ধতিসহ ভর্তির বিস্তারিত নিচে দেওয়া ভর্তির পেজগুলোতে আছে — আর কোন কোর্সটি নিজের জন্য উপযুক্ত তা নিয়ে দ্বিধা থাকলে আগে সেন্টারে কল বা ইমেইল করে জেনে নেওয়া যাবে।",
+  },
+  "about.missionDesc2": {
+    en: "That means teaching skills that are actually used in today's online work, keeping the teaching practical, and being honest about what a course can and cannot do: a course teaches the skill, and the student's own practice and effort turn that skill into work.",
+    bn: "এর মানে হলো আজকের অনলাইন কাজে সত্যিই ব্যবহৃত দক্ষতা শেখানো, শিক্ষাকে ব্যবহারিক রাখা, এবং একটি কোর্স কী করতে পারে আর কী পারে না তা নিয়ে সৎ থাকা: কোর্স দক্ষতা শেখায়, আর শিক্ষার্থীর নিজের অনুশীলন ও প্রচেষ্টাই সেই দক্ষতাকে কাজে পরিণত করে।",
+  },
   "about.centreCoursesTitle": { en: "Our courses", bn: "আমাদের কোর্সসমূহ" },
   "about.centreCourse1": { en: "Graphic Design with AI", bn: "এআইসহ গ্রাফিক ডিজাইন" },
   "about.centreCourse2": { en: "Digital Marketing", bn: "ডিজিটাল মার্কেটিং" },
@@ -450,13 +506,19 @@ export const home: Dict = {
     bn: "স্টুডিও, কোনো প্রোডাক্ট, বা প্ল্যান নিয়ে প্রশ্ন আছে? একটি বার্তা পাঠান — অথবা সাহায্যের বিষয়ের জন্য Support পেজে যান।",
   },
   "contact.orgDesc": {
-    en: "Team IT Creator Studio is a product of Team IT Center, a freelancing training center in Bangladesh.",
-    bn: "Team IT Creator Studio হলো Team IT Center-এর একটি পণ্য — বাংলাদেশের একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার।",
+    en: "Team IT Center is a freelancing training center at Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh. Team IT Creator Studio is a product of Team IT Center. For admission, course or Studio questions, call us, email us, or send a message with the form.",
+    bn: "Team IT Center হলো সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ, বাংলাদেশে অবস্থিত একটি ফ্রিল্যান্সিং ট্রেনিং সেন্টার। Team IT Creator Studio হলো Team IT Center-এর একটি পণ্য। ভর্তি, কোর্স বা স্টুডিও সম্পর্কে জানতে আমাদের কল করুন, ইমেইল করুন, অথবা ফর্ম দিয়ে বার্তা পাঠান।",
   },
-  "contact.directorLabel": { en: "Director", bn: "পরিচালক" },
+  "contact.directorLabel": { en: "Founder & Director", bn: "প্রতিষ্ঠাতা ও পরিচালক" },
+  "contact.emailLabel": { en: "Email:", bn: "ইমেইল:" },
+  "contact.coursesLabel": { en: "Courses:", bn: "কোর্সসমূহ:" },
+  "contact.coursesValue": {
+    en: "Graphic Design, Digital Marketing, Video Editing, POD Dropshipping",
+    bn: "গ্রাফিক ডিজাইন, ডিজিটাল মার্কেটিং, ভিডিও এডিটিং, পিওডি ড্রপশিপিং",
+  },
   "contact.phoneLabel": { en: "Phone:", bn: "ফোন:" },
   "contact.addressLabel": { en: "Address:", bn: "ঠিকানা:" },
-  "contact.addressValue": { en: "Habiganj, Bangladesh", bn: "হবিগঞ্জ, বাংলাদেশ" },
+  "contact.addressValue": { en: "Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj, Bangladesh", bn: "সৌদিয়া ম্যানশন, আউশকান্দি বাজার, নবীগঞ্জ, হবিগঞ্জ, বাংলাদেশ" },
   "contact.websiteLabel": { en: "Website:", bn: "ওয়েবসাইট:" },
   "contact.supportLabel": { en: "Support:", bn: "সাপোর্ট:" },
   "contact.supportBefore": { en: "see the ", bn: "" },

@@ -25,6 +25,18 @@ export const classes: Dict = {
     bn: "এখনও কোনো পেইড ক্লাস নেই — মালিক নতুন ক্লাস যোগ করলে এখানে দেখা যাবে।",
   },
   "classes.locked": { en: "🔒 Locked", bn: "🔒 লক করা" },
+  // List-card badge (AdSense low-value fix, part C): the card says
+  // what the class is; the lock/unlock step is explained in the
+  // section text and on the class page itself.
+  "classes.paidBadge": { en: "Paid class", bn: "পেইড ক্লাস" },
+  "classes.videosBeingAdded": {
+    en: "Videos for this class are being added. Please contact Team IT Center before enrolling.",
+    bn: "এই ক্লাসের ভিডিও যোগ করা হচ্ছে। ভর্তির আগে অনুগ্রহ করে Team IT Center-এ যোগাযোগ করুন।",
+  },
+  "classes.homeEmpty": {
+    en: "New video classes are being prepared. For course and admission information, please contact Team IT Center.",
+    bn: "নতুন ভিডিও ক্লাস প্রস্তুত করা হচ্ছে। কোর্স ও ভর্তির তথ্যের জন্য অনুগ্রহ করে Team IT Center-এ যোগাযোগ করুন।",
+  },
   "classes.unlocked": { en: "Unlocked ✓", bn: "আনলক করা ✓" },
   "classes.fallbackDesc": {
     en: "Video classes from Team IT Center — watch online from home after payment approval.",

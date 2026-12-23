@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { safeJsonLd } from "@/lib/jsonLd";
 import Link from "next/link";
 import { T } from "@/lib/language";
-import { BLOG_KEYWORDS, type BlogPost } from "@/lib/blog";
+import { BLOG_KEYWORDS } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, AdsterraSocialBar } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
+import { BlogTopicNav, PostCard } from "@/components/BlogCards";
 import { getAllBlogPosts } from "@/lib/blogDb";
 /** Refresh the list regularly so Admin-published posts appear
     without a rebuild (found 2026-12-13: the static list hid new
@@ -83,38 +84,6 @@ export async function generateMetadata(props: BlogPageProps): Promise<Metadata> 
       images: ["/og-image.jpg"],
     },
   };
-}
-
-function PostCard({ post }: { post: BlogPost }) {
-  return (
-    <article className="flex flex-col rounded-xl border border-slate-200 bg-white p-6">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{post.category}</p>
-      <h3 className="mt-2 text-xl font-bold leading-snug text-navy">
-        <Link href={`/blog/${post.slug}`} className="hover:text-cyan">
-          {post.title}
-        </Link>
-      </h3>
-      <p className="mt-3 text-sm leading-relaxed text-slate-600">{post.seoDescription ?? post.description}</p>
-      <div className="mb-5 mt-4 flex flex-wrap gap-2">
-        {post.tags.map((tag) => (
-          <span key={tag} className="rounded-full border border-slate-200 bg-bg px-2.5 py-1 text-[11px] text-slate-600">
-            {tag}
-          </span>
-        ))}
-      </div>
-      <div className="mt-auto flex items-center justify-between border-t border-slate-200 pt-4">
-        <span className="text-xs text-slate-500">
-          <time dateTime={post.date}>{post.date}</time>
-        </span>
-        <Link
-          href={`/blog/${post.slug}`}
-          className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
-        >
-          <T k="blog.readGuide" />
-        </Link>
-      </div>
-    </article>
-  );
 }
 
 /** Windowed page numbers: 1 … 4 5 6 … 12 (current page ±1, first/last kept). */
@@ -224,11 +193,25 @@ export default async function BlogPage(props: BlogPageProps) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(blogJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <div className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        {/* Hero block removed (owner, 2026-12-13): the post panel
-            starts right at the top. The H1 stays for search engines
-            and screen readers only. */}
-        <h1 className="sr-only"><T k="blog.title" /></h1>
-        
+        {/* Visible heading + intro + topic navigation (AdSense
+            low-value fix, 2026-12-23): the listing used to open
+            straight into ads and cards with only a screen-reader
+            H1, so neither readers nor reviewers could tell what
+            the blog is or who publishes it. Compact block, no
+            hero banner; ads and layout below are unchanged. */}
+        <h1 className="text-2xl font-bold leading-tight text-navy sm:text-3xl">
+          <T k="blog.heading" />
+        </h1>
+        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          <T k="blog.intro" />
+        </p>
+        <p className="mt-2 text-xs font-semibold text-slate-500">
+          <Link href="/about" className="hover:text-cyan hover:underline">
+            <T k="blog.publishedBy" />
+          </Link>
+        </p>
+        <BlogTopicNav posts={posts} current={null} />
+
         {/* Adsterra Banner 728x90 (owner order 2026-12-11) — Creator Blog only. */}
         <AdsterraBanner728 className="mt-8" />
 

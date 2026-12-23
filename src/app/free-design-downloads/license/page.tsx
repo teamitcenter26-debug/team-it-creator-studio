@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { T } from "@/lib/language";
 import { SITE_URL } from "@/lib/site";
+import { getStudioSectionOpenServer } from "@/lib/studioToggleServer";
 import { StudioGate } from "@/components/StudioGate";
 import SectionHeading from "@/components/SectionHeading";
 import { AdsterraBanner728 } from "@/components/AdsterraAds";
@@ -30,9 +31,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function DesignLicensePage() {
+/** Hourly refresh so the server-read section switch below
+ *  stays current, like the category/detail pages. */
+export const revalidate = 3600;
+
+export default async function DesignLicensePage() {
+  // Server-read section switch (AdSense low-value fix,
+  // 2026-12-23): the license text renders into the server HTML
+  // while the section is open.
+  const sectionOpen = await getStudioSectionOpenServer("free-design-download");
   return (
-    <StudioGate section="free-design-download">
+    <StudioGate section="free-design-download" initialAccess={sectionOpen}>
       <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         <SectionHeading
           align="left"

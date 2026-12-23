@@ -4,9 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { T } from "@/lib/language";
-import { designPrintSize, designSearchTerms, formatFileSize, relatedDesigns, type Design } from "@/lib/designs";
+import { designPrintSize, formatFileSize, relatedDesigns, type Design } from "@/lib/designs";
 import { findDesign, getAllDesigns } from "@/lib/designsDb";
 import { COLLECTIONS, categorySlug, designFaq, getCollection } from "@/lib/designSeo";
+import { designGuide } from "@/lib/designGuide";
+import { getStudioSectionOpenServer } from "@/lib/studioToggleServer";
+import BiText from "@/components/BiText";
 import type { BlogPost } from "@/lib/blog";
 import { getAllBlogPosts } from "@/lib/blogDb";
 import { SITE_URL } from "@/lib/site";
@@ -113,33 +116,48 @@ export async function generateMetadata(props: DetailProps): Promise<Metadata> {
   };
 }
 
-/** Creator Blog guides related to this design, matched on the
- *  design's keywords/category against post tags, titles and
- *  categories; falls back to the newest guides. */
+/** Creator Blog guides genuinely related to this design
+ *  (AdSense low-value fix, 2026-12-23): matched on the design's
+ *  own subject phrases and distinctive keywords against post
+ *  titles, tags and categories. A post must share a multi-word
+ *  subject phrase with the design, or at least two distinctive
+ *  keywords — generic words (poster, design, free …) never count
+ *  on their own, and there is no fallback to the newest guides:
+ *  when nothing truly matches, the section simply does not
+ *  render instead of linking unrelated posts. */
+const GENERIC_GUIDE_TERMS = new Set([
+  "poster", "design", "free", "download", "image", "images", "artwork",
+  "illustration", "background", "greeting", "card", "banner", "template",
+  "commercial", "license", "team", "center", "stock", "photo", "picture",
+  "colorful", "colourful", "beautiful", "elegant", "modern", "digital",
+]);
+
 function relatedGuides(posts: BlogPost[], design: Design, count = 3): BlogPost[] {
-  const terms = designSearchTerms(design);
-  const scored = posts.map((post) => {
-    const hay = `${post.category} ${post.title} ${post.tags.join(" ")}`.toLowerCase();
-    let score = 0;
-    for (const term of terms) {
-      if (term.length >= 4 && hay.includes(term)) score += 1;
-    }
-    // Seasonal/design guides suit poster designs best.
-    if (/poster|design|seasonal|calendar|christmas|event/.test(hay)) score += 1;
-    return { post, score };
-  }).sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date));
-  const matched = scored.filter((s) => s.score > 0).map((s) => s.post);
-  const fallback = [...posts].sort((a, b) => b.date.localeCompare(a.date));
-  const out: BlogPost[] = [];
-  for (const p of [...matched, ...fallback]) {
-    if (!out.some((x) => x.slug === p.slug)) out.push(p);
-    if (out.length >= count) break;
-  }
-  return out;
+  const phrases = design.keywords
+    .map((k) => k.toLowerCase().trim())
+    .filter((k) => k.includes(" ") && k.length >= 7);
+  const words = design.keywords
+    .map((k) => k.toLowerCase().trim())
+    .filter((k) => !k.includes(" ") && k.length >= 5 && !GENERIC_GUIDE_TERMS.has(k));
+  const scored = posts
+    .map((post) => {
+      const hay = `${post.category} ${post.title} ${post.tags.join(" ")}`.toLowerCase();
+      const phraseHits = phrases.filter((p) => hay.includes(p)).length;
+      const wordHits = words.filter((w) => hay.includes(w)).length;
+      return { post, phraseHits, wordHits, score: phraseHits * 3 + wordHits };
+    })
+    .filter((s) => s.phraseHits >= 1 || s.wordHits >= 2)
+    .sort((a, b) => b.score - a.score || b.post.date.localeCompare(a.post.date));
+  return scored.slice(0, count).map((s) => s.post);
 }
 
 export default async function DesignDetailPage(props: DetailProps) {
   const params = await props.params;
+  // Server-read section switch (AdSense low-value fix,
+  // 2026-12-23): the gate renders the real page into the server
+  // HTML while the section is open, instead of the client-side
+  // "Loading…" placeholder a crawler used to see.
+  const sectionOpen = await getStudioSectionOpenServer("free-design-download");
   const collection = getCollection(params.slug);
   if (collection) {
     const all = await getAllDesigns();
@@ -148,7 +166,7 @@ export default async function DesignDetailPage(props: DetailProps) {
       .filter((p): p is { design: Design; why: (typeof collection.picks)[number]["why"] } => Boolean(p.design));
     const guides = picks.length > 0 ? relatedGuides(await getAllBlogPosts(), picks[0].design, 3) : [];
     return (
-      <StudioGate section="free-design-download">
+      <StudioGate section="free-design-download" initialAccess={sectionOpen}>
         <DesignCollectionView collection={collection} picks={picks} guides={guides} />
       </StudioGate>
     );
@@ -207,8 +225,10 @@ export default async function DesignDetailPage(props: DetailProps) {
     ],
   };
 
+  const guide = designGuide(design);
+
   return (
-    <StudioGate section="free-design-download">
+    <StudioGate section="free-design-download" initialAccess={sectionOpen}>
       <section className="mx-auto max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }} />
@@ -416,6 +436,51 @@ export default async function DesignDetailPage(props: DetailProps) {
             <AdsterraNativeBanner className="mt-8" promo={false} />
           </div>
         </div>
+
+        {/* How-to-use guide (AdSense low-value fix, 2026-12-23):
+            what this design is for, its real print/screen size
+            from the measured file, and the license in plain
+            words — built per design from its own category,
+            subject and dimensions (src/lib/designGuide.ts),
+            server-rendered with the rest of the page. */}
+        <section className="mt-14 max-w-3xl">
+          <h2 className="text-2xl font-bold text-navy">
+            <BiText text={guide.heading} />
+          </h2>
+          {guide.sections.map((section) => (
+            <div key={section.heading.en} className="mt-8">
+              <h3 className="text-lg font-bold text-navy">
+                <BiText text={section.heading} />
+              </h3>
+              {section.paragraphs.map((p, i) => (
+                <p key={i} className="mt-3 text-sm leading-relaxed text-slate-600">
+                  <BiText text={p} />
+                </p>
+              ))}
+              {section.bullets && section.bullets.length > 0 ? (
+                <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-600">
+                  {section.bullets.map((b) => (
+                    <li key={b.en}>
+                      <BiText text={b} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ))}
+          <p className="mt-6 text-sm">
+            <Link href="/free-design-downloads/license" className="font-medium text-cyan hover:underline">
+              <T k="designs.readLicense" />
+            </Link>
+            <span aria-hidden="true" className="text-slate-400"> · </span>
+            <Link
+              href={`/free-design-downloads/category/${categorySlug(design.category)}`}
+              className="font-medium text-cyan hover:underline"
+            >
+              <T k="designs.viewAllCategory" />
+            </Link>
+          </p>
+        </section>
 
         <DesignFaq faq={designFaq(design)} />
 

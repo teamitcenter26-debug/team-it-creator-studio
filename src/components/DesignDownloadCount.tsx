@@ -102,9 +102,13 @@ export default function DesignDownloadCount({
   }, [slug]);
 
   if (!loaded) {
+    // Height-holding placeholder with no text (AdSense
+    // low-value fix, 2026-12-23): an invisible "0 downloads"
+    // in the server HTML is a false claim to a crawler reading
+    // the raw page, so the placeholder is a blank line only.
     return (
-      <p aria-hidden="true" className="invisible mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-navy">
-        {t("designs.downloadCount", { count: 0 })}
+      <p aria-hidden="true" className="invisible mt-2 text-sm font-semibold text-navy">
+        {"\u00a0"}
       </p>
     );
   }

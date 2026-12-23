@@ -11,6 +11,8 @@ import { SITE_URL } from "@/lib/site";
 import { getSupabase } from "@/lib/supabase/client";
 import { AdsterraBanner300, AdsterraBanner728, AdsterraNativeBanner, AdsterraSocialBar } from "@/components/AdsterraAds";
 import BlogSidebar from "@/components/BlogSidebar";
+import BlogAuthorBox from "@/components/BlogAuthorBox";
+import { blogTopicFor } from "@/lib/blogTopics";
 
 // Blog articles are cached with a 60-second refresh (speed
 // fix, owner order 2026-12-18 — they used to render per
@@ -424,6 +426,11 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
   // BlogPosting structured data (SEO 2026-12-09; completed 2026-12-12
   // with dateModified, image, section, language and the Blog parent):
   // the post's own title, description and dates — nothing new is claimed.
+  // Broad topic for visible navigation (AdSense low-value fix,
+  // 2026-12-23): the stored category is a keyword phrase, so the
+  // chip and breadcrumb show the topic and link to its page. The
+  // stored category/tags stay in meta + JSON-LD only.
+  const topic = blogTopicFor(post);
   const shareImageUrl =
     featured && (featured.src.startsWith("http") || featured.src.startsWith("/"))
       ? featured.src.startsWith("http")
@@ -462,7 +469,8 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
       { "@type": "ListItem", position: 2, name: "Creator Blog", item: `${SITE_URL}/blog` },
-      { "@type": "ListItem", position: 3, name: post.title, item: `${SITE_URL}/blog/${post.slug}` },
+      { "@type": "ListItem", position: 3, name: topic.name, item: `${SITE_URL}/blog/topic/${topic.slug}` },
+      { "@type": "ListItem", position: 4, name: post.title, item: `${SITE_URL}/blog/${post.slug}` },
     ],
   };
   // FAQ structured data (SEO batch 2026-12-12): only when the article
@@ -512,6 +520,12 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
               </Link>
             </li>
             <li aria-hidden="true">›</li>
+            <li>
+              <Link href={`/blog/topic/${topic.slug}`} className="hover:text-cyan">
+                <T k={topic.labelKey} />
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
             <li aria-current="page" className="text-navy">
               {post.title}
             </li>
@@ -519,10 +533,19 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
         </nav>
 
         <p className="mt-8">
-          <span className="rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-cyan">{post.category}</span>
+          <Link
+            href={`/blog/topic/${topic.slug}`}
+            className="rounded-full bg-cyan/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-cyan hover:underline"
+          >
+            <T k={topic.labelKey} />
+          </Link>
         </p>
         <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">{post.title}</h1>
         <p className="mt-3 text-xs text-slate-500">
+          <Link href="/about" className="font-semibold text-slate-600 hover:text-cyan hover:underline">
+            <T k="blog.byline" />
+          </Link>
+          {" • "}
           <time dateTime={post.date}>{post.date}</time>
           {post.readTime ? (
             <>
@@ -582,13 +605,11 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
         <AdsterraNativeBanner className="mt-10" />
         <AdsterraSocialBar />
 
-        <div className="mt-10 flex flex-wrap gap-2">
-          {post.tags.map((tag) => (
-            <span key={tag} className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600">
-              {tag}
-            </span>
-          ))}
-        </div>
+        {/* Keyword tag chips removed (AdSense low-value fix,
+            2026-12-23): tags stay in meta keywords / OpenGraph /
+            JSON-LD only, never printed on the page. The author
+            box takes this spot instead. */}
+        <BlogAuthorBox />
 
         {/* Internal links (SEO batch 2026-12-12): related guides and
             the tools/training this guide leads to — helps readers
@@ -601,7 +622,11 @@ export default async function BlogPostPage(props: { params: Promise<{ slug: stri
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               {relatedPosts.map((related) => (
                 <article key={related.slug} className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{related.category}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider">
+                    <Link href={`/blog/topic/${blogTopicFor(related).slug}`} className="text-cyan hover:underline">
+                      <T k={blogTopicFor(related).labelKey} />
+                    </Link>
+                  </p>
                   <h3 className="mt-2 text-sm font-bold leading-snug text-navy">
                     <Link href={`/blog/${related.slug}`} className="hover:text-cyan">
                       {related.title}

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   // title so the global Studio template does not append Studio
   // branding to this Centre page's search result.
   title: { absolute: "About Team IT Center — Freelancing Training Center in Bangladesh" },
-  description: "About Team IT Center — a freelancing training center in Bangladesh, and the home of Team IT Creator Studio. Built by teachers, for creators.",
+  description: "About Team IT Center — a freelancing training center at Saudia Mansion, Aushkandi Bazar, Nabiganj, Habiganj, founded by Md Abdullah Al-Amir. Graphic Design, Digital Marketing, Video Editing and POD Dropshipping courses, and the home of Team IT Creator Studio.",
   keywords: ["Team IT Center", "টিম আইটি সেন্টার", "about Team IT Center", "freelancing training center Bangladesh", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার", "Team IT Creator Studio", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ",
   // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's SEO tags —
   // this page covers the Centre, its courses and the Studio. Meta only.
@@ -35,22 +35,28 @@ export default function AboutPage() {
             </div>
           </div>
           <dl className="mt-6 space-y-2 text-slate-600">
-            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreAddressLabel" /></dt><dd><T k="about.centreAddress" /></dd></div>
-            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centrePhoneLabel" /></dt><dd><a href="tel:+8801618422240" className="hover:underline">01618-422240</a>{", "}<a href="tel:+8801778742446" className="hover:underline">+8801778742446</a></dd></div>
-            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreEmailLabel" /></dt><dd><a href="mailto:teamitcenter26@gmail.com" className="hover:underline">teamitcenter26@gmail.com</a></dd></div>
-            <div className="flex gap-2"><dt className="w-20 shrink-0 font-semibold text-navy"><T k="about.centreWebsiteLabel" /></dt><dd><a href="https://teamitcenter.com" target="_blank" rel="noreferrer" className="hover:underline">teamitcenter.com</a></dd></div>
+            <div className="flex gap-2"><dt className="w-28 shrink-0 font-semibold text-navy"><T k="about.founderLabel" /></dt><dd>Md Abdullah Al-Amir</dd></div>
+            <div className="flex gap-2"><dt className="w-28 shrink-0 font-semibold text-navy"><T k="about.centreAddressLabel" /></dt><dd><T k="about.centreAddress" /></dd></div>
+            <div className="flex gap-2"><dt className="w-28 shrink-0 font-semibold text-navy"><T k="about.centrePhoneLabel" /></dt><dd><a href="tel:+8801618422240" className="hover:underline">+8801618422240</a>{", "}<a href="tel:+8801778742446" className="hover:underline">+8801778742446</a></dd></div>
+            <div className="flex gap-2"><dt className="w-28 shrink-0 font-semibold text-navy"><T k="about.centreEmailLabel" /></dt><dd><a href="mailto:teamitcenter26@gmail.com" className="hover:underline">teamitcenter26@gmail.com</a></dd></div>
+            <div className="flex gap-2"><dt className="w-28 shrink-0 font-semibold text-navy"><T k="about.centreWebsiteLabel" /></dt><dd><a href="https://teamitcenter.com" target="_blank" rel="noreferrer" className="hover:underline">teamitcenter.com</a></dd></div>
           </dl>
           <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.centreCoursesTitle" /></h3>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-slate-600">
-            <li><T k="about.centreCourse1" /></li>
-            <li><T k="about.centreCourse2" /></li>
-            <li><T k="about.centreCourse3" /></li>
-            <li><T k="about.centreCourse4" /></li>
-            <li><T k="about.centreCourse5" /></li>
-            <li><T k="about.centreCourse6" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse1" /></strong><T k="about.courseDesc1" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse2" /></strong><T k="about.courseDesc2" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse3" /></strong><T k="about.courseDesc3" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse4" /></strong><T k="about.courseDesc4" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse5" /></strong><T k="about.courseDesc5" /></li>
+            <li><strong className="font-semibold text-navy"><T k="about.centreCourse6" /></strong><T k="about.courseDesc6" /></li>
           </ul>
+          <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.founderTitle" /></h3>
+          <p className="mt-2 text-slate-600"><T k="about.founderDesc" /></p>
+          <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.howTitle" /></h3>
+          <p className="mt-2 text-slate-600"><T k="about.howDesc" /></p>
           <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.centreMissionTitle" /></h3>
           <p className="mt-2 text-slate-600"><T k="about.centreMission" /></p>
+          <p className="mt-2 text-slate-600"><T k="about.missionDesc2" /></p>
           <h3 className="mt-6 text-lg font-bold text-navy"><T k="about.centreAdmissionsTitle" /></h3>
           <div className="mt-3 flex flex-wrap gap-3">
             <Link href="/admission" className="inline-block rounded-lg bg-cyan px-5 py-3 text-sm font-semibold text-white hover:bg-cyan-dark"><T k="about.centreOnlineAdmission" /></Link>

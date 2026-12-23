@@ -18,7 +18,10 @@ import { useStudioAccess, useStudioSectionAccess } from "@/lib/studioToggle";
  *
  * Both helpers render nothing Studio-shaped while the toggle read
  * is in flight, so Studio links never flash on screen while hidden
- * (same pattern as PricingOnly in PricingGate.tsx).
+ * (same pattern as PricingOnly in PricingGate.tsx) — unless the
+ * page passes the server-read switch state as StudioGate's
+ * `initialAccess`, in which case the gate renders from that value
+ * straight away so the content is present in the server HTML.
  */
 
 /**
@@ -53,14 +56,29 @@ export function StudioOnly({
 export function StudioGate({
   children,
   section,
+  initialAccess,
 }: {
   children: ReactNode;
   section?: string;
+  /**
+   * Switch state read on the server (src/lib/studioToggleServer.ts),
+   * passed by pages whose real content must be in the server HTML
+   * (Free Design Download, AdSense low-value fix 2026-12-23).
+   * While the browser read is still in flight the gate renders
+   * from this value instead of the "Loading…" placeholder, so a
+   * crawler sees the heading and body text of an open section —
+   * and the plain unavailable state of a hidden one. Once the
+   * browser read resolves it wins, so hiding a section (or the
+   * signed-in owner bypass while hidden) still applies live.
+   * Pages that do not pass it keep the old no-flash behaviour.
+   */
+  initialAccess?: boolean;
 }) {
   const { t } = useLanguage();
   const masterAccess = useStudioAccess();
   const sectionAccess = useStudioSectionAccess(section ?? "");
-  const access = section ? sectionAccess : masterAccess;
+  const liveAccess = section ? sectionAccess : masterAccess;
+  const access = liveAccess ?? initialAccess ?? null;
 
   if (access === null) {
     return (

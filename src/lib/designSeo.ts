@@ -424,10 +424,18 @@ export function faqJsonLd(faq: FaqItem[]) {
 }
 
 /** Per-design FAQ generated from the design's own data — the
- *  three questions downloaders actually ask. */
+ *  three questions downloaders actually ask. The size answer is
+ *  honest about small originals (AdSense low-value fix,
+ *  2026-12-23): a ~500px file is a screen/social file and a
+ *  small print, not a sharp wall poster, and the answer says
+ *  so instead of promising poster sharpness for every design. */
 export function designFaq(design: Design): FaqItem[] {
   const cat = design.category;
   const print = designPrintSize(design);
+  const smallOriginal =
+    design.widthPx && design.heightPx
+      ? Math.max(design.widthPx, design.heightPx) / 300 < 6
+      : false;
   return [
     ...(design.widthPx && design.heightPx && print
       ? [
@@ -436,10 +444,15 @@ export function designFaq(design: Design): FaqItem[] {
               en: "What size is this design? Can I print it large?",
               bn: "এই ডিজাইনটির সাইজ কত? বড় করে ছাপা যাবে কি?",
             },
-            a: {
-              en: `The original file is ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} pixels. At print quality (300 DPI) that covers up to ${print.wIn} × ${print.hIn} inches, so it stays sharp on posters, cards and social media graphics. The preview on this page is a smaller watermarked copy — the download is the full original.`,
-              bn: `অরিজিনাল ফাইলটি ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} পিক্সেল। ছাপার মানে (৩০০ DPI) এটি ${print.wIn} × ${print.hIn} ইঞ্চি পর্যন্ত স্পষ্ট থাকবে — পোস্টার, কার্ড ও সোশ্যাল মিডিয়া গ্রাফিক্সের জন্য যথেষ্ট। এই পেজের প্রিভিউটি ছোট ওয়াটারমার্কযুক্ত কপি; ডাউনলোডে পূর্ণ অরিজিনাল ফাইল পাবেন।`,
-            },
+            a: smallOriginal
+              ? {
+                  en: `The original file is ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} pixels — a small original. At print quality (300 DPI) that is ${print.wIn} × ${print.hIn} inches, so it is best on screen (social media, stories, online-store graphics) or printed small; enlarging it to a wall poster will look soft. The preview on this page is a smaller watermarked copy — the download is the full original.`,
+                  bn: `অরিজিনাল ফাইলটি ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} পিক্সেল — ছোট অরিজিনাল। ছাপার মানে (৩০০ DPI) এটি ${print.wIn} × ${print.hIn} ইঞ্চি, তাই স্ক্রিনে (সোশ্যাল মিডিয়া, স্টোরি, অনলাইন স্টোরের গ্রাফিক্স) বা ছোট করে ছাপালেই সবচেয়ে ভালো; দেয়াল পোস্টারের আকারে বড় করলে নরম দেখাবে। এই পেজের প্রিভিউটি ছোট ওয়াটারমার্কযুক্ত কপি; ডাউনলোডে পূর্ণ অরিজিনাল ফাইল পাবেন।`,
+                }
+              : {
+                  en: `The original file is ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} pixels. At print quality (300 DPI) that covers up to ${print.wIn} × ${print.hIn} inches fully sharp; printing larger than that gradually softens edges and text. The preview on this page is a smaller watermarked copy — the download is the full original.`,
+                  bn: `অরিজিনাল ফাইলটি ${design.widthPx.toLocaleString("en-US")} × ${design.heightPx.toLocaleString("en-US")} পিক্সেল। ছাপার মানে (৩০০ DPI) এটি ${print.wIn} × ${print.hIn} ইঞ্চি পর্যন্ত পুরোপুরি স্পষ্ট থাকবে; এর বড় ছাপালে ধার ও লেখা ধীরে ধীরে নরম হয়। এই পেজের প্রিভিউটি ছোট ওয়াটারমার্কযুক্ত কপি; ডাউনলোডে পূর্ণ অরিজিনাল ফাইল পাবেন।`,
+                },
           },
         ]
       : []),
