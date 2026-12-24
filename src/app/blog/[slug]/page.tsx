@@ -199,12 +199,31 @@ function renderBlock(
   designsBySlug: Map<string, { slug: string; title: string; preview: string; transparentPng?: boolean }>,
 ) {
   switch (block.type) {
-    case "p":
+    case "p": {
+      // Older stored bodies kept "### Heading" / "## Heading"
+      // as paragraph text; render them as real headings.
+      const h3 = block.text.trim().match(/^###\s+(.+)$/);
+      if (h3) {
+        return (
+          <h3 key={key} className="mt-8 text-xl font-bold text-navy">
+            {renderInline(h3[1])}
+          </h3>
+        );
+      }
+      const h2 = block.text.trim().match(/^##\s+(.+)$/);
+      if (h2) {
+        return (
+          <h2 key={key} className="mt-10 border-l-4 border-cyan pl-4 text-2xl font-bold text-navy">
+            {renderInline(h2[1])}
+          </h2>
+        );
+      }
       return (
         <p key={key} className="mt-6 text-base leading-relaxed text-slate-700">
           {renderInline(block.text)}
         </p>
       );
+    }
     case "h2":
       return (
         <h2 key={key} className="mt-10 border-l-4 border-cyan pl-4 text-2xl font-bold text-navy">

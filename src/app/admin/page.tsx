@@ -46,12 +46,6 @@ import {
   uploadStudentPhotoFile,
 } from "@/lib/studentPhotosStorage";
 import {
-  CSVGEN_LINK_DEFAULT,
-  CSVGEN_NAME_DEFAULT,
-  getCsvgenLink,
-  setCsvgenLink,
-} from "@/lib/csvgenLink";
-import {
   SOCIAL_PLATFORMS,
   getSocialLinks,
   setSocialLinks,
@@ -78,12 +72,6 @@ import {
   ADMISSION_BANNER_MAX_BYTES,
 } from "@/lib/admissionBanner";
 import {
-  PAYONEER_LINK_DEFAULT,
-  PAYONEER_NAME_DEFAULT,
-  getPayoneerLink,
-  setPayoneerLink,
-} from "@/lib/payoneerLink";
-import {
   formatTaka,
   getOfflinePaymentSettings,
   OFFLINE_BKASH_NUMBER_DEFAULT,
@@ -94,12 +82,6 @@ import {
   clearStudentBanner,
   getStudentBanner,
 } from "@/lib/studentBanner";
-import {
-  STOCK_MARKET_LINKS_DEFAULT,
-  getStockMarketLinks,
-  setStockMarketLinks,
-  type StockMarketLink,
-} from "@/lib/stockMarketLinks";
 import { OWNER_EMAIL } from "@/lib/site";
 import { extractYouTubeId, sanitizeFileName } from "@/lib/paidClasses";
 import { formatPaidUntil, isMissingFunctionError, isPaidPlanName, isPlanExpired } from "@/lib/plan";
@@ -205,7 +187,7 @@ function scriptCategoryLabel(category: string | null | undefined): "Vector" | "P
   return category === "photoshop" ? "Photoshop" : "Vector";
 }
 
-type AdminSectionId = "overview" | "admission" | "notifications" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "csvgen" | "payoneer" | "stockMarket" | "creatorAllStudio" | "freeDesignDownload" | "blog" | "storePromos";
+type AdminSectionId = "overview" | "admission" | "notifications" | "recordedClasses" | "offlineAdmission" | "paidClasses" | "certificates" | "studentPhotos" | "homepageVideo" | "noticeBoard" | "admissionBanner" | "socialLinks" | "contributors" | "plan" | "referrals" | "codes" | "geminiKey" | "scripts" | "promptsNiches" | "contact" | "creatorAllStudio" | "freeDesignDownload" | "blog" | "storePromos";
 
 /**
  * Left-sidebar navigation (owner, 2026-12-08 ~18:29-18:30, voice
@@ -299,19 +281,9 @@ const ADMIN_TAB_GROUPS: {
       // Blog (owner, 2026-12-13): write and edit Creator Blog
       // posts from the Admin panel.
       { id: "blog", labelKey: "admin.tabs.blog" },
-      // CSVGen Pro (owner, voice call 2026-12-09 ~16:10): its own
-      // item — the owner edits the About-page box name + link here.
-      { id: "csvgen", labelKey: "admin.tabs.csvgen" },
-      // Payoneer Sign Up (owner, voice call 2026-12-09 ~18:54):
-      // its own item — the owner edits the header button name +
-      // referral link here.
-      { id: "payoneer", labelKey: "admin.tabs.payoneer" },
-      // All Stock Market (owner, voice call 2026-12-09 ~16:19): its
-      // own item — the owner edits the About-page referral links here.
-      { id: "stockMarket", labelKey: "admin.tabs.stockMarket" },
       // Creator All Studio (owner, 2026-12-13): the whole-Studio
       // Show/Hide switch + per-section switches live here, right
-      // below All Stock Market — click on the left, everything
+      // click on the left, everything
       // opens on the right.
       { id: "creatorAllStudio", labelKey: "admin.tabs.creatorAllStudio" },
       { id: "contact", labelKey: "admin.tabs.contact" },
@@ -462,25 +434,6 @@ const ADMIN_ICONS: Record<AdminSectionId, ReactNode> = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3.5 7.5L12 13l8.5-5.5" />
-    </svg>
-  ),
-  csvgen: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
-      <path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" />
-      <path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1" />
-    </svg>
-  ),
-  payoneer: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
-      <rect x="2.5" y="6" width="19" height="12" rx="2" />
-      <circle cx="12" cy="12" r="2.6" />
-      <path d="M6 9.5h.01M18 14.5h.01" />
-    </svg>
-  ),
-  stockMarket: (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[22px] w-[22px]" aria-hidden="true">
-      <path d="M3 20h18" />
-      <path d="M6 20v-6M11 20V6M16 20v-9M21 20V4" />
     </svg>
   ),
   // Free Design Download (owner, voice call 2026-12-12 ~16:52):
@@ -1498,19 +1451,9 @@ export default function AdminDashboardPage() {
   const [admissionTextBusy, setAdmissionTextBusy] = useState(false);
   const [admissionTextMessage, setAdmissionTextMessage] = useState("");
   const [admissionTextSeedMissing, setAdmissionTextSeedMissing] = useState(false);
-  // CSVGen Pro link (owner, 2026-12-09 ~16:10): the name + link in
-  // the box on the public /about page — editable here, stored in
-  // app_config, read by the About page. Same pattern as the
-  // admission text above.
-  const [csvgenName, setCsvgenName] = useState(CSVGEN_NAME_DEFAULT);
-  const [csvgenLink, setCsvgenLinkField] = useState(CSVGEN_LINK_DEFAULT);
-  const [csvgenBusy, setCsvgenBusy] = useState(false);
-  const [csvgenMessage, setCsvgenMessage] = useState("");
-  const [csvgenSeedMissing, setCsvgenSeedMissing] = useState(false);
   // Pricing system toggle (owner, 2026-12-12): OFF (default) =
   // Studio tools free with ads, pricing hidden; ON = plan system
   // back exactly as before. Stored in app_config, same pattern as
-  // the CSVGen Pro link above.
   const [pricingOn, setPricingOn] = useState(false);
   const [pricingBusy, setPricingBusy] = useState(false);
   const [pricingMessage, setPricingMessage] = useState("");
@@ -1540,15 +1483,6 @@ export default function AdminDashboardPage() {
   // not be), shown at the top of each admission tab.
   const [applicationsNotice, setApplicationsNotice] = useState("");
   const [offlineApplicationsNotice, setOfflineApplicationsNotice] = useState("");
-  // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): the
-  // name + referral link in the header button between All Stock
-  // Market and CSVGen Pro — editable here, stored in app_config,
-  // read by the Header. Same pattern as the CSVGen Pro link above.
-  const [payoneerName, setPayoneerName] = useState(PAYONEER_NAME_DEFAULT);
-  const [payoneerLink, setPayoneerLinkField] = useState(PAYONEER_LINK_DEFAULT);
-  const [payoneerBusy, setPayoneerBusy] = useState(false);
-  const [payoneerMessage, setPayoneerMessage] = useState("");
-  const [payoneerSeedMissing, setPayoneerSeedMissing] = useState(false);
   // Offline admission payment settings (owner, 2026-12-09 ~19:03):
   // the bKash receiving number + amount the form's payment box
   // shows — editable here, stored in app_config, read by the form.
@@ -1557,15 +1491,6 @@ export default function AdminDashboardPage() {
   const [offlinePaymentBusy, setOfflinePaymentBusy] = useState(false);
   const [offlinePaymentMessage, setOfflinePaymentMessage] = useState("");
   const [offlinePaymentSeedMissing, setOfflinePaymentSeedMissing] = useState(false);
-  // All Stock Market referral links (owner, 2026-12-09 ~16:19): the
-  // list of marketplace referral links in the box on the public
-  // /about page, next to the CSVGen Pro box — editable here,
-  // stored in app_config, read by the About page. Same pattern as
-  // the CSVGen Pro link above. No cap on the number of rows.
-  const [stockLinks, setStockLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
-  const [stockLinksBusy, setStockLinksBusy] = useState(false);
-  const [stockLinksMessage, setStockLinksMessage] = useState("");
-  const [stockLinksSeedMissing, setStockLinksSeedMissing] = useState(false);
   const pendingApplications = applications.filter((a) => a.status === "pending").length;
   const pendingApplicationList = applications.filter((a) => a.status === "pending");
   const approvedApplicationList = applications.filter((a) => a.status === "approved");
@@ -2644,14 +2569,6 @@ export default function AdminDashboardPage() {
     setAdmissionTextDates(admissionText.dates);
     setAdmissionTextClassStart(admissionText.classStart);
     setAdmissionTextSeedMissing(!admissionText.seeded);
-    // CSVGen Pro link (owner, 2026-12-09 ~16:10): the name + link
-    // in the box on the public /about page. A missing row leaves the
-    // current name + link in the fields — the editor only saves once
-    // supabase-csvgen-link.sql has run.
-    const csvgen = await getCsvgenLink(supabase);
-    setCsvgenName(csvgen.name);
-    setCsvgenLinkField(csvgen.link);
-    setCsvgenSeedMissing(!csvgen.seeded);
     // Pricing system toggle (owner, 2026-12-12): missing seed row
     // reads OFF and the switch shows the setup notice until
     // supabase-pricing-toggle.sql has run.
@@ -2707,13 +2624,6 @@ export default function AdminDashboardPage() {
     setAdmissionBannerImagePath(admissionBanner.imagePath);
     setAdmissionBannerImageSrc(admissionBanner.imageSrc);
     setAdmissionBannerSetupMissing(!admissionBanner.seeded);
-    // Payoneer Sign Up header button (owner, 2026-12-09 ~18:54): a
-    // missing row leaves the current name + link in the fields —
-    // the editor only saves once supabase-payoneer-link.sql has run.
-    const payoneer = await getPayoneerLink(supabase);
-    setPayoneerName(payoneer.name);
-    setPayoneerLinkField(payoneer.link);
-    setPayoneerSeedMissing(!payoneer.seeded);
     // Offline admission payment settings (owner, 2026-12-09 ~19:03):
     // a missing row leaves the current number + amount in the
     // fields — the editor only saves once
@@ -2722,12 +2632,6 @@ export default function AdminDashboardPage() {
     setOfflineBkashNumber(offlinePayment.bkashNumber);
     setOfflinePaymentAmount(offlinePayment.amount);
     setOfflinePaymentSeedMissing(!offlinePayment.seeded);
-    // All Stock Market referral links (owner, 2026-12-09 ~16:19):
-    // a missing row leaves the current list in the editor — the
-    // editor only saves once supabase-stock-market-links.sql has run.
-    const stockMarket = await getStockMarketLinks(supabase);
-    setStockLinks(stockMarket.links);
-    setStockLinksSeedMissing(!stockMarket.seeded);
     // Paid classes + videos + class payments: a missing table leaves
     // the lists empty instead of breaking the dashboard (run
     // supabase-paid-classes.sql).
@@ -3317,10 +3221,6 @@ export default function AdminDashboardPage() {
     setAdmissionTextMessage(t("admin.admission.textSaved"));
   };
 
-  /** Save the CSVGen Pro name + link (owner, 2026-12-09 ~16:10):
-   *  the name + link in the box on the public /about page. Only
-   *  works once the rows exist (supabase-csvgen-link.sql). The link
-   *  must be a full http(s) URL — it opens in a new tab. */
   /** Flip the pricing system switch (owner, 2026-12-12). Only
    *  saves once the seed row exists (supabase-pricing-toggle.sql);
    *  until then the site stays OFF and this shows the setup notice. */
@@ -3443,30 +3343,6 @@ export default function AdminDashboardPage() {
     setAdminNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
     const supabase = getSupabase();
     if (supabase) void markAllNotificationsRead(supabase);
-  };
-
-  const saveCsvgenLink = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const name = csvgenName.trim();
-    const link = csvgenLink.trim();
-    if (!name || !link || !/^https?:\/\//i.test(link)) {
-      setCsvgenMessage(t("admin.csvgen.bothFields"));
-      return;
-    }
-    setCsvgenMessage("");
-    setCsvgenSeedMissing(false);
-    setCsvgenBusy(true);
-    const result = await setCsvgenLink(supabase, name, link);
-    setCsvgenBusy(false);
-    if (!result.ok) {
-      setCsvgenSeedMissing(result.seedMissing);
-      setCsvgenMessage(result.message);
-      return;
-    }
-    setCsvgenName(name);
-    setCsvgenLinkField(link);
-    setCsvgenMessage(t("admin.csvgen.saved"));
   };
 
   /** Save the social media links (owner, voice call 2026-12-10
@@ -3701,35 +3577,6 @@ export default function AdminDashboardPage() {
     setAdmissionBannerSaved(t("admin.admissionBanner.resetDone"));
   };
 
-  /** Save the Payoneer Sign Up name + link (owner, 2026-12-09
-   *  ~18:54): the name + referral link in the header button between
-   *  All Stock Market and CSVGen Pro. Only works once the rows exist
-   *  (supabase-payoneer-link.sql). The link must be a full http(s)
-   *  URL — it opens in a new tab. */
-  const savePayoneerLink = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const name = payoneerName.trim();
-    const link = payoneerLink.trim();
-    if (!name || !link || !/^https?:\/\//i.test(link)) {
-      setPayoneerMessage(t("admin.payoneer.bothFields"));
-      return;
-    }
-    setPayoneerMessage("");
-    setPayoneerSeedMissing(false);
-    setPayoneerBusy(true);
-    const result = await setPayoneerLink(supabase, name, link);
-    setPayoneerBusy(false);
-    if (!result.ok) {
-      setPayoneerSeedMissing(result.seedMissing);
-      setPayoneerMessage(result.message);
-      return;
-    }
-    setPayoneerName(name);
-    setPayoneerLinkField(link);
-    setPayoneerMessage(t("admin.payoneer.saved"));
-  };
-
   /** Save the offline payment settings (owner, 2026-12-09 ~19:03):
    *  the bKash receiving number + amount the form's payment box
    *  shows. Only works once the rows exist
@@ -3756,36 +3603,6 @@ export default function AdminDashboardPage() {
     setOfflineBkashNumber(bkashNumber);
     setOfflinePaymentAmount(amount);
     setOfflinePaymentMessage(t("admin.offlinePayment.saved"));
-  };
-
-  /** Save the All Stock Market referral links (owner, 2026-12-09
-   *  ~16:19): the referral links in the box on the public /about
-   *  page, next to the CSVGen Pro box. Only works once the row
-   *  exists (supabase-stock-market-links.sql). Rows left blank on
-   *  both fields are dropped; every other row needs a name and a
-   *  full http(s) link. No cap on the number of links. */
-  const saveStockMarketLinks = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    const cleaned = stockLinks
-      .map((row) => ({ name: row.name.trim(), link: row.link.trim() }))
-      .filter((row) => row.name || row.link);
-    if (cleaned.some((row) => !row.name || !row.link || !/^https?:\/\//i.test(row.link))) {
-      setStockLinksMessage(t("admin.stockMarket.invalid"));
-      return;
-    }
-    setStockLinksMessage("");
-    setStockLinksSeedMissing(false);
-    setStockLinksBusy(true);
-    const result = await setStockMarketLinks(supabase, cleaned);
-    setStockLinksBusy(false);
-    if (!result.ok) {
-      setStockLinksSeedMissing(result.seedMissing);
-      setStockLinksMessage(result.message);
-      return;
-    }
-    setStockLinks(cleaned);
-    setStockLinksMessage(t("admin.stockMarket.saved"));
   };
 
   const loadPaidClassesOnly = async () => {
@@ -6838,7 +6655,7 @@ export default function AdminDashboardPage() {
               same rule as the sidebar. The sidebar reopens it. One
               shared heading serves every section, so this covers all
               of them (Overview, Contributor, Plan & Payment,
-              Referrals, Codes, Scripts, Prompts & Niches, CSVGen Pro,
+              Referrals, Codes, Scripts, Prompts & Niches,
               Recorded Classes, Social Media, Online Admission,
               Offline Admission, Paid Class, Certificate, and the
               rest). selectTab(activeTab) toggles the open tab closed. */}
@@ -10038,141 +9855,6 @@ export default function AdminDashboardPage() {
             )}
           </>)}
 
-          {activeTab === "csvgen" && (<>
-            {/* CSVGen Pro link (owner, 2026-12-09 ~16:10): the name +
-                link in the box on the public /about page — change them
-                here, no code change needed. The link still opens in a
-                new tab to the external panel. */}
-            <p className="text-sm text-slate-600">{t("admin.csvgen.desc")}</p>
-            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">{t("admin.csvgen.title")}</h3>
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-csvgen-name">{t("admin.csvgen.nameLabel")}</label>
-              <input
-                id="admin-csvgen-name"
-                type="text"
-                value={csvgenName}
-                onChange={(e) => setCsvgenName(e.target.value)}
-                placeholder={t("admin.csvgen.namePh")}
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-csvgen-link">{t("admin.csvgen.linkLabel")}</label>
-              <input
-                id="admin-csvgen-link"
-                type="url"
-                value={csvgenLink}
-                onChange={(e) => setCsvgenLinkField(e.target.value)}
-                placeholder={t("admin.csvgen.linkPh")}
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
-              <button type="button" onClick={saveCsvgenLink} disabled={csvgenBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {csvgenBusy ? t("admin.common.saving") : t("admin.csvgen.save")}
-              </button>
-              {csvgenSeedMissing && (
-                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                  {t("admin.csvgen.missing")}
-                </p>
-              )}
-              {csvgenMessage && (
-                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${csvgenSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{csvgenMessage}</p>
-              )}
-            </div>
-          </>)}
-
-          {activeTab === "payoneer" && (<>
-            {/* Payoneer Sign Up header button (owner, 2026-12-09
-                ~18:54): the name + referral link in the header
-                button between All Stock Market and CSVGen Pro —
-                change them here, no code change needed. The link
-                still opens in a new tab to Payoneer, where new
-                contributors open an account. */}
-            <p className="text-sm text-slate-600">{t("admin.payoneer.desc")}</p>
-            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">{t("admin.payoneer.title")}</h3>
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-payoneer-name">{t("admin.payoneer.nameLabel")}</label>
-              <input
-                id="admin-payoneer-name"
-                type="text"
-                value={payoneerName}
-                onChange={(e) => setPayoneerName(e.target.value)}
-                placeholder={t("admin.payoneer.namePh")}
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
-              <label className="mt-4 block text-sm font-semibold text-navy" htmlFor="admin-payoneer-link">{t("admin.payoneer.linkLabel")}</label>
-              <input
-                id="admin-payoneer-link"
-                type="url"
-                value={payoneerLink}
-                onChange={(e) => setPayoneerLinkField(e.target.value)}
-                placeholder={t("admin.payoneer.linkPh")}
-                className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-              />
-              <button type="button" onClick={savePayoneerLink} disabled={payoneerBusy} className="mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {payoneerBusy ? t("admin.common.saving") : t("admin.payoneer.save")}
-              </button>
-              {payoneerSeedMissing && (
-                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                  {t("admin.payoneer.missing")}
-                </p>
-              )}
-              {payoneerMessage && (
-                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${payoneerSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{payoneerMessage}</p>
-              )}
-            </div>
-          </>)}
-
-          {activeTab === "stockMarket" && (<>
-            {/* All Stock Market referral links (owner, 2026-12-09
-                ~16:19): the referral links in the box on the public
-                /about page, next to the CSVGen Pro box — change
-                them here, no code change needed. Each row is one
-                marketplace; add as many as needed. */}
-            <p className="text-sm text-slate-600">{t("admin.stockMarket.desc")}</p>
-            <div className="mt-4 rounded-xl border-2 border-navy bg-white p-6">
-              <h3 className="text-base font-bold text-navy">{t("admin.stockMarket.title")}</h3>
-              {stockLinks.length === 0 && (
-                <p className="mt-3 text-sm text-slate-500">{t("admin.stockMarket.noLinks")}</p>
-              )}
-              {stockLinks.map((row, i) => (
-                <div key={i} className="mt-4 rounded-lg border border-slate-200 p-4">
-                  <label className="block text-sm font-semibold text-navy" htmlFor={`admin-stock-name-${i}`}>{t("admin.stockMarket.nameLabel")}</label>
-                  <input
-                    id={`admin-stock-name-${i}`}
-                    type="text"
-                    value={row.name}
-                    onChange={(e) => setStockLinks(stockLinks.map((r, j) => (j === i ? { ...r, name: e.target.value } : r)))}
-                    placeholder={t("admin.stockMarket.namePh")}
-                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-                  />
-                  <label className="mt-3 block text-sm font-semibold text-navy" htmlFor={`admin-stock-link-${i}`}>{t("admin.stockMarket.linkLabel")}</label>
-                  <input
-                    id={`admin-stock-link-${i}`}
-                    type="url"
-                    value={row.link}
-                    onChange={(e) => setStockLinks(stockLinks.map((r, j) => (j === i ? { ...r, link: e.target.value } : r)))}
-                    placeholder={t("admin.stockMarket.linkPh")}
-                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
-                  />
-                  <button type="button" onClick={() => setStockLinks(stockLinks.filter((_, j) => j !== i))} className="mt-3 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">
-                    {t("admin.stockMarket.removeRow")}
-                  </button>
-                </div>
-              ))}
-              <button type="button" onClick={() => setStockLinks([...stockLinks, { name: "", link: "" }])} className="mt-4 rounded-lg border border-navy px-5 py-3 text-sm font-semibold text-navy hover:bg-bg">
-                {t("admin.stockMarket.addRow")}
-              </button>
-              <button type="button" onClick={saveStockMarketLinks} disabled={stockLinksBusy} className="ml-3 mt-4 rounded-lg bg-navy px-5 py-3 text-sm font-semibold text-white hover:bg-navyDark disabled:opacity-50">
-                {stockLinksBusy ? t("admin.common.saving") : t("admin.stockMarket.save")}
-              </button>
-              {stockLinksSeedMissing && (
-                <p className="mt-3 rounded-md bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-                  {t("admin.stockMarket.missing")}
-                </p>
-              )}
-              {stockLinksMessage && (
-                <p className={`mt-3 rounded-md px-4 py-3 text-sm font-medium ${stockLinksSeedMissing ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}>{stockLinksMessage}</p>
-              )}
-            </div>
-          </>)}
         </div>) : (
           <p className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-6 text-sm text-slate-600 shadow-sm">{t("admin.sidebar.chooseSection")}</p>
         )}
