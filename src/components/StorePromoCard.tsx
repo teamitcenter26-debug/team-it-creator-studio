@@ -113,7 +113,7 @@ export function StorePromoCardView({
             — the logo already carries the wordmark. */}
         <div className="flex items-center justify-between gap-3 bg-white px-4 py-2">
           <Image
-            src="/store/wildwayprints-logo.png"
+            src="/store/wildwayprints-logo.webp"
             alt="Wild Way Prints logo"
             width={100}
             height={100}

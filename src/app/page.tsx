@@ -214,7 +214,7 @@ async function getBannerPhotos(): Promise<string[]> {
  *  ~19:30): the admin-uploaded replacement for the default group
  *  photo, read from app_config (src/lib/studentBanner.ts).
  *  Returns null when there is no override — the homepage then
- *  shows the default file public/team-it-students-group.jpg. */
+ *  shows the default file public/team-it-students-group.webp. */
 async function getStudentBannerSrc(): Promise<string | null> {
   try {
     const supabase = getSupabase();

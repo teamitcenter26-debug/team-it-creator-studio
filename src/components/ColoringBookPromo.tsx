@@ -53,63 +53,63 @@ type CbVariant = {
 // All destination URLs verified live (HTTP 200) 2026-12-20.
 const CB_VARIANTS: CbVariant[] = [
   {
-    image: "/blog/coloringbook-promo-visual.jpg",
+    image: "/blog/coloringbook-promo-visual.webp",
     alt: "An open coloring book with a floral mandala page half colored, beside pencils and tea",
     headlineKey: "designs.cbHeadline",
     href: "https://the-coloring-book-edit.vercel.app/",
     contain: false,
   },
   {
-    image: "/blog/cb-flower.png",
+    image: "/blog/cb-flower.webp",
     alt: "Tulip coloring page line art from The Coloring Book Edit",
     headlineKey: "designs.cbVFlower",
     href: "https://the-coloring-book-edit.vercel.app/articles/flower-coloring-pages-for-adults",
     contain: true,
   },
   {
-    image: "/blog/cb-capybara.png",
+    image: "/blog/cb-capybara.webp",
     alt: "Capybara coloring page line art from The Coloring Book Edit",
     headlineKey: "designs.cbVCapybara",
     href: "https://the-coloring-book-edit.vercel.app/articles/capybara-coloring-pages",
     contain: true,
   },
   {
-    image: "/blog/cb-mandala.jpg",
+    image: "/blog/cb-mandala.webp",
     alt: "Free printable mandala coloring pages from The Coloring Book Edit",
     headlineKey: "designs.cbVMandala",
     href: "https://the-coloring-book-edit.vercel.app/articles/mandala-coloring-pages",
     contain: true,
   },
   {
-    image: "/blog/cb-animal.png",
+    image: "/blog/cb-animal.webp",
     alt: "Owl animal coloring page line art from The Coloring Book Edit",
     headlineKey: "designs.cbVAnimal",
     href: "https://the-coloring-book-edit.vercel.app/articles/animal-coloring-pages",
     contain: true,
   },
   {
-    image: "/blog/cb-christmas.png",
+    image: "/blog/cb-christmas.webp",
     alt: "Christmas tree coloring page line art from The Coloring Book Edit",
     headlineKey: "designs.cbVChristmas",
     href: "https://the-coloring-book-edit.vercel.app/articles/christmas-coloring-pages-for-kids",
     contain: true,
   },
   {
-    image: "/blog/cb-valentine.jpg",
+    image: "/blog/cb-valentine.webp",
     alt: "Free printable Valentine coloring pages from The Coloring Book Edit",
     headlineKey: "designs.cbVValentine",
     href: "https://the-coloring-book-edit.vercel.app/articles/valentine-coloring-pages",
     contain: true,
   },
   {
-    image: "/blog/cb-kids35.png",
+    image: "/blog/cb-kids35.webp",
     alt: "Big easy letter A coloring page for ages 3 to 5 from The Coloring Book Edit",
     headlineKey: "designs.cbVKids",
     href: "https://the-coloring-book-edit.vercel.app/articles/coloring-pages-for-ages-3-5",
     contain: true,
   },
   {
-    image: "/blog/cb-printables.jpg",
+    image: "/blog/cb-printables.webp",
     alt: "Free printable coloring pages sheet from The Coloring Book Edit",
     headlineKey: "designs.cbVPrintables",
     href: "https://the-coloring-book-edit.vercel.app/articles/free-printable-coloring-pages",
@@ -189,7 +189,7 @@ export default function ColoringBookPromo({
         </div>
         <div className="flex items-center gap-2.5 px-3.5 py-1">
           <Image
-            src="/store/coloringbook-logo.png"
+            src="/store/coloringbook-logo.webp"
             alt="The Coloring Book Edit logo"
             width={30}
             height={30}

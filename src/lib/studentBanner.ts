@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * Homepage group-photo banner (owner, voice call 2026-12-09
  * ~19:30): the wide photo of the offline students holding their
  * certificates, shown above the "আমাদের অফলাইন ছাত্রসমূহ" heading.
- * The supplied photo lives in public/team-it-students-group.jpg
+ * The supplied photo lives in public/team-it-students-group.webp
  * and is the DEFAULT banner — it shows from the start.
  *
  * SINGLE-PHOTO OVERRIDE (legacy, ~19:30–19:38): the owner used to
@@ -25,7 +25,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 /** app_config key holding the admin-uploaded banner override. */
 export const STUDENT_BANNER_CONFIG = "student_photos_banner";
 /** Default banner — the supplied group photo in public/. */
-export const STUDENT_BANNER_DEFAULT_SRC = "/team-it-students-group.jpg";
+export const STUDENT_BANNER_DEFAULT_SRC = "/team-it-students-group.webp";
 
 export type SetStudentBannerResult =
   | { ok: true; seedMissing: false }
@@ -84,7 +84,7 @@ export async function setStudentBanner(
 }
 
 /** Restore the default banner (owner only): clears the override
- *  so the homepage shows public/team-it-students-group.jpg again.
+ *  so the homepage shows public/team-it-students-group.webp again.
  *  Used by the Admin panel's one-time migration — when the owner
  *  uploads his first slideshow photo, the stale single-photo
  *  override is cleared so it can never reappear. Only works once

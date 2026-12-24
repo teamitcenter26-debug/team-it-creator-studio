@@ -19,7 +19,7 @@ import {
 // from the database. The DB read is defensive: if it fails, the
 // static routes still ship. Rendered per request so a class the
 // owner adds in admin appears in the sitemap without a redeploy.
-export const dynamic = "force-dynamic";
+export const revalidate = 900; // CPU audit 2026-12-23: was force-dynamic, bots hit sitemap often
 // The Supabase reads below must never come from Next's fetch
 // Data Cache: without this, a blog post published today stayed
 // out of the sitemap until the next deploy (found 2026-12-17,

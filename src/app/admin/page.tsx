@@ -8470,7 +8470,7 @@ export default function AdminDashboardPage() {
               {bannerPhotos.length === 0 && (
                 <>
                   <p className="mt-4 text-sm font-semibold text-navy">{t("admin.studentPhotos.bannerCurrent")}</p>
-                  <img src={studentBannerSrc ?? "/team-it-students-group.jpg"} alt={t("admin.studentPhotos.bannerCurrent")} className="mt-2 h-auto w-full rounded-xl border border-slate-200" />
+                  <img src={studentBannerSrc ?? "/team-it-students-group.webp"} alt={t("admin.studentPhotos.bannerCurrent")} className="mt-2 h-auto w-full rounded-xl border border-slate-200" />
                 </>
               )}
               {bannerPhotosError && (

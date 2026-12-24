@@ -8,7 +8,7 @@ import { getAllBlogPosts } from "@/lib/blogDb";
  * listing can be ISR-cached (revalidate=60, same freshness as
  * page 1). Page 1 canonicalises to /blog.
  */
-export const revalidate = 60;
+export const revalidate = 300; // CPU audit 2026-12-23
 
 type Props = { params: Promise<{ n: string }> };
 

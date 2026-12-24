@@ -65,84 +65,84 @@ const FF_VARIANTS: FfVariant[] = [
     slug: "logo-branding",
     label: "Logo & Branding",
     href: `${FF_HOME}category/logo-branding`,
-    image: "/blog/ff-promo-logo-branding.jpg",
+    image: "/blog/ff-promo-logo-branding.webp",
     imageAlt: "Professional logo design samples on FindFreelancer",
   },
   {
     slug: "video-editing",
     label: "Video Editing",
     href: `${FF_HOME}category/video-editing`,
-    image: "/blog/ff-promo-video-editing.jpg",
+    image: "/blog/ff-promo-video-editing.webp",
     imageAlt: "YouTube video editing service on FindFreelancer",
   },
   {
     slug: "seo",
     label: "SEO",
     href: `${FF_HOME}category/seo`,
-    image: "/blog/ff-promo-seo.jpg",
+    image: "/blog/ff-promo-seo.webp",
     imageAlt: "SEO audit and action plan service on FindFreelancer",
   },
   {
     slug: "graphic-design",
     label: "Graphic Design",
     href: `${FF_HOME}category/graphic-design`,
-    image: "/blog/ff-promo-graphic-design.jpg",
+    image: "/blog/ff-promo-graphic-design.webp",
     imageAlt: "Eye-catching flyer design service on FindFreelancer",
   },
   {
     slug: "digital-marketing",
     label: "Digital Marketing",
     href: `${FF_HOME}category/digital-marketing`,
-    image: "/blog/ff-promo-digital-marketing.jpg",
+    image: "/blog/ff-promo-digital-marketing.webp",
     imageAlt: "Facebook and Instagram ads service on FindFreelancer",
   },
   {
     slug: "web-development",
     label: "Web Development",
     href: `${FF_HOME}category/web-development`,
-    image: "/blog/ff-promo-web-development.jpg",
+    image: "/blog/ff-promo-web-development.webp",
     imageAlt: "Websites for small business service on FindFreelancer",
   },
   {
     slug: "wordpress",
     label: "WordPress",
     href: `${FF_HOME}category/wordpress`,
-    image: "/blog/ff-promo-wordpress.jpg",
+    image: "/blog/ff-promo-wordpress.webp",
     imageAlt: "WordPress speed optimization service on FindFreelancer",
   },
   {
     slug: "animation",
     label: "Animation",
     href: `${FF_HOME}category/animation`,
-    image: "/blog/ff-promo-animation.jpg",
+    image: "/blog/ff-promo-animation.webp",
     imageAlt: "Whiteboard animation explainer service on FindFreelancer",
   },
   {
     slug: "social-media",
     label: "Social Media",
     href: `${FF_HOME}category/social-media`,
-    image: "/blog/ff-promo-social-media.jpg",
+    image: "/blog/ff-promo-social-media.webp",
     imageAlt: "Instagram content and growth service on FindFreelancer",
   },
   {
     slug: "ai-services",
     label: "AI Services",
     href: `${FF_HOME}category/ai-services`,
-    image: "/blog/ff-promo-ai-services.jpg",
+    image: "/blog/ff-promo-ai-services.webp",
     imageAlt: "AI automation workflows service on FindFreelancer",
   },
   {
     slug: "content-writing",
     label: "Content Writing",
     href: `${FF_HOME}category/content-writing`,
-    image: "/blog/ff-promo-content-writing.jpg",
+    image: "/blog/ff-promo-content-writing.webp",
     imageAlt: "SEO blog writing service on FindFreelancer",
   },
   {
     slug: "business",
     label: "Business",
     href: `${FF_HOME}category/business`,
-    image: "/blog/ff-promo-business.jpg",
+    image: "/blog/ff-promo-business.webp",
     imageAlt: "Virtual assistant support service on FindFreelancer",
   },
 ];
@@ -230,7 +230,7 @@ export default function FindFreelancerPromo({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 pt-3.5">
             <p className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
               <Image
-                src="/store/findfreelancer-logo.png"
+                src="/store/findfreelancer-logo.webp"
                 alt="FindFreelancer logo"
                 width={36}
                 height={36}

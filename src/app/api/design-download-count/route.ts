@@ -19,6 +19,6 @@ export async function GET(request: NextRequest) {
   const count = await getDesignDownloadCount(slug);
   return NextResponse.json(
     { count },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
   );
 }

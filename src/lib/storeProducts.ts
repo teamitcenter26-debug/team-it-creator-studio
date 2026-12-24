@@ -1,5 +1,5 @@
 /**
- * Built-in Wild Way Prints promo catalog (45 products,
+ * Built-in Wild Way Prints promo catalog (46 products,
  * owner order 2026-12-20). This is the fallback rotation:
  * when the owner manages promos in the Admin "Store Promos"
  * tab, the active DB rows (src/lib/storePromosDb.ts) take
@@ -21,7 +21,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Proud Corgi Dad Shirt',
     price: '$49.99',
-    image: '/blog/proud-corgi-dad-mockup.jpg',
+    image: '/blog/proud-corgi-dad-mockup.webp',
     imageWidth: 1408,
     imageHeight: 1760,
     imageAlt: 'Man wearing the Proud Corgi Dad shirt while holding a corgi on a red leash',
@@ -30,7 +30,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: '2027 My Era Begins Shirt',
     price: '$34.99',
-    image: '/blog/store-2027myerabeginst-shirt.jpg',
+    image: '/blog/store-2027myerabeginst-shirt.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: '2027 My Era Begins design on a white t-shirt',
@@ -39,7 +39,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'My Corgi My Happiness Hoodie',
     price: '$36.99',
-    image: '/blog/store-vintagecorgi.jpg',
+    image: '/blog/store-vintagecorgi.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Person wearing a white hoodie with the My Corgi My Happiness retro sunset design',
@@ -48,7 +48,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Raccoon & Capybara Valentine Hoodie',
     price: '$49.99',
-    image: '/blog/store-cuteraccooncapybara.jpg',
+    image: '/blog/store-cuteraccooncapybara.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Together at Dawn Valentine raccoon and capybara design on a black hoodie',
@@ -57,7 +57,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Feathers & Flowers Cockatiel Shirt',
     price: '$29.95',
-    image: '/blog/store-feathers-and-flowers-cockatiel-love.jpg',
+    image: '/blog/store-feathers-and-flowers-cockatiel-love.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Feathers and Flowers cockatiel design on a white t-shirt',
@@ -66,7 +66,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Coffee Vibes Capybara Shirt',
     price: '$29.95',
-    image: '/blog/store-untitled-1-2.jpg',
+    image: '/blog/store-untitled-1-2.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Coffee Vibes capybara design on a white t-shirt',
@@ -75,7 +75,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Little Trash Panda Shirt',
     price: '$29.95',
-    image: '/blog/store-little-trash-panda-stay-wild-bloom.jpg',
+    image: '/blog/store-little-trash-panda-stay-wild-bloom.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Little Trash Panda stay wild and bloom raccoon design on a white t-shirt',
@@ -84,7 +84,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Capybara Valentine Hoodie',
     price: '$49.99',
-    image: '/blog/store-capybaravalentineshir.jpg',
+    image: '/blog/store-capybaravalentineshir.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy Valentine\'s Day capybara heart design on a black hoodie',
@@ -93,7 +93,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Raccoon Playful & Loyal Friend Shirt',
     price: '$27.95',
-    image: '/blog/store-raccoon-playful-loyal-friend.jpg',
+    image: '/blog/store-raccoon-playful-loyal-friend.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Raccoon playful and loyal friend design on a black t-shirt',
@@ -102,7 +102,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Trash Panda Trouble Shirt',
     price: '$28.95',
-    image: '/blog/store-trash-panda-trouble-looks-good.jpg',
+    image: '/blog/store-trash-panda-trouble-looks-good.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Trash Panda Trouble Looks Good raccoon design on a white t-shirt',
@@ -111,7 +111,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Raccoon Chaos Please Daniel Shirt',
     price: '$28.95',
-    image: '/blog/store-raccoon-chaos-please-daniel.jpg',
+    image: '/blog/store-raccoon-chaos-please-daniel.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Raccoon Chaos Please Daniel design on an asphalt grey t-shirt',
@@ -120,7 +120,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Crimson Ribbon Hoodie',
     price: '$35.99',
-    image: '/blog/store-red2027nyestreetwear.jpg',
+    image: '/blog/store-red2027nyestreetwear.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Person wearing a black hoodie with the Happy New Year 2027 crimson ribbon design',
@@ -129,7 +129,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Groovy Sphere Long Sleeve',
     price: '$24.99',
-    image: '/blog/store-newyear2027celebration.jpg',
+    image: '/blog/store-newyear2027celebration.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 groovy sphere design on a black long sleeve shirt',
@@ -138,7 +138,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Cute Raccoon Girl Shirt',
     price: '$29.95',
-    image: '/blog/store-cute-raccoon-girl-lover-tee.jpg',
+    image: '/blog/store-cute-raccoon-girl-lover-tee.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Just a girl who loves raccoons cute raccoon design on a white t-shirt',
@@ -147,7 +147,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'I Just Really Like Raccoons Shirt',
     price: '$29.95',
-    image: '/blog/store-i-just-really-like-raccoons.jpg',
+    image: '/blog/store-i-just-really-like-raccoons.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'I Just Really Like Raccoons design on a white t-shirt',
@@ -156,7 +156,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Just A Girl Who Loves Raccoons Shirt',
     price: '$29.95',
-    image: '/blog/store-just-a-girl-who-loves-raccoons.jpg',
+    image: '/blog/store-just-a-girl-who-loves-raccoons.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Nope not going to happen raccoons design on a black t-shirt',
@@ -165,7 +165,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Just A Girl Who Loves Capybaras Shirt',
     price: '$23.95',
-    image: '/blog/store-justagirlwholoves.jpg',
+    image: '/blog/store-justagirlwholoves.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Woman wearing a white t-shirt with the Just A Girl Who Loves Capybaras design',
@@ -174,7 +174,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Winking Frog Prince Shirt',
     price: '$28.99',
-    image: '/blog/store-cutewinkingfrogkingoutline.jpg',
+    image: '/blog/store-cutewinkingfrogkingoutline.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Minimalist winking frog prince with crown design on an asphalt grey t-shirt',
@@ -183,7 +183,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Born To Hop Frog Prince Shirt',
     price: '$34.99',
-    image: '/blog/store-borntohopcutefrogking.jpg',
+    image: '/blog/store-borntohopcutefrogking.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Born To Hop frog prince design on a maroon women\'s t-shirt',
@@ -192,7 +192,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Fresh Start 2027 Kids Hoodie',
     price: '$39.99',
-    image: '/blog/store-freshstart2027.jpg',
+    image: '/blog/store-freshstart2027.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Fresh Start 2027 motivational design on a black kids hoodie',
@@ -201,7 +201,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Let\'s Get Weird Dancing Frogs Shirt',
     price: '$23.99',
-    image: '/blog/store-funnydancingfrog.jpg',
+    image: '/blog/store-funnydancingfrog.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Let\'s Get Weird dancing frogs design on a black t-shirt',
@@ -210,7 +210,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Little Bandit Big Personality Shirt',
     price: '$24.99',
-    image: '/blog/store-littlebanditbigpersonality.jpg',
+    image: '/blog/store-littlebanditbigpersonality.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Little Bandit Big Personality cat in a box design on an ash grey t-shirt',
@@ -219,7 +219,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Retro Sunset Surfer Badge Shirt',
     price: '$18.22',
-    image: '/blog/store-retrosunsetsurferbadge.jpg',
+    image: '/blog/store-retrosunsetsurferbadge.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Retro sunset surfer badge design on a black t-shirt',
@@ -228,7 +228,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Cyber Teal Shirt',
     price: '$18.99',
-    image: '/blog/store-happynewyear2027cyberteal.jpg',
+    image: '/blog/store-happynewyear2027cyberteal.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 cyber teal design on a white t-shirt',
@@ -237,7 +237,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Silhouette Shirt',
     price: '$18.99',
-    image: '/blog/store-happynewyear2027shirtsilhouette.jpg',
+    image: '/blog/store-happynewyear2027shirtsilhouette.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 shirt silhouette design on a white t-shirt',
@@ -246,7 +246,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Slash Stencil Shirt',
     price: '$18.22',
-    image: '/blog/store-happynewyear2027slashstencil.jpg',
+    image: '/blog/store-happynewyear2027slashstencil.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 slash stencil design on a black t-shirt',
@@ -255,7 +255,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Crimson Banner Shirt',
     price: '$19.22',
-    image: '/blog/store-happynewyear2027crimsonbanner.jpg',
+    image: '/blog/store-happynewyear2027crimsonbanner.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 crimson banner design on an ash grey t-shirt',
@@ -264,7 +264,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Typographic Globe Shirt',
     price: '$24.62',
-    image: '/blog/store-happynewyear2027typographicglobe.jpg',
+    image: '/blog/store-happynewyear2027typographicglobe.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 typographic globe design on a white t-shirt',
@@ -273,7 +273,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Shirt',
     price: '$19.99',
-    image: '/blog/store-happynewyear2027.jpg',
+    image: '/blog/store-happynewyear2027.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 design on a black t-shirt',
@@ -282,7 +282,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Speed Line Shirt',
     price: '$24.99',
-    image: '/blog/store-happynewyear2027speedline.jpg',
+    image: '/blog/store-happynewyear2027speedline.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 speed line design on a light blue t-shirt',
@@ -291,7 +291,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Pop Color Block Shirt',
     price: '$24.99',
-    image: '/blog/store-happynewyear2027popcolorblock.jpg',
+    image: '/blog/store-happynewyear2027popcolorblock.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 pop color block design on an ash grey t-shirt',
@@ -300,7 +300,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Crimson Slash Shirt',
     price: '$24.99',
-    image: '/blog/store-happynewyear2027crimsonslash.jpg',
+    image: '/blog/store-happynewyear2027crimsonslash.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 crimson slash design on a white t-shirt',
@@ -309,7 +309,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Retro Stripes Shirt',
     price: '$19.99',
-    image: '/blog/store-happynewyear2027retrostripes.jpg',
+    image: '/blog/store-happynewyear2027retrostripes.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 retro stripes design on a white t-shirt',
@@ -318,7 +318,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Celebration Shirt',
     price: '$29.99',
-    image: '/blog/store-happynewyear2027celebration.jpg',
+    image: '/blog/store-happynewyear2027celebration.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 celebration design on an asphalt grey t-shirt',
@@ -327,7 +327,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Funny Capybara ADHD Shirt',
     price: '$29.99',
-    image: '/blog/store-funnycapybara.jpg',
+    image: '/blog/store-funnycapybara.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Funny capybara design on a black t-shirt',
@@ -336,7 +336,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'It\'s Tricky Hip Hop Ghost Shirt',
     price: '$23.95',
-    image: '/blog/store-itstrickyhiphopghost.jpg',
+    image: '/blog/store-itstrickyhiphopghost.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'It\'s Tricky hip hop ghost design on an ash grey t-shirt',
@@ -345,7 +345,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Pixel Threads Tech Silhouette Shirt',
     price: '$23.95',
-    image: '/blog/store-pixelthreadstechsilhouette.jpg',
+    image: '/blog/store-pixelthreadstechsilhouette.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Pixel Threads tech silhouette design on a black t-shirt',
@@ -354,7 +354,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Raccoon Loyal & Courageous Family Shirt',
     price: '$28.95',
-    image: '/blog/store-raccoon-loyal-courageous-family.jpg',
+    image: '/blog/store-raccoon-loyal-courageous-family.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Raccoon loyal and courageous member of our family design on a white t-shirt',
@@ -363,7 +363,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Cool Raccoon Boba Tea Shirt',
     price: '$29.95',
-    image: '/blog/store-cool-raccoon-boba-tea.jpg',
+    image: '/blog/store-cool-raccoon-boba-tea.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Cool raccoon sunglasses boba tea design on a white t-shirt',
@@ -372,7 +372,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Once Naughty Christmas Santa Hoodie',
     price: '$36.99',
-    image: '/blog/store-once-naughty-attempt-was-made.jpg',
+    image: '/blog/store-once-naughty-attempt-was-made.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Person wearing a white hoodie with the Once Naughty an attempt was made Christmas design',
@@ -381,7 +381,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Just A Girl Who Loves Raccoons Wildlife Shirt',
     price: '$23.95',
-    image: '/blog/store-just-a-girl-who-loves-raccoons-world.jpg',
+    image: '/blog/store-just-a-girl-who-loves-raccoons-world.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Just a girl who loves raccoons wildlife design on a white t-shirt',
@@ -390,7 +390,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Happy New Year 2027 Swiss Minimalist Shirt',
     price: '$15.99',
-    image: '/blog/store-happynewyear2027swissminimalist.jpg',
+    image: '/blog/store-happynewyear2027swissminimalist.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Happy New Year 2027 Swiss minimalist design on an ash grey t-shirt',
@@ -399,7 +399,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Bruh What\'s Up Just Chillin Corgi Hoodie',
     price: '$35.99',
-    image: '/blog/store-bruh-just-chillin-corgi.jpg',
+    image: '/blog/store-bruh-just-chillin-corgi.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Person wearing a white hoodie with the Bruh What\'s Up Just Chillin corgi sunglasses design',
@@ -408,7 +408,7 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Most Likely To Bring Home A Corgi Hoodie',
     price: '$36.99',
-    image: '/blog/store-most-likely-bring-home-corgi.jpg',
+    image: '/blog/store-most-likely-bring-home-corgi.webp',
     imageWidth: 1152,
     imageHeight: 1440,
     imageAlt: 'Person wearing an ash grey hoodie with the Most Likely To Bring Home A Corgi retro sunset design',
@@ -417,10 +417,26 @@ export const STORE_PRODUCTS: StoreProduct[] = [
   {
     name: 'Bro Seriously Cockatiel Sunglasses Shirt',
     price: '$28.95',
-    image: '/blog/store-bro-seriously-cockatiel-sunglasses.jpg',
+    image: '/blog/store-bro-seriously-cockatiel-sunglasses.webp',
     imageWidth: 960,
     imageHeight: 960,
     imageAlt: 'Bro Seriously cockatiel sunglasses design on a white t-shirt',
     url: 'https://wildwayprints.com/campaign/bro-seriously-cockatiel-sunglasses?rt=storefront&rp=eventt-shirtdesigns&rn=Event+T-shirt+Designs&s=canvas-3001&c=White&p=FRONT',
+  },
+  {
+    // Prepared 2026-12-21 (Wild Way daily run): live-verified on
+    // wildwayprints.com Fresh Arrivals, Women's Classic Premium
+    // Crewneck Tee $29.99, S-2XL, Black color verified available.
+    // NOT placed yet: owner order 2026-12-21 22:44 — show each new
+    // promo mockup for his approval before placing it. After
+    // approval, add the same row in Admin Store Promos (live
+    // rotation reads DB rows; this entry keeps fallback in sync).
+    name: 'Capybara Bubble Tea Shirt',
+    price: '$29.99',
+    image: '/blog/store-capybara-bubble-tea.webp',
+    imageWidth: 1152,
+    imageHeight: 1440,
+    imageAlt: 'Woman wearing a black t-shirt with the Sip Happiness capybara bubble tea design',
+    url: 'https://wildwayprints.com/campaign/capybarabubbleteashirt?s=bella-6004&c=Black&p=FRONT',
   },
 ];

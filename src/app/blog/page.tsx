@@ -7,7 +7,7 @@ import BlogListing, { blogListingMetadata } from "@/components/BlogListing";
  * appear within ~60 seconds. Later pages live at
  * /blog/page/[n]; legacy ?page=N redirects in middleware.
  */
-export const revalidate = 60;
+export const revalidate = 300; // CPU audit 2026-12-23
 
 export function generateMetadata() {
   return blogListingMetadata(1);
