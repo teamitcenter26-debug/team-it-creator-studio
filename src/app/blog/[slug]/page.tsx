@@ -202,12 +202,22 @@ function renderBlock(
     case "p": {
       // Older stored bodies kept "### Heading" / "## Heading"
       // as paragraph text; render them as real headings.
-      const h3 = block.text.trim().match(/^###\s+(.+)$/);
-      if (h3) {
+      if (/^###\s+/m.test(block.text)) {
         return (
-          <h3 key={key} className="mt-8 text-xl font-bold text-navy">
-            {renderInline(h3[1])}
-          </h3>
+          <div key={key}>
+            {block.text.split(/\n+/).map((line, i) => {
+              const m = line.trim().match(/^###\s+(.+)$/);
+              return m ? (
+                <h3 key={i} className="mt-8 text-xl font-bold text-navy">
+                  {renderInline(m[1])}
+                </h3>
+              ) : (
+                <p key={i} className="mt-6 text-base leading-relaxed text-slate-700">
+                  {renderInline(line)}
+                </p>
+              );
+            })}
+          </div>
         );
       }
       const h2 = block.text.trim().match(/^##\s+(.+)$/);
