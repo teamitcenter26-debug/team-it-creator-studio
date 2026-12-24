@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   keywords: ["Team IT Center", "টিম আইটি সেন্টার", "about Team IT Center", "freelancing training center Bangladesh", "ফ্রিল্যান্সিং ট্রেনিং সেন্টার", "Team IT Creator Studio", "Habiganj", "হবিগঞ্জ", "Nabiganj", "নবীগঞ্জ",
   // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's SEO tags —
   // this page covers the Centre, its courses and the Studio. Meta only.
-  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh", "Metadata Generator"],
+  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh"],
   alternates: { canonical: "/about" },
   openGraph: { url: "/about", type: "website", siteName: "Team IT Center", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: [{ url: "/og-image-centre.jpg", width: 1200, height: 630, alt: "Team IT Center" }] },
   twitter: { card: "summary_large_image", title: "About Team IT Center — Freelancing Training Center in Bangladesh", description: "Team IT Center is a freelancing training center in Bangladesh, and the home of Team IT Creator Studio — built by teachers, for creators.", images: ["/og-image-centre.jpg"] } };

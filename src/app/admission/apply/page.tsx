@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   keywords: ["ভর্তির আবেদন", "admission apply", "Microstock Contributor Training", "মাইক্রোস্টক", "Adobe Stock", "Shutterstock", "Dreamstime", "Team IT Center", "টিম আইটি সেন্টার", "অনলাইন ভর্তি", "online admission",
   // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's tags that
   // match this course (contributor training + digital skills). Meta only.
-  "Team IT Center Bangladesh", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh", "Metadata Generator"],
+  "Team IT Center Bangladesh", "Digital Skills Bangladesh", "Stock Contributor", "Freelancing Bangladesh"],
   alternates: { canonical: "/admission/apply" },
   openGraph: {
     url: "/admission/apply",

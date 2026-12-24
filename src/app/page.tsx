@@ -341,7 +341,7 @@ export const metadata: Metadata = {
   // Hidden-keyword SEO (owner, voice call 2026-12-10 ~20:47 — "গুপন SEO"):
   // his article's 10 SEO tags (team-it-center-bangladesh-article-seo-2026-12-10.md),
   // focus keyword "Team IT Center Bangladesh" first. Meta only — no visible copy changed.
-  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Team IT Creator Studio", "Stock Contributor", "AI Image Upscaler", "Freelancing Bangladesh", "Metadata Generator"],
+  "Team IT Center Bangladesh", "Graphic Design Training", "AI Tools", "Digital Skills Bangladesh", "Team IT Creator Studio", "Stock Contributor", "Freelancing Bangladesh"],
   alternates: { canonical: "/" },
   openGraph: {
     url: "/",
@@ -378,7 +378,7 @@ const centreJsonLd = {
   // Hidden-keyword SEO (owner, 2026-12-10 ~20:47): his article's 10 SEO
   // tags as the schema.org keywords field — legitimate structured data,
   // never visible page copy.
-  keywords: "Team IT Center Bangladesh, Graphic Design Training, AI Tools, Digital Skills Bangladesh, Team IT Creator Studio, Stock Contributor, AI Image Upscaler, Freelancing Bangladesh, Metadata Generator, Team IT Center",
+  keywords: "Team IT Center Bangladesh, Graphic Design Training, AI Tools, Digital Skills Bangladesh, Team IT Creator Studio, Stock Contributor, Freelancing Bangladesh, Team IT Center",
   address: {
     "@type": "PostalAddress",
     streetAddress: "Saudia Mansion, Aushkandi Bazar",

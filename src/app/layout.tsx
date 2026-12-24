@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   // his article's focus keyword "Team IT Center Bangladesh" + "Team IT
   // Center" added here so every page without its own keywords still
   // carries the brand phrase in meta only. No visible copy changed.
-  keywords: ["CSV", "CSVGen Pro", "CSVGen", "Team IT Creator Studio", "stock metadata generator", "image upscaler", "AI motion video studio", "vector scripts", "Team IT Center Bangladesh", "Team IT Center"],
+  keywords: ["Team IT Creator Studio", "vector scripts", "metadata remover", "Team IT Center Bangladesh", "Team IT Center"],
   // Favicon (owner, 2026-12-10 — the icon was not showing in Chrome/Edge):
   // the 4096px logo JPG was declared as the page icon and browsers would
   // not use it as the tab icon. Properly sized icons now: favicon.ico
