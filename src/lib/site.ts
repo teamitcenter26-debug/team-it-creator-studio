@@ -26,7 +26,7 @@ export const CONTACT_EMAIL = "teamitcenter26@gmail.com";
 export const CONTACT_PHONES = ["+8801618422240", "+8801778742446"];
 export const DIRECTOR_NAME = "Md Abdullah Al-Amir";
 export const SITE_DESCRIPTION =
-  "Team IT Creator Studio — Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, Event Calendar and Prompt Engineering for creators.";
+  "Team IT Creator Studio — Script Collection, Metadata Remover and Free Design Download for creators.";
 
 export const NAV_LINKS: { label: string; href: string; external?: boolean; key?: string }[] = [
   { label: "Home", href: "/" },
@@ -60,21 +60,15 @@ export const NAV_LINKS: { label: string; href: string; external?: boolean; key?:
   // footer "Certificate" link keeps its own short label.
   { label: "Certificate and ID Card", href: "/certificate", key: "nav.certificateIdCard" },
   { label: "Features", href: "/features" },
-  { label: "Video Studio", href: "/video-studio" },
-  { label: "Image Upscaler", href: "/image-upscaler" },
-  { label: "Metadata Generator", href: "/metadata-generator" },
   // Metadata Remover + IP Risk Checker (owner, voice call 2026-12-06):
   // the checker moved out of /metadata-generator to its own page
   // beside the Metadata Remover — both sit here together in the
   // signed-in header nav, hidden from signed-out visitors.
   { label: "Metadata Remover", href: "/metadata-remover" },
-  { label: "IP Risk Checker", href: "/ip-risk-checker" },
   // Prompt Engineering + Event Calendar (owner, voice call
   // 2026-12-08 ~18:38-18:40): both are tools, so they sit under the
   // "Team IT Creator Studio" header group with the other tools —
   // they were previously linked only from the contributor panel.
-  { label: "Prompt Engineering", href: "/prompt-engineering" },
-  { label: "Event Calendar", href: "/event-calendar" },
   { label: "Script Collection", href: "/vector-scripts" },
   { label: "FAQ", href: "/faq" },
   { label: "Creator Blog", href: "/blog" },
@@ -149,7 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
     // ওই জায়গা থেকে তুলে" — removed from here completely, not in
     // both places). It is now a plain top-level link (see
     // TOP_LEVEL_LINKS in Header.tsx), visible to everyone.
-    hrefs: ["/creator-studio", "/video-studio", "/vector-scripts", "/image-upscaler", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"],
+    hrefs: ["/creator-studio", "/vector-scripts", "/metadata-remover"],
   },
 ];
 
@@ -210,11 +204,9 @@ export const FREE_PLAN: PricingPlan = {
   perMonth: "৳0 / forever",
   blurb: "Good for starting with daily limits.",
   features: [
-    "50 metadata per day",
-    "50 image upscale per day",
-    "50 image-to-prompt per day",
-    "50 prompt generations per day",
-    "Event Calendar access",
+    "Script Collection access",
+    "Metadata Remover access",
+    "Free Design Download",
   ],
   isFree: true,
   dailyMetadataLimit: 50,
@@ -242,11 +234,8 @@ export const PRICING_PLANS: PricingPlan[] = [
     perMonth: "BDT 199 / month",
     blurb: "Unlimited access for active contributors.",
     features: [
-      "Unlimited metadata",
-      "Unlimited AI/EPS files",
-      "Unlimited image upscale",
-      "Unlimited Prompt Engine",
-      "Event Calendar access",
+      "Unlimited Script Collection downloads",
+      "Unlimited Metadata Remover use",
       "More SEO-friendly output",
       "Faster workflow",
     ],
@@ -261,11 +250,8 @@ export const PRICING_PLANS: PricingPlan[] = [
     perMonth: "BDT 167 / month",
     blurb: "Same paid service with better long-term value.",
     features: [
-      "Unlimited metadata",
-      "Unlimited AI/EPS files",
-      "Unlimited image upscale",
-      "Unlimited Prompt Engine",
-      "Event Calendar access",
+      "Unlimited Script Collection downloads",
+      "Unlimited Metadata Remover use",
       "More SEO-friendly output",
       "Faster workflow",
     ],
@@ -273,11 +259,8 @@ export const PRICING_PLANS: PricingPlan[] = [
 ];
 
 export const FAQS = [
-  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: a Video Studio, a Windows desktop Image Upscaler, a Metadata Generator, a Script Collection, Metadata Remover, Event Calendar and Prompt Engineering — built for stock contributors and designers." },
-  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 50 successful metadata generations per day, 50 free image upscales per day, 50 image prompts per day, 50 prompt generations per day and Event Calendar access, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
-  { q: "Is the Image Upscaler a web tool?", a: "No. The Image Upscaler is a separate downloadable Windows desktop application. It is not a vector tool and it is not a web tool. Version 1.0.9 is available to download from the Image Upscaler page — an active plan is required." },
-  { q: "Does the IP Risk Checker guarantee my file will be accepted on Adobe Stock?", a: "No. The IP Risk Checker is a warning aid only. It never implies IP clearance or stock acceptance. Every stock site makes its own decision, and you are responsible for the rights to your work." },
+  { q: "What is Team IT Creator Studio?", a: "It is a creator toolkit from Team IT Center: a Script Collection, Metadata Remover and Free Design Download — built for stock contributors and designers." },
+  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0) with access to the Script Collection and Metadata Remover. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed." },
   { q: "Can I download the scripts?", a: "Yes. Each script in the Script Collection has a Download ZIP button — download the ZIP, unzip it, and use the .jsx file on your computer: in Illustrator with File > Scripts > Other Script, or in Photoshop with File > Scripts > Browse." },
-  { q: "Which stock sites does the Metadata Generator support?", a: "Adobe Stock, Shutterstock, Freepik and Dreamstime. Each site has its own rules; generated titles, descriptions and keywords are suggestions you should review before submitting." },
   { q: "How do I get support?", a: "Visit the Support page for help topics and the contact form, or use the Contact page to reach the Team IT Center team." },
 ];

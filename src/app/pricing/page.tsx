@@ -33,7 +33,7 @@ const PRICING_FAQS = [
   { q: "Are these prices final?", a: "Prices may change at any time." },
   { q: "I took the Team IT Center Admission & Scholarship Exam — do I get a discount?", a: "Yes. Admission-exam students get 50% off one paid plan with their own student code — the same single-use student code as other Team IT Center students. Enter your code in the student-code box above and the paid-plan prices halve; the discount is applied when you pay. One code works for one paid-plan purchase only. If you do not have a code yet, ask Team IT Center for yours." },
   { q: "Can I pay now?", a: "Yes. Choose a plan and click Buy this plan, send the plan amount via bKash Send Money to our personal bKash number 01778742446, then enter your own bKash number and the Transaction ID. We check the payment and activate your account after approval." },
-  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0): 50 successful metadata generations per day, 50 free image upscales per day, 50 image prompts per day, 50 prompt generations per day and Event Calendar access, CSV export. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed. For unlimited use, upgrade to a paid plan." },
+  { q: "Is there a free plan?", a: "Yes. The Contributor Free Plan is free forever (৳0) with access to the Script Collection and Metadata Remover. Registration and login are required. Sign up and the Free Plan is active on your account right away — no payment needed." },
   { q: "Which plan is best value?", a: "The 6 Months plan at BDT 999 works out to BDT 167 per month — the lowest monthly cost of the paid plans." },
 ];
 

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import ToolGate from "@/components/ToolGate";
-import { StudioAdRails, StudioEntryAd } from "@/components/StudioAds";
 import { StudioGate } from "@/components/StudioGate";
 
 export const metadata: Metadata = { title: "Metadata Remover", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept. Works entirely in your browser.", alternates: { canonical: "/metadata-remover" }, openGraph: { url: "/metadata-remover", type: "website", siteName: "Team IT Creator Studio", title: "Metadata Remover | Team IT Creator Studio", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Metadata Remover | Team IT Creator Studio", description: "Inspect and clean private image metadata — GPS, camera and device details removed, original quality kept.", images: ["/og-image.jpg"] } };
@@ -14,9 +13,6 @@ export default function MetadataRemoverPage() {
   return (
     <StudioGate section="metadata-remover">
     <>
-      {/* Entry ad (owner, 2026-12-12): ad shows on tool entry, ✕ closes it. */}
-      <StudioEntryAd />
-    <StudioAdRails>
     <ToolGate tool="Metadata Remover" next="/metadata-remover" paidOnly>
       <iframe
         src="/metadata-remover/index.html"
@@ -24,7 +20,6 @@ export default function MetadataRemoverPage() {
         className="h-[calc(100vh-64px)] min-h-[700px] w-full border-0"
       />
     </ToolGate>
-    </StudioAdRails>
     </>
     </StudioGate>
   );

@@ -125,7 +125,7 @@ export const legal: Dict = {
   "blog.related": { en: "Related guides", bn: "সম্পর্কিত গাইড" },
   "blog.exploreTitle": { en: "Free creator tools & training", bn: "ফ্রি ক্রিয়েটর টুলস ও প্রশিক্ষণ" },
   "blog.exploreDesc": { en: "Try the free tools behind these guides, or learn microstock and graphic design with Team IT Center in Bangladesh.", bn: "এই গাইডগুলোর পেছনের ফ্রি টুলস ব্যবহার করুন, অথবা বাংলাদেশের Team IT Center-এ মাইক্রোস্টক ও গ্রাফিক ডিজাইন শিখুন।" },
-  "blog.linkMetadata": { en: "Metadata Generator — titles, keywords & CSV for stock sites", bn: "Metadata Generator — স্টক সাইটের জন্য টাইটেল, কীওয়ার্ড ও CSV" },
+  "blog.linkRemover": { en: "Metadata Remover — clean private image metadata", bn: "Metadata Remover — ছবির ব্যক্তিগত মেটাডেটা পরিষ্কার করুন" },
   "blog.linkUpscaler": { en: "Image Upscaler — sharper stock previews", bn: "Image Upscaler — আরও পরিষ্কার স্টক প্রিভিউ" },
   "blog.linkVideo": { en: "Video Studio — animated videos from images", bn: "Video Studio — ছবি থেকে অ্যানিমেটেড ভিডিও" },
   "blog.linkScripts": { en: "Script Collection — Illustrator & Photoshop scripts", bn: "Script Collection — Illustrator ও Photoshop স্ক্রিপ্ট" },

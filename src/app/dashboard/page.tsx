@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import SectionHeading from "@/components/SectionHeading";
-import ApiKeySettings from "@/components/ApiKeySettings";
 import ReferralSection from "@/components/ReferralSection";
 import DashboardPaidClasses from "@/components/DashboardPaidClasses";
 import SetPasswordForm from "@/components/SetPasswordForm";
@@ -205,18 +204,6 @@ export default function DashboardPage() {
         <StudioOnly>
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
           <p className="text-sm font-semibold text-navy">{t("dash.planLabel", { plan: planLabel })}</p>
-          {isFree && (
-            <p className="text-sm text-slate-600">{t("dash.todayMetadata", { used: todayUsage === null ? "—" : todayUsage })}</p>
-          )}
-          {isFree && (
-            <p className="text-sm text-slate-600">{t("dash.freeUpscalesToday", { used: todayUpscales === null ? "—" : todayUpscales })}</p>
-          )}
-          {isFree && !isOwner && (
-            <p className="text-sm text-slate-600">{t("dash.videoPaidOnly")}</p>
-          )}
-          {(!isFree || isOwner) && (
-            <p className="text-sm text-slate-600">{t("dash.unlimitedVideos")}</p>
-          )}
           {!isFree && profile?.plan_expires_at && (
             <p className="text-sm text-slate-600">{t("dash.paidUntil", { date: formatPaidUntil(profile.plan_expires_at) })}</p>
           )}
@@ -247,11 +234,6 @@ export default function DashboardPage() {
         </div>
         </StudioOnly>
         )}
-        {/* Image Upscaler download card removed (owner, 2026-12-07): the top nav already has an Image Upscaler button — the dashboard copy was a duplicate. The download itself still lives at /image-upscaler. */}
-        {/* API Key Settings (CH-39, Gate 1 / P5) — after the plan
-            strip, before the referral section. The contributor's own
-            The one Gemini key that powers every tool. */}
-        <StudioOnly><ApiKeySettings /></StudioOnly>
         {/* My Referral Link (Phase 3) — above the PanelWorkspace, never
             as workspace children. Serves every active-plan user (Free or
             paid, contributor or approved customer). */}

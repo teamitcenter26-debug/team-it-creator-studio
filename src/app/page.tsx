@@ -404,7 +404,7 @@ const centreJsonLd = {
     "@type": "Organization",
     name: "Team IT Creator Studio",
     url: `${SITE_URL}/creator-studio`,
-    description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, IP Risk Checker, Prompt Engineering, Event Calendar and Creator Blog.",
+    description: "Team IT Creator Studio is a product of Team IT Center — creator tools for stock contributors and designers: Script Collection, Metadata Remover, Free Design Download and Creator Blog.",
   },
 };
 

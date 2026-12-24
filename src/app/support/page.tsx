@@ -9,12 +9,9 @@ import { PricingOnly } from "@/components/PricingGate";
 import { StudioOnly } from "@/components/StudioGate";
 import { studioSectionSlugForHref } from "@/lib/studioSections";
 
-export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection, Metadata Remover, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Video Studio, Image Upscaler, Metadata Generator, Script Collection and Metadata Remover — plus a contact form.", images: ["/og-image.jpg"] } };
+export const metadata: Metadata = { title: "Support", description: "Support for Team IT Creator Studio: help topics for Script Collection, Metadata Remover, pricing and accounts.", alternates: { canonical: "/support" }, openGraph: { url: "/support", type: "website", siteName: "Team IT Creator Studio", title: "Support | Team IT Creator Studio", description: "Help topics for Script Collection and Metadata Remover — plus a contact form.", images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Team IT Creator Studio" }] }, twitter: { card: "summary_large_image", title: "Support | Team IT Creator Studio", description: "Help topics for Script Collection and Metadata Remover — plus a contact form.", images: ["/og-image.jpg"] } };
 
 const TOPICS: { title: ReactNode; dk: string; href: string }[] = [
-  { title: "Video Studio", dk: "support.topicVideoDesc", href: "/video-studio" },
-  { title: "Image Upscaler", dk: "support.topicUpscaleDesc", href: "/image-upscaler" },
-  { title: "Metadata Generator", dk: "support.topicMetaDesc", href: "/metadata-generator" },
   { title: "Script Collection", dk: "support.topicScriptsDesc", href: "/vector-scripts" },
   { title: "Metadata Remover", dk: "support.topicRemoverDesc", href: "/metadata-remover" },
   { title: <T k="support.topicPricingTitle" />, dk: "support.topicPricingDesc", href: "/pricing" },

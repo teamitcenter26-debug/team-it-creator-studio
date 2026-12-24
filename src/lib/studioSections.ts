@@ -27,21 +27,8 @@ export type StudioSection = {
  * tools are covered uniformly.
  */
 export const STUDIO_SECTIONS: StudioSection[] = [
-  { slug: "video-studio", labelKey: "nav.videoStudio", href: "/video-studio" },
   { slug: "vector-scripts", labelKey: "nav.scripts", href: "/vector-scripts" },
-  { slug: "image-upscaler", labelKey: "nav.imageUpscaler", href: "/image-upscaler" },
-  { slug: "metadata-generator", labelKey: "nav.metadataGenerator", href: "/metadata-generator" },
   { slug: "metadata-remover", labelKey: "nav.metadataRemover", href: "/metadata-remover" },
-  { slug: "ip-risk-checker", labelKey: "nav.ipRisk", href: "/ip-risk-checker" },
-  { slug: "prompt-engineering", labelKey: "nav.promptEngineering", href: "/prompt-engineering" },
-  { slug: "event-calendar", labelKey: "nav.eventCalendar", href: "/event-calendar" },
-  { slug: "all-stock-market", labelKey: "nav.allStockMarket", href: "/stock-market/go" },
-  { slug: "csvgen-pro", labelKey: "nav.csbGenPro" },
-  { slug: "payoneer-sign-up", labelKey: "nav.payoneerSignUp" },
-  // Free Design Download (owner, voice call 2026-12-12 ~16:45-16:54):
-  // the design library — top-level header link beside Creator Blog,
-  // Studio hub card, Admin tab + this switch.
-  { slug: "free-design-download", labelKey: "nav.freeDesignDownload", href: "/free-design-downloads" },
 ];
 
 /** app_config key for one section's switch. */

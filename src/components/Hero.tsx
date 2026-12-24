@@ -46,8 +46,8 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   const sectionVisible = (slug: string) => sectionAccess !== null && sectionAccess[slug] === true;
   const effectivePrimaryHref =
     primaryHref === "/pricing" && pricingEnabled === false
-      ? sectionAccess?.["metadata-generator"] === true
-        ? "/metadata-generator"
+      ? sectionAccess?.["vector-scripts"] === true
+        ? "/vector-scripts"
         : "/creator-studio"
       : primaryHref;
   const effectivePrimaryLabel =
@@ -57,13 +57,8 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
   // to the sections actually visible (Metadata Remover has no
   // slide of its own but is named here).
   const footnoteTools: { name: string; section: string }[] = [
-    { name: "Video Studio", section: "video-studio" },
-    { name: "Image Upscaler", section: "image-upscaler" },
-    { name: "Metadata Generator", section: "metadata-generator" },
     { name: "Script Collection", section: "vector-scripts" },
     { name: "Metadata Remover", section: "metadata-remover" },
-    { name: "Event Calendar", section: "event-calendar" },
-    { name: "Prompt Engineering", section: "prompt-engineering" },
   ];
   const footnote =
     sectionAccess === null
@@ -83,52 +78,12 @@ export default function Hero({ title, subtitle, primaryHref = "/pricing", primar
       label: t("home.heroTitle"),
     },
     {
-      eyebrow: t("home.slideVideoEyebrow"),
-      title: "Video Studio",
-      subtitle: t("home.slideVideoSub"),
-      buttons: [{ label: t("home.slideVideoBtn"), href: "/video-studio", primary: true }],
-      label: "Video Studio",
-      section: "video-studio",
-    },
-    {
-      eyebrow: t("home.slideImageEyebrow"),
-      title: "Image Upscaler",
-      subtitle: t("home.slideImageSub"),
-      buttons: [{ label: t("home.slideImageBtn"), href: "/image-upscaler", primary: true }],
-      label: "Image Upscaler",
-      section: "image-upscaler",
-    },
-    {
-      eyebrow: t("home.slideMetaEyebrow"),
-      title: "Metadata Generator",
-      subtitle: t("home.slideMetaSub"),
-      buttons: [{ label: t("home.slideMetaBtn"), href: "/metadata-generator", primary: true }],
-      label: "Metadata Generator",
-      section: "metadata-generator",
-    },
-    {
       eyebrow: t("home.slideScriptsEyebrow"),
       title: "Script Collection",
       subtitle: t("home.slideScriptsSub"),
       buttons: [{ label: t("home.slideScriptsBtn"), href: "/vector-scripts", primary: true }],
       label: "Script Collection",
       section: "vector-scripts",
-    },
-    {
-      eyebrow: t("home.slideCalendarEyebrow"),
-      title: "Event Calendar",
-      subtitle: t("home.slideCalendarSub"),
-      buttons: [{ label: t("home.slideCalendarBtn"), href: "/event-calendar", primary: true }],
-      label: "Event Calendar",
-      section: "event-calendar",
-    },
-    {
-      eyebrow: t("home.slidePromptsEyebrow"),
-      title: "Prompt Engineering",
-      subtitle: t("home.slidePromptsSub"),
-      buttons: [{ label: t("home.slidePromptsBtn"), href: "/prompt-engineering", primary: true }],
-      label: "Prompt Engineering",
-      section: "prompt-engineering",
     },
   ];
   const slides = allSlides.filter((slide) => !slide.section || sectionVisible(slide.section));

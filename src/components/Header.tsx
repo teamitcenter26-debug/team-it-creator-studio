@@ -11,9 +11,6 @@ import { useLanguage } from "@/lib/language";
 import LanguageToggle from "@/components/LanguageToggle";
 import { NotificationBell } from "@/components/Notifications";
 import { loadSupabase } from "@/lib/supabase/lazy";
-import { CSVGEN_LINK_DEFAULT, CSVGEN_NAME_DEFAULT, getCsvgenLink } from "@/lib/csvgenLink";
-import { PAYONEER_LINK_DEFAULT, PAYONEER_NAME_DEFAULT, getPayoneerLink } from "@/lib/payoneerLink";
-import { STOCK_MARKET_LINKS_DEFAULT, getStockMarketLinks, type StockMarketLink } from "@/lib/stockMarketLinks";
 import { usePricingEnabled } from "@/lib/pricingToggle";
 import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } from "@/lib/studioToggle";
 
@@ -62,58 +59,6 @@ export default function Header() {
     });
     return () => unsubscribe?.();
   }, []);
-  // Header items beside the Team IT Creator Studio group (owner,
-  // voice call 2026-12-09 evening, FINAL): the "All Stock Market"
-  // dropdown and the "CSVGen Pro" direct link, before About. Both
-  // read from app_config (admin-editable) and fall back to the
-  // current name/links until the rows exist — same pattern as
-  // CsvgenBox / StockMarketBox. Text names only — no logos.
-  const [marketLinks, setMarketLinks] = useState<StockMarketLink[]>(STOCK_MARKET_LINKS_DEFAULT);
-  const [csvgenName, setCsvgenName] = useState(CSVGEN_NAME_DEFAULT);
-  const [csvgenLink, setCsvgenLink] = useState(CSVGEN_LINK_DEFAULT);
-  // Payoneer Sign Up header button (owner, voice call 2026-12-09
-  // ~18:54): same pattern as CSVGen Pro above — admin-editable
-  // name + link in app_config, fallback to the current values.
-  const [payoneerName, setPayoneerName] = useState(PAYONEER_NAME_DEFAULT);
-  const [payoneerLink, setPayoneerLink] = useState(PAYONEER_LINK_DEFAULT);
-  // Display name (owner, voice call 2026-12-09 ~18:54): the name
-  // is exactly "Payoneer Sign Up" — Sign Up, not Sign In, because
-  // a new contributor opening an account signs up. When the owner
-  // has not renamed the link, show nav.payoneerSignUp; a custom
-  // admin name is shown exactly as typed.
-  const payoneerDisplayName =
-    payoneerName === PAYONEER_NAME_DEFAULT ? t("nav.payoneerSignUp") : payoneerName;
-  // Display name (owner, voice call 2026-12-09 ~18:01 — decisive
-  // correction, supersedes the ~15:55 "CSB Gen Pro" reading): the name
-  // is exactly "CSVGen Pro", copied verbatim, in both modes. When the
-  // owner has not renamed the link, show nav.csbGenPro ("CSVGen Pro");
-  // a custom admin name is shown exactly as typed.
-  const csvgenDisplayName =
-    csvgenName === CSVGEN_NAME_DEFAULT ? t("nav.csbGenPro") : csvgenName;
-  useEffect(() => {
-    let alive = true;
-    void loadSupabase().then((supabase) => {
-      if (!supabase || !alive) return;
-      void getStockMarketLinks(supabase).then((v) => {
-      if (alive) setMarketLinks(v.links);
-    });
-    void getCsvgenLink(supabase).then((v) => {
-      if (alive) {
-        setCsvgenName(v.name);
-        setCsvgenLink(v.link);
-      }
-    });
-      void getPayoneerLink(supabase).then((v) => {
-        if (alive) {
-          setPayoneerName(v.name);
-          setPayoneerLink(v.link);
-        }
-      });
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
   // Per-page colour system (owner, voice call 2026-12-06 — colours
   // delegated to my analysis): the link for the page the visitor is
   // ON shows in its own colour — coloured bold text, a light tinted
@@ -142,7 +87,7 @@ export default function Header() {
   // bar — the pages and their footer links stay, only the top-bar entries
   // (desktop and mobile) are gone.
   const TOP_NAV_LINKS = NAV_LINKS.filter((l) => l.href !== "/features" && l.href !== "/faq");
-  const HIDDEN_WHEN_SIGNED_OUT = ["/video-studio", "/image-upscaler", "/vector-scripts", "/metadata-generator", "/metadata-remover", "/ip-risk-checker", "/prompt-engineering", "/event-calendar"];
+  const HIDDEN_WHEN_SIGNED_OUT = ["/vector-scripts", "/metadata-remover"];
   // Pricing OFF (owner access model, 2026-12-20): tool pages are
   // public and tools are free with an email sign-in, so their nav
   // links show for everyone — signed-out visitors land on the
@@ -380,85 +325,6 @@ export default function Header() {
               </div>
             );
           })}
-          {/* All Stock Market dropdown (owner, voice call
-              2026-12-09 evening, FINAL): sits immediately beside
-              the Team IT Creator Studio group, before About. Same
-              click-to-open dropdown pattern as the Team IT Center
-              group (no href on the heading); each market opens in
-              a new tab. The open/close handling (outside click,
-              Escape, route change) is the shared openGroup logic
-              above, so this dropdown behaves like the groups. */}
-          {studioVisible && sectionVisible("all-stock-market") && (
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={openGroup === "all-stock-market"}
-              aria-haspopup="true"
-              aria-label={t("nav.openGroupMenu", { name: t("nav.allStockMarket") })}
-              onClick={() => setOpenGroup(openGroup === "all-stock-market" ? null : "all-stock-market")}
-              className="relative flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-bg hover:text-navy"
-            >
-              {t("nav.allStockMarket")}
-              {chevron(openGroup === "all-stock-market")}
-            </button>
-            {openGroup === "all-stock-market" && (
-              <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-xl border border-slate-200 bg-white py-2 shadow-xl">
-                {marketLinks.length === 0 ? (
-                  <p className="px-4 py-2 text-sm text-slate-500">{t("about.stockMarketEmpty")}</p>
-                ) : (
-                  marketLinks.map((item) => (
-                    <div key={item.link} className="px-1">
-                      {/* Via our /stock-market/go interstitial (owner,
-                          2026-12-12): ads sit on our page, then a
-                          clear Continue button goes to the market. */}
-                      <a
-                        href={`/stock-market/go?to=${encodeURIComponent(item.name)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setOpenGroup(null)}
-                        className={`block ${linkClassName(item.link)}`}
-                      >
-                        {item.name} ↗
-                      </a>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-          )}
-          {/* Payoneer Sign Up direct link (owner, voice call
-              2026-12-09 ~18:54): between All Stock Market and
-              CSVGen Pro, before About. Opens the owner's Payoneer
-              referral link in a new tab, where new contributors
-              open an account. The name + link are admin-editable
-              (app_config) and default to "Payoneer Sign Up" /
-              his share.payoneer.com referral link. */}
-          {studioVisible && sectionVisible("payoneer-sign-up") && (
-          <a
-            href={payoneerLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`block ${linkClassName(payoneerLink)}`}
-          >
-            {payoneerDisplayName}
-          </a>
-          )}
-          {/* CSVGen Pro direct link (owner, voice call 2026-12-09
-              evening, FINAL): same spot, beside All Stock Market,
-              before About. Opens the owner's separate panel in a
-              new tab. The name + link are admin-editable (app_config)
-              and default to "CSVGen Pro" / csvgen.pro/?ref=DC4BG. */}
-          {studioVisible && sectionVisible("csvgen-pro") && (
-          <a
-            href={csvgenLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`block ${linkClassName(csvgenLink)}`}
-          >
-            {csvgenDisplayName}
-          </a>
-          )}
           {TOP_LEVEL_LINKS.map((l) => renderNavLink(l))}
           <LanguageToggle />
           {/* Notification bell (owner, 2026-12-12): signed-in users
@@ -530,76 +396,6 @@ export default function Header() {
                 </li>
               );
             })}
-            {/* All Stock Market accordion + CSVGen Pro link —
-                same spot as desktop: beside the Team IT Creator
-                Studio group, before About (owner, voice call
-                2026-12-09 evening, FINAL). */}
-            {studioVisible && sectionVisible("all-stock-market") && (
-            <li>
-              <button
-                type="button"
-                aria-expanded={openGroup === "all-stock-market"}
-                aria-label={t("nav.openGroupMenu", { name: t("nav.allStockMarket") })}
-                onClick={() => setOpenGroup(openGroup === "all-stock-market" ? null : "all-stock-market")}
-                className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-navy hover:bg-bg"
-              >
-                {t("nav.allStockMarket")}
-                {chevron(openGroup === "all-stock-market")}
-              </button>
-              {openGroup === "all-stock-market" && (
-                <ul className="mb-1 ml-3 mt-1 space-y-1 border-l-2 border-slate-200 pl-3">
-                  {marketLinks.length === 0 ? (
-                    <li className="px-3 py-2 text-sm text-slate-500">{t("about.stockMarketEmpty")}</li>
-                  ) : (
-                    marketLinks.map((item) => (
-                      <li key={item.link}>
-                        {/* Via our /stock-market/go interstitial
-                            (owner, 2026-12-12), same as desktop. */}
-                        <a
-                          href={`/stock-market/go?to=${encodeURIComponent(item.name)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setOpen(false)}
-                          className={`block ${linkClassName(item.link)}`}
-                        >
-                          {item.name} ↗
-                        </a>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              )}
-            </li>
-            )}
-            {/* Payoneer Sign Up — same spot as desktop: between All
-                Stock Market and CSVGen Pro (owner, voice call
-                2026-12-09 ~18:54). */}
-            {studioVisible && sectionVisible("payoneer-sign-up") && (
-            <li>
-              <a
-                href={payoneerLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setOpen(false)}
-                className={`block ${linkClassName(payoneerLink)}`}
-              >
-                {payoneerDisplayName}
-              </a>
-            </li>
-            )}
-            {studioVisible && sectionVisible("csvgen-pro") && (
-            <li>
-              <a
-                href={csvgenLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setOpen(false)}
-                className={`block ${linkClassName(csvgenLink)}`}
-              >
-                {csvgenDisplayName}
-              </a>
-            </li>
-            )}
             {TOP_LEVEL_LINKS.map((l) => (
               <li key={l.href}>
                 {l.external ? (

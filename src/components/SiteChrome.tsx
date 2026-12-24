@@ -15,16 +15,10 @@ import { studioSectionSlugForHref, useStudioAccess, useStudioSectionsAccess } fr
 
 const PANEL_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
-  { href: "/video-studio", label: "Video Studio" },
-  { href: "/metadata-generator", label: "Metadata Generator" },
-  { href: "/event-calendar", label: "Event Calendar" },
-  { href: "/prompt-engineering", label: "Prompt Engineering" },
   { href: "/vector-scripts", label: "Script Collection" },
-  { href: "/image-upscaler", label: "Image Upscaler" },
   { href: "/metadata-remover", label: "Metadata Remover" },
   // IP Risk Checker (owner, voice call 2026-12-06): its own tool page
   // beside the Metadata Remover — moved out of /metadata-generator.
-  { href: "/ip-risk-checker", label: "IP Risk Checker" },
 ];
 
 /**
@@ -52,14 +46,8 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   const isPanel =
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/") ||
-    pathname === "/video-studio" ||
-    pathname === "/metadata-generator" ||
-    pathname === "/event-calendar" ||
-    pathname === "/prompt-engineering" ||
     pathname === "/metadata-remover" ||
-    pathname === "/ip-risk-checker" ||
-    pathname === "/vector-scripts" ||
-    pathname === "/image-upscaler";
+    pathname === "/vector-scripts";
 
   // Owner (2026-12-02, voice call): the Sign out button shows ONLY when
   // a session exists — a signed-out visitor on a tool page (locked screen)

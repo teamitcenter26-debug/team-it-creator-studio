@@ -277,9 +277,7 @@ export default function LoginPage() {
         <p className="mt-4 text-center text-sm text-slate-500">
           {t("auth.toolsNeedLogin")}{" "}
           {/* Per-section switches (owner, 2026-12-12 ~13:04): a hidden tool's link disappears here too. */}
-          <StudioOnly section="video-studio"><a className="font-semibold text-cyan-dark hover:underline" href="/video-studio">Video Studio</a>, </StudioOnly>
-          <StudioOnly section="image-upscaler"><a className="font-semibold text-cyan-dark hover:underline" href="/image-upscaler">Image Upscaler</a>, </StudioOnly>
-          <StudioOnly section="metadata-generator"><a className="font-semibold text-cyan-dark hover:underline" href="/metadata-generator">Metadata Generator</a> </StudioOnly>
+          <StudioOnly section="vector-scripts"><a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a></StudioOnly>, <StudioOnly section="metadata-remover"><a className="font-semibold text-cyan-dark hover:underline" href="/metadata-remover">Metadata Remover</a> </StudioOnly>
           <StudioOnly section="vector-scripts">{t("auth.and")} <a className="font-semibold text-cyan-dark hover:underline" href="/vector-scripts">Script Collection</a></StudioOnly>.
         </p>
         </StudioOnly>

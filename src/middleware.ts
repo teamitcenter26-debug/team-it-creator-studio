@@ -49,8 +49,6 @@ const OWNER_EMAIL = "teamitcenter26@gmail.com";
 export const config = {
   matcher: [
     "/admin/:path*",
-    "/video-studio/:path*",
-    "/ip-risk-checker/:path*",
     "/metadata-remover/:path*",
     "/vector-scripts/:path*",
     "/blog/:path*",
