@@ -47,6 +47,7 @@ function isSpecialLine(line: string): boolean {
   const trimmed = line.trim();
   return (
     trimmed.startsWith("## ") ||
+    trimmed.startsWith("### ") ||
     trimmed.startsWith("|") ||
     trimmed.startsWith("Q:") ||
     trimmed.startsWith("A:") ||
@@ -82,6 +83,11 @@ export function parseBodyText(text: string): ArticleBlock[] {
     if (i >= lines.length) break;
     const line = lines[i];
     const trimmed = line.trim();
+    if (trimmed.startsWith("### ")) {
+      blocks.push({ type: "h3", text: trimmed.slice(4).trim() });
+      i += 1;
+      continue;
+    }
     if (trimmed.startsWith("## ")) {
       blocks.push({ type: "h2", text: trimmed.slice(3).trim() });
       i += 1;
@@ -188,6 +194,17 @@ export function parseBodyText(text: string): ArticleBlock[] {
     }
     const joined = para.join(" ").trim();
     if (!joined) continue;
+    const paraLinked = joined.match(LINKED_IMAGE_LINE);
+    if (paraLinked && isSafeImageSrc(paraLinked[2])) {
+      const href = isSafeHref(paraLinked[3]) ? paraLinked[3] : undefined;
+      blocks.push({ type: "image", src: paraLinked[2], alt: paraLinked[1], href });
+      continue;
+    }
+    const paraImage = joined.match(IMAGE_LINE);
+    if (paraImage && isSafeImageSrc(paraImage[2])) {
+      blocks.push({ type: "image", src: paraImage[2], alt: paraImage[1] });
+      continue;
+    }
     const leadMatch = joined.match(/^\*\*(.+?)\*\*\s*(.*)$/);
     if (leadMatch) {
       blocks.push({ type: "lead", lead: leadMatch[1], text: leadMatch[2] });
@@ -208,6 +225,9 @@ export function serializeBody(blocks: ArticleBlock[] | undefined): string {
         break;
       case "h2":
         parts.push(`## ${block.text}`);
+        break;
+      case "h3":
+        parts.push(`### ${block.text}`);
         break;
       case "lead":
         parts.push(`**${block.lead}** ${block.text}`.trim());

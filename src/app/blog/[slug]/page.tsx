@@ -103,19 +103,69 @@ export async function generateMetadata(props: { params: Promise<{ slug: string }
   };
 }
 
-/** Render **bold** spans inside plain text (Admin-written posts use
-    markdown-lite bold; built-in bodies store leads separately). */
-function renderInline(text: string) {
-  const parts = text.split(/\*\*([^*]+)\*\*/g);
-  return parts.map((part, i) =>
-    i % 2 === 1 ? (
-      <strong key={i} className="font-bold text-navy">
-        {part}
-      </strong>
-      ) : (
-      part
-      ),
-    );
+/** Render inline markdown-lite inside plain text (owner,
+    2026-12-24): **bold**, [text](url) links, ![alt](img)
+    images and [![alt](img)](url) clickable images that open
+    the linked website. Only same-site paths, https URLs and
+    mailto links render; anything else stays plain text. */
+function isSafeInlineHref(href: string): boolean {
+  if (href.startsWith("/") && !href.startsWith("//")) return true;
+  if (/^https:\/\//i.test(href)) return true;
+  if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(href)) return true;
+  return false;
+}
+
+function renderInline(text: string): React.ReactNode[] {
+  const pattern =
+    /\[!\[([^\]]*)\]\((\S+)\)\]\((\S+)\)|!\[([^\]]*)\]\((\S+)\)|\[([^\]]+)\]\((\S+)\)|\*\*([^*]+)\*\*/g;
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = pattern.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const [whole, liAlt, liSrc, liHref, imgAlt, imgSrc, linkText, linkHref, bold] = m;
+    if (liSrc && isSafeInlineHref(liSrc)) {
+      const img = (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={k} src={liSrc} alt={liAlt} loading="lazy" className="mx-auto block max-h-[480px] w-auto rounded-xl border border-slate-200 object-contain" />
+      );
+      out.push(
+        isSafeInlineHref(liHref) ? (
+          liHref.startsWith("/") ? (
+            <Link key={k} href={liHref} className="block">{img}</Link>
+          ) : (
+            <a key={k} href={liHref} target="_blank" rel={externalRel(liHref)} className="block">{img}</a>
+          )
+        ) : (
+          img
+        ),
+      );
+    } else if (imgSrc && isSafeInlineHref(imgSrc)) {
+      out.push(
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={k} src={imgSrc} alt={imgAlt} loading="lazy" className="mx-auto block max-h-[480px] w-auto rounded-xl border border-slate-200 object-contain" />,
+      );
+    } else if (linkHref && isSafeInlineHref(linkHref)) {
+      out.push(
+        linkHref.startsWith("/") ? (
+          <Link key={k} href={linkHref} className="font-medium text-cyan hover:underline">{linkText}</Link>
+        ) : (
+          <a key={k} href={linkHref} {...(linkHref.startsWith("http") ? { target: "_blank", rel: externalRel(linkHref) } : {})} className="font-medium text-cyan hover:underline">{linkText}</a>
+        ),
+      );
+    } else if (bold) {
+      out.push(
+        <strong key={k} className="font-bold text-navy">{bold}</strong>,
+      );
+    } else {
+      out.push(whole);
+    }
+    k += 1;
+    last = m.index + whole.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
 }
 
 /** Commercial outbound links (owner blog safety rule,
@@ -158,8 +208,14 @@ function renderBlock(
     case "h2":
       return (
         <h2 key={key} className="mt-10 border-l-4 border-cyan pl-4 text-2xl font-bold text-navy">
-          {block.text}
+          {renderInline(block.text)}
         </h2>
+      );
+    case "h3":
+      return (
+        <h3 key={key} className="mt-8 text-xl font-bold text-navy">
+          {renderInline(block.text)}
+        </h3>
       );
     case "links":
       // Clickable link list (owner SEO checklist 2026-12-10: internal links
@@ -204,7 +260,7 @@ function renderBlock(
         <div key={key} className="mt-6">
           {block.lines.map((line, i) => (
             <p key={i} className="mt-1 break-words text-base leading-relaxed text-slate-700">
-              {line}
+              {renderInline(line)}
             </p>
           ))}
         </div>
@@ -229,7 +285,7 @@ function renderBlock(
                 <tr key={i} className="border-b border-slate-100 last:border-b-0">
                   {row.map((cell, j) => (
                     <td key={j} className="px-3 py-2 align-top leading-relaxed text-slate-700">
-                      {cell}
+                      {renderInline(cell)}
                     </td>
                   ))}
                 </tr>

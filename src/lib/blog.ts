@@ -43,6 +43,7 @@ export type BlogPost = {
 export type ArticleBlock =
   | { type: "p"; text: string }
   | { type: "h2"; text: string }
+  | { type: "h3"; text: string }
   | { type: "links"; links: { label: string; href: string }[] }
   | { type: "lines"; lines: string[] }
   | { type: "table"; headers: string[]; rows: string[][] }
