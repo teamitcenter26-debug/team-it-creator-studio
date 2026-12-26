@@ -9,7 +9,7 @@ import { getAllDesigns } from "@/lib/designsDb";
  * same freshness as page 1). Page 1 canonicalises to
  * /free-design-downloads.
  */
-export const revalidate = 300;
+export const revalidate = 3600; // Vercel limit fix 2026-12-26
 
 type Props = { params: Promise<{ n: string }> };
 

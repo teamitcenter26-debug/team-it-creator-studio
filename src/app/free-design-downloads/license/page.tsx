@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 /** Hourly refresh so the server-read section switch below
  *  stays current, like the category/detail pages. */
-export const revalidate = 3600;
+export const revalidate = 86400; // Vercel limit fix 2026-12-26
 
 export default async function DesignLicensePage() {
   // Server-read section switch (AdSense low-value fix,

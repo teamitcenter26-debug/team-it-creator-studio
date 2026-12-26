@@ -222,7 +222,7 @@ async function fetchBlogRows(): Promise<BlogRow[]> {
  * appearing within about a minute while pages serve fast.
  */
 export const getBlogRows = unstable_cache(fetchBlogRows, ["blog-rows-v1"], {
-  revalidate: 60,
+  revalidate: 3600,
   tags: ["blog"],
 });
 
@@ -246,7 +246,7 @@ async function fetchHiddenSlugs(): Promise<string[]> {
 }
 
 const getHiddenSlugs = unstable_cache(fetchHiddenSlugs, ["blog-hidden-slugs-v1"], {
-  revalidate: 60,
+  revalidate: 3600,
   tags: ["blog"],
 });
 

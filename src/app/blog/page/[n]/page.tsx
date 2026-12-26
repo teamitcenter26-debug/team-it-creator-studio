@@ -8,7 +8,7 @@ import { getAllBlogPosts } from "@/lib/blogDb";
  * listing can be ISR-cached (revalidate=60, same freshness as
  * page 1). Page 1 canonicalises to /blog.
  */
-export const revalidate = 300; // CPU audit 2026-12-23
+export const revalidate = 3600; // Vercel limit fix 2026-12-26 // CPU audit 2026-12-23
 
 type Props = { params: Promise<{ n: string }> };
 

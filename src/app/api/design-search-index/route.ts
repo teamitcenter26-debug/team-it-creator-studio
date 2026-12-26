@@ -14,7 +14,7 @@ import { toDesignSearchEntry } from "@/lib/designSearch";
  * as the listing itself. Download counts stay live through
  * the existing /api/design-download-count route, untouched.
  */
-export const revalidate = 300;
+export const revalidate = 3600; // Vercel limit fix 2026-12-26
 
 export async function GET() {
   const designs = await getAllDesigns();

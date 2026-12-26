@@ -50,7 +50,7 @@ type DetailProps = { params: Promise<{ slug: string }> };
  * the current total on view and after each download. New
  * admin-added designs render on first request, then cache.
  */
-export const revalidate = 3600;
+export const revalidate = 86400; // Vercel limit fix 2026-12-26
 // Public designs only ever arrive via a deploy (catalog in
 // code), so unknown slugs are a true 404 — never an on-demand
 // render (which streamed as a soft-404 200).

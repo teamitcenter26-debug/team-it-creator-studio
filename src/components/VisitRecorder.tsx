@@ -31,6 +31,9 @@ export default function VisitRecorder() {
       if (SKIP_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
       if (sessionStorage.getItem(SESSION_KEY)) return;
       sessionStorage.setItem(SESSION_KEY, "1");
+      // Vercel limit fix 2026-12-26: sample 1 in 10 sessions;
+      // GA4 remains the full-traffic source of truth.
+      if (Math.random() >= 0.1) return;
       let visitorId = localStorage.getItem(VISITOR_KEY);
       if (!visitorId) {
         visitorId =

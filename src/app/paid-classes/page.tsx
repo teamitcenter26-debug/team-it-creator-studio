@@ -6,7 +6,7 @@ import { getSupabase, type PaidClass } from "@/lib/supabase/client";
 
 // Speed fix (2026-12-12): regenerate at most once a minute and
 // server-fetch the classes, so cards render with the page.
-export const revalidate = 60;
+export const revalidate = 3600; // Vercel limit fix 2026-12-26
 
 async function getPaidClasses(): Promise<PaidClass[] | null> {
   try {

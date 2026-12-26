@@ -212,7 +212,7 @@ export default async function DesignListing({ page }: { page: number }) {
         </div>
 
         <nav aria-label="Design categories" className="mt-5 flex flex-wrap gap-2">
-          <Link
+          <Link prefetch={false}
             href="/free-design-downloads"
             aria-current="page"
             className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white"
@@ -220,7 +220,7 @@ export default async function DesignListing({ page }: { page: number }) {
             <T k="designs.allCategories" />
           </Link>
           {DESIGN_CATEGORIES.map((c) => (
-            <Link
+            <Link prefetch={false}
               key={c}
               href={`/free-design-downloads/category/${categorySlug(c)}`}
               className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-bg"
@@ -286,7 +286,7 @@ export default async function DesignListing({ page }: { page: number }) {
               p === "…" ? (
                 <span key={`e-${i}`} className="px-1 text-slate-400">…</span>
               ) : (
-                <Link
+                <Link prefetch={false}
                   key={p}
                   href={listHref(p)}
                   aria-current={p === page ? "page" : undefined}
@@ -326,11 +326,11 @@ export default async function DesignListing({ page }: { page: number }) {
               <article key={c.slug} className="rounded-xl border border-slate-200 bg-white p-5">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan">{c.category}</p>
                 <h3 className="mt-2 text-base font-bold leading-snug text-navy">
-                  <Link href={`/free-design-downloads/${c.slug}`} className="hover:text-cyan">
+                  <Link prefetch={false} href={`/free-design-downloads/${c.slug}`} className="hover:text-cyan">
                     <BiText text={c.h1} />
                   </Link>
                 </h3>
-                <Link
+                <Link prefetch={false}
                   href={`/free-design-downloads/${c.slug}`}
                   className="mt-4 inline-block rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
                 >
@@ -350,7 +350,7 @@ export default async function DesignListing({ page }: { page: number }) {
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             <T k="designs.blogLinkDesc" />
           </p>
-          <Link href="/blog" className="mt-4 inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark">
+          <Link prefetch={false} href="/blog" className="mt-4 inline-block rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navyDark">
             <T k="designs.blogLinkCta" />
           </Link>
         </section>

@@ -75,7 +75,7 @@ async function fetchSectionOpen(section: string): Promise<boolean> {
 }
 
 const cachedSectionOpen = unstable_cache(fetchSectionOpen, ["studio-section-open-v1"], {
-  revalidate: 300,
+  revalidate: 3600,
   tags: ["studio-toggle"],
 });
 

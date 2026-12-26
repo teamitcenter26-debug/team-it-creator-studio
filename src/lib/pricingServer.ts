@@ -51,5 +51,5 @@ async function readPricingEnabled(): Promise<boolean | null> {
 export const getPricingEnabledServer = unstable_cache(
   readPricingEnabled,
   ["pricing-enabled-server-v1"],
-  { revalidate: 60, tags: ["pricing"] },
+  { revalidate: 3600, tags: ["pricing"] },
 );

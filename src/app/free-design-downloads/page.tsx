@@ -8,7 +8,7 @@ import DesignListing, { designListingMetadata } from "@/components/DesignListing
  * search (?q=) runs client-side over the search index;
  * legacy ?page=/?category= URLs redirect in middleware.
  */
-export const revalidate = 300;
+export const revalidate = 3600; // Vercel limit fix 2026-12-26
 
 export function generateMetadata() {
   return designListingMetadata(1);

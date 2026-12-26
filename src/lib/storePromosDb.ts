@@ -112,7 +112,7 @@ async function fetchStorePromoRows(): Promise<StorePromoRow[]> {
  * cadence as the blog rows).
  */
 export const getStorePromoRows = unstable_cache(fetchStorePromoRows, ["store-promo-rows-v1"], {
-  revalidate: 60,
+  revalidate: 3600,
   tags: ["store-promos"],
 });
 

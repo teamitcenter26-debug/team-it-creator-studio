@@ -27,7 +27,7 @@ import {
  * route sits under /blog/* so the country lock and the iad1
  * function region in vercel.json apply unchanged.
  */
-export const revalidate = 300; // CPU audit 2026-12-23
+export const revalidate = 3600; // Vercel limit fix 2026-12-26 // CPU audit 2026-12-23
 
 type Props = { params: Promise<{ topic: string }> };
 

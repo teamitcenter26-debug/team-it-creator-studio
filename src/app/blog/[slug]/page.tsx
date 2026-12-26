@@ -19,7 +19,7 @@ import { blogTopicFor } from "@/lib/blogTopics";
 // request, which made every article slow). The admin
 // featured image still appears promptly: within about a
 // minute of upload, on the next refresh.
-export const revalidate = 300; // CPU audit 2026-12-23
+export const revalidate = 86400; // Vercel limit fix 2026-12-26: detail pages churn ISR writes // CPU audit 2026-12-23
 
 /**
  * Featured (cover) image for one post, controlled from the admin panel

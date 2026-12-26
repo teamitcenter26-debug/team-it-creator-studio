@@ -238,7 +238,7 @@ async function fetchDesignRows(): Promise<DesignRow[]> {
  * admin edits appear publicly within ~5 minutes.
  */
 export const getDesignRows = unstable_cache(fetchDesignRows, ["design-rows-v1"], {
-  revalidate: 300,
+  revalidate: 3600,
   tags: ["designs"],
 });
 

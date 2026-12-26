@@ -94,12 +94,12 @@ export function PostCard({ post }: { post: BlogPost }) {
   return (
     <article className="flex flex-col rounded-xl border border-slate-200 bg-white p-6">
       <p className="text-[11px] font-semibold uppercase tracking-wider">
-        <Link href={`/blog/topic/${topic.slug}`} className="text-cyan hover:underline">
+        <Link prefetch={false} href={`/blog/topic/${topic.slug}`} className="text-cyan hover:underline">
           <T k={topic.labelKey} />
         </Link>
       </p>
       <h3 className="mt-2 text-xl font-bold leading-snug text-navy">
-        <Link href={`/blog/${post.slug}`} className="hover:text-cyan">
+        <Link prefetch={false} href={`/blog/${post.slug}`} className="hover:text-cyan">
           {post.title}
         </Link>
       </h3>
@@ -108,7 +108,7 @@ export function PostCard({ post }: { post: BlogPost }) {
         <span className="text-xs text-slate-500">
           <time dateTime={post.date}>{post.date}</time>
         </span>
-        <Link
+        <Link prefetch={false}
           href={`/blog/${post.slug}`}
           className="rounded-md border border-cyan px-3 py-1.5 text-xs font-semibold text-cyan hover:bg-cyan hover:text-white"
         >
@@ -144,7 +144,7 @@ export function BlogTopicNav({ posts, current }: { posts: BlogPost[]; current: s
               <T k="blog.topicAll" /> ({posts.length})
             </span>
           ) : (
-            <Link href="/blog" className={`${base} ${idle} inline-block`}>
+            <Link prefetch={false} href="/blog" className={`${base} ${idle} inline-block`}>
               <T k="blog.topicAll" /> ({posts.length})
             </Link>
           )}
@@ -156,7 +156,7 @@ export function BlogTopicNav({ posts, current }: { posts: BlogPost[]; current: s
                 <T k={topic.labelKey} /> ({count})
               </span>
             ) : (
-              <Link href={`/blog/topic/${topic.slug}`} className={`${base} ${idle} inline-block`}>
+              <Link prefetch={false} href={`/blog/topic/${topic.slug}`} className={`${base} ${idle} inline-block`}>
                 <T k={topic.labelKey} /> ({count})
               </Link>
             )}
@@ -190,7 +190,7 @@ function Pagination({ current, totalPages }: { current: number; totalPages: numb
     <nav aria-label="Blog pages" className="mt-12 flex flex-col items-center gap-3">
       <div className="flex flex-wrap items-center justify-center gap-2">
         {current > 1 ? (
-          <Link href={pageHref(current - 1)} rel="prev" className={`${linkBase} ${idle}`}>
+          <Link prefetch={false} href={pageHref(current - 1)} rel="prev" className={`${linkBase} ${idle}`}>
             ← <T k="blog.pagePrev" />
           </Link>
         ) : (
@@ -218,7 +218,7 @@ function Pagination({ current, totalPages }: { current: number; totalPages: numb
           ),
         )}
         {current < totalPages ? (
-          <Link href={pageHref(current + 1)} rel="next" className={`${linkBase} ${idle}`}>
+          <Link prefetch={false} href={pageHref(current + 1)} rel="next" className={`${linkBase} ${idle}`}>
             <T k="blog.pageNext" /> →
           </Link>
         ) : (
@@ -286,7 +286,7 @@ export default async function BlogListing({ page }: { page: number }) {
           <T k="blog.intro" />
         </p>
         <p className="mt-2 text-xs font-semibold text-slate-500">
-          <Link href="/about" className="hover:text-cyan hover:underline">
+          <Link prefetch={false} href="/about" className="hover:text-cyan hover:underline">
             <T k="blog.publishedBy" />
           </Link>
         </p>
@@ -300,7 +300,7 @@ export default async function BlogListing({ page }: { page: number }) {
             the path stays visible on every screen size, above the
             post list (the sidebar box below is desktop-only in
             practice). */}
-        <Link
+        <Link prefetch={false}
           href="/free-design-downloads"
           className="mt-6 flex items-center justify-between gap-4 rounded-xl bg-navy px-5 py-3.5 text-white shadow-sm transition hover:bg-navyDark"
         >

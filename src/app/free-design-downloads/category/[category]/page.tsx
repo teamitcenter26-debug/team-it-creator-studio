@@ -39,7 +39,7 @@ type CategoryProps = { params: Promise<{ category: string }> };
 
 /** Hourly refresh (speed fix, owner order 2026-12-18) so new
  *  designs reach category pages without a redeploy. */
-export const revalidate = 3600;
+export const revalidate = 86400; // Vercel limit fix 2026-12-26
 
 export function generateStaticParams() {
   return DESIGN_CATEGORIES.map((c) => ({ category: categorySlug(c) }));
